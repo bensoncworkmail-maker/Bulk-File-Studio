@@ -28,7 +28,7 @@ function settings(input,strict=false){
  for(const key of ['showGrip','showAttachmentHint','showStickerType','favoriteAttachmentLabel','showAttachmentName','showAttachmentLocation']){
   if(Object.hasOwn(value,key)&&requireValid(typeof value[key]==='boolean'))result[key]=value[key];
  }
- if(Object.hasOwn(value,'attachmentView')&&requireValid(['table','icons'].includes(value.attachmentView)))result.attachmentView=value.attachmentView;
+ if(Object.hasOwn(value,'attachmentView')&&requireValid(['table','icons','icons-preview'].includes(value.attachmentView)))result.attachmentView=value.attachmentView;
  if(Object.hasOwn(value,'attachmentMenu')&&requireValid(object(value.attachmentMenu))){
   for(const action of ATTACHMENT_MENU){
    if(Object.hasOwn(value.attachmentMenu,action)&&requireValid(typeof value.attachmentMenu[action]==='boolean'))result.attachmentMenu[action]=value.attachmentMenu[action];
