@@ -99,7 +99,8 @@ test('sticker settings save both sizes and grip while retaining header fields ac
  $('startup').value='visible';
  $('image-open').value='internal';
  assert.equal($('show-type').value,'type-and-name');
- $('attachment-view').value='icons';$('show-type').value='name-only';
+ assert.ok($('attachment-view').querySelector('option[value=icons-preview]'));
+ $('attachment-view').value='icons-preview';$('show-type').value='name-only';
  $('attachment-name').checked=false;$('attachment-location').checked=false;
  $('menu-copy-path').checked=false;
  $('color').value='#fafafa';$('tracking').checked=false;$('grip').checked=false;$('attachment-hint').checked=true;
@@ -113,7 +114,8 @@ test('sticker settings save both sizes and grip while retaining header fields ac
  assert.equal(saved.showAttachmentHint,true);
  assert.equal(saved.showStickerType,false);
  assert.equal($('show-type').value,'name-only');
- assert.equal(saved.attachmentView,'icons');
+ assert.equal(settings({attachmentView:saved.attachmentView},true).attachmentView,'icons-preview');
+ assert.equal($('attachment-view').value,'icons-preview');
  assert.equal(saved.showAttachmentName,false);assert.equal(saved.showAttachmentLocation,false);
  assert.equal(saved.attachmentMenu['copy-path'],false);assert.equal(saved.attachmentMenu.open,true);
  assert.equal(saved.background,'#fafafa');assert.equal(saved.showGrip,false);
@@ -270,7 +272,7 @@ test('sticker attachment visibility and compact icons keep menu access and leave
    {kind:'file',label:'文件',location:'C:/測試',type:'folder'},{kind:'url',label:'相關網址'}]};
  let update;
  const window={logSticker:{get:async()=>data,onChanged:callback=>update=callback,onError(){},
-  openLink:async(...args)=>calls.push(args),attachmentMenu:async(index,version,location,{x,y})=>calls.push(['menu',index,version,location,x,y])
+  openLink:async(...args)=>{calls.push(args);return 'data:image/png;base64,AA==';},attachmentMenu:async(index,version,location,{x,y})=>calls.push(['menu',index,version,location,x,y])
  }};
  vm.runInNewContext(fs.readFileSync(require.resolve('../src/log-sticker-ui'),'utf8'),{window,document,setTimeout,clearTimeout});
  await new Promise(setImmediate);
@@ -303,4 +305,27 @@ test('sticker attachment visibility and compact icons keep menu access and leave
  assert.equal(labeledIcons[0].querySelector('.sticker-icon-label').textContent,'圖.png');
  assert.equal(labeledIcons[1].querySelector('.sticker-icon-label').textContent,'文件');
  assert.equal(labeledIcons[1].title,'文件\nC:/測試');
+ assert.equal($('image-previews').hidden,true);
+ assert.equal($('attachment-count').textContent,'2');
+
+ const hybrid={...data,attachmentView:'icons-preview',showAttachmentName:false,showAttachmentLocation:false,imageOpen:'internal'};
+ update(hybrid);
+ await new Promise(setImmediate);
+ assert.equal($('attachment-table').hidden,true);
+ assert.equal($('attachment-icons').hidden,false);
+ assert.equal($('image-previews').hidden,false);
+ assert.equal($('image-previews').querySelector('figcaption'),null);
+ assert.equal($('attachment-icons').children[1].title,'文件');
+ assert.equal($('attachment-count').textContent,'2');
+ assert.deepEqual(calls.at(-1),[0,1,'preview','C:/測試']);
+ const thumbnail=$('image-previews').querySelector('button');
+ assert.equal(thumbnail.title,'在程式內放大');
+ await thumbnail.dispatch('click');
+ assert.deepEqual(calls.at(-1),[0,1,'enlarge','C:/測試']);
+
+ update({...hybrid,collapsed:true});
+ assert.equal($('image-previews').hidden,true);
+ update({...hybrid,links:data.links.slice(1)});
+ assert.equal($('image-previews').hidden,true);
+ assert.equal($('attachment-icons').children.length,1);
 });

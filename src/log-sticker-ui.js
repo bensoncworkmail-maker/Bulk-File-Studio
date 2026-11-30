@@ -159,7 +159,8 @@
   $('tag-items').replaceChildren(...items.map(label=>text('li',label)));
   $('tag-items').hidden=!items.length;
   const showName=data.showAttachmentName!==false,showLocation=data.showAttachmentLocation!==false;
-  const icons=data.attachmentView==='icons'||(!showName&&!showLocation);
+  const iconsWithPreviews=data.attachmentView==='icons-preview';
+  const icons=iconsWithPreviews||data.attachmentView==='icons'||(!showName&&!showLocation);
   const rows=[],iconButtons=[],links=[];
   for(const [index,{kind,label,location,ref,type,image}] of data.links.entries()){
    if(location!==undefined){
@@ -199,7 +200,7 @@
   $('links').replaceChildren(...links);
   $('links').hidden=!links.length;
   $('record').hidden=data.collapsed;
-  renderImages(data,!icons,showName);
+  renderImages(data,iconsWithPreviews||!icons,showName);
  }
  function draftStatus(message,recovery=''){
   $('draft-status').textContent=message;
