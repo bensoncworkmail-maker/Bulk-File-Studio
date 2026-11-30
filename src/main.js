@@ -27,6 +27,7 @@ const {prepareTrash,executeTrash,executeTrashBatch}=require('./favorites-trash')
 const {recycleWindowsBatch}=require('./windows-trash');
 const globalShortcuts=require('./global-shortcuts');
 const {normalize:normalizeDesktop}=require('./desktop-state');
+const snippetList=require('./snippet-list-model');
 const {pathToFileURL}=require('node:url');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -555,17 +556,36 @@ app.whenReady().then(() => {
     popupFloatingMenu(result.template,{});return {count:result.count};
   };
   for(const [channel,method] of [['snippet-picker-get','data'],['snippet-picker-select','select'],['snippet-picker-close','close'],['snippet-picker-groups','setGroups']])ipcMain.handle(channel,(event,...args)=>loggedInvocation('snippet-picker',channel,()=>{if(!snippetPicker?.owns(event))throw new Error('不受信任的片段選擇來源');return snippetPicker[method](...args);}));
-  let shortcutMenuTrigger,snippetPickerRequest=0;
+  function snippetMenuGroups(){
+    const {snippets,snippetUsage}=productivity.store.get();
+    return snippetList.group(snippets,snippetUsage,desktop.settings);
+  }
+  let shortcutMenuTrigger,snippetPickerRequest=0,snippetCapturePending=false;
   async function runShortcutQuickAction(id){
-    const action=configuredQuick(id),request=++snippetPickerRequest;snippetPicker?.close();
-    let captureFailure;
-    const pasteTarget=action.type==='open-snippets'&&action.snippetAction==='paste'?await require('./snippet-paste').capture({onError:error=>{captureFailure=error;diagnostics.record('floating','snippet-target-capture',error);}}):null;
-    if(request!==snippetPickerRequest)return {canceled:true};
-    if(action.type==='open-snippets'&&action.snippetAction==='paste'&&!pasteTarget){const error=new Error('尚未取得有效貼上目標。'+(captureFailure?String(captureFailure.message||captureFailure).slice(0,300)+'。':'')+'請先在目標程式的文字欄位按一下，再按快捷鍵。');if(Notification?.isSupported?.())try{new Notification({title:'尚未開啟貼上選單',body:error.message}).show();}catch{}throw error;}
-    if(action.type==='open-snippets'&&action.snippetAction==='paste'){
+    const action=configuredQuick(id),capture=action.type==='open-snippets'&&action.snippetAction==='paste';
+    if(capture&&snippetCapturePending)return {canceled:true};
+    const request=++snippetPickerRequest;
+    snippetPicker?.close();
+    let pasteTarget;
+    if(capture){
+      let captureFailure;
+      snippetCapturePending=true;
+      try{pasteTarget=await require('./snippet-paste').capture({onError:error=>{captureFailure=error;}});}
+      finally{snippetCapturePending=false;}
+      if(request!==snippetPickerRequest)return {canceled:true};
+      if(!pasteTarget){
+        if(captureFailure?.code==='SNIPPET_WORKER_BUSY')return {canceled:true};
+        const interrupted=['SNIPPET_TARGET_CHANGED','SNIPPET_SHORTCUT_HELD','SNIPPET_NO_TARGET'].includes(captureFailure?.code);
+        const reason=captureFailure?String(captureFailure.message||captureFailure).slice(0,300)+'。':'';
+        const body=(interrupted?'':'尚未取得有效貼上目標。')+reason+'請在目標程式的文字欄位按一下，再按快捷鍵。';
+        if(Notification?.isSupported?.())try{new Notification({title:'尚未開啟貼上選單',body}).show();}catch{}
+        if(interrupted)return {canceled:true};
+        if(captureFailure)diagnostics.record('floating','snippet-target-capture',captureFailure);
+        throw new Error(body);
+      }
       closeFloatingMenu();
-      snippetPicker??=new(require('./snippet-picker').SnippetPicker)({BrowserWindow,screen,secureWindow,globalShortcut,isCurrentTarget:require('./snippet-paste').isCurrentTarget,settings:()=>desktop.settings,groupStates:()=>desktop.snippetPickerGroups(),saveGroups:changes=>desktop.saveSnippetPickerGroups(changes,productivity.store.get().snippets.map(item=>item.category)),onError:error=>{diagnostics.record('floating','snippet-picker-open',error);send(floating,'desktop-settings-changed',{error:'片段選擇窗未能開啟：'+String(error.message||error)});}});
-      const rows=require('./tool-views-model').snippetRows(productivity.store.get().snippets,'');
+      snippetPicker??=new(require('./snippet-picker').SnippetPicker)({BrowserWindow,screen,secureWindow,globalShortcut,isCurrentTarget:require('./snippet-paste').isCurrentTarget,settings:()=>desktop.settings,groupStates:()=>desktop.snippetPickerGroups(),saveGroups:changes=>desktop.saveSnippetPickerGroups(changes,[snippetList.FREQUENT,...productivity.store.get().snippets.map(item=>item.category)]),onError:error=>{diagnostics.record('floating','snippet-picker-open',error);send(floating,'desktop-settings-changed',{error:'片段選擇窗未能開啟：'+String(error.message||error)});}});
+      const rows=[...snippetMenuGroups()].flatMap(([groupKey,items])=>items.map(item=>({id:item.id,title:item.name,groupKey,summary:item.body.slice(0,220)})));
       return snippetPicker.open(rows,pasteTarget,async(snippetId,target)=>{try{const current=configuredQuick(id);if(current.type!=='open-snippets'||current.snippetAction!=='paste')throw new Error('快捷動作已變更，請重新開啟');return await productivity.pasteSnippet(snippetId,target);}catch(error){reportSnippetPasteFailure(error);throw error;}});
     }
     if(['open-tag-menu','sticker-controls','new-master'].includes(action.type)||action.display==='menu'){
@@ -1184,17 +1204,10 @@ app.whenReady().then(() => {
   function openQuickToolMenu(config,anchor,pasteTarget){
     const options={anchor};
     if(config.kind==='snippets'){
-      const {snippetRows}=require('./tool-views-model');
-      const groups=new Map();
-      const query='';
-      for(const row of snippetRows(productivity.store.get().snippets,query)){
-        const category=row.detail==='未分類'?'':row.detail;
-        if(!groups.has(category))groups.set(category,[]);
-        groups.get(category).push({label:menuLabel(row.title),toolTip:row.summary,
-          click:floatingAction(async()=>{if(config.snippetAction!=='paste')return actOnTool(config,'copy',row.id,'');try{await productivity.copySnippet(row.id,'');if(!pasteTarget){closeFloatingMenu();throw new Error('文字已複製，未取得原目標；請在目標欄位按 Ctrl+V。使用全域快捷鍵開啟此選單可記住目標。');}await floatingMenuController?.closeAndWait();return await productivity.pasteSnippet(row.id,pasteTarget,'',{countUsage:false});}catch(error){reportSnippetPasteFailure(error);throw error;}})});
-      }
-      const compare=new Intl.Collator('zh-Hant',{numeric:true});
-      const categories=[...groups].sort(([a],[b])=>a&&b?compare.compare(a,b):Number(!a)-Number(!b));
+      const categories=[...snippetMenuGroups()].map(([category,snippets])=>[category,snippets.map(row=>({
+        label:menuLabel(row.name),toolTip:row.body.slice(0,220),
+        click:floatingAction(async()=>{if(config.snippetAction!=='paste')return actOnTool(config,'copy',row.id,'');try{await productivity.copySnippet(row.id,'');if(!pasteTarget){closeFloatingMenu();throw new Error('文字已複製，未取得原目標；請在目標欄位按 Ctrl+V。使用全域快捷鍵開啟此選單可記住目標。');}await floatingMenuController?.closeAndWait();return await productivity.pasteSnippet(row.id,pasteTarget,'',{countUsage:false});}catch(error){reportSnippetPasteFailure(error);throw error;}})
+      }))]);
       const menuSize=25;
       function showCategories(page=0){
         const last=Math.max(0,Math.ceil(categories.length/menuSize)-1);
@@ -1204,7 +1217,7 @@ app.whenReady().then(() => {
             const start=index*menuSize,end=Math.min(start+menuSize,items.length);
             return {label:'第 '+(start+1)+'–'+end+' 項',submenu:items.slice(start,end)};
           });
-          template.push({label:menuLabel(category||'未分類')+' · '+items.length+' 項',submenu});
+          template.push({label:menuLabel(snippetList.categoryLabel(category))+' · '+items.length+' 項',submenu});
         }
         if(!categories.length)template.push({label:'沒有符合條件的片段',enabled:false});
         if(last)template.push({type:'separator'},

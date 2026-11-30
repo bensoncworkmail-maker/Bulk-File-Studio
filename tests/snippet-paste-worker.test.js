@@ -15,3 +15,14 @@ test('closing during startup rejects the startup wait and timeout kills queued o
 test('selected-menu paste never starts or waits for a cold helper and rejects a previous helper epoch',async t=>{
  const {worker,children}=fixture();t.after(()=>worker.stop());await assert.rejects(worker.request({op:'paste'},{readyOnly:true,epoch:'old'}),/重新啟動/);assert.equal(children.length,0);await worker.start();const epoch=worker.epoch;worker.stop();await worker.start();assert.notEqual(worker.epoch,epoch);await assert.rejects(worker.request({op:'paste'},{readyOnly:true,epoch}),/重新啟動/);assert.equal(children[1].requests.length,0);const paste=worker.request({op:'paste'},{readyOnly:true,epoch:worker.epoch});await tick();children[1].stdout.emit('data',JSON.stringify({id:children[1].requests[0].id,ok:true,value:true})+'\n');assert.equal(await paste,true);
 });
+test('exclusive foreground capture does not queue behind work or replace an in-flight capture',async t=>{
+ const {worker,children}=fixture();t.after(()=>worker.stop());
+ await worker.start();
+ const capture=()=>worker.request({op:'capture'},{exclusive:true});
+ const first=capture();
+ await assert.rejects(capture(),{code:'SNIPPET_WORKER_BUSY'});
+ const child=children[0];
+ assert.deepEqual(child.requests.map(row=>row.op),['capture']);
+ child.stdout.emit('data',JSON.stringify({id:child.requests[0].id,ok:true,value:'1:2'})+'\n');
+ assert.equal(await first,'1:2');
+});

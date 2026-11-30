@@ -10,7 +10,7 @@ test('picker layout validates sizes and exports/resets independently of group me
  assert.deepEqual(M.normalize({width:0,unknown:true}),M.DEFAULTS);
  const exported=require('../src/settings-export').createSettingsExport({settings:{},rules:{}},{snippetPicker:prefs},'1.83.0');
  assert.deepEqual(exported.desktop.snippetPicker,prefs);assert.equal(exported.desktop.snippetPickerGroups,undefined);
- assert.deepEqual(require('../src/settings-catalog').resetPatch('native','floating',require('../src/desktop-state').DEFAULTS).snippetPicker,M.DEFAULTS);
+ assert.deepEqual(require('../src/settings-catalog').resetPatch('native','snippets',require('../src/desktop-state').DEFAULTS).snippetPicker,M.DEFAULTS);
 });
 test('group states survive restart, retain filtered-out groups and prune deleted categories without touching settings',t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'picker-memory-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const file=path.join(dir,'desktop.json');

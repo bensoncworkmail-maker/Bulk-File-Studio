@@ -41,7 +41,7 @@
   $('hint').hidden=!prefs.showHint;
   $('hint').textContent=(data.keyboard?'↑ ↓ 移動 · ← → 收合／展開 · Enter 選取':'點選片段即貼上')+(data.escape?' · Esc 關閉':' · 點擊 × 關閉');
   const grouped=M.grouped(data.rows,prefs,data.groupStates);
-  $('count').textContent=data.rows.length+' 個片段';$('count').hidden=!prefs.showCounts;
+  $('count').textContent=new Set(data.rows.map(row=>row.id)).size+' 個片段';$('count').hidden=!prefs.showCounts;
   $('empty').hidden=Boolean(grouped.length);
   $('expand-all').disabled=$('collapse-all').disabled=!grouped.length;
   for(const entry of grouped){

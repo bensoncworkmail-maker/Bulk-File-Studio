@@ -5,7 +5,7 @@
  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
  <title>常用文字片段 · 選取貼上</title>
  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="themes.css"><link rel="stylesheet" href="graphite-theme.css"><link rel="stylesheet" href="snippet-picker.css">
- <script src="snippet-picker-model.js" defer></script><script src="snippet-picker-ui.js" defer></script>
+ <script src="snippet-list-model.js" defer></script><script src="snippet-picker-model.js" defer></script><script src="snippet-picker-ui.js" defer></script>
 </head>
 <body>
  <header class="picker-header">
@@ -16,7 +16,7 @@
   <button id="expand-all" type="button">全部展開</button><button id="collapse-all" type="button">全部收合</button>
   <span id="count" class="picker-total"></span>
  </nav>
- <main id="items" aria-label="依分類選取文字片段"><p id="empty" class="picker-empty" hidden>沒有符合條件的片段。<br>可至浮動內容設定調整預設搜尋。</p></main>
+ <main id="items" aria-label="依分類選取文字片段"><p id="empty" class="picker-empty" hidden>沒有符合條件的片段。<br>可到常用文字片段新增內容。</p></main>
  <footer id="hint">↑ ↓ 移動 · ← → 收合／展開 · Enter 選取 · Esc 關閉</footer>
  <p id="status" role="status" hidden></p>
 </body>

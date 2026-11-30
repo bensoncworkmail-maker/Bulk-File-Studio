@@ -7,8 +7,7 @@
  let snippetRefreshPending=false,snippetUsageChanged=false,editingSnippetCategory=null;
  const selectedTools={rules:null,worksets:null,snippets:null},snippetSelection=new Set(),backupSelection=new Set();const splitControls=[];let advancedConditions;
  const snippetGroups=new Map(),foldedSnippetGroups=new Set(),foldedFilteredGroups=new Set();
- const frequentGroup=Symbol('frequent');
- const compareNames=new Intl.Collator('zh-Hant',{numeric:true});
+ const snippetList=window.studioSnippetList,frequentGroup=snippetList.FREQUENT;
  const snippetsOpen=()=>!$('snippets-page').classList.contains('hidden');
  const liveRecords=()=>state?.workspace.document.records.filter(record=>!record.deletedAt&&state.workspace.document.sheets.some(sheet=>sheet.id===record.sheetId&&!sheet.deletedAt))||[];
  const configuration=()=>({settings:window.settingsUI.get(),shortcuts:window.studioShortcuts.getBindings(),...callbacks.configuration()});
@@ -257,7 +256,7 @@
    setSnippetGroupExpanded(category,group,content.hidden);updateSnippetActions();
   };
   const automatic=category===frequentGroup;
-  const header=button(automatic?'常用（自動）':category||'未分類',toggle,'snippet-group-toggle');
+  const header=button(snippetList.categoryLabel(category),toggle,'snippet-group-toggle');
   const group={header,content,count};
   header.setAttribute('aria-controls',content.id);
   snippetMenu(header,header,()=>[
@@ -337,23 +336,9 @@
     $('snippet-delete-current').hidden=true;
    }else setSnippet();
   }
-  const {snippetSort='name-asc',snippetFrequent=true,snippetFrequentLimit=5,snippetFrequentMinUses=2}=window.settingsUI.get();
-  $('snippet-sort').value=snippetSort;
-  const usage=state?.data.snippetUsage||{};
-  const nameOrder=(a,b)=>compareNames.compare(a.name,b.name);
-  const recentOrder=(a,b)=>(usage[b.id]?.at||0)-(usage[a.id]?.at||0)||nameOrder(a,b);
-  const usageOrder=(a,b)=>(usage[b.id]?.count||0)-(usage[a.id]?.count||0)||recentOrder(a,b);
-  const order={recent:recentOrder,frequent:usageOrder,'name-desc':(a,b)=>nameOrder(b,a)}[snippetSort]||nameOrder;
-  const rows=snippetResults().sort((a,b)=>compareNames.compare(a.category,b.category)||order(a,b));
-  const groups=new Map();
-  if(snippetFrequent&&!$('snippet-filter-category').value){
-   const frequent=rows.filter(item=>(usage[item.id]?.count||0)>=snippetFrequentMinUses).sort(usageOrder).slice(0,snippetFrequentLimit);
-   if(frequent.length)groups.set(frequentGroup,frequent);
-  }
-  for(const value of rows){
-   if(!groups.has(value.category))groups.set(value.category,[]);
-   groups.get(value.category).push(value);
-  }
+  const prefs=window.settingsUI.get(),rows=snippetResults();
+  $('snippet-sort').value=prefs.snippetSort??snippetList.DEFAULTS.snippetSort;
+  const groups=snippetList.group(rows,state?.data.snippetUsage,prefs,!$('snippet-filter-category').value);
   $('snippet-count').textContent=rows.length===items.length?items.length+' 個片段':rows.length+'／'+items.length+' 個片段';
   const scrollTop=root.scrollTop;
   let focusTarget;

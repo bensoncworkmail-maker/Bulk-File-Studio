@@ -13,7 +13,7 @@ const FILE_HEADERS={favorite:{prefix:['none','folder','tag'],title:['label','nam
 const ATTACHMENT_MENU=['open','show','copy-name','copy-path','copy-location'];
 const DEFAULTS={background:'#ffffff',headerBackground:'#d5eaf8',opacity:100,openClick:'single',locationClick:'single',showGrip:false,showAttachmentHint:false,size:Object.fromEntries(Object.entries(DIMENSIONS).map(([key,[,,fallback]])=>[key,fallback])),sources:Object.fromEntries(SOURCES.map(key=>[key,true])),headers:{},
  favorite:{prefix:'none',title:'label'},tracking:{prefix:'none',title:'name'},startupVisibility:'visible',imageOpen:'external',
- showStickerType:true,showAttachmentName:true,showAttachmentLocation:true,attachmentView:'table',
+ showStickerType:true,favoriteAttachmentLabel:true,showAttachmentName:true,showAttachmentLocation:true,attachmentView:'table',
  attachmentMenu:Object.fromEntries(ATTACHMENT_MENU.map(action=>[action,true]))};
 const object=value=>value&&typeof value==='object'&&!Array.isArray(value);
 const fieldKey=value=>typeof value==='string'&&(value==='title'||M.ID.test(value));
@@ -25,7 +25,7 @@ function settings(input,strict=false){
  for(const key of ['background','headerBackground'])if(Object.hasOwn(value,key)&&requireValid(typeof value[key]==='string'&&/^#[\da-f]{6}$/i.test(value[key])))result[key]=value[key].toLowerCase();
  if(Object.hasOwn(value,'opacity')&&requireValid(Number.isInteger(value.opacity)&&value.opacity>=40&&value.opacity<=100))result.opacity=value.opacity;
  for(const key of ['openClick','locationClick'])if(Object.hasOwn(value,key)&&requireValid(['single','double'].includes(value[key])))result[key]=value[key];
- for(const key of ['showGrip','showAttachmentHint','showStickerType','showAttachmentName','showAttachmentLocation']){
+ for(const key of ['showGrip','showAttachmentHint','showStickerType','favoriteAttachmentLabel','showAttachmentName','showAttachmentLocation']){
   if(Object.hasOwn(value,key)&&requireValid(typeof value[key]==='boolean'))result[key]=value[key];
  }
  if(Object.hasOwn(value,'attachmentView')&&requireValid(['table','icons'].includes(value.attachmentView)))result.attachmentView=value.attachmentView;
@@ -107,6 +107,9 @@ function tagName(value){
 }
 function fileKey(kind,id){return kind+':'+id;}
 function pathName(filepath){return (path.win32.isAbsolute(filepath)&&!path.posix.isAbsolute(filepath)?path.win32:path).basename(filepath)||filepath;}
+function attachmentLabel(prefs,filepath,favorite,explicitLabel){
+ return explicitLabel||(prefs.favoriteAttachmentLabel?favorite?.label:'')||pathName(filepath);
+}
 function attachmentRow(kind,path,label=pathName(path)){
  return {kind,path,label,location:parentPath(path)};
 }
@@ -142,7 +145,7 @@ function recordDetail(doc,record,prefs,records,sheets,favorites){
   .map(master=>headingValue(doc,sheets.get(master.sheetId),master,rule.master)):[];
  const links=record.fileLinks.map((link,index)=>{
   const favorite=favorites.get(link.favoriteId),filepath=favorite?.path||link.path;
-  return {...attachmentRow('file',filepath,link.label||favorite?.label||pathName(filepath)),type:favorite?.type||link.type,index};
+  return {...attachmentRow('file',filepath,attachmentLabel(prefs,filepath,favorite,link.label)),type:favorite?.type||link.type,index};
  });
  const seen=new Set();
  const appendUrls=(value,whole=false)=>{
@@ -170,7 +173,7 @@ function locationDetail(pin,item,prefs){
  const prefixValue=prefix==='folder'&&filepath?pathName((/^(?:[a-z]:|\\\\)/i.test(filepath)?path.win32:path).dirname(filepath)):
   prefix==='tag'?item?.tags?.[0]:prefix==='query'?pin.queryName:'';
  const itemTitle=titleMode==='path'?filepath:titleMode==='name'&&filepath?pathName(filepath):title;
- return {kind:pin.kind,title,heading:headline(prefixValue,itemTitle||title),fields,links:filepath?[{...attachmentRow('item',filepath),type:item.type}]:[],notes:item?item.status==='missing'?'位置暫時無法使用。':'':'收藏已移除。',
+ return {kind:pin.kind,title,heading:headline(prefixValue,itemTitle||title),fields,links:filepath?[{...attachmentRow('item',filepath,attachmentLabel(prefs,filepath,pin.kind==='favorite'?item:null)),type:item.type}]:[],notes:item?item.status==='missing'?'位置暫時無法使用。':'':'收藏已移除。',
   visit:item?(pin.kind==='favorite'?'在我的收藏開啟':'開啟追蹤搜尋'):''};
 }
 
@@ -190,4 +193,4 @@ function draftDetail(draft,limit,showStickerType=true){
   draft:{body:draft.body,version:draft.version,maxLength:limit?Math.max(limit,draft.body.length):null}};
 }
 
-module.exports={desktopLayout,attachmentRow,draftDetail,LIMIT,SOURCES,TAG_SCOPES,tagName,tagDetail,DEFAULTS,DIMENSIONS,FILE_HEADERS,settings,filePins,fileKey,tableOptions,recordDetail,locationDetail,colorText,pathName};
+module.exports={desktopLayout,attachmentLabel,attachmentRow,draftDetail,LIMIT,SOURCES,TAG_SCOPES,tagName,tagDetail,DEFAULTS,DIMENSIONS,FILE_HEADERS,settings,filePins,fileKey,tableOptions,recordDetail,locationDetail,colorText,pathName};

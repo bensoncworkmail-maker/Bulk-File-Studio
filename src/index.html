@@ -10,7 +10,7 @@
     <script src="search-criteria.js"></script><script src="search-date-presets.js"></script><script src="floating-search-state.js"></script><script src="settings-catalog.js"></script>
     <script src="notes-table-state.js"></script><script src="table-selection.js"></script>
     <script src="everything-result-columns.js"></script><script src="everything-view-settings.js"></script><script src="zip-update-view.js"></script>
-    <script src="navigation-model.js"></script><script src="settings-model.js"></script>
+    <script src="navigation-model.js"></script><script src="snippet-list-model.js"></script><script src="settings-model.js"></script>
     <script src="theme.js"></script>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="themes.css">
@@ -1288,32 +1288,6 @@
                   <label class="check-row"><input id="settings-floating-restore-panels" type="checkbox">重新啟動時恢復已釘選的獨立工具視窗</label>
                   <div id="settings-floating-tool-layout"></div>
                 </section>
-                <section class="settings-card">
-                  <h2>文字片段分類選擇窗</h2>
-                  <p class="rule-hint">用全域快捷鍵選取片段並立即貼上時使用。保留原欄位焦點，可用方向鍵、Enter 或滑鼠選取。切換至其他視窗或按 Esc 可關閉。版面變更於下次開啟生效。</p>
-                  <form id="snippet-picker-settings">
-                    <fieldset disabled>
-                      <legend class="sr-only">文字片段分類選擇窗設定</legend>
-                      <div class="snippet-picker-settings-grid">
-                        <label class="field"><span>選擇窗寬度（px）</span><input id="snippet-picker-width" type="number" min="280" max="800" step="1"></label>
-                        <label class="field"><span>選擇窗高度（px）</span><input id="snippet-picker-height" type="number" min="240" max="1000" step="1"></label>
-                        <label class="field"><span>選擇窗字級（px）</span><input id="snippet-picker-fontSize" type="number" min="12" max="20" step="1"></label>
-                        <label class="field"><span>片段清單間距</span><select id="snippet-picker-density"><option value="compact">精簡</option><option value="comfortable">寬鬆</option></select></label>
-                        <label class="field"><span>分類標題顏色</span><select id="snippet-picker-groupTone"><option value="accent">主題強調色</option><option value="strong">實色高對比</option><option value="neutral">中性灰</option></select></label>
-                        <label class="field"><span>片段內容預覽</span><select id="snippet-picker-previewLines"><option value="0">僅名稱</option><option value="1">名稱＋1 行預覽</option><option value="2">名稱＋2 行預覽</option></select></label>
-                        <label class="field"><span>新分類預設狀態</span><select id="snippet-picker-defaultExpanded"><option value="true">展開</option><option value="false">收合</option></select></label>
-                      </div>
-                      <label class="check-row"><input id="snippet-picker-custom-accent" type="checkbox">使用自訂主色</label>
-                      <label class="field"><span>選擇窗主色</span><input id="snippet-picker-accent" type="color" value="#6644bd" disabled></label>
-                      <label class="check-row"><input id="snippet-picker-showCounts" type="checkbox"><span>顯示分類筆數與片段總數</span></label>
-                      <label class="check-row"><input id="snippet-picker-showHint" type="checkbox"><span>顯示底部操作提示</span></label>
-                      <label class="check-row"><input id="snippet-picker-rememberGroups" type="checkbox"><span>記住各分類展開／收合狀態（重新啟動後保留）</span></label>
-                      <p class="rule-hint">停用記憶時，每次依預設狀態顯示。分類改名視為新分類；設定共用於所有立即貼上快捷按鈕。</p>
-                      <div class="snippet-picker-settings-actions"><button type="submit" id="snippet-picker-save" class="btn btn-secondary">套用選擇窗設定</button><button type="button" id="snippet-picker-reset-groups" class="btn btn-ghost">重設分類展開狀態</button></div>
-                    </fieldset>
-                    <p id="snippet-picker-settings-status" role="status"></p>
-                  </form>
-                </section>
               </div>
               <div id="settings-panel-stickers" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-stickers" hidden>
                 <section class="settings-card">
@@ -1376,6 +1350,7 @@
                     <option value="table">表格與圖片預覽</option>
                     <option value="icons">精簡圖示</option>
                   </select></label>
+                  <label class="check-row"><input id="sticker-settings-favorite-attachment-label" type="checkbox" checked>收藏附件使用自訂顯示名稱</label>
                   <label class="check-row"><input id="sticker-settings-attachment-name" type="checkbox" checked>顯示附件名稱</label>
                   <label class="check-row"><input id="sticker-settings-attachment-location" type="checkbox" checked>顯示所在位置（表格欄位或圖示提示）</label>
                   <p class="rule-hint">將滑鼠移到圖示上即可查看完整名稱。名稱和位置皆隱藏時，附件會以精簡圖示顯示。</p>
@@ -1414,6 +1389,32 @@
                   <label class="field"><span>加入常用清單的最少使用次數</span><select id="settings-snippet-frequent-min-uses">
                     <option value="1">1 次</option><option value="2">2 次</option><option value="3">3 次</option><option value="5">5 次</option>
                   </select></label>
+                </section>
+                <section class="settings-card">
+                  <h2>外部選單</h2>
+                  <p class="rule-hint">排序及自動「常用」分類與片段清單共用。用全域快捷鍵選取片段並立即貼上時使用。保留原欄位焦點，可用方向鍵、Enter 或滑鼠選取。切換至其他視窗或按 Esc 可關閉。版面變更於下次開啟生效。</p>
+                  <form id="snippet-picker-settings">
+                    <fieldset disabled>
+                      <legend class="sr-only">文字片段分類選擇窗設定</legend>
+                      <div class="snippet-picker-settings-grid">
+                        <label class="field"><span>選擇窗寬度（px）</span><input id="snippet-picker-width" type="number" min="280" max="800" step="1"></label>
+                        <label class="field"><span>選擇窗高度（px）</span><input id="snippet-picker-height" type="number" min="240" max="1000" step="1"></label>
+                        <label class="field"><span>選擇窗字級（px）</span><input id="snippet-picker-fontSize" type="number" min="12" max="20" step="1"></label>
+                        <label class="field"><span>片段清單間距</span><select id="snippet-picker-density"><option value="compact">精簡</option><option value="comfortable">寬鬆</option></select></label>
+                        <label class="field"><span>分類標題顏色</span><select id="snippet-picker-groupTone"><option value="accent">主題強調色</option><option value="strong">實色高對比</option><option value="neutral">中性灰</option></select></label>
+                        <label class="field"><span>片段內容預覽</span><select id="snippet-picker-previewLines"><option value="0">僅名稱</option><option value="1">名稱＋1 行預覽</option><option value="2">名稱＋2 行預覽</option></select></label>
+                        <label class="field"><span>新分類預設狀態</span><select id="snippet-picker-defaultExpanded"><option value="true">展開</option><option value="false">收合</option></select></label>
+                      </div>
+                      <label class="check-row"><input id="snippet-picker-custom-accent" type="checkbox">使用自訂主色</label>
+                      <label class="field"><span>選擇窗主色</span><input id="snippet-picker-accent" type="color" value="#6644bd" disabled></label>
+                      <label class="check-row"><input id="snippet-picker-showCounts" type="checkbox"><span>顯示分類筆數與片段總數</span></label>
+                      <label class="check-row"><input id="snippet-picker-showHint" type="checkbox"><span>顯示底部操作提示</span></label>
+                      <label class="check-row"><input id="snippet-picker-rememberGroups" type="checkbox"><span>記住各分類展開／收合狀態（重新啟動後保留）</span></label>
+                      <p class="rule-hint">停用記憶時，每次依預設狀態顯示。分類改名視為新分類；設定共用於所有立即貼上快捷按鈕。</p>
+                      <div class="snippet-picker-settings-actions"><button type="submit" id="snippet-picker-save" class="btn btn-secondary">套用選擇窗設定</button><button type="button" id="snippet-picker-reset-groups" class="btn btn-ghost">重設分類展開狀態</button></div>
+                    </fieldset>
+                    <p id="snippet-picker-settings-status" role="status"></p>
+                  </form>
                 </section>
               </div>
               <div id="settings-panel-shortcuts" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-shortcuts" hidden><section class="settings-card"><h2>全部快捷鍵</h2><label class="check-row"><input id="settings-focus-mode" type="checkbox"><span>啟用專注模式</span></label><p class="rule-hint">啟用時只註冊下方勾選「專注時保留」的全域快捷鍵。其餘按鍵交還目前使用的程式，視窗內操作照常使用。專注模式切換鍵始終保留；也可從浮動工具或系統匣切換。</p><p>全域按鍵會攔截各情境中的相同按鍵。不同頁面共用 Esc／Enter 等情境按鍵可保留；重複檢查只阻止實際重疊的操作。</p><div class="shortcut-overview-filters"><label class="field"><span>搜尋功能、按鍵或來源</span><input id="shortcut-overview-query" type="search" maxlength="200"></label><label class="field"><span>使用情境</span><select id="shortcut-overview-scope"><option value="">全部</option><option value="global">全域</option><option value="favorites">收藏頁</option><option value="tracking">Everything 追蹤結果</option><option value="draft">草稿</option><option value="main">主視窗</option><option value="record">紀錄表單</option><option value="grid">工作區儲存格</option><option value="rename">檔案工具</option><option value="workspace">工作區導覽</option><option value="cards">工作區卡片</option><option value="split">版面分隔線</option><option value="auxiliary">獨立浮動視窗</option></select></label><button id="shortcut-overview-refresh" class="btn btn-ghost">重新讀取</button></div><p id="shortcut-overview-count"></p><div class="shortcut-overview-scroll"><table class="shortcut-overview-table"><thead><tr><th>功能／來源</th><th>情境</th><th>按鍵</th><th>操作</th></tr></thead><tbody id="shortcut-overview-list"></tbody></table></div><p id="shortcut-overview-status" role="status"></p></section><section class="settings-card"><h2>全域功能快捷鍵</h2><label class="field">
@@ -2240,6 +2241,20 @@
         <p id="favorite-edit-note" class="rule-hint">最多 20 個標籤，每個最多 32 個字元。</p>
         <div class="modal-buttons">
           <button id="btn-fav-edit-cancel" type="button" class="btn btn-secondary">取消</button>
+          <button type="submit" class="btn btn-primary">儲存</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="favorite-label-dialog" class="modal favorite-edit-dialog" aria-labelledby="favorite-label-title">
+      <form id="favorite-label-form">
+        <h2 id="favorite-label-title">重新命名顯示名稱</h2>
+        <label class="field">
+          <span>顯示名稱（留空沿用原名稱）</span>
+          <input id="favorite-display-label" type="text" maxlength="100" autofocus>
+        </label>
+        <p class="rule-hint">收藏連結和磁碟上的檔案／資料夾名稱會保留。</p>
+        <div class="modal-buttons">
+          <button id="favorite-label-cancel" type="button" class="btn btn-secondary">取消</button>
           <button type="submit" class="btn btn-primary">儲存</button>
         </div>
       </form>
