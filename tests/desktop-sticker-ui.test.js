@@ -98,7 +98,8 @@ test('sticker settings save both sizes and grip while retaining header fields ac
  $('header-color').value='#20304a';$('opacity').value='70';$('open-click').value='single';$('location-click').value='double';
  $('startup').value='visible';
  $('image-open').value='internal';
- $('attachment-view').value='icons';$('show-type').checked=false;
+ assert.equal($('show-type').value,'type-and-name');
+ $('attachment-view').value='icons';$('show-type').value='name-only';
  $('attachment-name').checked=false;$('attachment-location').checked=false;
  $('menu-copy-path').checked=false;
  $('color').value='#fafafa';$('tracking').checked=false;$('grip').checked=false;$('attachment-hint').checked=true;
@@ -111,6 +112,7 @@ test('sticker settings save both sizes and grip while retaining header fields ac
  assert.equal(saved.openClick,'single');assert.equal(saved.locationClick,'double');
  assert.equal(saved.showAttachmentHint,true);
  assert.equal(saved.showStickerType,false);
+ assert.equal($('show-type').value,'name-only');
  assert.equal(saved.attachmentView,'icons');
  assert.equal(saved.showAttachmentName,false);assert.equal(saved.showAttachmentLocation,false);
  assert.equal(saved.attachmentMenu['copy-path'],false);assert.equal(saved.attachmentMenu.open,true);
@@ -248,6 +250,8 @@ test('sticker attachment visibility and compact icons keep menu access and leave
  assert.equal($('links').hidden,false);
  const [image,folder]=$('attachment-icons').children;
  assert.equal(image.dataset.type,'圖片');assert.equal(folder.dataset.type,'資料夾');
+ assert.equal(folder.textContent,'');
+ assert.equal(folder.title,'文件');
  assert.equal(folder.getAttribute('aria-haspopup'),'menu');
  await image.dispatch('contextmenu',{button:2,clientX:8,clientY:9});
  folder.getBoundingClientRect=()=>({left:16,bottom:28});
@@ -256,5 +260,9 @@ test('sticker attachment visibility and compact icons keep menu access and leave
  assert.deepEqual(calls.slice(-3),[['menu',0,1,'C:/測試',8,9],['menu',1,1,'C:/測試',16,28],[1,1,'open','C:/測試']]);
  update({...data,attachmentView:'icons',attachmentMenuEnabled:false});
  assert.equal($('attachment-icons').hidden,false);
- assert.equal($('attachment-icons').children[0].getAttribute('aria-haspopup'),null);
+ const labeledIcons=$('attachment-icons').children;
+ assert.equal(labeledIcons[0].getAttribute('aria-haspopup'),null);
+ assert.equal(labeledIcons[0].querySelector('.sticker-icon-label').textContent,'圖.png');
+ assert.equal(labeledIcons[1].querySelector('.sticker-icon-label').textContent,'文件');
+ assert.equal(labeledIcons[1].title,'文件\nC:/測試');
 });
