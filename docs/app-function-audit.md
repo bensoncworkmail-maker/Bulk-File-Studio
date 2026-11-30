@@ -1,11 +1,12 @@
 # 應用程式功能與模組盤點
 
-版本：v1.158.1。以 `npm run audit:functions` 重新產生。
+版本：v1.159.0。以 `npm run audit:functions` 重新產生。
 
-讀取 src 全部 255 個 JS／HTML／CSS 檔案；核對 13 個頁面、9 個工具入口、30 項功能導覽與 243 個介面／桌面偏好。
+讀取 src 全部 256 個 JS／HTML／CSS 檔案；核對 13 個頁面、8 個工具入口、29 項功能導覽與 243 個介面／桌面偏好。
 
 ## 盤點與整合結果
 
+- 工具箱同層列出各工具。檔案整理以來源、預覽和勾選結果串接現有改名、搬移及收藏。工作區、草稿、便條與文件圖片共用 Windows 辨識流程。
 - 常用文字片段主頁、原生外部選單與快捷貼上選擇窗共用分組、排序與使用次數。片段清單偏好與選擇窗版面集中於常用文字片段設定。
 - 收藏顯示名稱沿用收藏資料，釘選的單項及標籤便條可套用。收藏附件的名稱來源可在桌面便條設定切換。
 - 工作集可從工具箱直接開啟，並可使用檔案和資料夾選擇器。情境包與桌面情境入口已移除，舊流程資料保留供相容讀取與備份。
@@ -77,6 +78,8 @@
 | [home-model.js](../src/home-model.js) | `name`、`recordItem`、`snapshot` |
 | [home.css](../src/home.css) | 版面、主題與互動狀態樣式 |
 | [home.js](../src/home.js) | `$`、`button`、`changed`、`init`、`list`、`openCustomize`、`openFeature`、`prefs`、`refresh`、`render`、`renderDirectory`、`renderDraft`、`renderLayoutControls`、`target` |
+| [image-ocr-menu.js](../src/image-ocr-menu.js) | `imageOcrMenu`、`install`、`item`、`message` |
+| [image-ocr-preload.js](../src/image-ocr-preload.js) | 宣告、設定或共用模型 |
 | [index.html](../src/index.html) | 視窗／頁面結構及本機資源引用 |
 | [intranet-path.js](../src/intranet-path.js) | `assertIntranetPath`、`hostKey`、`isUNC`、`isValidated`、`privateAddress`、`run`、`uncServer`、`withIntranetPaths` |
 | [launch-navigation.js](../src/launch-navigation.js) | `itemArguments`、`launchArguments`、`launchTarget` |
@@ -107,7 +110,6 @@
 | [theme.js](../src/theme.js) | 宣告、設定或共用模型 |
 | [themes.css](../src/themes.css) | 版面、主題與互動狀態樣式 |
 | [toolbox-model.js](../src/toolbox-model.js) | `get` |
-| [tracking-changes.js](../src/tracking-changes.js) | `compare`、`constructor`、`identity`、`key`、`monitor`、`read`、`remove`、`seen`、`signature`、`update`、`write` |
 | [upgrades.css](../src/upgrades.css) | 版面、主題與互動狀態樣式 |
 | [user-guide-model.js](../src/user-guide-model.js) | `progress`、`search` |
 | [user-guide-ui.js](../src/user-guide-ui.js) | `button`、`filter`、`mount`、`persist`、`update` |
@@ -115,10 +117,10 @@
 | [web-link-model.js](../src/web-link-model.js) | `links`、`normalize`、`valid` |
 | [workflow-guide-model.js](../src/workflow-guide-model.js) | 宣告、設定或共用模型 |
 | [workflow-hub.css](../src/workflow-hub.css) | 版面、主題與互動狀態樣式 |
-| [workflow-hub.js](../src/workflow-hub.js) | `args`、`button`、`canLeave`、`chosen`、`conditions`、`detail`、`discardChanges`、`disclosure`、`doc`、`draw`、`el`、`explanations`、`fields`、`go`、`input`、`invalidate`、`isVisible`、`message`、`mount`、`ocr`、`open`、`output`、`paint`、`render`、`renderGuide`、`rules`、`run`、`section`、`select`、`selectionContext`、`sheets`、`snippets`、`sourceTools`、`trackEditor`、`tracking`、`watch` |
+| [workflow-hub.js](../src/workflow-hub.js) | `args`、`button`、`canLeave`、`chosen`、`conditions`、`detail`、`discardChanges`、`disclosure`、`doc`、`draw`、`el`、`explanations`、`fields`、`go`、`input`、`invalidate`、`isVisible`、`message`、`mount`、`ocr`、`open`、`output`、`paint`、`render`、`renderGuide`、`rules`、`run`、`section`、`select`、`selectionContext`、`sheets`、`snippets`、`sourceTools`、`trackEditor`、`watch` |
 | [workflow-ipc.js](../src/workflow-ipc.js) | `ensure`、`registerWorkflow` |
 | [workflow-model.js](../src/workflow-model.js) | `condition`、`definition`、`evaluate`、`expand`、`id`、`ids`、`legacyRule`、`parameters`、`text`、`values` |
-| [workflow-service.js](../src/workflow-service.js) | `close`、`constructor`、`remember`、`select`、`selection`、`snippet`、`state`、`take`、`token` |
+| [workflow-service.js](../src/workflow-service.js) | `constructor`、`remember`、`select`、`selection`、`snippet`、`state`、`take`、`token` |
 | [workflow-store.js](../src/workflow-store.js) | `change`、`constructor`、`empty`、`normalize`、`read` |
 | [workspace-images-ui.js](../src/workspace-images-ui.js) | `create`、`displayImage`、`figure`、`gallery`、`node`、`paste`、`render`、`reset`、`showFrame`、`step`、`zoom` |
 | [workspace-images.js](../src/workspace-images.js) | `bytes`、`constructor`、`prepare`、`read`、`sheetFolder`、`withImages`、`workspaceFilesRoot` |
@@ -190,7 +192,7 @@
 | [snippet-picker-ui.js](../src/snippet-picker-ui.js) | `activate`、`failure`、`navigate`、`persist` |
 | [snippet-picker.css](../src/snippet-picker.css) | 版面、主題與互動狀態樣式 |
 | [snippet-picker.html](../src/snippet-picker.html) | 視窗／頁面結構及本機資源引用 |
-| [snippet-picker.js](../src/snippet-picker.js) | `bind`、`close`、`constructor`、`data`、`open`、`owns`、`select`、`setGroups` |
+| [snippet-picker.js](../src/snippet-picker.js) | `bind`、`captureForPicker`、`close`、`constructor`、`data`、`open`、`owns`、`select`、`setGroups` |
 | [snippet-selection-inbox.js](../src/snippet-selection-inbox.js) | `discard`、`inboxFile`、`isShown`、`markShown`、`receiveSelection`、`stageSelection` |
 | [snippet-selection-message.js](../src/snippet-selection-message.js) | `encodeMessage`、`readMessage`、`selectionFromMessage`、`selectionText` |
 | [snippet-selection-reader.js](../src/snippet-selection-reader.js) | `readFocusedText`、`readWindowSelection`、`readWindowsSelection` |
@@ -259,7 +261,7 @@
 | [tool-views.css](../src/tool-views.css) | 版面、主題與互動狀態樣式 |
 | [windows-context-menu.js](../src/windows-context-menu.js) | `command`、`favoriteArguments`、`invoke`、`setEnabled`、`status`、`supported`、`validFavoritePaths` |
 | [windows-file-icons.js](../src/windows-file-icons.js) | `close`、`fail`、`get`、`local`、`request`、`start` |
-| [windows-ocr.js](../src/windows-ocr.js) | `Await`、`recognize` |
+| [windows-ocr.js](../src/windows-ocr.js) | `Await`、`imageData`、`recognize`、`recognizeBytes`、`recognizeData` |
 | [windows-trash.js](../src/windows-trash.js) | `finish`、`recycleWindowsBatch`、`runWindowsBatch` |
 ### 搜尋與規劃
 
@@ -304,7 +306,7 @@
 | [productivity-model.js](../src/productivity-model.js) | `agenda`、`board`、`entry`、`expandSnippet`、`ids`、`masterLabels`、`matches`、`normalize`、`text` |
 | [productivity-store.js](../src/productivity-store.js) | `constructor`、`get`、`recordSnippetUse`、`reload`、`remove`、`replace`、`save`、`writeJSON` |
 | [productivity.css](../src/productivity.css) | 版面、主題與互動狀態樣式 |
-| [productivity.js](../src/productivity.js) | `$`、`addWorksetPaths`、`applyRestored`、`applyToolSplitWidths`、`attachSplit`、`button`、`canSwitch`、`changed`、`clearRule`、`clearSnippetFilters`、`clearWorkset`、`configuration`、`copySnippet`、`copySnippetLaunch`、`deleteSnippet`、`discard`、`editRule`、`editSnippet`、`editSnippetCategory`、`empty`、`filtersChanged`、`hasSnippetFilter`、`importFile`、`init`、`invalidateImport`、`liveRecords`、`load`、`makeSnippetGroup`、`moveCard`、`newSnippet`、`node`、`open`、`openLogs`、`openRecord`、`openSection`、`openSnippet`、`options`、`previewBackup`、`previewRules`、`remove`、`render`、`renderBackups`、`renderRepair`、`renderRules`、`renderSnippetRow`、`renderSnippets`、`renderSuggestions`、`renderWorkChoices`、`renderWorksets`、`repairKeys`、`ruleAction`、`rulePaths`、`run`、`saveSnippetCategory`、`selectSnippets`、`selectWorkset`、`setFolder`、`setSnippet`、`setSnippetGroupExpanded`、`setSnippetGroupsExpanded`、`setupToolSplits`、`show`、`showPreview`、`snippetBulk`、`snippetCategory`、`snippetFolds`、`snippetMenu`、`snippetPicker`、`snippetQuery`、`snippetResults`、`snippetsOpen`、`status`、`toggle`、`updateActions`、`updateBackupSelection`、`updateSnippetActions`、`updateSnippetCategories`、`updateSnippetPreview`、`updateWorkCounts`、`worksetPaths` |
+| [productivity.js](../src/productivity.js) | `$`、`addRuleSources`、`addWorksetPaths`、`applyRestored`、`applyToolSplitWidths`、`attachSplit`、`button`、`canSwitch`、`changed`、`clearRule`、`clearSnippetFilters`、`clearWorkset`、`configuration`、`copySnippet`、`copySnippetLaunch`、`deleteSnippet`、`discard`、`editRule`、`editSnippet`、`editSnippetCategory`、`empty`、`filtersChanged`、`hasSnippetFilter`、`importFile`、`init`、`invalidateImport`、`liveRecords`、`load`、`makeSnippetGroup`、`moveCard`、`newSnippet`、`node`、`open`、`openLogs`、`openRecord`、`openSection`、`openSnippet`、`options`、`previewBackup`、`previewRules`、`remove`、`render`、`renderBackups`、`renderRepair`、`renderRuleSources`、`renderRules`、`renderSnippetRow`、`renderSnippets`、`renderSuggestions`、`renderWorkChoices`、`renderWorksets`、`repairKeys`、`resetRulePreview`、`ruleAction`、`rulePaths`、`run`、`saveSnippetCategory`、`selectSnippets`、`selectWorkset`、`setFolder`、`setSnippet`、`setSnippetGroupExpanded`、`setSnippetGroupsExpanded`、`setupToolSplits`、`show`、`showPreview`、`snippetBulk`、`snippetCategory`、`snippetFolds`、`snippetMenu`、`snippetPicker`、`snippetQuery`、`snippetResults`、`snippetsOpen`、`status`、`toggle`、`updateActions`、`updateBackupSelection`、`updateRuleEditor`、`updateSnippetActions`、`updateSnippetCategories`、`updateSnippetPreview`、`updateWorkCounts`、`worksetPaths` |
 | [profile-extra.js](../src/profile-extra.js) | `exportAuxiliary`、`normalize`、`normalizeAssets`、`packAssets`、`replaceAuxiliary`、`sha`、`unpackAssets` |
 | [profile-service.js](../src/profile-service.js) | `captureFiles`、`cleanUI`、`deleteHistory`、`hash`、`history`、`historyPath`、`normalizeBundle`、`preview`、`readJSON`、`recoverProfile`、`restore`、`restoreFiles`、`signature`、`take`、`trial` |
 | [rename-core.js](../src/rename-core.js) | `assertFingerprint`、`createPreview`、`emit`、`executeMoves`、`fileIdentity`、`filenameProblem`、`fingerprintFile`、`formatDate`、`hashReporter`、`key`、`listPaths`、`localDate`、`normalizeOptions`、`pathExists`、`prepareUndo`、`renameOne`、`reportProgress`、`safe`、`sameIdentity`、`snapshotMoves`、`splitName`、`validateMoves`、`visit` |

@@ -45,3 +45,12 @@ test('keyboard navigation skips closed categories and activates the highlighted 
  navigate('Enter');
  assert.deepEqual(selected,['a']);
 });
+
+test('slow capture resolves to copy mode and a delayed target cannot replace it',async()=>{
+ const {captureForPicker}=require('../src/snippet-picker');
+ let finish;
+ const result=await captureForPicker(()=>new Promise(resolve=>{finish=resolve;}),{wait:5});
+ assert.equal(result,null);
+ finish({pid:123,handle:'8'});
+ assert.equal(await captureForPicker(async()=>({handle:'9'}),{wait:25}).then(target=>target.handle),'9');
+});

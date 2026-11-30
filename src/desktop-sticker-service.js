@@ -11,7 +11,7 @@ const {LogStickers}=require('./log-stickers');
 const {FloatingMenu}=require('./floating-menu');
 const {readSelectedPreview,isPreviewImage}=require('./document-preview');
 
-function register({handle,ipcMain,Menu,onMenuSettled,invokeOwned,notes,tools,favorites,tracking,preferences,changed,visitRecord,visitTag,visitDraft,attachDraft,pasteDraft,onDraftBodySaved,visitFavorite,visitTracking,openFavorite,showImage,shell,clipboard,...windowOptions}){
+function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,notes,tools,favorites,tracking,preferences,changed,visitRecord,visitTag,visitDraft,attachDraft,pasteDraft,onDraftBodySaved,visitFavorite,visitTracking,openFavorite,showImage,shell,clipboard,...windowOptions}){
  const document=()=>notes().get().document;
  const config=()=>preferences().desktopStickers;
  const filePinByKey=(list,key)=>list.find(pin=>model.fileKey(pin.kind,pin.id)===key);
@@ -21,7 +21,7 @@ function register({handle,ipcMain,Menu,onMenuSettled,invokeOwned,notes,tools,fav
    attachmentView,showAttachmentName,showAttachmentLocation,attachmentMenu}=config();
   return {background,foreground:model.colorText(background),headerBackground,headerForeground:model.colorText(headerBackground),
    opacity,showGrip,size,openClick,locationClick,showAttachmentHint,imageOpen,attachmentView,showAttachmentName,showAttachmentLocation,
-   attachmentMenuEnabled:Object.values(attachmentMenu).some(Boolean)};
+   attachmentMenuEnabled:Object.values(attachmentMenu).some(Boolean),imageOcrEnabled:Boolean(imageOcrItem&&process.platform==='win32')};
  },read,pinnedIds:()=>{
   const {logPins=[],fileStickerPins=[]}=tools().get();
   return new Set([...logPins,...fileStickerPins.map(pin=>model.fileKey(pin.kind,pin.id))]);
@@ -233,7 +233,6 @@ function register({handle,ipcMain,Menu,onMenuSettled,invokeOwned,notes,tools,fav
  function showAttachmentMenu(entry,index,version,location,anchor){
   if(entry.collapsed)return;
   const enabled=config().attachmentMenu;
-  if(!Object.values(enabled).some(Boolean))return;
   const link=attachmentAt(entry.detail);
   if(!link)throw Error('附件清單已更新，請重新選取');
   function attachmentAt(detail){
@@ -242,7 +241,7 @@ function register({handle,ipcMain,Menu,onMenuSettled,invokeOwned,notes,tools,fav
   }
   const selection=JSON.stringify(link),type=link.type==='folder'?'資料夾':isPreviewImage(link.path)?'圖片':'檔案';
   const labels={open:'開啟'+type,show:'在檔案總管定位','copy-name':'複製名稱','copy-path':'複製完整路徑','copy-location':'複製所在位置'};
-  showMenu(entry,anchor,Object.entries(labels).filter(([action])=>enabled[action]).map(([action,label])=>({
+  const actions=Object.entries(labels).filter(([action])=>enabled[action]).map(([action,label])=>({
    label,action:'attachment-'+action,task:()=>{
     if(entry.collapsed||!config().attachmentMenu[action])return;
     const fresh=attachmentAt(read([entry.id]).get(entry.id));
@@ -251,7 +250,15 @@ function register({handle,ipcMain,Menu,onMenuSettled,invokeOwned,notes,tools,fav
     const value=action==='copy-name'?model.pathName(fresh.path):action==='copy-path'?fresh.path:fresh.location;
     return clipboard.writeText(value);
    }
-  })));
+  }));
+  if(type==='圖片'&&imageOcrItem&&process.platform==='win32'){
+   const ocr=imageOcrItem(entry.window,async()=>{
+    if(entry.collapsed||JSON.stringify(attachmentAt(read([entry.id]).get(entry.id)))!==selection)throw Error('附件清單已更新，請重新選取');
+    return openLink(entry,index,version,'preview',location);
+   });
+   actions.push({label:ocr.label,enabled:ocr.enabled,action:'attachment-ocr',task:ocr.click});
+  }
+  if(actions.length)showMenu(entry,anchor,actions);
  }
  async function previewImage(filepath,type){
   if(type!=='file')throw Error('只支援預覽圖片檔案');

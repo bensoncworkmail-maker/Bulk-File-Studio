@@ -153,14 +153,13 @@ WindowsFileIcons 透過可重用的背景 PowerShell／Win32 程序讀取 PNG �
 
 ## 統一工具箱與情境浮層（v1.127.0）
 
-工具箱保留工作集、參數範本、追蹤變更、離線 OCR 及備份。文字範本管理位於參數範本，其他工具包含路徑修復、整理規則及文件預覽。Ctrl+K 可搜尋功能。
+工具箱同層列出工作集、參數範本、離線 OCR、備份、路徑修復、整理規則及文件預覽。Ctrl+K 可搜尋功能。
 
 | 資料 | 保存位置／歸屬 |
 | --- | --- |
 | 最近目的地及舊流程資料相容讀取／備份 | `workflow-state.json`；納入完整備份 |
 | 草稿及轉入防重收據 | 工作區 SQLite；與紀錄轉入同一交易 |
 | 檔案操作歷程及搬移佇列 | `file-operation-journal.json`；本機檔案身分綁定，不跨機還原 |
-| Everything 差異與背景監控清單 | `tracking-snapshots.json`；搜尋快照，不當作檔案操作授權 |
 | 原始文件 | 原磁碟；僅明確執行搬移／回收時更動，備份附件限量選配 |
 
 [完整操作與範圍](workflow-center-zh-Hant.md) · [現行驗收清單](workflow-implementation-checklist.md)

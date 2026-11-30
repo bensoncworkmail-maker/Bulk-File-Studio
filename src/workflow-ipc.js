@@ -13,15 +13,15 @@ function registerWorkflow(options){
  handle('workflow-snippet',(_,id,values,recordId,copy)=>service.snippet(id,values,recordId,copy===true));
  handle('workflow-snippet-paste',async(_,id,values,recordId)=>{ensure();service.snippet(id,values,recordId,true);if(process.platform!=='win32')throw Error('文字已複製；立即貼上需要 Windows');const paste=require('./snippet-paste');await paste.warm();parent().hide();await new Promise(resolve=>setTimeout(resolve,250));const target=await paste.capture();if(!target){parent().show();throw Error('文字已複製，無法確定前一視窗；請切換至目標後手動貼上');}try{return await paste.paste({target:{...target,noActivate:true}});}catch(error){parent().show();throw error;}});
  handle('workflow-clipboard',()=>clipboard.readText().slice(0,100000));
+ handle('workflow-ocr-copy',(_,text)=>{
+  const value=require('./workflow-model').text(text,100000);
+  if(!value.trim())throw Error('沒有辨識文字可複製');
+  clipboard.writeText(value);return {notice:'已複製辨識文字。'};
+ });
  handle('workflow-ocr',async(_,token,language)=>{ensure();const paths=service.selection(token);if(paths.length!==1)throw Error('OCR 請只選取一張圖片');return require('./windows-ocr').recognize(paths[0],{language});});
  handle('workflow-preview-file',(_,token,index)=>{const paths=service.selection(token);if(!Number.isSafeInteger(index)||!paths[index])throw Error('請選取一個來源');return productivity.previewFile(paths[index],'window');});
  handle('workflow-rules-preview',(_,token)=>{const paths=service.selection(token),W=require('./workflow-model'),rules=productivity.store.get().rules;return paths.map(source=>{const info=require('./favorites-store').inspectPath(source),values={name:path.basename(source),date:new Date(info.modifiedMs).toLocaleDateString('sv-SE'),extension:path.extname(source).slice(1).toLowerCase(),size:info.size},matches=rules.map(rule=>({id:rule.id,name:rule.name,destination:path.join(rule.folder||path.dirname(source),rule.prefix+path.basename(source)),explanation:W.evaluate(rule.conditions||W.legacyRule(rule),values)}));const hit=matches.filter(row=>row.explanation.matched);return {source,matches,conflict:hit.length>1&&new Set(hit.map(row=>row.destination)).size>1};});});
  handle('workflow-rule-conditions',(_,id,conditions)=>{ensure();const rule=productivity.store.get().rules.find(row=>row.id===id);if(!rule)throw Error('整理規則已移除');return productivity.store.save('rules',{...rule,conditions:require('./workflow-model').condition(conditions)});});
- handle('workflow-monitor',(_,id,enabled)=>{ensure();return tracking.changes.monitor(id,enabled,tracking.read().queries);});
- handle('workflow-tracking-seen',(_,id)=>{tracking.changes.seen(id);return {seen:true};});
- handle('workflow-tracking-refresh',async(_,id)=>{ensure();const value=await tracking.refresh(id);options.trackingChanged();return value;});
- // Background checks are opt-in and read-only. Serial checks never cancel a
- // foreground ES request or overlap another file operation.
- let checking=false;service.timer=(options.setIntervalFn||setInterval)(async()=>{if(checking||options.blocked()||tracking.bridge.active)return;checking=true;try{const data=tracking.changes?.read();for(const id of data?.monitors||[]){if(options.blocked()||tracking.bridge.active)break;const query=tracking.read().queries.find(row=>row.id===id);if(!query?.enabled)continue;await tracking.refresh(id);options.trackingChanged();}}catch(error){options.onError(error);}finally{checking=false;}},60000);service.timer?.unref?.();return service;
+ return service;
 }
 module.exports={registerWorkflow};

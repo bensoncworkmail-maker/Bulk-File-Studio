@@ -1062,9 +1062,14 @@ test('snippet CSV import previews without writes, rejects stale tokens, backs up
  const h=harness(t),preview=h.handlers.get('productivity-snippet-import-preview'),commit=h.handlers.get('productivity-snippet-import-commit'),get=()=>h.handlers.get('productivity-get')().data.snippets;
  let result=preview(null,'name,category,body\nOne,Work,"hello, world"');assert.equal(result.count,1);assert.equal(get().length,0);h.handlers.get('productivity-save')(null,'snippets',{name:'Other',body:'x',category:''});assert.throws(()=>commit(null,result.token),/變更/);assert.equal(get().length,1);result=preview(null,'name,category,body\nOne,Work,"hello, world"');const done=commit(null,result.token);assert.equal(done.count,1);assert.equal(get().length,2);assert.equal(fs.readdirSync(path.join(h.dir,'snippet-import-backups')).length,1);assert.throws(()=>commit(null,result.token),/變更/);assert.equal(preview(null,'name,category,body\nOne,Work,"hello, world"').skipped,1);const invalid=preview(null,'name,body\nInvalid,');assert.equal(invalid.token,null);assert.equal(get().length,2);
 });
-test('paste picker does not offer unusable selections after target capture failure and reports the reason',async t=>{
- const notices=[],h=harness(t,{'./snippet-paste':{warm(){},close(){},capture:async({onError})=>{onError(new Error('Target still activating'));return null;}},Notification:class{static isSupported(){return true;}constructor(value){this.value=value;}show(){notices.push(this.value);}}});
- h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{id:require('node:crypto').randomUUID(),type:'open-snippets',label:'Paste picker',display:'menu',snippetAction:'paste',shortcut:'Ctrl+Alt+Shift+Q'}]});const before=h.popup();await h.registered.get('CommandOrControl+Alt+Shift+Q')();assert.equal(h.popup(),before);assert.ok(notices.some(value=>value.body.includes('Target still activating')));
+test('unexpected capture failure keeps a copy-only picker and logs the original error',async t=>{
+ const h=harness(t,{'./snippet-paste':{warm(){},close(){},capture:async()=>{throw new Error('Target still activating');}}});
+ h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{id:require('node:crypto').randomUUID(),type:'open-snippets',label:'Paste picker',display:'menu',snippetAction:'paste',shortcut:'Ctrl+Alt+Shift+Q'}]});
+ await h.registered.get('CommandOrControl+Alt+Shift+Q')();
+ const owner=h.windows.at(-1),data=h.rawHandlers.get('snippet-picker-get')({sender:owner.webContents,senderFrame:{url:owner.url}});
+ assert.equal(data.copyOnly,true);
+ const rows=h.handlers.get('diagnostics-status')(null,true).recent;
+ assert.ok(rows.some(row=>row.action==='snippet-target-capture'&&row.message==='Target still activating'));
 });
 test('paste shortcut without an external target opens a copy-only picker and never sends paste',async t=>{
  let pasteCalls=0;
@@ -1120,19 +1125,21 @@ test('snippet external menus share stored sorting and frequent groups, and ignor
  assert.deepEqual(categories().map(item=>item.label),['Work · 2 項','未分類 · 1 項']);
  assert.deepEqual(Array.from(categories()[0].submenu,item=>item.label),['Alpha','Zulu']);
 });
-test('changed foreground cancels external picker and a new shortcut can capture again',async t=>{
- let captures=0;const notices=[],target={handle:'123',pid:456,at:Date.now(),released:true};
+test('foreground change during capture opens copy mode and a new shortcut can capture again',async t=>{
+ let captures=0;const target={handle:'123',pid:456,at:Date.now(),released:true};
  const h=harness(t,{'./snippet-paste':{warm(){},close(){},capture:async({onError})=>{
   if(++captures===1){onError(Object.assign(new Error('目標視窗已切換'),{code:'SNIPPET_TARGET_CHANGED'}));return null;}
   return target;
- }},Notification:class{static isSupported(){return true;}constructor(value){this.value=value;}show(){notices.push(this.value);}}});
+ }}});
  h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{id:require('node:crypto').randomUUID(),type:'open-snippets',label:'Paste',display:'menu',snippetAction:'paste',shortcut:'Ctrl+Alt+Shift+Q'}]});
- const shortcut=h.registered.get('CommandOrControl+Alt+Shift+Q'),before=h.windows.length;
+ const shortcut=h.registered.get('CommandOrControl+Alt+Shift+Q');
+ const picker=()=>{const owner=h.windows.at(-1);return h.rawHandlers.get('snippet-picker-get')({sender:owner.webContents,senderFrame:{url:owner.url}});};
  await shortcut();
- assert.equal(h.windows.length,before);
- assert.match(notices[0].body,/目標視窗已切換/);
+ assert.equal(picker().copyOnly,true);
+ const initial=h.windows.at(-1);
  await shortcut();
- assert.equal(h.windows.length,before+1);
+ assert.equal(initial.destroyed,true);
+ assert.equal(picker().copyOnly,false);
  assert.equal(h.windows.at(-1).options.focusable,false);
 });
 test('scheduled backup quietly skips busy work without advancing its schedule while manual backup stays blocked',async t=>{
@@ -1502,7 +1509,6 @@ test('imported backup preview can be trial-restored without consuming the restor
 test('cross-volume round trip preserves the original fast verification mode for multi-step undo',async t=>{
  const coreFile=path.resolve(__dirname,'../src/move-core.js'),module={exports:{}},actual=createRequire(coreFile),mockedFs=new Proxy(fs,{get:(target,key)=>key==='linkSync'?()=>{throw Object.assign(Error('EXDEV'),{code:'EXDEV'});}:target[key]});vm.runInNewContext(fs.readFileSync(coreFile,'utf8'),{module,require:name=>name==='node:fs'?mockedFs:actual(name)},{filename:coreFile});const h=harness(t,{'./move-core':module.exports,'./relocation-job':{run:input=>({result:Promise.resolve().then(()=>require('../src/relocation-perform').perform(input,{executeRelocation:module.exports.executeRelocation})),cancel(){}})}}),source=path.join(h.dir,'a.txt'),renamed=path.join(h.dir,'x_a.txt'),folder=path.join(h.dir,'out');fs.writeFileSync(source,'fast content');fs.mkdirSync(folder);h.handlers.get('rename')(null,[source],{prefix:'x_'});const preview=h.handlers.get('move-preview')(null,[renamed],folder);await h.handlers.get('move-files')(null,[renamed],folder,preview);await h.handlers.get('undo')();assert.equal(h.handlers.get('history')().verification,'fast');await h.handlers.get('undo')();assert.equal(fs.readFileSync(source,'utf8'),'fast content');
 });
-test('opt-in tracking monitor is serial, read-only and skips foreground ES requests',async t=>{let tick,bridge,calls=0;const register=require('../src/workflow-ipc').registerWorkflow;class Bridge{constructor(){bridge=this;this.active=null;}status(){return {enabled:true,configured:true,supported:true};}async search(){calls++;await new Promise(setImmediate);return {rows:[],skipped:0,truncated:false};}cancel(){}}const h=harness(t,{'./everything-bridge':{EverythingBridge:Bridge},'./workflow-ipc':{registerWorkflow:options=>register({...options,setIntervalFn:callback=>{tick=callback;return null;}})}}),query=h.handlers.get('everything-tracking-save')(null,{name:'Monitor',text:'*.txt',type:'file',mode:'syntax',enabled:true,tags:[]});await tick();assert.equal(calls,0);h.handlers.get('workflow-monitor')(null,query.id,true);await tick();assert.equal(calls,1);bridge.active={};await tick();assert.equal(calls,1);bridge.active=null;await Promise.all([tick(),tick()]);assert.equal(calls,2);const state=h.handlers.get('workflow-state')();assert.equal(state.trackingChanges.monitors.includes(query.id),true);assert.equal(state.operations,undefined);h.handlers.get('workflow-monitor')(null,query.id,false);await tick();assert.equal(calls,2);});
 test('three renames remain separately reversible after reloading persistent operation history',async t=>{const h=harness(t),source=path.join(h.dir,'a.txt');fs.writeFileSync(source,'original');let current=source;for(const prefix of ['one_','two_','three_']){h.handlers.get('rename')(null,[current],{prefix});current=path.join(h.dir,prefix+path.basename(current));}const {OperationJournal}=require('../src/operation-journal'),reloaded=new OperationJournal(path.join(h.dir,'file-operation-journal.json'));assert.equal(reloaded.list().length,3);h.dialog.showMessageBox=async()=>({response:1});for(const row of reloaded.list())assert.equal((await h.handlers.get('undo')()).changed,1);assert.equal(fs.readFileSync(source,'utf8'),'original');});
 test('OCR image source chooser filters supported formats and permits one file only',async t=>{
  const h=harness(t),file=path.join(h.dir,'receipt.png');fs.writeFileSync(file,'image');let options;
