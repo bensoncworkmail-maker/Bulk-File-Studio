@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('logSticker',Object.freeze({
  readDraft:()=>ipcRenderer.invoke('log-sticker-draft-read'),
  saveDraft:(version,body)=>ipcRenderer.invoke('log-sticker-draft-save',version,body),
  menu:point=>ipcRenderer.invoke('log-sticker-menu',point),
+ attachmentMenu:(index,version,location,point)=>ipcRenderer.invoke('log-sticker-attachment-menu',index,version,location,point),
  toggle:point=>ipcRenderer.invoke('log-sticker-toggle',point),
  drag:(phase,dx,dy)=>ipcRenderer.invoke('log-sticker-drag',phase,dx,dy),
  close:()=>ipcRenderer.invoke('log-sticker-close'),

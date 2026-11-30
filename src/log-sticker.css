@@ -28,17 +28,26 @@ button{cursor:pointer;font:inherit}
 #attachments-title{font-size:1em;margin:0 0 6px;font-weight:650}
 #attachment-count{margin-inline-start:4px;font-size:.88em;color:color-mix(in srgb,currentColor 75%,transparent)}
 #attachments table{width:100%;table-layout:fixed;border-collapse:collapse}
-#attachments caption{text-align:left;font-size:11px;margin-bottom:6px}
+#attachment-hint{font-size:11px;margin-bottom:6px}
 #attachments th,#attachments td{text-align:left;vertical-align:baseline;border-bottom:1px solid color-mix(in srgb,currentColor 18%,transparent);padding:6px 7px}
 #attachments th{font-size:.88em;background:color-mix(in srgb,currentColor 6%,transparent)}
-#attachments th:first-child{width:48%}
+#attachment-name-column:has(+th:not([hidden])){width:48%}
 #attachments tbody tr:hover{background:color-mix(in srgb,currentColor 5%,transparent)}
 #attachments .sticker-link{display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-underline-offset:2px}
-#attachments td:first-child .sticker-link{font-weight:600}
+#attachments .sticker-attachment-name .sticker-link{font-weight:600}
 #attachments td+td .sticker-link{color:color-mix(in srgb,currentColor 83%,transparent)}
 .sticker-attachment-name{display:flex;align-items:baseline;gap:6px}
 .sticker-attachment-name .sticker-link{flex:1;min-width:0}
 .sticker-attachment-type{flex:none;white-space:nowrap;font-size:.8em;color:color-mix(in srgb,currentColor 75%,transparent)}
+#attachment-icons{display:flex;flex-wrap:wrap;gap:5px}
+.sticker-attachment-icon{display:grid;place-items:center;width:31px;height:29px;padding:0;border:1px solid color-mix(in srgb,currentColor 23%,transparent);border-radius:5px;background:transparent;color:inherit}
+.sticker-attachment-icon:hover,.sticker-attachment-icon:focus-visible{background:color-mix(in srgb,currentColor 10%,transparent)}
+.sticker-attachment-icon::before{content:'';width:18px;height:18px;background:url('file-icon.svg') center/contain no-repeat}
+.sticker-attachment-icon[data-type="資料夾"]::before{background-image:url('folder-icon.svg')}
+.sticker-attachment-icon[data-type="圖片"]::before{
+ box-sizing:border-box;width:16px;height:13px;border:1px solid currentColor;border-radius:2px;
+ background:radial-gradient(circle at 75% 30%,currentColor 1.2px,transparent 1.8px),linear-gradient(135deg,transparent 45%,currentColor 46%) bottom left/60% 65% no-repeat;
+}
 @container attachments (max-width:235px){
  #attachments th,#attachments td{padding-inline:4px}
  .sticker-attachment-type{display:none}

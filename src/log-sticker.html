@@ -3,7 +3,7 @@
 <head>
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width,initial-scale=1">
- <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
+ <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
  <title>桌面便條</title>
  <link rel="stylesheet" href="log-sticker.css">
  <script src="log-sticker-ui.js" defer></script>
@@ -29,11 +29,12 @@
   <section id="image-previews" aria-label="圖片預覽" hidden></section>
   <section id="attachments" aria-labelledby="attachments-title" hidden>
    <h2 id="attachments-title">附件 <span id="attachment-count"></span></h2>
-   <table>
-    <caption id="attachment-hint" hidden></caption>
-    <thead><tr><th scope="col">檔案名稱</th><th scope="col">所在位置</th></tr></thead>
+   <p id="attachment-hint" hidden></p>
+   <table id="attachment-table" aria-labelledby="attachments-title">
+    <thead><tr><th id="attachment-name-column" scope="col">檔案名稱</th><th id="attachment-location-column" scope="col">所在位置</th></tr></thead>
     <tbody id="attachment-rows"></tbody>
    </table>
+   <div id="attachment-icons" hidden></div>
   </section>
   <div id="links" aria-label="相關網址" hidden></div>
  </main>

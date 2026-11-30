@@ -21,11 +21,16 @@
   if(action)control.addEventListener('click',action);
   return control;
  }
+ function attachmentGesture(target,control,action,mode){
+  control.addEventListener('click',event=>{if(event.detail===0)return action();});
+  if(mode==='single')target.addEventListener('click',event=>{if(event.detail===1)return action();});
+  else target.addEventListener('dblclick',action);
+ }
  function fileCell(label,action,mode,type){
   const cell=document.createElement('td');
   const parentName=!type&&label.length>48&&label.match(/[^\\/]+[\\/]*$/)?.[0];
   const display=parentName&&parentName!==label?'…'+(label.includes('\\')?'\\':'/')+parentName:label;
-  const control=linkButton(display,event=>{if(event.detail===0)return action();});
+  const control=linkButton(display);
   control.title=label;
   control.setAttribute('aria-label',(type?'開啟'+type+' ':'在檔案總管定位 ')+label);
   if(type){
@@ -34,19 +39,47 @@
    const name=document.createElement('div');
    name.className='sticker-attachment-name';name.append(badge,control);cell.append(name);
   }else cell.append(control);
-  if(mode==='single')cell.addEventListener('click',event=>{if(event.detail===1)return action();});
-  else cell.addEventListener('dblclick',action);
+  attachmentGesture(cell,control,action,mode);
   return cell;
+ }
+ function attachmentIcon(type,label,showName,action,mode){
+  const control=linkButton('');
+  control.className='sticker-attachment-icon';
+  control.dataset.type=type;
+  const accessibleLabel='開啟'+type+' '+label;
+  control.setAttribute('aria-label',accessibleLabel);
+  control.title=showName?accessibleLabel:'開啟'+type;
+  attachmentGesture(control,control,action,mode);
+  return control;
  }
  function imageArgs(index){
   const link=current.links[index];
   return [index,link.ref??current.version,link.location];
  }
- function renderImages(data){
-  const entries=data.collapsed?[]:data.links
+ function attachmentContext(target,controls,args){
+  const show=(event,point)=>{
+   event.preventDefault();
+   return api.attachmentMenu(...args(),point).catch(report);
+  };
+  target.addEventListener('contextmenu',event=>{
+   if(event.clientX||event.clientY||event.button===2)return show(event,{x:event.clientX,y:event.clientY});
+   const {left,bottom}=(controls.includes(document.activeElement)?document.activeElement:controls[0]).getBoundingClientRect();
+   return show(event,{x:left,y:bottom});
+  });
+  for(const control of controls){
+   control.setAttribute('aria-haspopup','menu');
+   control.addEventListener('keydown',event=>{
+    if(event.key!=='ContextMenu'&&!(event.shiftKey&&event.key==='F10'))return;
+    const {left,bottom}=control.getBoundingClientRect();
+    return show(event,{x:left,y:bottom});
+   });
+  }
+ }
+ function renderImages(data,show,showName){
+  const entries=!show||data.collapsed?[]:data.links
    .map(({image,label,location,imageKey},index)=>({image,label,location,imageKey,index}))
    .filter(link=>link.image&&link.location!==undefined);
-  const signature=JSON.stringify([data.imageOpen,entries]);
+  const signature=JSON.stringify([data.imageOpen,showName,data.attachmentMenuEnabled,entries]);
   if(signature===imageSignature)return;
   imageSignature=signature;imageObserver?.disconnect();
   const root=$('image-previews'),loaders=new Map();
@@ -63,7 +96,9 @@
    button.title=actionLabel;
    image.alt='';image.decoding='async';image.addEventListener('error',()=>{figure.hidden=true;});
    button.replaceChildren(image);
-   figure.append(button,text('figcaption',label));
+   figure.append(button);
+   if(showName)figure.append(text('figcaption',label));
+   if(data.attachmentMenuEnabled)attachmentContext(figure,[button],()=>imageArgs(index));
    root.append(figure);
    loaders.set(figure,async()=>{
     const [i,version,location]=imageArgs(index);
@@ -119,25 +154,48 @@
   const items=data.items||[];
   $('tag-items').replaceChildren(...items.map(label=>text('li',label)));
   $('tag-items').hidden=!items.length;
-  const rows=[],links=[];
+  const showName=data.showAttachmentName!==false,showLocation=data.showAttachmentLocation!==false;
+  const icons=data.attachmentView==='icons'||(!showName&&!showLocation);
+  const rows=[],iconButtons=[],links=[];
   for(const [index,{kind,label,location,ref,type,image}] of data.links.entries()){
    if(location!==undefined){
     const open=()=>kind==='item'?api.openItem().catch(report):api.openLink(index,ref??data.version,'open',location).catch(report);
     const locate=()=>kind==='item'?api.locate().catch(report):api.openLink(index,ref??data.version,'show',location).catch(report);
-    const row=document.createElement('tr');
-    row.append(fileCell(label,open,data.openClick,type==='folder'?'資料夾':image?'圖片':'檔案'),fileCell(location,locate,data.locationClick));rows.push(row);
+    const labelType=type==='folder'?'資料夾':image?'圖片':'檔案';
+    const args=()=>[index,ref??data.version,location];
+    if(icons){
+     const control=attachmentIcon(labelType,label,showName,open,data.openClick);
+     if(data.attachmentMenuEnabled)attachmentContext(control,[control],args);
+     iconButtons.push(control);
+    }else{
+     const row=document.createElement('tr');
+     if(showName)row.append(fileCell(label,open,data.openClick,labelType));
+     if(showLocation)row.append(fileCell(location,locate,data.locationClick));
+     if(data.attachmentMenuEnabled)attachmentContext(row,[...row.querySelectorAll('button')],args);
+     rows.push(row);
+    }
    }else links.push(linkButton(label,()=>api.openLink(index,data.version).catch(report)));
   }
   const openGesture=data.openClick==='single'?'單擊':'雙擊',locateGesture=data.locationClick==='single'?'單擊':'雙擊';
-  $('attachment-hint').textContent=openGesture+'名稱開啟，'+locateGesture+'位置在檔案總管定位。';
+  const gestures=[];
+  if(icons||showName)gestures.push(openGesture+(icons?'圖示':'名稱')+'開啟');
+  if(!icons&&showLocation)gestures.push(locateGesture+'位置在檔案總管定位');
+  if(data.attachmentMenuEnabled)gestures.push('右鍵查看更多操作');
+  $('attachment-hint').textContent=gestures.join('，')+'。';
   $('attachment-hint').hidden=data.showAttachmentHint!==true;
+  $('attachment-name-column').hidden=!showName;
+  $('attachment-location-column').hidden=!showLocation;
+  $('attachment-table').hidden=icons;
   $('attachment-rows').replaceChildren(...rows);
-  $('attachment-count').textContent=String(rows.length);
-  $('attachments').hidden=!rows.length;
+  $('attachment-icons').replaceChildren(...iconButtons);
+  $('attachment-icons').hidden=!icons;
+  const count=rows.length+iconButtons.length;
+  $('attachment-count').textContent=String(count);
+  $('attachments').hidden=!count;
   $('links').replaceChildren(...links);
   $('links').hidden=!links.length;
   $('record').hidden=data.collapsed;
-  renderImages(data);
+  renderImages(data,!icons,showName);
  }
  function draftStatus(message,recovery=''){
   $('draft-status').textContent=message;

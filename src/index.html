@@ -287,6 +287,17 @@
             <details><summary>瀏覽器右鍵選單（Windows 安裝版）</summary><p>先開啟擴充功能資料夾。在 Chrome 或 Edge 的擴充功能管理頁開啟開發人員模式，選擇「載入未封裝項目」並選取該資料夾。已安裝此擴充功能時，可在管理頁按「重新載入」套用更新。</p><button id="snippet-browser-setup" type="button" class="btn btn-secondary">設定連線並開啟擴充功能資料夾</button></details>
           </div>
         </div>
+        <dialog id="snippet-category-dialog" class="modal" aria-labelledby="snippet-category-title">
+          <form id="snippet-category-form">
+            <h3 id="snippet-category-title">重新命名／合併分類</h3>
+            <p id="snippet-category-description"></p>
+            <label class="field">分類名稱<input id="snippet-category-name" maxlength="60" list="snippet-categories" placeholder="未分類" autofocus></label>
+            <div class="productivity-actions">
+              <button id="snippet-category-cancel" type="button" class="btn btn-ghost">取消</button>
+              <button type="submit" class="btn btn-primary">更新分類</button>
+            </div>
+          </form>
+        </dialog>
       </section>
       <section id="productivity-page" class="productivity-page hidden" aria-labelledby="productivity-title">
         <div class="productivity-heading"><div><h1 id="productivity-title">工具箱</h1><p>開啟工作集、管理常用文字、使用參數範本或管理檔案與備份。</p></div><button id="productivity-refresh" class="btn btn-ghost">重新整理</button></div>
@@ -1322,19 +1333,11 @@
                     <option value="hide">隱藏全部</option>
                     <option value="show">顯示全部</option>
                   </select><small>「依上次顯示狀態」會恢復上次手動設定的整體及個別顯示狀態。</small></label>
-                  <label class="field"><span>點選圖片縮圖時</span><select id="sticker-settings-image-open">
-                    <option value="external" selected>以系統預設應用程式開啟原圖</option>
-                    <option value="internal">在 Bulk File Studio 內放大</option>
-                  </select></label>
                   <label class="field"><span>內容背景色</span><input id="sticker-settings-color" type="color" value="#ffffff"></label>
                   <label class="field"><span>標題列顏色</span><input id="sticker-settings-header-color" type="color" value="#d5eaf8"></label>
                   <label class="field"><span>失去焦點時的不透明度（%）</span><input id="sticker-settings-opacity" type="number" min="40" max="100" value="100" required></label>
-                  <div class="settings-actions">
-                    <label class="field"><span>檔案名稱開啟方式</span><select id="sticker-settings-open-click"><option value="single" selected>單擊開啟</option><option value="double">雙擊開啟</option></select></label>
-                    <label class="field"><span>所在位置定位方式</span><select id="sticker-settings-location-click"><option value="single" selected>單擊定位</option><option value="double">雙擊定位</option></select></label>
-                  </div>
                   <label class="check-row"><input id="sticker-settings-grip" type="checkbox">顯示標題列左側握把</label>
-                  <label class="check-row"><input id="sticker-settings-attachment-hint" type="checkbox">顯示附件開啟與定位提示</label>
+                  <label class="check-row"><input id="sticker-settings-show-type" type="checkbox" checked>在標題列顯示便條類型</label>
                   <div class="settings-actions">
                     <label class="field"><span>展開寬度（px）</span><input id="sticker-settings-width" type="number" min="180" max="1200" value="280" required></label>
                     <label class="field"><span>展開高度（px）</span><input id="sticker-settings-height" type="number" min="130" max="1000" value="245" required></label>
@@ -1363,6 +1366,31 @@
                     <label class="field"><span>前綴</span><select id="sticker-settings-favorite-prefix"><option value="none">不顯示</option><option value="tag">第一個收藏標籤</option><option value="folder">所在資料夾</option></select></label>
                     <label class="field"><span>標題</span><select id="sticker-settings-favorite-title"><option value="label">收藏名稱</option><option value="name">檔案／資料夾名稱</option><option value="path">完整路徑</option></select></label>
                   </div>
+                  <h3>檔案、圖片與資料夾</h3>
+                  <label class="field"><span>附件顯示方式</span><select id="sticker-settings-attachment-view">
+                    <option value="table">表格與圖片預覽</option>
+                    <option value="icons">精簡圖示</option>
+                  </select></label>
+                  <label class="check-row"><input id="sticker-settings-attachment-name" type="checkbox" checked>在表格與圖片預覽顯示名稱</label>
+                  <label class="check-row"><input id="sticker-settings-attachment-location" type="checkbox" checked>在表格顯示所在位置</label>
+                  <p class="rule-hint">名稱和位置皆隱藏時，附件會以精簡圖示顯示。</p>
+                  <div class="settings-actions">
+                    <label class="field"><span>名稱或圖示的開啟方式</span><select id="sticker-settings-open-click"><option value="single" selected>單擊開啟</option><option value="double">雙擊開啟</option></select></label>
+                    <label class="field"><span>所在位置定位方式</span><select id="sticker-settings-location-click"><option value="single" selected>單擊定位</option><option value="double">雙擊定位</option></select></label>
+                  </div>
+                  <label class="field"><span>點選圖片縮圖時</span><select id="sticker-settings-image-open">
+                    <option value="external" selected>以系統預設應用程式開啟原圖</option>
+                    <option value="internal">在 Bulk File Studio 內放大</option>
+                  </select></label>
+                  <label class="check-row"><input id="sticker-settings-attachment-hint" type="checkbox">顯示附件開啟與定位提示</label>
+                  <fieldset class="sticker-menu-settings">
+                    <legend>附件右鍵選單</legend>
+                    <label class="check-row"><input id="sticker-settings-menu-open" type="checkbox" checked>開啟檔案／資料夾</label>
+                    <label class="check-row"><input id="sticker-settings-menu-show" type="checkbox" checked>在檔案總管定位</label>
+                    <label class="check-row"><input id="sticker-settings-menu-copy-name" type="checkbox" checked>複製名稱</label>
+                    <label class="check-row"><input id="sticker-settings-menu-copy-path" type="checkbox" checked>複製完整路徑</label>
+                    <label class="check-row"><input id="sticker-settings-menu-copy-location" type="checkbox" checked>複製所在位置</label>
+                  </fieldset>
                   <button id="sticker-settings-save" type="submit" class="btn btn-primary">儲存便條設定</button>
                 </form>
                 <p id="sticker-settings-status" class="rule-hint" role="status"></p>
