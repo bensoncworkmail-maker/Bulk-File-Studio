@@ -1,6 +1,6 @@
 # 應用程式功能與模組盤點
 
-版本：v1.158.0。以 `npm run audit:functions` 重新產生。
+版本：v1.158.1。以 `npm run audit:functions` 重新產生。
 
 讀取 src 全部 255 個 JS／HTML／CSS 檔案；核對 13 個頁面、9 個工具入口、30 項功能導覽與 243 個介面／桌面偏好。
 
@@ -145,7 +145,7 @@
 | [everything-tracking-actions.js](../src/everything-tracking-actions.js) | `cell`、`pathAPI`、`trackingAction`、`trackingBatchStore`、`trackingTrashStore` |
 | [everything-tracking-ui.js](../src/everything-tracking-ui.js) | `$`、`action`、`activate`、`blocked`、`button`、`cancelInlineRename`、`changeSelection`、`changeSort`、`chooseColumns`、`columnMenu`、`copyQuery`、`current`、`editTag`、`editor`、`filtered`、`init`、`interval`、`keydown`、`load`、`loadIcons`、`menu`、`node`、`open`、`openQuery`、`openTag`、`ordered`、`paintIcons`、`paintSelection`、`ready`、`refresh`、`rememberQuery`、`rememberSelection`、`rememberTag`、`rememberedSort`、`remove`、`renameItem`、`renameMode`、`render`、`renderControls`、`restoreSelection`、`resultFilter`、`rowMenu`、`save`、`saveItemName`、`saveTag`、`schedule`、`selectResults`、`selectTag`、`setColumns`、`showCopy`、`showHint`、`shownColumns`、`sizeUnit`、`sorting`、`syncStartQuery`、`tagMenu`、`tagNote`、`toggleTracking`、`updateView`、`visible` |
 | [everything-tracking-view.js](../src/everything-tracking-view.js) | `filterRows`、`sortedRows`、`value` |
-| [everything-tracking.js](../src/everything-tracking.js) | `apiFor`、`applyMoves`、`configure`、`entries`、`failed`、`invalidate`、`key`、`list`、`manageTag`、`normalizeRules`、`query`、`queryKey`、`read`、`refresh`、`remove`、`removeFileType`、`removePaths`、`save`、`saveFileType`、`selection`、`snapshot`、`versionList` |
+| [everything-tracking.js](../src/everything-tracking.js) | `apiFor`、`applyMoves`、`configure`、`entries`、`failed`、`invalidate`、`key`、`list`、`manageTag`、`normalizeRules`、`query`、`queryKey`、`read`、`refresh`、`remove`、`removeFileType`、`removePaths`、`save`、`saveFileType`、`selection`、`snapshot`、`validateEntry`、`versionList` |
 | [everything-view-settings.js](../src/everything-view-settings.js) | `direction`、`effective`、`normalize`、`normalizeSelections`、`pathKey`、`select`、`sort` |
 | [everything-workbench.js](../src/everything-workbench.js) | `$`、`append`、`button`、`el`、`pathFragment`、`setup`、`syncCustom`、`syncProfiles` |
 | [everything.js](../src/everything.js) | `$`、`add`、`choose`、`clear`、`close`、`configure`、`controls`、`init`、`open`、`render`、`search`、`selectionUI`、`sync`、`track` |

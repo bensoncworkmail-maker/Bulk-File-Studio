@@ -110,7 +110,7 @@ const shell={
  openExternal:url=>launchWithShell(()=>nativeShell.openExternal(url))
 };
 function closeFloatingMenu(){floatingMenuController?.close();}
-function reportSnippetPasteFailure(error){const message=String(error.message||error).slice(0,400);send(win,'desktop-settings-changed',{error:message});if(Notification?.isSupported?.())try{new Notification({title:error.copied===false?'未能複製文字':'文字已複製，未能自動貼上',body:message}).show();}catch{}}
+function reportSnippetPasteFailure(error,{copyOnly=false}={}){const message=String(error.message||error).slice(0,400);send(win,'desktop-settings-changed',{error:message});if(Notification?.isSupported?.())try{new Notification({title:copyOnly||error.copied===false?'未能複製文字':'文字已複製，未能自動貼上',body:message}).show();}catch{}}
 function floatingAction(task){return async()=>{try{await task();}catch(error){diagnostics.record('floating','native-menu',error);send(floating,'desktop-settings-changed',{error:String(error.message||error)});}};}
 function popupFloatingMenu(template,options){
  floatingMenuController??=new(require('./floating-menu').FloatingMenu)({Menu,getWindow:()=>floating,showWindow:showFloating,onSettled:recoverFloatingPins,onError:error=>diagnostics.record('floating','native-menu',error)});
@@ -573,9 +573,10 @@ app.whenReady().then(() => {
       try{pasteTarget=await require('./snippet-paste').capture({onError:error=>{captureFailure=error;}});}
       finally{snippetCapturePending=false;}
       if(request!==snippetPickerRequest)return {canceled:true};
-      if(!pasteTarget){
+      const copyOnly=!pasteTarget&&captureFailure?.code==='SNIPPET_NO_TARGET';
+      if(!pasteTarget&&!copyOnly){
         if(captureFailure?.code==='SNIPPET_WORKER_BUSY')return {canceled:true};
-        const interrupted=['SNIPPET_TARGET_CHANGED','SNIPPET_SHORTCUT_HELD','SNIPPET_NO_TARGET'].includes(captureFailure?.code);
+        const interrupted=['SNIPPET_TARGET_CHANGED','SNIPPET_SHORTCUT_HELD'].includes(captureFailure?.code);
         const reason=captureFailure?String(captureFailure.message||captureFailure).slice(0,300)+'。':'';
         const body=(interrupted?'':'尚未取得有效貼上目標。')+reason+'請在目標程式的文字欄位按一下，再按快捷鍵。';
         if(Notification?.isSupported?.())try{new Notification({title:'尚未開啟貼上選單',body}).show();}catch{}
@@ -586,7 +587,13 @@ app.whenReady().then(() => {
       closeFloatingMenu();
       snippetPicker??=new(require('./snippet-picker').SnippetPicker)({BrowserWindow,screen,secureWindow,globalShortcut,isCurrentTarget:require('./snippet-paste').isCurrentTarget,settings:()=>desktop.settings,groupStates:()=>desktop.snippetPickerGroups(),saveGroups:changes=>desktop.saveSnippetPickerGroups(changes,[snippetList.FREQUENT,...productivity.store.get().snippets.map(item=>item.category)]),onError:error=>{diagnostics.record('floating','snippet-picker-open',error);send(floating,'desktop-settings-changed',{error:'片段選擇窗未能開啟：'+String(error.message||error)});}});
       const rows=[...snippetMenuGroups()].flatMap(([groupKey,items])=>items.map(item=>({id:item.id,title:item.name,groupKey,summary:item.body.slice(0,220)})));
-      return snippetPicker.open(rows,pasteTarget,async(snippetId,target)=>{try{const current=configuredQuick(id);if(current.type!=='open-snippets'||current.snippetAction!=='paste')throw new Error('快捷動作已變更，請重新開啟');return await productivity.pasteSnippet(snippetId,target);}catch(error){reportSnippetPasteFailure(error);throw error;}});
+      return snippetPicker.open(rows,pasteTarget,async(snippetId,target)=>{
+        try{
+          const current=configuredQuick(id);
+          if(current.type!=='open-snippets'||current.snippetAction!=='paste')throw new Error('快捷動作已變更，請重新開啟');
+          return target?await productivity.pasteSnippet(snippetId,target):await productivity.copySnippet(snippetId,'');
+        }catch(error){reportSnippetPasteFailure(error,{copyOnly});throw error;}
+      });
     }
     if(['open-tag-menu','sticker-controls','new-master'].includes(action.type)||action.display==='menu'){
       closeFloatingMenu();

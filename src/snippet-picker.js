@@ -25,7 +25,7 @@ class SnippetPicker {
    if(this.window===owner&&!owner.isDestroyed())owner.webContents.send('snippet-picker-key',key);
   }));
   if(!this.keyboard)for(const key of this.keys.splice(firstNavigationKey))this.globalShortcut.unregister(key);
-  if(this.isCurrentTarget){
+  if(target&&this.isCurrentTarget){
    let checking=false;
    this.targetTimer=setInterval(async()=>{
     if(checking)return;
@@ -39,13 +39,13 @@ class SnippetPicker {
   Promise.resolve(owner.loadFile(path.join(__dirname,'snippet-picker.html'))).catch(error=>{if(this.window===owner){this.close();this.onError(error);}});
   return {opened:true,popup:true,nonActivating:true};
  }
- data(){return {keyboard:this.keyboard,escape:this.escape,rows:this.rows.map(({id,title,detail,groupKey,summary})=>({id,title,groupKey:groupKey??detail??'',summary})),theme:this.settings().theme,prefs:this.prefs,groupStates:model.history(this.groupStates?.())};}
+ data(){return {copyOnly:!this.target,keyboard:this.keyboard,escape:this.escape,rows:this.rows.map(({id,title,detail,groupKey,summary})=>({id,title,groupKey:groupKey??detail??'',summary})),theme:this.settings().theme,prefs:this.prefs,groupStates:model.history(this.groupStates?.())};}
  setGroups(changes){
   model.updateGroups([],changes,this.rows.map(row=>row.groupKey??row.detail??''));
   if(!this.prefs.rememberGroups||!model.normalize(this.settings().snippetPicker).rememberGroups)return {saved:false};
   return this.saveGroups(changes);
  }
- async select(id){if(this.used||!this.window||!this.rows.some(row=>row.id===id))throw new Error('片段選擇已失效');this.used=true;const target=this.target,select=this.onSelect;this.close();return select(id,{...target,noActivate:true});}
+ async select(id){if(this.used||!this.window||!this.rows.some(row=>row.id===id))throw new Error('片段選擇已失效');this.used=true;const target=this.target,select=this.onSelect;this.close();return select(id,target?{...target,noActivate:true}:null);}
  close(){const owner=this.window;this.window=null;clearTimeout(this.timer);clearInterval(this.targetTimer);for(const key of this.keys||[])this.globalShortcut.unregister?.(key);this.keys=[];this.rows=[];this.target=null;this.onSelect=null;if(owner&&!owner.isDestroyed())owner.destroy();}
 }
 module.exports={SnippetPicker};

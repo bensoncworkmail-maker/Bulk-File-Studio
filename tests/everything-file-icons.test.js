@@ -5,7 +5,7 @@ const png='data:image/png;base64,aWNvbg==';
 const native=()=>({isEmpty:()=>false,toDataURL:()=>png});
 function fixture(getIcon){
  const rows=Array.from({length:300},(_,i)=>({path:'/files/'+i,identity:{ino:String(i)},modifiedMs:1,size:2}));
- const tracking={selection(id,token,indices){if(id!=='query'||token!=='token'||indices.some(index=>!Number.isInteger(index)||!rows[index]))throw Error('追蹤結果已更新');return {rows:[...new Set(indices)].map(index=>rows[index])};}};
+ const tracking={validateEntry(){},entries(id,token,indices){if(id!=='query'||token!=='token'||indices.some(index=>!Number.isInteger(index)||!rows[index]))throw Error('追蹤結果已更新');return {rows:[...new Set(indices)].map(index=>rows[index])};}};
  return {rows,service:new TrackingIcons(tracking,getIcon)};
 }
 test('native icons validate snapshot selections, map original indices and share cached/pending requests',async()=>{

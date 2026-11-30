@@ -38,8 +38,11 @@
    document.body.style.setProperty('--picker-accent',prefs.accent);
    document.body.style.setProperty('--picker-on-accent',M.accentForeground(prefs.accent));
   }
+  const verb=data.copyOnly?'複製':'貼上';
+  $('picker-action').textContent='選取'+verb;
+  $('copy-notice').hidden=!data.copyOnly;
   $('hint').hidden=!prefs.showHint;
-  $('hint').textContent=(data.keyboard?'↑ ↓ 移動 · ← → 收合／展開 · Enter 選取':'點選片段即貼上')+(data.escape?' · Esc 關閉':' · 點擊 × 關閉');
+  $('hint').textContent=(data.keyboard?'↑ ↓ 移動 · ← → 收合／展開 · Enter '+verb:'點選片段即'+verb)+(data.escape?' · Esc 關閉':' · 點擊 × 關閉');
   const grouped=M.grouped(data.rows,prefs,data.groupStates);
   $('count').textContent=new Set(data.rows.map(row=>row.id)).size+' 個片段';$('count').hidden=!prefs.showCounts;
   $('empty').hidden=Boolean(grouped.length);

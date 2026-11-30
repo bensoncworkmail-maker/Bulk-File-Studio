@@ -24,11 +24,14 @@ test('keyboard navigation skips closed categories and activates the highlighted 
   snippetPickerModel:require('../src/snippet-picker-model'),
   snippetPicker:{
    onKey:callback=>navigate=callback,
-   get:async()=>({rows,keyboard:true,escape:true,prefs:{defaultExpanded:false}}),
+   get:async()=>({rows,keyboard:true,escape:true,prefs:{defaultExpanded:false},copyOnly:true}),
    close:async()=>{},groups:async()=>{},select:async id=>selected.push(id)
   }
  };
  await vm.runInNewContext(fs.readFileSync(require.resolve('../src/snippet-picker-ui'),'utf8'),{window,document:doc});
+ assert.equal(doc.getElementById('picker-action').textContent,'選取複製');
+ assert.equal(doc.getElementById('copy-notice').hidden,false);
+ assert.match(doc.getElementById('hint').textContent,/Enter 複製/);
  const active=()=>doc.querySelector('[data-active]');
  assert.equal(active().tagName,'SUMMARY');
  navigate('Down');assert.match(active().textContent,/^B/);

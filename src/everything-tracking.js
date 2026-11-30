@@ -140,9 +140,13 @@ class EverythingTracking{
   const rows=[...new Set(indices)].map(index=>snapshot.rows[index]);
   return {paths:rows.map(item=>item.path),tags:query.tags,rows};
  }
+ validateEntry(item){
+  const checked=this.inspect(item.path);
+  if(checked.type!==item.type||!sameIdentity(checked.identity,item.identity))throw Error('檔案已替換，請重新更新搜尋結果');
+ }
  selection(id,token,indices){
-  const selection=this.entries(id,token,indices),{rows}=selection;
-  for(const item of rows){const checked=this.inspect(item.path);if(checked.type!==item.type||!sameIdentity(checked.identity,item.identity))throw Error('檔案已替換，請重新更新搜尋結果');}
+  const selection=this.entries(id,token,indices);
+  for(const item of selection.rows)this.validateEntry(item);
   return selection;
  }
 }

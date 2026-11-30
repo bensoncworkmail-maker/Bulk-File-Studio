@@ -1066,6 +1066,27 @@ test('paste picker does not offer unusable selections after target capture failu
  const notices=[],h=harness(t,{'./snippet-paste':{warm(){},close(){},capture:async({onError})=>{onError(new Error('Target still activating'));return null;}},Notification:class{static isSupported(){return true;}constructor(value){this.value=value;}show(){notices.push(this.value);}}});
  h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{id:require('node:crypto').randomUUID(),type:'open-snippets',label:'Paste picker',display:'menu',snippetAction:'paste',shortcut:'Ctrl+Alt+Shift+Q'}]});const before=h.popup();await h.registered.get('CommandOrControl+Alt+Shift+Q')();assert.equal(h.popup(),before);assert.ok(notices.some(value=>value.body.includes('Target still activating')));
 });
+test('paste shortcut without an external target opens a copy-only picker and never sends paste',async t=>{
+ let pasteCalls=0;
+ const h=harness(t,{'./snippet-paste':{warm(){},close(){},capture:async({onError})=>{
+  onError(Object.assign(new Error('請先將游標放到目標程式，再按快捷鍵'),{code:'SNIPPET_NO_TARGET'}));
+  return null;
+ },paste:async()=>{pasteCalls++;}}});
+ const {snippets:[snippet]}=h.handlers.get('productivity-save')(null,'snippets',{name:'Reply',category:'Work',body:'Copy this reply'});
+ h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{id:require('node:crypto').randomUUID(),type:'open-snippets',label:'Paste',display:'menu',snippetAction:'paste',shortcut:'Ctrl+Alt+Shift+Q'}]});
+ await h.registered.get('CommandOrControl+Alt+Shift+Q')();
+ const owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:{url:owner.url}};
+ assert.equal(owner.options.focusable,false);
+ assert.equal(h.rawHandlers.get('snippet-picker-get')(event).copyOnly,true);
+ assert.equal(h.getCopied(),'');
+ assert.equal((await h.rawHandlers.get('snippet-picker-select')(event,snippet.id)).copied,true);
+ assert.equal(h.getCopied(),'Copy this reply');
+ assert.equal(pasteCalls,0);
+ assert.equal(owner.destroyed,true);
+ assert.equal(h.handlers.get('productivity-get')().data.snippetUsage[snippet.id].count,1);
+ const recent=h.handlers.get('diagnostics-status')(null,true).recent;
+ assert.equal(recent.some(row=>['snippet-target-capture','native-menu'].includes(row.action)),false);
+});
 test('snippet paste uses a nonactivating picker without opening or focusing a native menu',async t=>{
  const target={handle:'123',pid:456,at:Date.now(),released:true,workerEpoch:'test'},pasted=[];const real=require('../src/productivity-ipc');const h=harness(t,{'./snippet-paste':{warm(){},close(){},capture:async()=>target},'./shortcut-menu-trigger':{ShortcutMenuTrigger:class{run(task){return task();}}},'./productivity-ipc':{registerProductivity:options=>({...real.registerProductivity(options),pasteSnippet:async(id,selected)=>{pasted.push({id,selected});return {pasted:true};}})}});
  const snippet=h.handlers.get('productivity-save')(null,'snippets',{name:'Hello',category:'Work',body:'Hello'}).snippets[0];h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{id:require('node:crypto').randomUUID(),type:'open-snippets',label:'Paste',display:'menu',snippetAction:'paste',shortcut:'Ctrl+Alt+Shift+Q'}]});await h.registered.get('CommandOrControl+Alt+Shift+Q')();const owner=h.windows.at(-1);assert.equal(owner.options.focusable,false);assert.equal(owner.options.frame,false);assert.equal(h.popup(),undefined);const event={sender:owner.webContents,senderFrame:{url:owner.url}};assert.equal(h.rawHandlers.get('snippet-picker-get')(event).rows[0].title,'Hello');assert.throws(()=>h.rawHandlers.get('snippet-picker-get')({sender:h.windows[0].webContents,senderFrame:{url:owner.url}}),/不受信任/);assert.throws(()=>h.rawHandlers.get('snippet-picker-groups')({sender:h.windows[0].webContents,senderFrame:{url:owner.url}},[['Work',false]]),/不受信任/);h.rawHandlers.get('snippet-picker-groups')(event,[['Work',false]]);assert.equal(h.rawHandlers.get('snippet-picker-get')(event).groupStates[0][1],false);h.handlers.get('snippet-picker-reset-groups')(null);assert.equal(h.rawHandlers.get('snippet-picker-get')(event).groupStates.length,0);await h.rawHandlers.get('snippet-picker-select')(event,snippet.id);assert.equal(owner.destroyed,true);assert.equal(pasted.length,1);assert.equal(pasted[0].id,snippet.id);assert.equal(pasted[0].selected.noActivate,true);assert.equal(pasted[0].selected.handle,target.handle);
@@ -1445,6 +1466,22 @@ test('tracked icon IPC never accepts renderer paths or outdated result tokens',a
  const result=await icons(null,query.id,snapshot.token,[0]);assert.equal(result[0].index,0);assert.equal(result[0].dataURL,'data:image/png;base64,aWNvbg==');assert.deepEqual(calls,[[file,'small']]);
 });
 
+test('tracked icons use the generic fallback only for replaced and missing snapshot files',async t=>{
+ const h=trackedResults(t),files=['replaced.txt','ok.txt','removed.txt'].map(name=>path.join(h.dir,name));
+ files.forEach(file=>fs.writeFileSync(file,'data'));h.setPaths(files);
+ const snapshot=await h.refresh(),query=h.handlers.get('everything-tracking-list')().queries[0];
+ const [replaced,ok,removed]=files.map(file=>snapshot.rows.findIndex(row=>row.path===file));
+ fs.renameSync(files[0],files[0]+'.previous');fs.writeFileSync(files[0],'replacement');fs.unlinkSync(files[2]);
+ const calls=[],dataURL='data:image/png;base64,aWNvbg==';
+ h.app.getFileIcon=async filepath=>{calls.push(filepath);return {isEmpty:()=>false,toDataURL:()=>dataURL};};
+ const icons=await h.handlers.get('everything-tracking-icons')(null,query.id,snapshot.token,[replaced,ok,removed]);
+ assert.deepEqual(Array.from(icons,icon=>[icon.index,icon.dataURL]),[[replaced,''],[ok,dataURL],[removed,'']]);
+ assert.deepEqual(calls,[files[1]]);
+ const recent=h.handlers.get('diagnostics-status')(null,true).recent;
+ assert.equal(recent.some(row=>row.action==='everything-tracking-icons'),false);
+ await assert.rejects(h.action(snapshot.token,[replaced],'open'),/檔案已替換/);
+ assert.deepEqual(h.opened,[]);
+});
 test('tracked recycling reports partial failures, keeps failed favorites and invalidates deleted snapshots',async t=>{
  const h=trackedResults(t),files=['ok.txt','locked.txt'].map(name=>path.join(h.dir,name));files.forEach(file=>fs.writeFileSync(file,'data'));h.setPaths(files);const snapshot=await h.refresh();await h.action(snapshot.token,[0,1],'favorite');
  h.dialog.showMessageBox=async()=>({response:0});h.shell.trashItem=async filepath=>{if(filepath===files[1])throw Error('檔案正在使用');fs.unlinkSync(filepath);};
