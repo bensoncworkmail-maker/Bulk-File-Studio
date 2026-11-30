@@ -59,6 +59,10 @@
    return;
   }
   current={...current,body:update.body,version:update.version};
+  if(update.attachments){
+   current.attachments=update.attachments;
+   renderAttachments();
+  }
   body.value=update.body;
   if(preferences.draftBodyLimit>0)body.maxLength=Math.max(preferences.draftBodyLimit,body.value.length);
   updateCount();updateSend();

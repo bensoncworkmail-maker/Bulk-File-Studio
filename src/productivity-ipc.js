@@ -44,8 +44,15 @@ function registerProductivity(options){
   const model=require('./productivity-model'),name=model.text(customer||'',200,'客戶名稱');
   return model.expandSnippet(snippet.body,{customer:name});
  }
+ function recordSnippetUse(id){
+  try{
+   const usage=store.recordSnippetUse(id);
+   if(usage)options.snippetUsed?.({id,usage});
+  }catch(error){options.onUsageError?.(error);}
+ }
  async function copySnippet(id,customer){
   await clipboard.writeText(snippetText(id,customer));
+  recordSnippetUse(id);
   return {copied:true};
  }
  function viewData(config,filters,logPins){
@@ -59,11 +66,25 @@ function registerProductivity(options){
  handle('productivity-snippet-import-preview',(_,input)=>{ensure();snippetPending=null;const before=store.get().snippets,result=require('./snippet-import').preview(typeof input==='string'?require('./snippet-import').csv(input):input,before),token=require('node:crypto').randomUUID();if(!result.errors.length&&result.items.length)snippetPending={token,before:JSON.stringify(before),items:result.items,expires:Date.now()+600000};return {token:snippetPending?token:null,count:result.items.length,skipped:result.skipped,errors:result.errors,rows:result.items.slice(0,50).map(({name,category,body})=>({name,category,body:body.slice(0,200)}))};});
  handle('productivity-snippet-import-commit',(_,token)=>{ensure();const pending=snippetPending;snippetPending=null;const before=store.get();if(!pending||pending.token!==token||pending.expires<Date.now()||pending.before!==JSON.stringify(before.snippets))throw new Error('片段或預覽已變更，請重新預覽');const folder=path.join(root,'snippet-import-backups');fs.mkdirSync(folder,{recursive:true});writeJSON(path.join(folder,require('node:crypto').randomUUID()+'.json'),before);store.replace({...before,snippets:[...before.snippets,...pending.items]});options.overlayChanged?.();return {count:pending.items.length};});
  let snippetPasting=false;
- async function pasteSnippet(id,target,customer=''){if(snippetPasting)throw new Error('上一個貼上仍在處理，請稍後再試');snippetPasting=true;let copied=false;try{await clipboard.writeText(snippetText(id,customer));copied=true;return {copied:true,...await require('./snippet-paste').paste({target})};}catch(error){if(!copied){error.copied=false;throw error;}const failure=new Error('文字已複製；自動貼上未完成：'+error.message+'。請在目標欄位按 Ctrl+V。');failure.copied=true;throw failure;}finally{snippetPasting=false;}}
+ async function pasteSnippet(id,target,customer='',{countUsage=true}={}){
+  if(snippetPasting)throw new Error('上一個貼上仍在處理，請稍後再試');
+  snippetPasting=true;let copied=false;
+  try{
+   await clipboard.writeText(snippetText(id,customer));
+   copied=true;
+   if(countUsage)recordSnippetUse(id);
+   return {copied:true,...await require('./snippet-paste').paste({target})};
+  }catch(error){
+   if(!copied){error.copied=false;throw error;}
+   const failure=new Error('文字已複製；自動貼上未完成：'+error.message+'。請在目標欄位按 Ctrl+V。');
+   failure.copied=true;throw failure;
+  }finally{snippetPasting=false;}
+ }
 
  handle('productivity-snippet-copy',(_,id,customer)=>copySnippet(id,customer));
  handle('productivity-snippet-list',()=>store.get().snippets.map(({id,name,category,shortcut})=>({id,name,category,shortcut:shortcut||''})));
  handle('productivity-snippet-text',(_,id,customer)=>snippetText(id,customer));
+ handle('productivity-snippet-used',(_,id)=>recordSnippetUse(id));
  handle('tool-view-data',(_,input,filters)=>viewData(require('./tool-views-model').configuration(input),filters));
  handle('tool-view-log-detail',(_,input,id)=>{
   const model=require('./tool-views-model'),config=model.configuration(input),doc=notes().get().document;
@@ -98,6 +119,6 @@ function registerProductivity(options){
  handle('productivity-preview-link',(_,recordId,index)=>{const doc=notes().get().document,record=doc.records.find(value=>value.id===recordId&&M.live(doc,value));if(!record||!Number.isSafeInteger(index)||index<0||!record.fileLinks[index])throw new Error('文件連結已移除');const link=record.fileLinks[index],favorite=link.favoriteId?favorites.read().items.find(value=>value.id===link.favoriteId):null;return previewFile(favorite?favorites.get(favorite.id,true).path:link.path);});
  handle('productivity-board-move',(_,recordId,fieldId,value,revision)=>{ensure();const state=notes().get(),record=state.document.records.find(record=>record.id===recordId&&M.live(state.document,record)),field=state.document.sheets.find(sheet=>sheet.id===record?.sheetId)?.fields.find(field=>field.id===fieldId&&field.type==='select');if(!field||value!==''&&!field.options.includes(value)||state.revision!==revision)throw new Error('看板資料已變更，請重新整理');return changed(notes().updateCells([{recordId,fieldId,value}],revision));});
  return {close:()=>preview.close(),store,profile,repair,rules,viewData,copySnippet,previewFile,
-  showImage:(data,owner,onClosed)=>preview.showContent(data,owner,onClosed),openWorkset,pasteSnippet,saveSnippet};
+  showImage:(data,owner,onClosed)=>preview.showContent(data,owner,onClosed),openWorkset,pasteSnippet,saveSnippet,recordSnippetUse};
 }
 module.exports={registerProductivity};

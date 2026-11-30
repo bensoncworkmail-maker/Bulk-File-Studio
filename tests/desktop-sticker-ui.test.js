@@ -188,6 +188,44 @@ test('draft sticker saves inline after typing, flushes on blur, and preserves te
  assert.equal($('notes').textContent,'清單項目');
 });
 
+test('draft sticker flushes text before attaching a drop or a pasted PNG',async()=>{
+ const document=documentFromHTML(fs.readFileSync(require.resolve('../src/log-sticker.html'),'utf8'));
+ const $=id=>document.getElementById(id),events={},calls=[];
+ let update,version=1;
+ let data={heading:'Draft',title:'Draft',fields:[],notes:'',links:[],draft:{version,body:'Before',maxLength:null}};
+ const window={addEventListener:(kind,listener)=>events[kind]=listener,logSticker:{
+  get:async()=>data,onChanged:callback=>update=callback,onError(){},
+  saveDraft:async(expected,body)=>{
+   calls.push(['save',expected,body]);return data={...data,draft:{...data.draft,version:++version,body}};
+  },
+  pathForFile:file=>file.path,
+  attachDraft:async(expected,paths)=>{
+   calls.push(['attach',expected,Array.from(paths)]);return data={...data,draft:{...data.draft,version:++version}};
+  },
+  pasteDraft:async(expected,bytes)=>{
+   calls.push(['paste',expected,Array.from(bytes)]);return data={...data,draft:{...data.draft,version:++version}};
+  }
+ }};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../src/log-sticker-ui'),'utf8'),{window,document,setTimeout,clearTimeout});
+ await new Promise(setImmediate);
+ $('draft-body').value='Updated';
+ await $('draft-body').dispatch('input');
+ const transfer={types:['Files'],files:[{path:'/file'},{path:'/folder'}]};
+ events.drop({dataTransfer:transfer,preventDefault(){}});
+ transfer.files=[];
+ await new Promise(setImmediate);
+ assert.deepEqual(calls,[['save',1,'Updated'],['attach',2,['/file','/folder']]]);
+ const clipboardData={items:[{kind:'file',type:'image/png',getAsFile:()=>({size:3,arrayBuffer:async()=>Uint8Array.of(1,2,3).buffer})}]};
+ events.paste({clipboardData,preventDefault(){}});
+ await new Promise(setImmediate);
+ assert.deepEqual(calls.at(-1),['paste',3,[1,2,3]]);
+ assert.equal($('draft-body').value,'Updated');
+ update({...data,collapsed:true});
+ events.paste({clipboardData,preventDefault(){}});
+ await new Promise(setImmediate);
+ assert.equal(calls.length,3);
+});
+
 test('sticker thumbnails reflect the configured opening mode and attachments expose both actions',async()=>{
  const document=documentFromHTML(fs.readFileSync(require.resolve('../src/log-sticker.html'),'utf8'));
  const $=id=>document.getElementById(id),calls=[];

@@ -3,7 +3,7 @@
 (() => {
  const api=window.logSticker,$=id=>document.getElementById(id),header=$('sticker-header'),heading=$('heading');
  let updated=false,changing=false,drag=null,lastTap=null,lastPointerToggle=-Infinity,finishedDrag=Promise.resolve();
- let current,editSession=null,writing=null,saveTimer,composing=false,conflict=false,closing=false,allowClose=false;
+ let current,editSession=null,writing=null,saveTimer,composing=false,conflict=false,closing=false,allowClose=false,attaching=false;
  let imageSignature,imageObserver;
  const draftBody=$('draft-body'),recoverDraft=$('recover-draft');
  const normalizeLines=value=>value.replace(/\r\n?/g,'\n');
@@ -247,6 +247,49 @@
   draftStatus('等候自動儲存…');
   saveTimer=setTimeout(()=>void flushDraft(),350);
  }
+ const draftCanAttach=()=>current?.draft&&!current.collapsed&&!attaching&&!closing;
+ async function addDraftAttachment(task){
+  if(!draftCanAttach())return;
+  attaching=true;draftBody.readOnly=true;
+  try{
+   if(!await flushDraft())return;
+   draftStatus('正在加入附件…');
+   const result=await task(editSession.version);
+   if(result.draft.version>=current.draft.version)render(result);
+   draftStatus('附件已儲存');
+  }catch(failure){draftStatus(failure.message);}
+  finally{attaching=false;draftBody.readOnly=false;}
+ }
+ window.addEventListener?.('paste',event=>{
+  if(!draftCanAttach())return;
+  const images=[...(event.clipboardData?.items||[])].filter(item=>item.kind==='file'&&item.type.startsWith('image/'));
+  if(!images.length)return;
+  event.preventDefault();
+  const image=images.find(item=>item.type==='image/png')?.getAsFile();
+  if(!image||image.size>5*1024*1024){draftStatus('請貼上 5 MB 以下的 PNG 圖片。');return;}
+  void addDraftAttachment(async version=>api.pasteDraft(version,new Uint8Array(await image.arrayBuffer())));
+ });
+ window.addEventListener?.('dragover',event=>{
+  if(!event.dataTransfer.types.includes('Files'))return;
+  event.preventDefault();
+  const active=Boolean(draftCanAttach());
+  event.dataTransfer.dropEffect=active?'copy':'none';
+  document.body.classList.toggle('dropping-draft-files',active);
+ });
+ window.addEventListener?.('dragleave',event=>{
+  if(!event.relatedTarget)document.body.classList.remove('dropping-draft-files');
+ });
+ window.addEventListener?.('drop',event=>{
+  if(!event.dataTransfer.types.includes('Files'))return;
+  event.preventDefault();
+  document.body.classList.remove('dropping-draft-files');
+  if(!draftCanAttach())return;
+  try{
+   const paths=[...event.dataTransfer.files].map(file=>api.pathForFile(file)).filter(Boolean);
+   if(!paths.length)throw Error('找不到檔案路徑，請從檔案總管拖入。');
+   void addDraftAttachment(version=>api.attachDraft(version,paths));
+  }catch(failure){draftStatus(failure.message);}
+ });
  draftBody.addEventListener('input',queueDraft);
  draftBody.addEventListener('compositionstart',()=>{composing=true;clearTimeout(saveTimer);});
  draftBody.addEventListener('compositionend',()=>{composing=false;queueDraft();});
@@ -263,7 +306,7 @@
   finally{recoverDraft.disabled=false;}
  });
  async function finishClose(action){
-  if(closing)return;
+  if(closing||attaching)return;
   closing=true;
   try{
    if(!await flushDraft()){
@@ -351,7 +394,7 @@
  $('close').addEventListener('click',()=>finishClose(()=>api.close()));
  window.addEventListener?.('blur',()=>{lastTap=null;void flushDraft();});
  window.addEventListener?.('beforeunload',event=>{
-  if(allowClose||(!draftDirty()&&!writing))return;
+  if(allowClose||(!draftDirty()&&!writing&&!attaching))return;
   event.returnValue=false;
   void finishClose(()=>window.close());
  });

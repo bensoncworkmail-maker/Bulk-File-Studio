@@ -126,6 +126,8 @@ contextBridge.exposeInMainWorld('productivityAPI',Object.freeze({
  viewData:(config,filters)=>invoke('tool-view-data',config,filters),logDetail:(config,id)=>invoke('tool-view-log-detail',config,id),openOverlay:config=>invoke('tool-view-open',config),onToolOpen:callback=>ipcRenderer.on('tool-view-open',(_,config)=>callback(config)),
  snippetShortcut:(id,shortcut)=>invoke('productivity-snippet-shortcut',id,shortcut),onShortcutSources:callback=>ipcRenderer.on('shortcut-sources-changed',()=>callback()),snippetsBulk:(ids,action,category)=>invoke('productivity-snippets-bulk',ids,action,category),snippetList:()=>invoke('productivity-snippet-list'),snippetText:(id,customer)=>invoke('productivity-snippet-text',id,customer),
  snippetImportFile:filepath=>invoke('productivity-snippet-import-file',filepath),snippetImportPreview:input=>invoke('productivity-snippet-import-preview',input),snippetImportCommit:token=>invoke('productivity-snippet-import-commit',token),
+ recordSnippetUse:id=>invoke('productivity-snippet-used',id),
+ onSnippetUsed:callback=>ipcRenderer.on('snippet-usage-changed',(_,value)=>callback(value)),
  snippetCopy:(id,customer)=>invoke('productivity-snippet-copy',id,customer),worksetPick:kind=>invoke('productivity-workset-pick',kind),worksetOpen:id=>invoke('productivity-workset-open',id),previewChoose:filepath=>invoke('productivity-preview-choose',filepath),previewLink:(recordId,index)=>invoke('productivity-preview-link',recordId,index),boardMove:(recordId,fieldId,value,revision)=>invoke('productivity-board-move',recordId,fieldId,value,revision)
 }));
 

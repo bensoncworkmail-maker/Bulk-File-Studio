@@ -19,7 +19,16 @@
  }
  function normalize(input){
   if(!input||input.version!==1)throw new Error('工具箱資料格式無效');const out={version:1};
-  for(const kind of ['rules','worksets','snippets']){if(!Array.isArray(input[kind])||input[kind].length>(kind==='snippets'?500:100))throw new Error('工具數量超過上限');out[kind]=input[kind].map(value=>entry(kind,value));if(new Set(out[kind].map(value=>value.id)).size!==out[kind].length)throw new Error('工具識別碼重複');}const keys=out.snippets.map(item=>item.shortcut).filter(Boolean);if(new Set(keys).size!==keys.length)throw new Error('文字片段快捷鍵重複');return out;
+  for(const kind of ['rules','worksets','snippets']){if(!Array.isArray(input[kind])||input[kind].length>(kind==='snippets'?500:100))throw new Error('工具數量超過上限');out[kind]=input[kind].map(value=>entry(kind,value));if(new Set(out[kind].map(value=>value.id)).size!==out[kind].length)throw new Error('工具識別碼重複');}
+  const keys=out.snippets.map(item=>item.shortcut).filter(Boolean);
+  if(new Set(keys).size!==keys.length)throw new Error('文字片段快捷鍵重複');
+  const usage={};
+  for(const {id} of out.snippets){
+   const item=input.snippetUsage?.[id];
+   if(Number.isSafeInteger(item?.count)&&item.count>0&&Number.isSafeInteger(item.at)&&item.at>0)usage[id]={count:item.count,at:item.at};
+  }
+  if(Object.keys(usage).length)out.snippetUsage=usage;
+  return out;
  }
  function matches(rule,file){if(rule.conditions){const W=typeof module!=='undefined'&&module.exports?require('./workflow-model'):window.workflowModel;return W.evaluate(rule.conditions,{...file,extension:file.name.includes('.')?file.name.split('.').pop().toLowerCase():''}).matched;}const extension=file.name.includes('.')?file.name.split('.').pop().toLowerCase():'';return (!rule.extensions||rule.extensions.split(',').includes(extension))&&(!rule.contains||file.name.toLocaleLowerCase().includes(rule.contains.toLocaleLowerCase()))&&(!rule.after||file.date>=rule.after)&&(!rule.before||file.date<=rule.before);}
  function expandSnippet(body,{today,customer}={}){return body.replace(/\{\{(today|customer)\}\}/g,(_,key)=>key==='today'?today||new Date().toLocaleDateString('sv-SE'):customer||'');}

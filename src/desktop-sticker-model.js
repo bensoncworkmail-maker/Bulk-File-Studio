@@ -8,7 +8,7 @@ const {parentPath}=require('./favorites-batch');
 const LIMIT=100;
 const SOURCES=['workspace','tracking','favorites','draft'];
 const TAG_SCOPES=['favorites','workspace','tracking'];
-const DIMENSIONS={width:[180,1200,280],height:[130,1000,245],collapsedWidth:[180,1200,280],collapsedHeight:[32,96,36]};
+const DIMENSIONS={width:[120,1200,280],height:[100,1000,245],collapsedWidth:[120,1200,280],collapsedHeight:[24,96,36]};
 const FILE_HEADERS={favorite:{prefix:['none','folder','tag'],title:['label','name','path']},tracking:{prefix:['none','folder','query'],title:['name','path']}};
 const ATTACHMENT_MENU=['open','show','copy-name','copy-path','copy-location'];
 const DEFAULTS={background:'#ffffff',headerBackground:'#d5eaf8',opacity:100,openClick:'single',locationClick:'single',showGrip:false,showAttachmentHint:false,size:Object.fromEntries(Object.entries(DIMENSIONS).map(([key,[,,fallback]])=>[key,fallback])),sources:Object.fromEntries(SOURCES.map(key=>[key,true])),headers:{},
@@ -176,7 +176,7 @@ function locationDetail(pin,item,prefs){
 
 function tagDetail(pin,items,links,overflow,showStickerType=true){
  const scope={favorites:'檔案／資料夾收藏',workspace:'工作區收藏',tracking:'Everything 追蹤'}[pin.scope];
- return {kind:'tag',scope:pin.scope,title:pin.tag,heading:headline(showStickerType?scope:'',pin.tag),fields:[{label:'項目數',value:String(items.length)}],
+ return {kind:'tag',scope:pin.scope,title:pin.tag,heading:headline(showStickerType?scope:'',pin.tag),fields:[],
   links,items:pin.scope==='favorites'?[]:items.slice(0,20).map(item=>item.title||item.name||'已移除的工作區項目'),
   notes:items.length?(overflow?'便條顯示前 100 個檔案／資料夾。':''):'目前沒有符合此標籤的項目。',
   visit:items.length?'開啟標籤分類':''};
@@ -190,4 +190,4 @@ function draftDetail(draft,limit,showStickerType=true){
   draft:{body:draft.body,version:draft.version,maxLength:limit?Math.max(limit,draft.body.length):null}};
 }
 
-module.exports={desktopLayout,attachmentRow,draftDetail,LIMIT,SOURCES,TAG_SCOPES,tagName,tagDetail,DEFAULTS,FILE_HEADERS,settings,filePins,fileKey,tableOptions,recordDetail,locationDetail,colorText,pathName};
+module.exports={desktopLayout,attachmentRow,draftDetail,LIMIT,SOURCES,TAG_SCOPES,tagName,tagDetail,DEFAULTS,DIMENSIONS,FILE_HEADERS,settings,filePins,fileKey,tableOptions,recordDetail,locationDetail,colorText,pathName};

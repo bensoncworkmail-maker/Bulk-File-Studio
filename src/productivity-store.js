@@ -7,6 +7,13 @@ class ProductivityStore{
  get(){return structuredClone(this.data);}
  save(kind,input){if(!['rules','worksets','snippets'].includes(kind))throw new Error('工具類型無效');const next=this.get();if(input.id&&!next[kind].some(value=>value.id===input.id))throw new Error('工具已移除');const item=M.entry(kind,{...input,id:input.id||crypto.randomUUID()});if(kind==='rules'&&item.folder)assertLocalPath(item.folder);next[kind]=[...next[kind].filter(value=>value.id!==item.id),item];this.replace(next);return this.get();}
  remove(kind,id){if(!['rules','worksets','snippets'].includes(kind)||!M.ID.test(id))throw new Error('工具類型或識別碼無效');const next=this.get();next[kind]=next[kind].filter(value=>value.id!==id);this.replace(next);return this.get();}
+ recordSnippetUse(id){
+  if(!this.data.snippets.some(item=>item.id===id))return null;
+  const previous=this.data.snippetUsage?.[id];
+  const usage={count:Math.min(Number.MAX_SAFE_INTEGER,(previous?.count||0)+1),at:Date.now()};
+  this.replace({...this.data,snippetUsage:{...this.data.snippetUsage,[id]:usage}});
+  return usage;
+ }
  replace(value){const next=M.normalize(value);if(Buffer.byteLength(JSON.stringify(next))>12*1024*1024)throw new Error('工具設定超過 12 MB');writeJSON(this.filename,next);this.data=next;}
 }
 module.exports={ProductivityStore,writeJSON};
