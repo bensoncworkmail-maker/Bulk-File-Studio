@@ -1337,7 +1337,6 @@
                   <label class="field"><span>標題列顏色</span><input id="sticker-settings-header-color" type="color" value="#d5eaf8"></label>
                   <label class="field"><span>失去焦點時的不透明度（%）</span><input id="sticker-settings-opacity" type="number" min="40" max="100" value="100" required></label>
                   <label class="check-row"><input id="sticker-settings-grip" type="checkbox">顯示標題列左側握把</label>
-                  <label class="check-row"><input id="sticker-settings-show-type" type="checkbox" checked>在標題列顯示便條類型</label>
                   <div class="settings-actions">
                     <label class="field"><span>展開寬度（px）</span><input id="sticker-settings-width" type="number" min="180" max="1200" value="280" required></label>
                     <label class="field"><span>展開高度（px）</span><input id="sticker-settings-height" type="number" min="130" max="1000" value="245" required></label>
@@ -1361,19 +1360,24 @@
                     <label class="field"><span>前綴</span><select id="sticker-settings-tracking-prefix"><option value="none">不顯示</option><option value="query">追蹤搜尋名稱</option><option value="folder">所在資料夾</option></select></label>
                     <label class="field"><span>標題</span><select id="sticker-settings-tracking-title"><option value="name">檔案／資料夾名稱</option><option value="path">完整路徑</option></select></label>
                   </div>
-                  <h3>檔案收藏便條標題</h3>
+                  <h3>單筆檔案或資料夾收藏的便條標題</h3>
                   <div class="settings-actions">
                     <label class="field"><span>前綴</span><select id="sticker-settings-favorite-prefix"><option value="none">不顯示</option><option value="tag">第一個收藏標籤</option><option value="folder">所在資料夾</option></select></label>
                     <label class="field"><span>標題</span><select id="sticker-settings-favorite-title"><option value="label">收藏名稱</option><option value="name">檔案／資料夾名稱</option><option value="path">完整路徑</option></select></label>
                   </div>
+                  <h3>標籤與草稿便條標題</h3>
+                  <label class="field"><span>標題列顯示方式</span><select id="sticker-settings-show-type">
+                    <option value="type-and-name">顯示類型與名稱</option>
+                    <option value="name-only">只顯示名稱</option>
+                  </select><small>例如釘選「API」標籤時，可只顯示「API」。</small></label>
                   <h3>檔案、圖片與資料夾</h3>
                   <label class="field"><span>附件顯示方式</span><select id="sticker-settings-attachment-view">
                     <option value="table">表格與圖片預覽</option>
                     <option value="icons">精簡圖示</option>
                   </select></label>
-                  <label class="check-row"><input id="sticker-settings-attachment-name" type="checkbox" checked>在表格與圖片預覽顯示名稱</label>
-                  <label class="check-row"><input id="sticker-settings-attachment-location" type="checkbox" checked>在表格顯示所在位置</label>
-                  <p class="rule-hint">名稱和位置皆隱藏時，附件會以精簡圖示顯示。</p>
+                  <label class="check-row"><input id="sticker-settings-attachment-name" type="checkbox" checked>顯示附件名稱</label>
+                  <label class="check-row"><input id="sticker-settings-attachment-location" type="checkbox" checked>顯示所在位置（表格欄位或圖示提示）</label>
+                  <p class="rule-hint">將滑鼠移到圖示上即可查看完整名稱。名稱和位置皆隱藏時，附件會以精簡圖示顯示。</p>
                   <div class="settings-actions">
                     <label class="field"><span>名稱或圖示的開啟方式</span><select id="sticker-settings-open-click"><option value="single" selected>單擊開啟</option><option value="double">雙擊開啟</option></select></label>
                     <label class="field"><span>所在位置定位方式</span><select id="sticker-settings-location-click"><option value="single" selected>單擊定位</option><option value="double">雙擊定位</option></select></label>

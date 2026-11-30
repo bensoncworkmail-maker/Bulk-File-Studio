@@ -5,7 +5,7 @@
  if(!api)return;
  const sources=['workspace','tracking','favorites','draft'];
  const dimensions=['width','height','collapsedWidth','collapsedHeight'];
- const checks={grip:'showGrip','attachment-hint':'showAttachmentHint','show-type':'showStickerType',
+ const checks={grip:'showGrip','attachment-hint':'showAttachmentHint',
   'attachment-name':'showAttachmentName','attachment-location':'showAttachmentLocation'};
  let saved,draft,tables=[],pending=false,request=0,visibilityAction='show';
  const status=text=>{$('sticker-settings-status').textContent=text;};
@@ -42,6 +42,7 @@
   $('sticker-settings-image-open').value=prefs.imageOpen;
   $('sticker-settings-open-click').value=prefs.openClick;
   $('sticker-settings-location-click').value=prefs.locationClick;
+  $('sticker-settings-show-type').value=prefs.showStickerType?'type-and-name':'name-only';
   $('sticker-settings-attachment-view').value=prefs.attachmentView;
   for(const [id,key] of Object.entries(checks))$('sticker-settings-'+id).checked=prefs[key];
   for(const [action,enabled] of Object.entries(prefs.attachmentMenu))$('sticker-settings-menu-'+action).checked=enabled;
@@ -86,6 +87,7 @@
      startupVisibility:$('sticker-settings-startup').value,
      imageOpen:$('sticker-settings-image-open').value,
      openClick:$('sticker-settings-open-click').value,locationClick:$('sticker-settings-location-click').value,
+     showStickerType:$('sticker-settings-show-type').value==='type-and-name',
      attachmentView:$('sticker-settings-attachment-view').value,
      ...Object.fromEntries(Object.entries(checks).map(([id,key])=>[key,$('sticker-settings-'+id).checked])),
      attachmentMenu:Object.fromEntries(Object.keys(draft.attachmentMenu).map(action=>[action,$('sticker-settings-menu-'+action).checked])),

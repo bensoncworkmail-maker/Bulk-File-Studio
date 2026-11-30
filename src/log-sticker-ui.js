@@ -42,13 +42,17 @@
   attachmentGesture(cell,control,action,mode);
   return cell;
  }
- function attachmentIcon(type,label,showName,action,mode){
+ function attachmentIcon(type,label,showName,location,action,mode){
   const control=linkButton('');
   control.className='sticker-attachment-icon';
   control.dataset.type=type;
-  const accessibleLabel='開啟'+type+' '+label;
-  control.setAttribute('aria-label',accessibleLabel);
-  control.title=showName?accessibleLabel:'開啟'+type;
+  control.setAttribute('aria-label','開啟'+type+' '+label);
+  control.title=location?label+'\n'+location:label;
+  if(showName){
+   const name=text('span',label);
+   name.className='sticker-icon-label';
+   control.append(name);
+  }
   attachmentGesture(control,control,action,mode);
   return control;
  }
@@ -164,7 +168,7 @@
     const labelType=type==='folder'?'資料夾':image?'圖片':'檔案';
     const args=()=>[index,ref??data.version,location];
     if(icons){
-     const control=attachmentIcon(labelType,label,showName,open,data.openClick);
+     const control=attachmentIcon(labelType,label,showName,showLocation?location:'',open,data.openClick);
      if(data.attachmentMenuEnabled)attachmentContext(control,[control],args);
      iconButtons.push(control);
     }else{
