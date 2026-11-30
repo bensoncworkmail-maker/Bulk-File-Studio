@@ -83,7 +83,7 @@
   const entries=!show||data.collapsed?[]:data.links
    .map(({image,label,location,imageKey},index)=>({image,label,location,imageKey,index}))
    .filter(link=>link.image&&link.location!==undefined);
-  const signature=JSON.stringify([data.imageOpen,showName,data.attachmentMenuEnabled,entries]);
+  const signature=JSON.stringify([data.imageOpen,showName,data.attachmentMenuEnabled,data.imageOcrEnabled,entries]);
   if(signature===imageSignature)return;
   imageSignature=signature;imageObserver?.disconnect();
   const root=$('image-previews'),loaders=new Map();
@@ -102,7 +102,7 @@
    button.replaceChildren(image);
    figure.append(button);
    if(showName)figure.append(text('figcaption',label));
-   if(data.attachmentMenuEnabled)attachmentContext(figure,[button],()=>imageArgs(index));
+   if(data.attachmentMenuEnabled||data.imageOcrEnabled)attachmentContext(figure,[button],()=>imageArgs(index));
    root.append(figure);
    loaders.set(figure,async()=>{
     const [i,version,location]=imageArgs(index);
@@ -170,13 +170,13 @@
     const args=()=>[index,ref??data.version,location];
     if(icons){
      const control=attachmentIcon(labelType,label,showName,showLocation?location:'',open,data.openClick);
-     if(data.attachmentMenuEnabled)attachmentContext(control,[control],args);
+     if(data.attachmentMenuEnabled||image&&data.imageOcrEnabled)attachmentContext(control,[control],args);
      iconButtons.push(control);
     }else{
      const row=document.createElement('tr');
      if(showName)row.append(fileCell(label,open,data.openClick,labelType));
      if(showLocation)row.append(fileCell(location,locate,data.locationClick));
-     if(data.attachmentMenuEnabled)attachmentContext(row,[...row.querySelectorAll('button')],args);
+     if(data.attachmentMenuEnabled||image&&data.imageOcrEnabled)attachmentContext(row,[...row.querySelectorAll('button')],args);
      rows.push(row);
     }
    }else links.push(linkButton(label,()=>api.openLink(index,data.version).catch(report)));

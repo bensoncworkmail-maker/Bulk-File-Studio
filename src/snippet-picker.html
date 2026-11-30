@@ -9,9 +9,10 @@
 </head>
 <body>
  <header class="picker-header">
-  <div class="picker-heading"><strong>常用文字片段</strong><span class="picker-action">選取貼上</span></div>
+  <div class="picker-heading"><strong>常用文字片段</strong><span id="picker-action" class="picker-action">選取貼上</span></div>
   <button id="close" class="picker-close" type="button" aria-label="關閉選擇窗" title="關閉（Esc）">×</button>
  </header>
+ <p id="copy-notice" hidden>目前沒有外部貼上目標。選取片段後，可到目標欄位按 Ctrl+V。</p>
  <nav class="picker-toolbar" aria-label="分類清單操作">
   <button id="expand-all" type="button">全部展開</button><button id="collapse-all" type="button">全部收合</button>
   <span id="count" class="picker-total"></span>
