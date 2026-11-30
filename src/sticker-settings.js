@@ -5,6 +5,8 @@
  if(!api)return;
  const sources=['workspace','tracking','favorites','draft'];
  const dimensions=['width','height','collapsedWidth','collapsedHeight'];
+ const checks={grip:'showGrip','attachment-hint':'showAttachmentHint','show-type':'showStickerType',
+  'attachment-name':'showAttachmentName','attachment-location':'showAttachmentLocation'};
  let saved,draft,tables=[],pending=false,request=0,visibilityAction='show';
  const status=text=>{$('sticker-settings-status').textContent=text;};
  function enabled(source){return saved?.sources[source]!==false;}
@@ -40,8 +42,9 @@
   $('sticker-settings-image-open').value=prefs.imageOpen;
   $('sticker-settings-open-click').value=prefs.openClick;
   $('sticker-settings-location-click').value=prefs.locationClick;
-  $('sticker-settings-grip').checked=prefs.showGrip;
-  $('sticker-settings-attachment-hint').checked=prefs.showAttachmentHint;
+  $('sticker-settings-attachment-view').value=prefs.attachmentView;
+  for(const [id,key] of Object.entries(checks))$('sticker-settings-'+id).checked=prefs[key];
+  for(const [action,enabled] of Object.entries(prefs.attachmentMenu))$('sticker-settings-menu-'+action).checked=enabled;
   for(const key of dimensions)$('sticker-settings-'+key).value=prefs.size[key];
   for(const key of sources)$('sticker-settings-'+key).checked=prefs.sources[key];
   for(const kind of ['favorite','tracking'])for(const key of ['prefix','title'])$('sticker-settings-'+kind+'-'+key).value=prefs[kind][key];
@@ -83,8 +86,9 @@
      startupVisibility:$('sticker-settings-startup').value,
      imageOpen:$('sticker-settings-image-open').value,
      openClick:$('sticker-settings-open-click').value,locationClick:$('sticker-settings-location-click').value,
-     showGrip:$('sticker-settings-grip').checked,
-     showAttachmentHint:$('sticker-settings-attachment-hint').checked,
+     attachmentView:$('sticker-settings-attachment-view').value,
+     ...Object.fromEntries(Object.entries(checks).map(([id,key])=>[key,$('sticker-settings-'+id).checked])),
+     attachmentMenu:Object.fromEntries(Object.keys(draft.attachmentMenu).map(action=>[action,$('sticker-settings-menu-'+action).checked])),
      size:Object.fromEntries(dimensions.map(key=>[key,Number($('sticker-settings-'+key).value)])),
      sources:Object.fromEntries(sources.map(key=>[key,$('sticker-settings-'+key).checked])),
      favorite:{prefix:$('sticker-settings-favorite-prefix').value,title:$('sticker-settings-favorite-title').value},

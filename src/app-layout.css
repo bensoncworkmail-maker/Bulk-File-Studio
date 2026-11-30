@@ -49,6 +49,8 @@
 #settings-page .settings-card .field :is(input,select){min-width:0;max-width:100%;}
 #settings-page .settings-card .check-row{display:flex;gap:9px;align-items:flex-start;margin:0;padding:9px 0;font-size:calc(var(--font-scale)*12px);line-height:1.6;}
 #settings-page .settings-card .check-row input{margin-top:3px;flex-shrink:0;}
+#settings-page .sticker-menu-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 12px;min-width:0;margin:8px 0;padding:4px 12px;border:1px solid var(--line);border-radius:8px;}
+#settings-page .sticker-menu-settings legend{padding-inline:5px;font-weight:650;}
 #settings-page .settings-card p{font-size:calc(var(--font-scale)*11px);line-height:1.65;margin:5px 0 10px;}
 #settings-page .settings-card .btn{font-size:calc(var(--font-scale)*11px);min-height:32px;padding:6px 9px;margin:6px 6px 4px 0;}
 #settings-reset-category{font-size:calc(var(--font-scale)*11px);}

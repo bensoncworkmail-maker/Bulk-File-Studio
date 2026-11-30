@@ -10,8 +10,11 @@ const SOURCES=['workspace','tracking','favorites','draft'];
 const TAG_SCOPES=['favorites','workspace','tracking'];
 const DIMENSIONS={width:[180,1200,280],height:[130,1000,245],collapsedWidth:[180,1200,280],collapsedHeight:[32,96,36]};
 const FILE_HEADERS={favorite:{prefix:['none','folder','tag'],title:['label','name','path']},tracking:{prefix:['none','folder','query'],title:['name','path']}};
+const ATTACHMENT_MENU=['open','show','copy-name','copy-path','copy-location'];
 const DEFAULTS={background:'#ffffff',headerBackground:'#d5eaf8',opacity:100,openClick:'single',locationClick:'single',showGrip:false,showAttachmentHint:false,size:Object.fromEntries(Object.entries(DIMENSIONS).map(([key,[,,fallback]])=>[key,fallback])),sources:Object.fromEntries(SOURCES.map(key=>[key,true])),headers:{},
- favorite:{prefix:'none',title:'label'},tracking:{prefix:'none',title:'name'},startupVisibility:'visible',imageOpen:'external'};
+ favorite:{prefix:'none',title:'label'},tracking:{prefix:'none',title:'name'},startupVisibility:'visible',imageOpen:'external',
+ showStickerType:true,showAttachmentName:true,showAttachmentLocation:true,attachmentView:'table',
+ attachmentMenu:Object.fromEntries(ATTACHMENT_MENU.map(action=>[action,true]))};
 const object=value=>value&&typeof value==='object'&&!Array.isArray(value);
 const fieldKey=value=>typeof value==='string'&&(value==='title'||M.ID.test(value));
 
@@ -22,7 +25,15 @@ function settings(input,strict=false){
  for(const key of ['background','headerBackground'])if(Object.hasOwn(value,key)&&requireValid(typeof value[key]==='string'&&/^#[\da-f]{6}$/i.test(value[key])))result[key]=value[key].toLowerCase();
  if(Object.hasOwn(value,'opacity')&&requireValid(Number.isInteger(value.opacity)&&value.opacity>=40&&value.opacity<=100))result.opacity=value.opacity;
  for(const key of ['openClick','locationClick'])if(Object.hasOwn(value,key)&&requireValid(['single','double'].includes(value[key])))result[key]=value[key];
- for(const key of ['showGrip','showAttachmentHint'])if(Object.hasOwn(value,key)&&requireValid(typeof value[key]==='boolean'))result[key]=value[key];
+ for(const key of ['showGrip','showAttachmentHint','showStickerType','showAttachmentName','showAttachmentLocation']){
+  if(Object.hasOwn(value,key)&&requireValid(typeof value[key]==='boolean'))result[key]=value[key];
+ }
+ if(Object.hasOwn(value,'attachmentView')&&requireValid(['table','icons'].includes(value.attachmentView)))result.attachmentView=value.attachmentView;
+ if(Object.hasOwn(value,'attachmentMenu')&&requireValid(object(value.attachmentMenu))){
+  for(const action of ATTACHMENT_MENU){
+   if(Object.hasOwn(value.attachmentMenu,action)&&requireValid(typeof value.attachmentMenu[action]==='boolean'))result.attachmentMenu[action]=value.attachmentMenu[action];
+  }
+ }
  if(Object.hasOwn(value,'startupVisibility')&&requireValid(['previous','hide','show','visible'].includes(value.startupVisibility)))result.startupVisibility=value.startupVisibility;
  if(Object.hasOwn(value,'imageOpen')&&requireValid(['external','internal'].includes(value.imageOpen)))result.imageOpen=value.imageOpen;
  if(Object.hasOwn(value,'size')&&requireValid(object(value.size)))for(const [key,[min,max]] of Object.entries(DIMENSIONS)){
@@ -163,20 +174,20 @@ function locationDetail(pin,item,prefs){
   visit:item?(pin.kind==='favorite'?'在我的收藏開啟':'開啟追蹤搜尋'):''};
 }
 
-function tagDetail(pin,items,links,overflow){
+function tagDetail(pin,items,links,overflow,showStickerType=true){
  const scope={favorites:'檔案／資料夾收藏',workspace:'工作區收藏',tracking:'Everything 追蹤'}[pin.scope];
- return {kind:'tag',scope:pin.scope,title:pin.tag,heading:headline(scope,pin.tag),fields:[{label:'項目數',value:String(items.length)}],
+ return {kind:'tag',scope:pin.scope,title:pin.tag,heading:headline(showStickerType?scope:'',pin.tag),fields:[{label:'項目數',value:String(items.length)}],
   links,items:pin.scope==='favorites'?[]:items.slice(0,20).map(item=>item.title||item.name||'已移除的工作區項目'),
   notes:items.length?(overflow?'便條顯示前 100 個檔案／資料夾。':''):'目前沒有符合此標籤的項目。',
   visit:items.length?'開啟標籤分類':''};
 }
 
-function draftDetail(draft,limit){
+function draftDetail(draft,limit,showStickerType=true){
  const title=draft.title.trim()||draft.body.split(/\r?\n/).find(line=>line.trim())?.trim().slice(0,160)||draft.items[0]?.label||'未命名草稿';
  const items=M.structured.isType(draft.type)?M.structured.format(draft.type,draft.items):'';
  const links=draft.attachments.map((item,index)=>({...attachmentRow('draft-file',item.path),type:item.type,index,version:draft.version}));
- return {kind:'draft',title,heading:headline('草稿筆記',title),fields:[],notes:items.slice(0,12000),links,visit:'在草稿筆記開啟',
+ return {kind:'draft',title,heading:headline(showStickerType?'草稿筆記':'',title),fields:[],notes:items.slice(0,12000),links,visit:'在草稿筆記開啟',
   draft:{body:draft.body,version:draft.version,maxLength:limit?Math.max(limit,draft.body.length):null}};
 }
 
-module.exports={desktopLayout,attachmentRow,draftDetail,LIMIT,SOURCES,TAG_SCOPES,tagName,tagDetail,DEFAULTS,FILE_HEADERS,settings,filePins,fileKey,tableOptions,recordDetail,locationDetail,colorText};
+module.exports={desktopLayout,attachmentRow,draftDetail,LIMIT,SOURCES,TAG_SCOPES,tagName,tagDetail,DEFAULTS,FILE_HEADERS,settings,filePins,fileKey,tableOptions,recordDetail,locationDetail,colorText,pathName};

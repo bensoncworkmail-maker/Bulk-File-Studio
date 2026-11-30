@@ -65,7 +65,11 @@
  max-height: clamp(500px, 72vh, 880px);
  padding: 0;
 }
-.snippet-filters { padding: 14px 12px 10px; border-bottom: 1px solid var(--line); }
+.snippet-filters {
+ padding: 14px 12px 10px;
+ background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+ border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+}
 .snippet-filters .field { margin: 8px 0 0; }
 .snippet-list-status,.snippet-group-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .snippet-list-status { justify-content: space-between; margin-block: 4px; }
@@ -81,10 +85,10 @@
  gap: 8px;
  width: 100%;
  padding: 7px 8px;
- border: 1px solid var(--line);
+ border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
  border-radius: 6px;
  color: var(--text);
- background: var(--surface-2);
+ background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
  text-align: left;
  overflow-wrap: anywhere;
  font: inherit;

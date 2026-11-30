@@ -1734,6 +1734,41 @@ test('desktop stickers share management across records, favorites and verified t
  await assert.rejects(pin('favorites',{id:saved.ids[0]}),/已在設定停用/);
 });
 
+test('sticker attachment menus honor action preferences and reject stale selections',async t=>{
+ const h=harness(t),{handlers,rawHandlers}=h;
+ const file=path.join(h.dir,'test image.png'),folder=path.join(h.dir,'Test folder');
+ fs.writeFileSync(file,'image');fs.mkdirSync(folder);
+ handlers.get('favorites-add')(null,[file,folder],['專案']);
+ await handlers.get('desktop-stickers-pin')(null,'favorites',{kind:'tag',scope:'favorites',tag:'專案'});
+ const sticker=h.windows.at(-1),event={sender:sticker.webContents,senderFrame:{url:sticker.url}};
+ const get=()=>rawHandlers.get('log-sticker-get')(event);
+ assert.equal(get().heading,'檔案／資料夾收藏 · 專案');
+ const configure=desktopStickers=>handlers.get('desktop-settings-set')(null,{desktopStickers});
+ configure({showStickerType:false,attachmentView:'icons',showAttachmentName:false,attachmentMenu:{'copy-location':false}});
+ const data=get(),fileIndex=data.links.findIndex(link=>link.label==='test image.png'),link=data.links[fileIndex];
+ assert.equal(data.heading,'專案');
+ assert.equal(data.attachmentView,'icons');assert.equal(data.showAttachmentName,false);
+ const popup=(index,ref,location)=>rawHandlers.get('log-sticker-attachment-menu')(event,index,ref,location,{x:12,y:14});
+ assert.throws(()=>popup(fileIndex,'stale',link.location),/附件清單已更新/);
+ popup(fileIndex,link.ref,link.location);
+ const {template,options}=h.popup(),action=label=>template.find(item=>item.label===label).click();
+ assert.equal(options.window,sticker);
+ assert.deepEqual(template.map(item=>item.label),['開啟圖片','在檔案總管定位','複製名稱','複製完整路徑']);
+ await action('開啟圖片');await action('在檔案總管定位');
+ assert.equal(h.opened.at(-1),file);assert.equal(h.shown.at(-1),file);
+ await action('複製名稱');assert.equal(h.getCopied(),'test image.png');
+ await action('複製完整路徑');assert.equal(h.getCopied(),file);
+ const fileId=handlers.get('favorites-list')().items.find(item=>item.path===file).id;
+ await handlers.get('favorites-update')(null,[fileId],{tags:[]});
+ await action('複製名稱');
+ assert.equal(h.getCopied(),file);
+ assert.match(h.messages.findLast(([channel])=>channel==='log-sticker-error')[1],/附件清單已更新/);
+ configure({attachmentMenu:{open:false,show:false,'copy-name':false,'copy-path':false,'copy-location':false}});
+ assert.equal(get().attachmentMenuEnabled,false);
+ const before=h.popup(),remaining=get().links[0];popup(0,remaining.ref,remaining.location);
+ assert.equal(h.popup(),before);
+});
+
 test('different sticker sizes keep the same header point near the lower screen edge',async t=>{
  const h=harness(t),handlers=h.handlers,raw=h.rawHandlers;
  const file=path.join(h.dir,'source.txt');fs.writeFileSync(file,'test');

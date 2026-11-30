@@ -4,7 +4,7 @@
  const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
  const button=(label,task,cls='btn btn-ghost')=>{const el=node('button',label,cls);el.type='button';el.addEventListener('click',()=>{if(!busy)task();});return el;};
  let callbacks,busy=false,dirty=true,loaded=false,section='worksets',state=null,repair=null,restore=null,suggestions=null,workFavorites=new Set(),workRecords=new Set(),editingWorkset=true,refreshRequest=0,planning,pendingSource;
- let snippetRefreshPending=false;
+ let snippetRefreshPending=false,editingSnippetCategory=null;
  const selectedTools={rules:null,worksets:null,snippets:null},snippetSelection=new Set(),backupSelection=new Set();const splitControls=[];let advancedConditions;
  const snippetGroups=new Map(),foldedSnippetGroups=new Set(),foldedFilteredGroups=new Set();
  const snippetsOpen=()=>!$('snippets-page').classList.contains('hidden');
@@ -173,8 +173,8 @@
   $('snippet-form').dataset.dirty='false';
   for(const key of ['id','name','category','body'])$('snippet-'+key).value=value?.[key]||'';
   window.shortcutControls.set($('snippet-shortcut'),value?.shortcut||'');
-  $('snippet-editor-title').textContent=value?'編輯片段':'新增片段';
-  $('snippet-delete-current').hidden=!value;
+  $('snippet-editor-title').textContent=value?.id?'編輯片段':'新增片段';
+  $('snippet-delete-current').hidden=!value?.id;
   updateSnippetPreview();
  }
  function updateSnippetPreview(){
@@ -206,15 +206,65 @@
   const [used,next]=expanded?['snippet-expand-all','snippet-collapse-all']:['snippet-collapse-all','snippet-expand-all'];
   if(document.activeElement===$(used)&&!$(next).disabled)$(next).focus();
  }
+ function snippetMenu(target,control,actions){
+  const open=event=>{
+   event.preventDefault();
+   if(!busy&&!callbacks.isBusy())window.favoritesUI.showMenu(event,actions());
+  };
+  control.setAttribute('aria-haspopup','menu');
+  target.addEventListener('contextmenu',open);
+  control.addEventListener('keydown',event=>{
+   if(event.key==='ContextMenu'||event.shiftKey&&event.key==='F10')open(event);
+  });
+ }
+ function editSnippetCategory(category){
+  editingSnippetCategory=category;
+  const total=state.data.snippets.filter(item=>item.category===category).length;
+  $('snippet-category-description').textContent='此操作會更新「'+(category||'未分類')+'」內的 '+total+' 個片段。輸入現有分類名稱可合併，留空可移至未分類。';
+  $('snippet-category-name').value=category;
+  $('snippet-category-dialog').showModal();
+  $('snippet-category-name').select();
+ }
+ async function saveSnippetCategory(event){
+  event.preventDefault();
+  if(busy||callbacks.isBusy()||editingSnippetCategory===null)return;
+  const oldCategory=editingSnippetCategory,newCategory=$('snippet-category-name').value.trim();
+  if(oldCategory===newCategory){$('snippet-category-dialog').close();return;}
+  const ids=state.data.snippets.filter(item=>item.category===oldCategory).map(item=>item.id);
+  if(!ids.length){$('snippet-category-dialog').close();return;}
+  const filtered=$('snippet-filter-category').value===snippetCategory(oldCategory);
+  await run(async()=>{
+   await api.snippetsBulk(ids,'category',newCategory);
+   $('snippet-category-dialog').close();
+   const categoryInput=$('snippet-category');
+   if(ids.includes(selectedTools.snippets)&&categoryInput.value===oldCategory)categoryInput.value=newCategory;
+   foldedSnippetGroups.delete(oldCategory);
+   foldedFilteredGroups.delete(oldCategory);
+   await load();
+   if(filtered)$('snippet-filter-category').value=snippetCategory(newCategory);
+   snippetFolds().delete(newCategory);
+   renderSnippets();
+  },'已更新文字片段分類。');
+ }
  function makeSnippetGroup(root,category){
   const section=node('section',undefined,'snippet-group'),heading=node('h3');
   const content=node('div',undefined,'snippet-group-items'),count=node('span',undefined,'snippet-group-count');
   content.id='snippet-category-'+snippetGroups.size;
-  const header=button(category||'未分類',()=>{
+  const toggle=()=>{
    setSnippetGroupExpanded(category,group,content.hidden);updateSnippetActions();
-  },'snippet-group-toggle');
+  };
+  const header=button(category||'未分類',toggle,'snippet-group-toggle');
   const group={header,content,count};
   header.setAttribute('aria-controls',content.id);
+  snippetMenu(header,header,()=>[
+   {label:content.hidden?'展開此分類':'收合此分類',run:toggle},
+   {label:'在此分類新增片段',run:()=>newSnippet(category)},
+   {label:'重新命名／合併分類…',run:()=>editSnippetCategory(category)},
+   {label:'選取這組顯示的片段',run:()=>{
+    $('snippet-bulk').open=true;
+    selectSnippets(snippetResults().filter(item=>item.category===category));
+   }}
+  ]);
   header.append(count);heading.append(header);section.append(heading,content);root.append(section);
   setSnippetGroupExpanded(category,group,!snippetFolds().has(category));
   snippetGroups.set(category,group);
@@ -222,6 +272,35 @@
  }
  function copySnippet(id){
   if(id)void run(()=>api.snippetCopy(id,$('snippet-customer').value),'已複製文字片段。');
+ }
+ function copySnippetLaunch(id){
+  if(id)void run(()=>window.desktopAPI.copyLaunchItem('snippet',id),'已複製啟動參數。');
+ }
+ function selectSnippets(items){
+  for(const item of items)snippetSelection.add(item.id);
+  renderSnippets();
+ }
+ function newSnippet(category,source){
+  if(!discard('snippets'))return;
+  if(source){
+   setSnippet({name:source.name.slice(0,97)+' 副本',category,body:source.body});
+   $('snippet-form').dataset.dirty='true';
+  }else{
+   setSnippet();
+   $('snippet-category').value=category;
+  }
+  renderSnippets();$('snippet-name').focus();
+ }
+ function editSnippet(value,focusEditor=false){
+  if(selectedTools.snippets!==value.id||$('snippet-form').dataset.dirty!=='true'){
+   if(!discard('snippets'))return;
+   setSnippet(value);
+  }
+  renderSnippets(value.id);
+  if(focusEditor)$('snippet-name').focus();
+ }
+ function deleteSnippet(id){
+  if(id&&(selectedTools.snippets!==id||discard('snippets')))void remove('snippets',id);
  }
  function clearSnippetFilters(){
   $('snippet-query').value=$('snippet-filter-category').value='';
@@ -267,14 +346,18 @@
     if(check.checked)snippetSelection.add(value.id);else snippetSelection.delete(value.id);
     updateSnippetActions();
    });
-   const item=button(value.name,()=>{
-    if(!discard('snippets'))return;
-    setSnippet(value);renderSnippets(value.id);
-   },'tool-master-item');
+   const item=button(value.name,()=>editSnippet(value),'tool-master-item');
    item.setAttribute('aria-current',String(selectedTools.snippets===value.id));
    item.append(node('small',value.body.trim().slice(0,100)));
    const copy=button('複製',()=>copySnippet(value.id),'btn btn-ghost snippet-copy-item');
    copy.setAttribute('aria-label','複製 '+value.name);
+   snippetMenu(row,item,()=>[
+    {label:'編輯片段',run:()=>editSnippet(value,true)},
+    {label:'複製文字內容',run:()=>copySnippet(value.id)},
+    {label:'複製啟動參數',run:()=>copySnippetLaunch(value.id)},
+    {label:'建立副本…',run:()=>newSnippet(value.category,value)},
+    {label:'刪除此片段…',run:()=>deleteSnippet(value.id)}
+   ]);
    row.append(check,item,copy);group.content.append(row);
    if(value.id===focusId)focusTarget=item;
   }
@@ -482,23 +565,15 @@ $('tab-productivity').addEventListener('click',()=>openSection(section));$('prod
     await load();
    },'文字片段已儲存。');
   });
-  $('snippet-new').addEventListener('click',()=>{
-   if(!discard('snippets'))return;
-   setSnippet();
-   $('snippet-category').value=$('snippet-filter-category').value.slice('category:'.length);
-   renderSnippets();$('snippet-name').focus();
-  });
-  $('snippet-delete-current').addEventListener('click',()=>{
-   if(selectedTools.snippets&&discard('snippets'))void remove('snippets',selectedTools.snippets);
-  });
+  $('snippet-new').addEventListener('click',()=>newSnippet($('snippet-filter-category').value.slice('category:'.length)));
+  $('snippet-delete-current').addEventListener('click',()=>deleteSnippet(selectedTools.snippets));
   $('snippet-copy').addEventListener('click',()=>copySnippet(selectedTools.snippets));
-  $('snippet-copy-launch').addEventListener('click',()=>{
-   if(selectedTools.snippets)void run(()=>window.desktopAPI.copyLaunchItem('snippet',selectedTools.snippets),'已複製啟動參數。');
-  });
-  $('snippet-select-results').addEventListener('click',()=>{
-   for(const item of snippetResults())snippetSelection.add(item.id);
-   renderSnippets();
-  });
+  $('snippet-copy-launch').addEventListener('click',()=>copySnippetLaunch(selectedTools.snippets));
+  $('snippet-category-form').addEventListener('submit',saveSnippetCategory);
+  $('snippet-category-cancel').addEventListener('click',()=>$('snippet-category-dialog').close());
+  $('snippet-category-dialog').addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+  $('snippet-category-dialog').addEventListener('close',()=>{editingSnippetCategory=null;});
+  $('snippet-select-results').addEventListener('click',()=>selectSnippets(snippetResults()));
   $('snippet-clear-selection').addEventListener('click',()=>{snippetSelection.clear();renderSnippets();});
   $('snippet-apply-category').addEventListener('click',()=>void snippetBulk('category'));
   $('snippet-delete-selected').addEventListener('click',()=>void snippetBulk('delete'));

@@ -17,8 +17,11 @@ function register({handle,ipcMain,Menu,onMenuSettled,invokeOwned,notes,tools,fav
  const filePinByKey=(list,key)=>list.find(pin=>model.fileKey(pin.kind,pin.id)===key);
  const sourceEnabled=source=>{if(config().sources[source]!==true)throw Error('此來源的桌面便條已在設定停用');};
  const manager=new LogStickers({...windowOptions,linkRef,appearance:()=>{
-  const {background,headerBackground,opacity,showGrip,size,openClick,locationClick,showAttachmentHint,imageOpen}=config();
-  return {background,foreground:model.colorText(background),headerBackground,headerForeground:model.colorText(headerBackground),opacity,showGrip,size,openClick,locationClick,showAttachmentHint,imageOpen};
+  const {background,headerBackground,opacity,showGrip,size,openClick,locationClick,showAttachmentHint,imageOpen,
+   attachmentView,showAttachmentName,showAttachmentLocation,attachmentMenu}=config();
+  return {background,foreground:model.colorText(background),headerBackground,headerForeground:model.colorText(headerBackground),
+   opacity,showGrip,size,openClick,locationClick,showAttachmentHint,imageOpen,attachmentView,showAttachmentName,showAttachmentLocation,
+   attachmentMenuEnabled:Object.values(attachmentMenu).some(Boolean)};
  },read,pinnedIds:()=>{
   const {logPins=[],fileStickerPins=[]}=tools().get();
   return new Set([...logPins,...fileStickerPins.map(pin=>model.fileKey(pin.kind,pin.id))]);
@@ -45,15 +48,15 @@ function register({handle,ipcMain,Menu,onMenuSettled,invokeOwned,notes,tools,fav
    }
   }
  }
- function tagPreview(pin,items,records,catalog){
+ function tagPreview(pin,items,records,catalog,showStickerType){
   const links=[],seen=new Set();
   for(const link of tagAttachments(pin.scope,items,records,catalog)){
    const key=process.platform==='win32'?link.path.toLowerCase():link.path;
    if(seen.has(key))continue;
-   if(links.length===100)return model.tagDetail(pin,items,links,true);
+   if(links.length===100)return model.tagDetail(pin,items,links,true,showStickerType);
    seen.add(key);links.push(link);
   }
-  return model.tagDetail(pin,items,links,false);
+  return model.tagDetail(pin,items,links,false,showStickerType);
  }
  function tagItems(scope,catalog,doc,saved){
   if(scope==='favorites')return catalog;
@@ -96,9 +99,9 @@ function register({handle,ipcMain,Menu,onMenuSettled,invokeOwned,notes,tools,fav
    const key=model.fileKey(pin.kind,pin.id);
    if(pin.kind==='tag'){
     if(!tagged.has(pin.scope))tagged.set(pin.scope,tagItems(pin.scope,catalog,doc,saved));
-    result.set(key,tagPreview(pin,matchingTag(tagged.get(pin.scope),pin.tag),records,favoritesById));
+    result.set(key,tagPreview(pin,matchingTag(tagged.get(pin.scope),pin.tag),records,favoritesById,prefs.showStickerType));
    }else if(pin.kind==='draft'){
-    if(draftIds.has(pin.id))result.set(key,model.draftDetail(notes().draft(pin.id),preferences().draftBodyLimit??100000));
+    if(draftIds.has(pin.id))result.set(key,model.draftDetail(notes().draft(pin.id),preferences().draftBodyLimit??100000,prefs.showStickerType));
    }else result.set(key,model.locationDetail(pin,pin.kind==='favorite'?favoritesById.get(pin.id):pin,prefs));
   }
   return result;
@@ -192,28 +195,54 @@ function register({handle,ipcMain,Menu,onMenuSettled,invokeOwned,notes,tools,fav
   tracking().query(pin.queryId);
   return visitTracking(pin.queryId);
  }
- function showHeaderMenu(entry,anchor){
+ function showMenu(entry,anchor,items){
   const {window,id}=entry;
-  if(manager.hidden||!window.isVisible())return;
+  if(!items.length||manager.hidden||!window.isVisible())return;
   entry.menu??=new FloatingMenu({Menu,getWindow:()=>window,showWindow:()=>{},settings:preferences,
    onError:windowOptions.onError,onSettled:onMenuSettled});
-  const command=(action,task)=>async()=>{
-   if(manager.hidden||manager.windows.get(id)!==entry||window.isDestroyed()||!window.isVisible())return;
-   try{await invokeOwned(action,task);}
-   catch(error){if(!window.isDestroyed())window.webContents.send('log-sticker-error',error.message);}
-  };
+  entry.menu.popup(items.map(({action,task,...item})=>task?{...item,click:async()=>{
+    if(manager.hidden||manager.windows.get(id)!==entry||window.isDestroyed()||!window.isVisible())return;
+    try{await invokeOwned(action,task);}
+    catch(error){if(!window.isDestroyed())window.webContents.send('log-sticker-error',error.message);}
+   }}:item),{anchor});
+ }
+ function showHeaderMenu(entry,anchor){
+  const {window,id}=entry;
   const collapsed=entry.collapsed;
-  entry.menu.popup([
-   {label:'在程式內開啟原項目',enabled:Boolean(entry.detail.visit),click:command('visit',()=>openTitle(entry))},
-   {label:'複製內文標題',click:command('copy-title',()=>clipboard.writeText(entry.detail.title))},
+  showMenu(entry,anchor,[
+   {label:'在程式內開啟原項目',enabled:Boolean(entry.detail.visit),action:'visit',task:()=>openTitle(entry)},
+   {label:'複製內文標題',action:'copy-title',task:()=>clipboard.writeText(entry.detail.title)},
    {type:'separator'},
-   {label:collapsed?'展開這張便條':'收合這張便條',click:command('toggle',()=>{
+   {label:collapsed?'展開這張便條':'收合這張便條',action:'toggle',task:()=>{
     window.webContents.send('log-sticker-changed',manager.setCollapsed(entry,!collapsed));
-   })},
-   {label:'暫時隱藏這張便條',click:command('hide',()=>window.close())},
+   }},
+   {label:'暫時隱藏這張便條',action:'hide',task:()=>window.close()},
    {type:'separator'},
-   {label:'取消釘選這張便條',click:command('close',()=>remove(id))}
-  ],{allowCollapsed:true,anchor});
+   {label:'取消釘選這張便條',action:'close',task:()=>remove(id)}
+  ]);
+ }
+ function showAttachmentMenu(entry,index,version,location,anchor){
+  if(entry.collapsed)return;
+  const enabled=config().attachmentMenu;
+  if(!Object.values(enabled).some(Boolean))return;
+  const link=attachmentAt(entry.detail);
+  if(!link)throw Error('附件清單已更新，請重新選取');
+  function attachmentAt(detail){
+   const candidate=Number.isSafeInteger(index)&&index>=0&&detail?.links[index];
+   return candidate?.path&&candidate.location===location&&(linkRef(candidate)??detail.version)===version?candidate:null;
+  }
+  const selection=JSON.stringify(link),type=link.type==='folder'?'資料夾':isPreviewImage(link.path)?'圖片':'檔案';
+  const labels={open:'開啟'+type,show:'在檔案總管定位','copy-name':'複製名稱','copy-path':'複製完整路徑','copy-location':'複製所在位置'};
+  showMenu(entry,anchor,Object.entries(labels).filter(([action])=>enabled[action]).map(([action,label])=>({
+   label,action:'attachment-'+action,task:()=>{
+    if(entry.collapsed||!config().attachmentMenu[action])return;
+    const fresh=attachmentAt(read([entry.id]).get(entry.id));
+    if(JSON.stringify(fresh)!==selection)throw Error('附件清單已更新，請重新選取');
+    if(action==='open'||action==='show')return resolveLink(entry,index,version,action,location);
+    const value=action==='copy-name'?model.pathName(fresh.path):action==='copy-path'?fresh.path:fresh.location;
+    return clipboard.writeText(value);
+   }
+  })));
  }
  async function previewImage(filepath,type){
   if(type!=='file')throw Error('只支援預覽圖片檔案');
@@ -345,6 +374,7 @@ function register({handle,ipcMain,Menu,onMenuSettled,invokeOwned,notes,tools,fav
  for(const [action,task] of [
   ['get',entry=>manager.payload(entry)],
   ['menu',showHeaderMenu],
+  ['attachment-menu',showAttachmentMenu],
   ['draft-read',readDraftBody],
   ['draft-save',saveDraftBody],
   ['toggle',(entry,point)=>manager.toggle(entry,point)],
