@@ -196,6 +196,9 @@
     $('btn-settings-reset').addEventListener('click',()=>requestReset('all'));
     $('settings-reset-category').addEventListener('click',()=>requestReset(settings.settingsTab));
     $('settings-about').addEventListener('click',()=>window.favoritesUI.show('info'));
+    $('info-back-to-settings').addEventListener('click',()=>{
+      if(window.favoritesUI.show('settings'))$('settings-about').focus();
+    });
     $('btn-settings-reset-cancel').addEventListener('click',()=>$('settings-reset-dialog').close());
     $('btn-settings-reset-confirm').addEventListener('click',async()=>{if(callbacks.isBusy())return;const button=$('btn-settings-reset-confirm');button.disabled=true;try{const defaults=await window.desktopAPI.defaults(),nativePatch=catalog.resetPatch('native',resetScope,defaults),rendererPatch=resetScope==='all'?{...DEFAULTS}:catalog.resetPatch('renderer',resetScope,DEFAULTS);if(Object.keys(nativePatch).length){const result=await window.desktopAPI.configure(nativePatch);syncNative(result.settings);$('desktop-settings-status').textContent=result.warning||'此分類原生偏好已還原';}update(rendererPatch,{skipNative:true});$('settings-reset-dialog').close();workbench.clear();}catch(error){callbacks.showFailure('無法還原偏好',error);}finally{button.disabled=false;}});
     $('btn-settings-export').addEventListener('click',async()=>{

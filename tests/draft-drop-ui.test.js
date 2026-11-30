@@ -27,11 +27,13 @@ test('draft editor receives sticker saves and preserves local text on a conflict
  const {id,title}=h.draft;
  h.stickerUpdate({id,title,summary:'便條儲存',body:'便條儲存',previousVersion:1,version:2});
  assert.equal(h.$('body').value,'便條儲存');
+ h.stickerUpdate({id,title,summary:'便條儲存',body:'便條儲存',previousVersion:2,version:3,attachments:[{path:'/source/便條附件.txt',type:'file'}]});
+ assert.match(h.$('attachments').textContent,/便條附件.txt/);
  h.$('body').value='另一段未儲存的文字';
- h.stickerUpdate({id,title,summary:'後來內容',body:'後來內容',previousVersion:2,version:3});
+ h.stickerUpdate({id,title,summary:'後來內容',body:'後來內容',previousVersion:3,version:4});
  assert.equal(h.$('body').value,'另一段未儲存的文字');
  assert.equal(h.$('reload-draft').hidden,false);
- h.api.read=async()=>({...h.draft,version:3,body:'後來內容'});
+ h.api.read=async()=>({...h.draft,version:4,body:'後來內容'});
  await h.$('reload-draft').dispatch('click');
  assert.equal(h.$('body').value,'後來內容');
  assert.equal(h.$('reload-draft').hidden,true);

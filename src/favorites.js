@@ -287,6 +287,7 @@
         if(['productivity','planning','snippets'].includes(view))activation=window.productivityUI?.activate();
         if(view==='logs')window.productivityUI?.openLogs();
         if(['settings','info'].includes(view))window.settingsUI.refreshInfo();
+        if(view==='info')$('info-title').focus();
         $('drop-overlay').querySelector('strong').textContent=active?'放開以收藏位置':'放開以加入檔案';
       }
     });
@@ -314,7 +315,6 @@
     $('tag-direction').addEventListener('click',()=>window.settingsUI.update({tagDirection:window.settingsUI.get().tagDirection==='asc'?'desc':'asc'}));
     $('favorite-sort').addEventListener('change',()=>{pageIndex=0;window.settingsUI.update({favoriteSort:$('favorite-sort').value});});
     $('favorite-direction').addEventListener('click',()=>window.settingsUI.update({favoriteDirection:window.settingsUI.get().favoriteDirection==='asc'?'desc':'asc'}));
-    $('tab-info').addEventListener('click',()=>setView('info'));
     $('btn-fav-open').addEventListener('click',requestBulkOpen);
     $('btn-fav-copy').addEventListener('click',()=>run(async()=>{await api.copyMany([...selected]);callbacks.showToast('已複製所選路徑');}));
     $('btn-fav-move').addEventListener('click',moveSelected);

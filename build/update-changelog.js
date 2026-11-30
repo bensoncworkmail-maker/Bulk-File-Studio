@@ -22,7 +22,7 @@ const lines=[
  '',
  '[回到 README](README.md) · [舊版詳細說明存檔](https://github.com/bensoncworkmail-maker/Bulk-File-Studio/blob/0d18b9c07a7d3f18e02eee3f7346a394e76cad1c/README.md)',
  '',
- '日期為版本變更記錄於原始碼的日期。應用程式內可從「資訊 → 更新紀錄」查閱。',
+ '日期為版本變更記錄於原始碼的日期。應用程式內可從「設定 → 關於與更新紀錄」查閱。',
  '',
  '<!-- 由 npm run changelog 產生。請更新 src/release-history.js。 -->',
  ''

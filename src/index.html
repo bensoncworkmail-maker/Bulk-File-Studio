@@ -59,13 +59,7 @@
           </details>
         </nav>
         <div class="header-right">
-          <details class="app-nav-group" id="nav-application">
-            <summary class="studio-tab" title="設定與應用程式資訊" aria-label="設定與資訊"><span class="app-nav-label" data-default-label="⚙">⚙</span> ▾</summary>
-            <div class="app-nav-menu">
-              <button id="tab-settings" class="studio-tab" aria-pressed="false">⚙ 設定</button>
-              <button id="tab-info" class="studio-tab" aria-pressed="false">ⓘ 資訊</button>
-            </div>
-          </details>
+          <button id="tab-settings" type="button" class="studio-tab" aria-pressed="false">⚙ 設定</button>
           <span class="local-state">
             <span class="state-dot"></span>
             <span id="app-connection-label">本機與指定內網檔案 · 封鎖網頁連線</span>
@@ -216,6 +210,10 @@
               <div class="snippet-filters">
                 <input id="snippet-query" type="search" maxlength="200" aria-label="搜尋片段" placeholder="搜尋名稱、分類或內容">
                 <label class="field"><span>分類</span><select id="snippet-filter-category"></select></label>
+                <label class="field"><span>片段排序</span><select id="snippet-sort">
+                  <option value="name-asc">名稱升序</option><option value="name-desc">名稱降序</option>
+                  <option value="recent">最近使用</option><option value="frequent">使用次數</option>
+                </select></label>
                 <div class="snippet-list-status">
                   <p id="snippet-count" class="notes-hint" aria-live="polite"></p>
                   <button id="snippet-clear-filters" type="button" class="btn btn-ghost" disabled>清除篩選</button>
@@ -648,6 +646,9 @@
               </button>
               <button id="settings-tab-stickers" class="btn btn-ghost" role="tab" aria-controls="settings-panel-stickers" aria-selected="false" tabindex="-1">
                 <span class="settings-category-icon" aria-hidden="true">▤</span><span class="settings-category-copy"><strong>桌面便條</strong><small>外觀、來源與管理</small></span>
+              </button>
+              <button id="settings-tab-snippets" class="btn btn-ghost" role="tab" aria-controls="settings-panel-snippets" aria-selected="false" tabindex="-1">
+                <span class="settings-category-icon" aria-hidden="true">≡</span><span class="settings-category-copy"><strong>常用文字片段</strong><small>排序與常用清單</small></span>
               </button>
               <button id="settings-tab-shortcuts" class="btn btn-ghost" role="tab" aria-controls="settings-panel-shortcuts" aria-selected="false" tabindex="-1"><span class="settings-category-icon" aria-hidden="true">⌨</span><span class="settings-category-copy"><strong>快捷鍵</strong><small>總覽與重複檢查</small></span></button><button id="settings-tab-draft" class="btn btn-ghost" type="button" role="tab" aria-controls="settings-panel-draft" aria-selected="false" tabindex="-1"><span class="settings-category-icon" aria-hidden="true">✎</span><span class="settings-category-copy"><strong>草稿筆記</strong><small>編輯、提醒與附件</small></span></button><button id="settings-tab-system" class="btn btn-ghost" role="tab" aria-controls="settings-panel-system" aria-selected="false" tabindex="-1">
                 <span class="settings-category-icon" aria-hidden="true">⚙</span>
@@ -1338,12 +1339,12 @@
                   <label class="field"><span>失去焦點時的不透明度（%）</span><input id="sticker-settings-opacity" type="number" min="40" max="100" value="100" required></label>
                   <label class="check-row"><input id="sticker-settings-grip" type="checkbox">顯示標題列左側握把</label>
                   <div class="settings-actions">
-                    <label class="field"><span>展開寬度（px）</span><input id="sticker-settings-width" type="number" min="180" max="1200" value="280" required></label>
-                    <label class="field"><span>展開高度（px）</span><input id="sticker-settings-height" type="number" min="130" max="1000" value="245" required></label>
+                    <label class="field"><span>展開寬度（px）</span><input id="sticker-settings-width" type="number" min="120" max="1200" value="280" required></label>
+                    <label class="field"><span>展開高度（px）</span><input id="sticker-settings-height" type="number" min="100" max="1000" value="245" required></label>
                   </div>
                   <div class="settings-actions">
-                    <label class="field"><span>收合寬度（px）</span><input id="sticker-settings-collapsedWidth" type="number" min="180" max="1200" value="280" required></label>
-                    <label class="field"><span>收合高度／標題列高度（px）</span><input id="sticker-settings-collapsedHeight" type="number" min="32" max="96" value="36" required></label>
+                    <label class="field"><span>收合寬度（px）</span><input id="sticker-settings-collapsedWidth" type="number" min="120" max="1200" value="280" required></label>
+                    <label class="field"><span>收合高度／標題列高度（px）</span><input id="sticker-settings-collapsedHeight" type="number" min="24" max="96" value="36" required></label>
                   </div>
                   <label class="check-row"><input id="sticker-settings-workspace" type="checkbox" checked>資料工作區可釘選</label>
                   <label class="check-row"><input id="sticker-settings-tracking" type="checkbox" checked>Everything 追蹤可釘選</label>
@@ -1398,6 +1399,22 @@
                   <button id="sticker-settings-save" type="submit" class="btn btn-primary">儲存便條設定</button>
                 </form>
                 <p id="sticker-settings-status" class="rule-hint" role="status"></p>
+              </div>
+              <div id="settings-panel-snippets" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-snippets" hidden>
+                <section class="settings-card">
+                  <h2>片段清單</h2>
+                  <label class="field"><span>片段排序</span><select id="settings-snippet-sort">
+                    <option value="name-asc">名稱升序</option><option value="name-desc">名稱降序</option>
+                    <option value="recent">最近使用</option><option value="frequent">使用次數</option>
+                  </select></label>
+                  <label class="check-row"><input id="settings-snippet-frequent" type="checkbox">顯示自動「常用」清單</label>
+                  <label class="field"><span>常用清單最多顯示</span><select id="settings-snippet-frequent-limit">
+                    <option value="5">5 個片段</option><option value="10">10 個片段</option><option value="20">20 個片段</option>
+                  </select></label>
+                  <label class="field"><span>加入常用清單的最少使用次數</span><select id="settings-snippet-frequent-min-uses">
+                    <option value="1">1 次</option><option value="2">2 次</option><option value="3">3 次</option><option value="5">5 次</option>
+                  </select></label>
+                </section>
               </div>
               <div id="settings-panel-shortcuts" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-shortcuts" hidden><section class="settings-card"><h2>全部快捷鍵</h2><label class="check-row"><input id="settings-focus-mode" type="checkbox"><span>啟用專注模式</span></label><p class="rule-hint">啟用時只註冊下方勾選「專注時保留」的全域快捷鍵。其餘按鍵交還目前使用的程式，視窗內操作照常使用。專注模式切換鍵始終保留；也可從浮動工具或系統匣切換。</p><p>全域按鍵會攔截各情境中的相同按鍵。不同頁面共用 Esc／Enter 等情境按鍵可保留；重複檢查只阻止實際重疊的操作。</p><div class="shortcut-overview-filters"><label class="field"><span>搜尋功能、按鍵或來源</span><input id="shortcut-overview-query" type="search" maxlength="200"></label><label class="field"><span>使用情境</span><select id="shortcut-overview-scope"><option value="">全部</option><option value="global">全域</option><option value="favorites">收藏頁</option><option value="tracking">Everything 追蹤結果</option><option value="draft">草稿</option><option value="main">主視窗</option><option value="record">紀錄表單</option><option value="grid">工作區儲存格</option><option value="rename">檔案工具</option><option value="workspace">工作區導覽</option><option value="cards">工作區卡片</option><option value="split">版面分隔線</option><option value="auxiliary">獨立浮動視窗</option></select></label><button id="shortcut-overview-refresh" class="btn btn-ghost">重新讀取</button></div><p id="shortcut-overview-count"></p><div class="shortcut-overview-scroll"><table class="shortcut-overview-table"><thead><tr><th>功能／來源</th><th>情境</th><th>按鍵</th><th>操作</th></tr></thead><tbody id="shortcut-overview-list"></tbody></table></div><p id="shortcut-overview-status" role="status"></p></section><section class="settings-card"><h2>全域功能快捷鍵</h2><label class="field">
                     <span>快速叫回主視窗（程式執行期間）</span>
@@ -1552,7 +1569,8 @@
       </section>
       <section id="info-page" class="settings-page hidden" aria-labelledby="info-title">
         <div class="settings-heading">
-          <h1 id="info-title">Bulk File Studio</h1>
+          <button id="info-back-to-settings" type="button" class="btn btn-ghost">← 返回設定</button>
+          <h1 id="info-title" tabindex="-1">Bulk File Studio</h1>
           <strong id="info-version">…</strong>
         </div>
         <div class="settings-grid">

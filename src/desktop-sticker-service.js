@@ -11,7 +11,7 @@ const {LogStickers}=require('./log-stickers');
 const {FloatingMenu}=require('./floating-menu');
 const {readSelectedPreview,isPreviewImage}=require('./document-preview');
 
-function register({handle,ipcMain,Menu,onMenuSettled,invokeOwned,notes,tools,favorites,tracking,preferences,changed,visitRecord,visitTag,visitDraft,onDraftBodySaved,visitFavorite,visitTracking,openFavorite,showImage,shell,clipboard,...windowOptions}){
+function register({handle,ipcMain,Menu,onMenuSettled,invokeOwned,notes,tools,favorites,tracking,preferences,changed,visitRecord,visitTag,visitDraft,attachDraft,pasteDraft,onDraftBodySaved,visitFavorite,visitTracking,openFavorite,showImage,shell,clipboard,...windowOptions}){
  const document=()=>notes().get().document;
  const config=()=>preferences().desktopStickers;
  const filePinByKey=(list,key)=>list.find(pin=>model.fileKey(pin.kind,pin.id)===key);
@@ -178,12 +178,21 @@ function register({handle,ipcMain,Menu,onMenuSettled,invokeOwned,notes,tools,fav
   const id=editableDraft(entry);
   if(!Number.isSafeInteger(version)||typeof body!=='string')throw Error('草稿正文無效');
   const saved=notes().saveDraft(id,version,{body},preferences().draftBodyLimit??100000);
+  return publishDraft(entry,version,saved);
+ }
+ function publishDraft(entry,version,saved,attachmentsChanged=false){
   if(saved.version!==version){
-   draftChanged(id,false);
-   onDraftBodySaved?.({id,version:saved.version,previousVersion:version,body:saved.body,
-    title:saved.title,summary:(saved.body.trim()||saved.items[0]?.label||'').slice(0,80)});
+   draftChanged(saved.id,false);
+   onDraftBodySaved?.({id:saved.id,version:saved.version,previousVersion:version,body:saved.body,
+    title:saved.title,summary:(saved.body.trim()||saved.items[0]?.label||'').slice(0,80),
+    ...(attachmentsChanged?{attachments:saved.attachments}:{})});
   }
   return manager.payload(entry);
+ }
+ async function addDraftAttachment(entry,version,input,add){
+  const id=editableDraft(entry);
+  if(entry.collapsed)throw Error('請先展開草稿便條');
+  return publishDraft(entry,version,await add(id,version,input),true);
  }
  async function openTitle(entry){
   if(entry.detail.kind==='record'){recordFor(entry.id);return visitRecord(entry.id);}
@@ -377,6 +386,8 @@ function register({handle,ipcMain,Menu,onMenuSettled,invokeOwned,notes,tools,fav
   ['attachment-menu',showAttachmentMenu],
   ['draft-read',readDraftBody],
   ['draft-save',saveDraftBody],
+  ['draft-attach',(entry,version,paths)=>addDraftAttachment(entry,version,paths,attachDraft)],
+  ['draft-paste',(entry,version,bytes)=>addDraftAttachment(entry,version,bytes,pasteDraft)],
   ['toggle',(entry,point)=>manager.toggle(entry,point)],
   ['drag',(entry,...args)=>manager.drag(entry,...args)],
   ['close',entry=>remove(entry.id)],

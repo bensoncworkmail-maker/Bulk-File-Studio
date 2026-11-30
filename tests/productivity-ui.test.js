@@ -62,6 +62,36 @@ test('snippet categories fold independently, show matches and copy from the list
  await h.click('snippet-collapse-all');assert.ok(toggles().every(item=>!expanded(item)));
  await h.click('snippet-expand-all');assert.ok(toggles().every(expanded));
 });
+test('snippet sorting and the automatic frequent group preserve original categories and selections',async()=>{
+ const h=harness();attachWorkflow(h);
+ const prefs={snippetFrequent:true,snippetFrequentLimit:5,snippetFrequentMinUses:2};
+ h.window.settingsUI.get=()=>prefs;
+ h.window.settingsUI.update=patch=>Object.assign(prefs,patch);
+ const entry=name=>P.entry('snippets',{id:crypto.randomUUID(),name,category:'API',body:'片段正文'});
+ const alpha=entry('Alpha'),beta=entry('Beta'),gamma=entry('Gamma');
+ h.state.data.snippets=[alpha,beta,gamma];
+ h.state.data.snippetUsage={[alpha.id]:{count:3,at:10},[beta.id]:{count:1,at:30},[gamma.id]:{count:2,at:20}};
+ await h.click('tab-snippets');
+ const groups=()=>h.$('snippet-list').querySelectorAll('.snippet-group');
+ const names=group=>group.querySelectorAll('.tool-master-item').map(button=>button.textContent.replace(/片段正文$/,''));
+ assert.match(groups()[0].querySelector('h3').textContent,/常用（自動）/);
+ assert.deepEqual(names(groups()[0]),['Alpha','Gamma']);
+ assert.deepEqual(names(groups()[1]),['Alpha','Beta','Gamma']);
+ await groups()[0].querySelector('.tool-master-item').dispatch('click');
+ assert.equal(h.document.activeElement,groups()[0].querySelector('.tool-master-item'));
+ const firstCheck=groups()[0].querySelector('.snippet-select-item');
+ firstCheck.checked=true;await firstCheck.dispatch('change');
+ assert.equal(groups()[1].querySelector('.snippet-select-item').checked,true);
+ assert.equal(h.$('snippet-count').textContent,'3 個片段');
+ h.$('snippet-sort').value='recent';await h.$('snippet-sort').dispatch('change',{target:h.$('snippet-sort')});
+ assert.deepEqual(names(groups()[1]),['Beta','Gamma','Alpha']);
+ assert.deepEqual(names(groups()[0]),['Alpha','Gamma']);
+ prefs.snippetFrequent=false;
+ await h.window.productivityUI.activate();
+ assert.equal(groups().length,1);
+ assert.equal(h.state.data.snippets.every(item=>item.category==='API'),true);
+});
+
 test('snippet context menus keep an open draft when copying and rename the whole category under a filter',async()=>{
  const h=harness();attachWorkflow(h);
  const make=(name,body,category)=>P.entry('snippets',{id:crypto.randomUUID(),name,body,category});

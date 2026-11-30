@@ -1,11 +1,14 @@
 'use strict';
 
-const {contextBridge,ipcRenderer}=require('electron');
+const {contextBridge,ipcRenderer,webUtils}=require('electron');
 
 contextBridge.exposeInMainWorld('logSticker',Object.freeze({
  get:()=>ipcRenderer.invoke('log-sticker-get'),
  readDraft:()=>ipcRenderer.invoke('log-sticker-draft-read'),
  saveDraft:(version,body)=>ipcRenderer.invoke('log-sticker-draft-save',version,body),
+ attachDraft:(version,paths)=>ipcRenderer.invoke('log-sticker-draft-attach',version,paths),
+ pasteDraft:(version,bytes)=>ipcRenderer.invoke('log-sticker-draft-paste',version,bytes),
+ pathForFile:file=>webUtils.getPathForFile(file),
  menu:point=>ipcRenderer.invoke('log-sticker-menu',point),
  attachmentMenu:(index,version,location,point)=>ipcRenderer.invoke('log-sticker-attachment-menu',index,version,location,point),
  toggle:point=>ipcRenderer.invoke('log-sticker-toggle',point),

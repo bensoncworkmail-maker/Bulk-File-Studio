@@ -6,8 +6,9 @@ const {pathToFileURL}=require('node:url');
 const {fitBounds}=require('./desktop-state');
 const {FloatingPin}=require('./floating-pin');
 const {isPreviewImage}=require('./document-preview');
+const {DIMENSIONS}=require('./desktop-sticker-model');
 const page=path.join(__dirname,'log-sticker.html');
-const gap=10,minWidth=180,minHeight=130;
+const gap=10,minHeight=DIMENSIONS.height[0];
 const currentBounds=window=>window.getBounds?.()||window.getNormalBounds();
 
 class LogStickers {
@@ -93,7 +94,8 @@ class LogStickers {
  }
  bounds(appearance,requested,collapsed=false){
   const displays=this.screen.getAllDisplays(),size=appearance.size;
-  const defaults={width:size.width,height:size.height,minWidth,minHeight:collapsed?size.collapsedHeight:minHeight};
+  const defaults={width:collapsed?size.collapsedWidth:size.width,height:collapsed?size.collapsedHeight:size.height,
+   minWidth:DIMENSIONS[collapsed?'collapsedWidth':'width'][0],minHeight:collapsed?size.collapsedHeight:minHeight};
   if(requested)return fitBounds(requested,displays,defaults);
   const point=this.screen.getCursorScreenPoint?.()||{x:100,y:100};
   const area=(this.screen.getDisplayNearestPoint?.(point)||displays[0]).workArea;

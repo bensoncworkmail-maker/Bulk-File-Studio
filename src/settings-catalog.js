@@ -49,6 +49,7 @@ const config={
       "keywords": "floating mini window"
     },
     {"id":"stickers","label":"桌面便條","description":"背景色、標題欄位、釘選來源與批次管理","keywords":"sticker sticky notes pin desktop 便條 釘選 桌面"},
+    {"id":"snippets","label":"常用文字片段","description":"片段排序與自動常用清單","keywords":"snippet text frequently used 文字片段 排序 常用"},
     {"id":"shortcuts","label":"快捷鍵","description":"全部快捷鍵、使用情境與重複檢查","keywords":"shortcut hotkey keyboard 全域 收藏 草稿 快捷鍵 重複"},
     {"id":"draft","label":"草稿筆記","description":"自動儲存、編輯尺寸、獨立提醒與附件預覽","keywords":"draft notes 草稿 筆記 字數 提醒 預覽"},
     {
@@ -66,6 +67,7 @@ const config={
   ],
   "controls": {"zipStartMode":"settings-zip-start-mode","zipDefaultExtractMode":"settings-zip-extract-mode","zipRememberExtractMode":"settings-zip-remember-mode","zipAskRecycle":"settings-zip-ask-recycle","planningDayShowMaster":"settings-planning-day-show-master","notesCardWidthMode":"settings-notes-card-width-mode","notesCardMaxWidth":"settings-notes-card-max-width",
     "notesGridEnter":"settings-notes-grid-enter","notesGridTab":"settings-notes-grid-tab","notesGridEditNext":"settings-notes-grid-edit-next","notesDeleteKey":"settings-notes-delete-key","layoutEditing":"settings-layout-editing","filePanelSide":"settings-file-panel-side",
+    "snippetSort":"settings-snippet-sort","snippetFrequent":"settings-snippet-frequent","snippetFrequentLimit":"settings-snippet-frequent-limit","snippetFrequentMinUses":"settings-snippet-frequent-min-uses",
     "notesImportChangesOnly":"settings-notes-import-changes-only","notesShareQuickActions":"settings-notes-share-quick",
     "notesImportMode":"settings-notes-import-mode","notesSharedImportMode":"settings-notes-shared-import-mode",
     "notesExpandFilters": "settings-notes-expand-filters",
@@ -195,6 +197,7 @@ const config={
     "floatingShortcut": "settings-floating-shortcut"
   },
   "groupsByKey": {"desktopStickers":"stickers","workspaceFavoriteSorts":"favorites","zipBatchTrackingId":"workspace","zipBatchSelections":"workspace","zipBatchSourceSort":"workspace","zipStartMode":"workspace","zipDefaultExtractMode":"workspace","zipRememberExtractMode":"workspace","zipAskRecycle":"workspace","zipUpdateView":"appearance",
+    "snippetSort":"snippets","snippetFrequent":"snippets","snippetFrequentLimit":"snippets","snippetFrequentMinUses":"snippets",
     "navigation":"appearance","draftDropMode":"draft","calendarScope":"planning","snippetPicker":"floating","favoriteShortcuts":"shortcuts","snippetsShortcut":"shortcuts","snippetNewShortcut":"shortcuts","calendarShortcut":"shortcuts","draftReminders":"draft","draftLocalShortcuts":"draft","draftBodyLimit":"draft","draftPreviewMode":"draft","draftAfterTransfer":"draft","draftImageHeight":"draft","focusMode":"shortcuts","focusShortcut":"shortcuts","focusShortcutIds":"shortcuts","draftListWidth":"draft","draftBodyHeight":"draft","workspacePreviewMode":"notes","toolSplitWidths":"appearance","calendarShowCount":"planning","calendarWeekStart":"planning","calendarDayHeight":"planning","calendarEventLimit":"planning","calendarFontSize":"planning","calendarShowAgenda":"planning","backupIntervalHours":"data","draftRememberWindow":"draft","draftWindowWidth":"draft","draftWindowHeight":"draft","draftShortcut":"shortcuts","planningDayShowMaster":"planning","logView":"planning","toolWindowSizes":"appearance","dialogSizes":"appearance","notesCardWidthMode":"notes","notesCardMaxWidth":"notes","searchShortcut":"shortcuts","floatingSearchRememberConditions":"search","floatingSearchLastState":"search","floatingSearchTablePresets":"search",
     "globalSearchCriteria":"search","floatingSearchDatePresets":"search","floatingSearchCloseOnVisit":"search","floatingSearchFiltersExpanded":"search",
 
@@ -338,7 +341,7 @@ const config={
     "notesCollapsedGroups": "notes",
     "notesExpandedGroups": "notes"
   },
-  "numericKeys": ["notesDetailPreviewLines","draftImageHeight","draftBodyLimit","calendarWeekStart","calendarDayHeight","calendarEventLimit","calendarFontSize","backupIntervalHours","draftWindowWidth","draftWindowHeight","notesCardMaxWidth",
+  "numericKeys": ["snippetFrequentLimit","snippetFrequentMinUses","notesDetailPreviewLines","draftImageHeight","draftBodyLimit","calendarWeekStart","calendarDayHeight","calendarEventLimit","calendarFontSize","backupIntervalHours","draftWindowWidth","draftWindowHeight","notesCardMaxWidth",
     "floatingSearchDelay","floatingSearchMinLength",
     "floatingSearchWidth","floatingSearchHeight",
     "reminderAttentionRepeatMinutes",

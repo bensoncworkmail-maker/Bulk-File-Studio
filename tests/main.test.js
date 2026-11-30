@@ -1836,7 +1836,8 @@ test('named tags are pinned by scope, refresh from source records and reopen the
  assert.deepEqual(get(workspace).items,['工作區紀錄']);
  assert.deepEqual(get(tracking).items,['圖檔規則']);
  handlers.get('favorites-add')(null,[second],['專案']);
- assert.equal(get(favorite).fields[0].value,'2');
+ assert.deepEqual(get(favorite).fields,[]);
+ assert.equal(get(favorite).links.length,2);
  for(const [scope,window] of [['favorites',favorite],['workspace',workspace],['tracking',tracking]]){
   await raw.get('log-sticker-visit')(eventFor(window));
   const args=h.messages.findLast(([channel])=>channel==='open-app-page');
@@ -2119,6 +2120,52 @@ test('only the current draft sticker can edit its source body and stale versions
  const favoriteEvent=eventFor(h.windows.at(-1));
  assert.throws(()=>read(favoriteEvent),/只有草稿/);
  assert.throws(()=>save(favoriteEvent,result.version,'禁止編輯'),/只有草稿/);
+});
+
+test('compact draft stickers link files and folders and paste PNG into the original draft',async t=>{
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aSOkAAAAASUVORK5CYII=','base64');
+ const h=harness(t,{nativeImage:{createFromBuffer:()=>({isEmpty:()=>false,toPNG:()=>png})}}),H=h.handlers,raw=h.rawHandlers;
+ const eventFor=window=>({sender:window.webContents,senderFrame:{url:window.url}});
+ H.get('desktop-settings-set')(null,{draftDropMode:'move',desktopStickers:{size:{width:120,height:100,collapsedWidth:120,collapsedHeight:24}}});
+ H.get('draft-open')();const editor=h.windows.at(-1);
+ const draft=raw.get('draft-new')(eventFor(editor));
+ raw.get('draft-sticker-pin')(eventFor(editor),draft.id,draft.version,true);
+ const sticker=h.windows.at(-1),event=eventFor(sticker);
+ assert.equal(sticker.bounds.width,120);assert.equal(sticker.bounds.height,100);
+ raw.get('log-sticker-toggle')(event);
+ assert.equal(sticker.bounds.width,120);assert.equal(sticker.bounds.height,24);
+ const folder=path.join(h.dir,'Folder'),file=path.join(h.dir,'report.txt');
+ fs.mkdirSync(folder);fs.writeFileSync(file,'retain');
+ const attach=raw.get('log-sticker-draft-attach'),paste=raw.get('log-sticker-draft-paste');
+ await assert.rejects(attach(event,draft.version,[file]),/先展開/);
+ raw.get('log-sticker-toggle')(event);
+ await assert.rejects(attach(event,draft.version-1,[file]),/草稿已變更/);
+ const linked=await attach(event,draft.version,[file,folder]);
+ assert.deepEqual(linked.links.map(link=>link.type),['file','folder']);
+ const saved=await paste(event,linked.draft.version,png);
+ assert.equal(saved.links.length,3);assert.equal(saved.links.at(-1).image,true);
+ const updated=raw.get('draft-read')(eventFor(editor),draft.id);
+ assert.deepEqual(updated.attachments.slice(0,2),[{path:file,type:'file'},{path:folder,type:'folder'}]);
+ assert.equal(fs.readFileSync(file,'utf8'),'retain');assert.ok(fs.existsSync(folder));
+ assert.ok(fs.existsSync(updated.attachments[2].path));
+ assert.deepEqual(h.messages.findLast(([channel])=>channel==='draft-sticker-body-saved')[1].attachments,updated.attachments);
+});
+
+test('snippet use persists after copy and insertion and does not alter its category',async t=>{
+ const h=harness(t),H=h.handlers;
+ const save=H.get('productivity-save'),copy=H.get('productivity-snippet-copy');
+ const item=save(null,'snippets',{name:'Common reply',category:'Original',body:'Hello'}).snippets[0];
+ const get=()=>H.get('productivity-get')().data;
+ assert.equal(get().snippetUsage,undefined);
+ await copy(null,item.id,'');
+ H.get('productivity-snippet-used')(null,item.id);
+ H.get('productivity-snippet-used')(null,'missing-snippet');
+ assert.equal(get().snippetUsage[item.id].count,2);
+ assert.equal(get().snippets[0].category,'Original');
+ const {ProductivityStore}=require('../src/productivity-store');
+ assert.equal(new ProductivityStore(path.join(h.dir,'productivity.json')).get().snippetUsage[item.id].count,2);
+ H.get('productivity-remove')(null,'snippets',item.id);
+ assert.equal(get().snippetUsage,undefined);
 });
 
 test('system tray manages every sticker without opening the main or floating window', async t => {
