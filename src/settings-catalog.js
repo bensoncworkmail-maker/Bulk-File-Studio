@@ -198,7 +198,7 @@ const config={
   },
   "groupsByKey": {"desktopStickers":"stickers","workspaceFavoriteSorts":"favorites","zipBatchTrackingId":"workspace","zipBatchSelections":"workspace","zipBatchSourceSort":"workspace","zipStartMode":"workspace","zipDefaultExtractMode":"workspace","zipRememberExtractMode":"workspace","zipAskRecycle":"workspace","zipUpdateView":"appearance",
     "snippetSort":"snippets","snippetFrequent":"snippets","snippetFrequentLimit":"snippets","snippetFrequentMinUses":"snippets",
-    "navigation":"appearance","draftDropMode":"draft","calendarScope":"planning","snippetPicker":"floating","favoriteShortcuts":"shortcuts","snippetsShortcut":"shortcuts","snippetNewShortcut":"shortcuts","calendarShortcut":"shortcuts","draftReminders":"draft","draftLocalShortcuts":"draft","draftBodyLimit":"draft","draftPreviewMode":"draft","draftAfterTransfer":"draft","draftImageHeight":"draft","focusMode":"shortcuts","focusShortcut":"shortcuts","focusShortcutIds":"shortcuts","draftListWidth":"draft","draftBodyHeight":"draft","workspacePreviewMode":"notes","toolSplitWidths":"appearance","calendarShowCount":"planning","calendarWeekStart":"planning","calendarDayHeight":"planning","calendarEventLimit":"planning","calendarFontSize":"planning","calendarShowAgenda":"planning","backupIntervalHours":"data","draftRememberWindow":"draft","draftWindowWidth":"draft","draftWindowHeight":"draft","draftShortcut":"shortcuts","planningDayShowMaster":"planning","logView":"planning","toolWindowSizes":"appearance","dialogSizes":"appearance","notesCardWidthMode":"notes","notesCardMaxWidth":"notes","searchShortcut":"shortcuts","floatingSearchRememberConditions":"search","floatingSearchLastState":"search","floatingSearchTablePresets":"search",
+    "navigation":"appearance","draftDropMode":"draft","calendarScope":"planning","snippetPicker":"snippets","favoriteShortcuts":"shortcuts","snippetsShortcut":"shortcuts","snippetNewShortcut":"shortcuts","calendarShortcut":"shortcuts","draftReminders":"draft","draftLocalShortcuts":"draft","draftBodyLimit":"draft","draftPreviewMode":"draft","draftAfterTransfer":"draft","draftImageHeight":"draft","focusMode":"shortcuts","focusShortcut":"shortcuts","focusShortcutIds":"shortcuts","draftListWidth":"draft","draftBodyHeight":"draft","workspacePreviewMode":"notes","toolSplitWidths":"appearance","calendarShowCount":"planning","calendarWeekStart":"planning","calendarDayHeight":"planning","calendarEventLimit":"planning","calendarFontSize":"planning","calendarShowAgenda":"planning","backupIntervalHours":"data","draftRememberWindow":"draft","draftWindowWidth":"draft","draftWindowHeight":"draft","draftShortcut":"shortcuts","planningDayShowMaster":"planning","logView":"planning","toolWindowSizes":"appearance","dialogSizes":"appearance","notesCardWidthMode":"notes","notesCardMaxWidth":"notes","searchShortcut":"shortcuts","floatingSearchRememberConditions":"search","floatingSearchLastState":"search","floatingSearchTablePresets":"search",
     "globalSearchCriteria":"search","floatingSearchDatePresets":"search","floatingSearchCloseOnVisit":"search","floatingSearchFiltersExpanded":"search",
 
     "notesGridEnter":"notes","notesGridTab":"notes","notesGridEditNext":"notes","notesDeleteKey":"notes","layoutEditing":"appearance","filePanelSide":"appearance",
@@ -366,6 +366,10 @@ const config={
     "homeItemLimit"
   ],
   "sharedNativeKeys": [
+    "snippetSort",
+    "snippetFrequent",
+    "snippetFrequentLimit",
+    "snippetFrequentMinUses",
     "theme",
     "fontSize",
     "favoriteOpenMode",

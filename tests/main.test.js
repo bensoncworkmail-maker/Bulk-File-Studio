@@ -1070,6 +1070,50 @@ test('snippet paste uses a nonactivating picker without opening or focusing a na
  const target={handle:'123',pid:456,at:Date.now(),released:true,workerEpoch:'test'},pasted=[];const real=require('../src/productivity-ipc');const h=harness(t,{'./snippet-paste':{warm(){},close(){},capture:async()=>target},'./shortcut-menu-trigger':{ShortcutMenuTrigger:class{run(task){return task();}}},'./productivity-ipc':{registerProductivity:options=>({...real.registerProductivity(options),pasteSnippet:async(id,selected)=>{pasted.push({id,selected});return {pasted:true};}})}});
  const snippet=h.handlers.get('productivity-save')(null,'snippets',{name:'Hello',category:'Work',body:'Hello'}).snippets[0];h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{id:require('node:crypto').randomUUID(),type:'open-snippets',label:'Paste',display:'menu',snippetAction:'paste',shortcut:'Ctrl+Alt+Shift+Q'}]});await h.registered.get('CommandOrControl+Alt+Shift+Q')();const owner=h.windows.at(-1);assert.equal(owner.options.focusable,false);assert.equal(owner.options.frame,false);assert.equal(h.popup(),undefined);const event={sender:owner.webContents,senderFrame:{url:owner.url}};assert.equal(h.rawHandlers.get('snippet-picker-get')(event).rows[0].title,'Hello');assert.throws(()=>h.rawHandlers.get('snippet-picker-get')({sender:h.windows[0].webContents,senderFrame:{url:owner.url}}),/不受信任/);assert.throws(()=>h.rawHandlers.get('snippet-picker-groups')({sender:h.windows[0].webContents,senderFrame:{url:owner.url}},[['Work',false]]),/不受信任/);h.rawHandlers.get('snippet-picker-groups')(event,[['Work',false]]);assert.equal(h.rawHandlers.get('snippet-picker-get')(event).groupStates[0][1],false);h.handlers.get('snippet-picker-reset-groups')(null);assert.equal(h.rawHandlers.get('snippet-picker-get')(event).groupStates.length,0);await h.rawHandlers.get('snippet-picker-select')(event,snippet.id);assert.equal(owner.destroyed,true);assert.equal(pasted.length,1);assert.equal(pasted[0].id,snippet.id);assert.equal(pasted[0].selected.noActivate,true);assert.equal(pasted[0].selected.handle,target.handle);
 });
+test('snippet external menus share stored sorting and frequent groups, and ignore a repeating capture shortcut',async t=>{
+ const target={handle:'123',pid:456,at:Date.now(),released:true};
+ let finishCapture,captures=0;
+ const h=harness(t,{'./snippet-paste':{warm(){},close(){},capture:()=>{captures++;return new Promise(resolve=>{finishCapture=resolve;});}}});
+ const handlers=h.handlers,save=(name,category)=>handlers.get('productivity-save')(null,'snippets',{name,category,body:name}).snippets.at(-1);
+ const high=save('Alpha','Work'),low=save('Zulu','Work'),other=save('Unsorted','');
+ for(const id of [high.id,high.id,low.id])handlers.get('productivity-snippet-used')(null,id);
+ const action={id:require('node:crypto').randomUUID(),type:'open-snippets',label:'Picker',display:'menu',snippetAction:'paste',shortcut:'Ctrl+Alt+Shift+Q'};
+ handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action],snippetSort:'name-desc',snippetFrequentMinUses:2});
+ const shortcut=h.registered.get('CommandOrControl+Alt+Shift+Q'),opening=shortcut();
+ await shortcut();
+ assert.equal(captures,1);
+ finishCapture(target);
+ await opening;
+ const owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:{url:owner.url}},get=()=>h.rawHandlers.get('snippet-picker-get')(event);
+ const {FREQUENT}=require('../src/snippet-list-model');
+ assert.deepEqual(Array.from(get().rows,({id,groupKey})=>[id,groupKey]),[[high.id,FREQUENT],[low.id,'Work'],[high.id,'Work'],[other.id,'']]);
+ h.rawHandlers.get('snippet-picker-groups')(event,[[FREQUENT,false]]);
+ assert.deepEqual(Array.from(get().groupStates,pair=>Array.from(pair)),[[FREQUENT,false]]);
+ handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{...action,snippetAction:'copy',shortcut:''}]});
+ handlers.get('floating-quick-action')(null,action.id);
+ const categories=()=>Array.from(h.popup().template).filter(item=>item.submenu);
+ assert.deepEqual(categories().map(item=>item.label),['常用（自動） · 1 項','Work · 2 項','未分類 · 1 項']);
+ assert.deepEqual(Array.from(categories()[1].submenu,item=>item.label),['Zulu','Alpha']);
+ handlers.get('desktop-settings-set')(null,{snippetFrequent:false,snippetSort:'frequent'});
+ handlers.get('floating-quick-action')(null,action.id);
+ assert.deepEqual(categories().map(item=>item.label),['Work · 2 項','未分類 · 1 項']);
+ assert.deepEqual(Array.from(categories()[0].submenu,item=>item.label),['Alpha','Zulu']);
+});
+test('changed foreground cancels external picker and a new shortcut can capture again',async t=>{
+ let captures=0;const notices=[],target={handle:'123',pid:456,at:Date.now(),released:true};
+ const h=harness(t,{'./snippet-paste':{warm(){},close(){},capture:async({onError})=>{
+  if(++captures===1){onError(Object.assign(new Error('目標視窗已切換'),{code:'SNIPPET_TARGET_CHANGED'}));return null;}
+  return target;
+ }},Notification:class{static isSupported(){return true;}constructor(value){this.value=value;}show(){notices.push(this.value);}}});
+ h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{id:require('node:crypto').randomUUID(),type:'open-snippets',label:'Paste',display:'menu',snippetAction:'paste',shortcut:'Ctrl+Alt+Shift+Q'}]});
+ const shortcut=h.registered.get('CommandOrControl+Alt+Shift+Q'),before=h.windows.length;
+ await shortcut();
+ assert.equal(h.windows.length,before);
+ assert.match(notices[0].body,/目標視窗已切換/);
+ await shortcut();
+ assert.equal(h.windows.length,before+1);
+ assert.equal(h.windows.at(-1).options.focusable,false);
+});
 test('scheduled backup quietly skips busy work without advancing its schedule while manual backup stays blocked',async t=>{
  const real=require('../src/productivity-ipc'),h=harness(t,{'./productivity-ipc':{registerProductivity:options=>real.registerProductivity({...options,blocked:()=>true})}});const value=await h.handlers.get('productivity-backup-tick')(null,{});assert.equal(value.created,false);assert.equal(value.skipped,true);assert.equal(value.reason,'busy');assert.equal(value.last,0);assert.equal(fs.existsSync(path.join(h.dir,'backup-schedule.json')),false);assert.throws(()=>h.handlers.get('productivity-backup-create')(null,{}),/另一項操作/);
 });
@@ -1734,6 +1778,31 @@ test('desktop stickers share management across records, favorites and verified t
  await assert.rejects(pin('favorites',{id:saved.ids[0]}),/已在設定停用/);
 });
 
+test('favorite display labels refresh pinned items and tags without changing native file identity',async t=>{
+ const h=harness(t),{handlers,rawHandlers}=h;
+ const file=path.join(h.dir,'physical.txt'),folder=path.join(h.dir,'physical folder');
+ fs.writeFileSync(file,'original');fs.mkdirSync(folder);
+ const {ids:[fileId,folderId]}=handlers.get('favorites-add')(null,[file,folder],['API']);
+ const pin=input=>handlers.get('desktop-stickers-pin')(null,'favorites',input);
+ const event=()=>({sender:h.windows.at(-1).webContents,senderFrame:{url:h.windows.at(-1).url}});
+ await pin({kind:'favorite',id:fileId});const single=event();
+ await pin({kind:'tag',scope:'favorites',tag:'API'});const tag=event();
+ const get=event=>rawHandlers.get('log-sticker-get')(event),names=event=>get(event).links.map(link=>link.label);
+ await handlers.get('favorites-update')(null,[fileId],{label:'Release notes'});
+ await handlers.get('favorites-update')(null,[folderId],{label:'Back end'});
+ assert.equal(get(single).heading,'Release notes');
+ assert.deepEqual(names(single),['Release notes']);
+ assert.deepEqual(new Set(names(tag)),new Set(['Release notes','Back end']));
+ assert.deepEqual(handlers.get('favorites-list')().items.map(item=>[item.path,item.tags]),[[file,['API']],[folder,['API']]]);
+ assert.equal(fs.readFileSync(file,'utf8'),'original');
+ assert.equal(fs.statSync(folder).isDirectory(),true);
+ handlers.get('desktop-settings-set')(null,{desktopStickers:{favoriteAttachmentLabel:false}});
+ assert.equal(get(single).heading,'Release notes');
+ assert.deepEqual(names(single),['physical.txt']);
+ assert.deepEqual(new Set(names(tag)),new Set(['physical.txt','physical folder']));
+ await handlers.get('favorites-update')(null,[fileId],{label:''});
+ assert.equal(get(single).heading,'physical.txt');
+});
 test('sticker attachment menus honor action preferences and reject stale selections',async t=>{
  const h=harness(t),{handlers,rawHandlers}=h;
  const file=path.join(h.dir,'test image.png'),folder=path.join(h.dir,'Test folder');

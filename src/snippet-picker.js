@@ -39,9 +39,9 @@ class SnippetPicker {
   Promise.resolve(owner.loadFile(path.join(__dirname,'snippet-picker.html'))).catch(error=>{if(this.window===owner){this.close();this.onError(error);}});
   return {opened:true,popup:true,nonActivating:true};
  }
- data(){return {keyboard:this.keyboard,escape:this.escape,rows:this.rows.map(({id,title,detail,summary})=>({id,title,groupKey:detail||'',summary})),theme:this.settings().theme,prefs:this.prefs,groupStates:model.history(this.groupStates?.())};}
+ data(){return {keyboard:this.keyboard,escape:this.escape,rows:this.rows.map(({id,title,detail,groupKey,summary})=>({id,title,groupKey:groupKey??detail??'',summary})),theme:this.settings().theme,prefs:this.prefs,groupStates:model.history(this.groupStates?.())};}
  setGroups(changes){
-  model.updateGroups([],changes,this.rows.map(row=>row.detail||''));
+  model.updateGroups([],changes,this.rows.map(row=>row.groupKey??row.detail??''));
   if(!this.prefs.rememberGroups||!model.normalize(this.settings().snippetPicker).rememberGroups)return {saved:false};
   return this.saveGroups(changes);
  }

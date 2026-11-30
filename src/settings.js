@@ -142,7 +142,7 @@
     window.desktopAPI.get().then(syncNative).catch(e=>{$('desktop-settings-status').textContent=String(e.message||e);});
     const refreshTagOptions=()=>window.desktopAPI.floatingTagOptions().then(tags=>{availableTags=tags;renderTags();}).catch(e=>{$('desktop-settings-status').textContent=String(e.message||e);});refreshTagOptions();window.favoritesAPI.onChanged(refreshTagOptions);
     window.desktopAPI.onChanged(result=>{if(result.settings)syncNative(result.settings);$('desktop-settings-status').textContent=result.error||result.warning||'視窗與浮動工具設定已儲存';$('desktop-shell-status').textContent=result.error||result.warning||'設定已儲存';});
-    window.desktopAPI.configure({theme:settings.theme,fontSize:settings.fontSize,favoriteOpenMode:settings.favoriteOpenMode,tagSort:settings.tagSort,tagDirection:settings.tagDirection}).catch(e=>{$('desktop-settings-status').textContent=String(e.message||e);});
+    window.desktopAPI.configure(Object.fromEntries(sharedNativeKeys.map(key=>[key,settings[key]]))).catch(e=>{$('desktop-settings-status').textContent=String(e.message||e);});
     for(const [key,id] of Object.entries(nativeControls).filter(([key])=>!window.globalShortcutModel.KEYS.includes(key)))$(id).addEventListener('change',async event=>{try{const el=event.target;
       if(key==='floatingCollapsedWidth'){
         editingWidth=false;

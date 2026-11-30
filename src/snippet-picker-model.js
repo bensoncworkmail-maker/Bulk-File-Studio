@@ -1,5 +1,6 @@
 'use strict';
 (() => {
+ const snippetList=globalThis.studioSnippetList||require('./snippet-list-model');
  const DEFAULTS=Object.freeze({width:360,height:460,fontSize:13,density:'compact',groupTone:'accent',accent:'',previewLines:0,showCounts:true,showHint:true,rememberGroups:true,defaultExpanded:true});
  const ranges={width:[280,800],height:[240,1000],fontSize:[12,20],previewLines:[0,2]};
  function normalize(input,strict=false){
@@ -17,7 +18,7 @@
  }
  function history(input){
   const groups=new Map();
-  if(Array.isArray(input))for(const pair of input.slice(-500))if(Array.isArray(pair)&&pair.length===2&&typeof pair[0]==='string'&&pair[0].length<=60&&!pair[0].includes('\0')&&typeof pair[1]==='boolean')groups.set(pair[0],pair[1]);
+  if(Array.isArray(input))for(const pair of input.slice(-500))if(Array.isArray(pair)&&pair.length===2&&typeof pair[0]==='string'&&(pair[0]===snippetList.FREQUENT||pair[0].length<=60&&!pair[0].includes('\0'))&&typeof pair[1]==='boolean')groups.set(pair[0],pair[1]);
   return [...groups];
  }
  function updateGroups(previous,changes,categories){
@@ -29,9 +30,8 @@
  }
  function grouped(rows,prefs,saved){
   const states=new Map(prefs.rememberGroups?history(saved):[]),groups=new Map();
-  for(const row of rows){const key=row.groupKey??row.detail??'';if(!groups.has(key))groups.set(key,{key,label:key||'未分類',open:states.has(key)?states.get(key):prefs.defaultExpanded,rows:[]});groups.get(key).rows.push(row);}
-  const compare=new Intl.Collator('zh-Hant',{numeric:true});
-  return [...groups.values()].sort((a,b)=>a.key&&b.key?compare.compare(a.label,b.label):Number(!a.key)-Number(!b.key));
+  for(const row of rows){const key=row.groupKey??row.detail??'';if(!groups.has(key))groups.set(key,{key,label:snippetList.categoryLabel(key),open:states.has(key)?states.get(key):prefs.defaultExpanded,rows:[]});groups.get(key).rows.push(row);}
+  return [...groups.values()].sort((a,b)=>snippetList.categoryOrder(a.key,b.key));
  }
  function accentForeground(color){
   const rgb=color.slice(1).match(/../g).map(pair=>parseInt(pair,16)/255)

@@ -6,7 +6,7 @@
  const sources=['workspace','tracking','favorites','draft'];
  const dimensions=['width','height','collapsedWidth','collapsedHeight'];
  const checks={grip:'showGrip','attachment-hint':'showAttachmentHint',
-  'attachment-name':'showAttachmentName','attachment-location':'showAttachmentLocation'};
+  'favorite-attachment-label':'favoriteAttachmentLabel','attachment-name':'showAttachmentName','attachment-location':'showAttachmentLocation'};
  let saved,draft,tables=[],pending=false,request=0,visibilityAction='show';
  const status=text=>{$('sticker-settings-status').textContent=text;};
  function enabled(source){return saved?.sources[source]!==false;}

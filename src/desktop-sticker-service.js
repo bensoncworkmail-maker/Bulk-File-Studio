@@ -30,15 +30,15 @@ function register({handle,ipcMain,Menu,onMenuSettled,invokeOwned,notes,tools,fav
  function linkRef(link){
   if(!['file','url'].includes(link.kind))return crypto.createHash('sha256').update(JSON.stringify(link)).digest('hex');
  }
- function* tagAttachments(scope,items,records,favoritesById){
+ function* tagAttachments(scope,items,records,favoritesById,prefs){
   for(const item of items){
    if(scope==='favorites'){
-    yield {...model.attachmentRow('tag-favorite',item.path),type:item.type,id:item.id};
+    yield {...model.attachmentRow('tag-favorite',item.path,model.attachmentLabel(prefs,item.path,item)),type:item.type,id:item.id};
    }else if(scope==='workspace'){
     const record=item.kind==='record'&&item.available?records.get(item.id):null;
     for(const [index,link] of (record?.fileLinks||[]).entries()){
      const favorite=favoritesById.get(link.favoriteId),filepath=favorite?.path||link.path;
-     yield {...model.attachmentRow('tag-record',filepath),type:favorite?.type||link.type,id:record.id,version:record.version,index};
+     yield {...model.attachmentRow('tag-record',filepath,model.attachmentLabel(prefs,filepath,favorite,link.label)),type:favorite?.type||link.type,id:record.id,version:record.version,index};
     }
    }else{
     const snapshot=tracking().snapshot(item);
@@ -48,15 +48,15 @@ function register({handle,ipcMain,Menu,onMenuSettled,invokeOwned,notes,tools,fav
    }
   }
  }
- function tagPreview(pin,items,records,catalog,showStickerType){
+ function tagPreview(pin,items,records,catalog,prefs){
   const links=[],seen=new Set();
-  for(const link of tagAttachments(pin.scope,items,records,catalog)){
+  for(const link of tagAttachments(pin.scope,items,records,catalog,prefs)){
    const key=process.platform==='win32'?link.path.toLowerCase():link.path;
    if(seen.has(key))continue;
-   if(links.length===100)return model.tagDetail(pin,items,links,true,showStickerType);
+   if(links.length===100)return model.tagDetail(pin,items,links,true,prefs.showStickerType);
    seen.add(key);links.push(link);
   }
-  return model.tagDetail(pin,items,links,false,showStickerType);
+  return model.tagDetail(pin,items,links,false,prefs.showStickerType);
  }
  function tagItems(scope,catalog,doc,saved){
   if(scope==='favorites')return catalog;
@@ -99,7 +99,7 @@ function register({handle,ipcMain,Menu,onMenuSettled,invokeOwned,notes,tools,fav
    const key=model.fileKey(pin.kind,pin.id);
    if(pin.kind==='tag'){
     if(!tagged.has(pin.scope))tagged.set(pin.scope,tagItems(pin.scope,catalog,doc,saved));
-    result.set(key,tagPreview(pin,matchingTag(tagged.get(pin.scope),pin.tag),records,favoritesById,prefs.showStickerType));
+    result.set(key,tagPreview(pin,matchingTag(tagged.get(pin.scope),pin.tag),records,favoritesById,prefs));
    }else if(pin.kind==='draft'){
     if(draftIds.has(pin.id))result.set(key,model.draftDetail(notes().draft(pin.id),preferences().draftBodyLimit??100000,prefs.showStickerType));
    }else result.set(key,model.locationDetail(pin,pin.kind==='favorite'?favoritesById.get(pin.id):pin,prefs));

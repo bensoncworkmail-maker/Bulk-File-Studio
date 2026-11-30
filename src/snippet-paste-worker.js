@@ -23,8 +23,8 @@ class PasteWorker {
   });
   return this.ready;
  }
- async request(command,{readyOnly=false,epoch}={}){
-  if(readyOnly){if(!this.child||!this.isReady||this.epoch!==epoch)throw new Error('貼上程序已重新啟動，文字已複製；請重新開啟選單或手動貼上');}else await this.start();if(!this.child)throw new Error('貼上輔助程序已結束');if(this.pending.size>=4)throw new Error('貼上請求仍在處理');
+ async request(command,{readyOnly=false,epoch,exclusive=false}={}){
+  if(readyOnly){if(!this.child||!this.isReady||this.epoch!==epoch)throw new Error('貼上程序已重新啟動，文字已複製；請重新開啟選單或手動貼上');}else await this.start();if(!this.child)throw new Error('貼上輔助程序已結束');if(this.pending.size>=(exclusive?1:4))throw Object.assign(new Error('貼上請求仍在處理'),{code:'SNIPPET_WORKER_BUSY'});
   const id=++this.serial,child=this.child;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>this.stop(new Error('貼上輔助程序逾時，已取消待執行請求')),this.timeout);this.pending.set(id,{resolve,reject,timer});child.stdin.write(JSON.stringify({...command,id})+'\n',error=>{if(error&&this.child===child)this.stop(error);});});
  }
  stop(error=new Error('貼上輔助程序已停止')){
