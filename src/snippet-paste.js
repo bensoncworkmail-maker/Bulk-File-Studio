@@ -62,10 +62,10 @@ while ($null -ne ($line = [Console]::ReadLine())) {
 function warm(){if(process.platform!=='win32')return Promise.resolve();return worker().start().catch(()=>{});}
 function close(){resident?.stop();resident=null;}
 async function isCurrentTarget(target){
- if(!resident||!target)return false;
+ if(!resident||!target)return null;
  try{
   const value=await resident.request({op:'foreground',appPid:process.pid},{readyOnly:true,epoch:target.workerEpoch});
   return value===target.handle+':'+target.pid;
- }catch{return false;}
+ }catch(error){return captureCodes.get(error.message)==='SNIPPET_NO_TARGET'?false:null;}
 }
 module.exports={paste,capture,warm,close,isCurrentTarget};

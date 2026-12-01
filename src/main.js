@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, dialog, ipcMain, shell: nativeShell, nativeTheme, clipboard, screen, globalShortcut, Tray, Menu, nativeImage, utilityProcess, Notification } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell: nativeShell, nativeTheme, clipboard, screen, globalShortcut, Tray, Menu, nativeImage, utilityProcess, Notification, powerMonitor } = require('electron');
 const {installOfflinePolicy,assertLocalPath,assertSafeOpen}=require('./offline-policy');
 const {resolveMoveSources,planMove,planRename,executeRelocation,prepareMoveUndo}=require('./move-core');
 const {previewPathImport,importPathList}=require('./path-import-core');
@@ -47,7 +47,8 @@ const snippetInbox=require('./snippet-selection-inbox');
 if(app.isPackaged){const profile=path.join(app.getPath('appData'),'Bulk Rename Studio');fs.mkdirSync(profile,{recursive:true});app.setPath('userData',profile);}
 for(const flag of ['disable-background-networking','disable-component-update','disable-domain-reliability','dns-prefetch-disable'])app.commandLine.appendSwitch(flag);
 
-let capture,drafts,runQuickAction,shortcutRecording=false;
+let capture,drafts,runQuickAction,shortcutRecording=false,snippetPickerRequest=0;
+let shortcutRecoveryTimer;
 let win, floating, floatingWindow, floatingMenuController, desktop, desktopShell, pendingMaximize=false, shortcutWarning='',shellWarning='';
 const diagnostics=new DiagnosticLog(path.join(app.getPath('userData'),'logs'),{getSettings:()=>desktop?.settings,appRoot:__dirname,environment:{version:app.getVersion(),platform:process.platform,arch:process.arch,electron:process.versions.electron||'',node:process.versions.node}});
 const monitorException=error=>diagnostics.record('main','uncaughtException',error);
@@ -336,13 +337,14 @@ function createWindow(hidden=false) {
   });
   secureWindow(win);
   const contents=win.webContents;
-  contents.on('did-start-loading',()=>{if(launchReadyContents===contents)launchReadyContents=null;});
+  contents.on('did-start-loading',()=>{if(launchReadyContents===contents)launchReadyContents=null;endShortcutRecording();});
   desktop.attach('main',win,error=>send(win,'desktop-settings-changed',{error:error.message}));
   pendingMaximize=Boolean(hidden&&desktop.settings.rememberWindow&&desktop.data.windows.main?.maximized);
   if(!hidden&&desktop.settings.rememberWindow&&desktop.data.windows.main?.maximized)win.maximize();
-  win.on('blur',endShortcutRecording);win.on('hide',endShortcutRecording);win.webContents.on('render-process-gone',endShortcutRecording);
+  for(const event of ['blur','hide','minimize'])win.on(event,endShortcutRecording);
+  contents.on('render-process-gone',endShortcutRecording);
   win.on('close',event=>{if(desktopShell.onClose(event))return;if(fileOperationBusy||trashing){event.preventDefault();send(win,'desktop-settings-changed',{error:'檔案操作仍在執行，請完成後再關閉'});return;}if(drafts?.requestClose(true)){event.preventDefault();return;}logStickers?.persist();logStickers?.close();toolOverlay?.closeLogs();capture?.destroy();drafts?.destroy();floatingSearch?.destroy();recordAttention?.destroyWindow();if(floating&&!floating.isDestroyed()){try{floatingWindow.record();}catch{/* Keep closing available if preferences cannot be saved. */}floating.destroy();}});
-  win.on('closed',()=>{win=null;});
+  win.on('closed',()=>{win=null;endShortcutRecording();});
   win.loadFile(path.join(__dirname, 'index.html'));
 }
 
@@ -379,8 +381,24 @@ function showFloating(toggle=false){
   floating.on('hide',()=>floatingSearch?.destroy());floating.on('closed',()=>{floatingSearch?.destroy();capture?.destroy();closeFloatingMenu();floating=null;floatingWindow=null;});floating.once('ready-to-show',()=>{if(floating&&!floating.isDestroyed()){floatingWindow.ensureVisible();floating.show();floating.pinController?.sync({force:true});}});floating.loadFile(path.join(__dirname,'floating.html'));
 }
 function preparePasteWorker(){const paste=require('./snippet-paste');if((desktop.settings.floatingQuickActions||[]).some(action=>(action.enabled||action.shortcut)&&(action.type==='paste-snippet'||action.type==='open-snippets'&&action.snippetAction==='paste')))paste.warm();else paste.close();}
-function registerShortcut(){snippetPicker?.close();preparePasteWorker();if(shortcutRecording){globalShortcut.unregisterAll();return '';}return desktopShell.registerShortcuts();}
-function endShortcutRecording(){if(!shortcutRecording)return;shortcutRecording=false;shortcutWarning=registerShortcut();send(win,'desktop-settings-changed',{settings:desktop.settings,warning:shortcutWarning});}
+function isSnippetMenu(action){return action.type==='open-snippets'&&action.display==='menu';}
+function closeSnippetPicker(){snippetPickerRequest++;snippetPicker?.close();}
+function registerShortcut(){closeSnippetPicker();preparePasteWorker();if(shortcutRecording){globalShortcut.unregisterAll();return '';}return desktopShell.registerShortcuts();}
+function endShortcutRecording(){if(!shortcutRecording)return;shortcutRecording=false;if(desktopShell?.quitting)return;shortcutWarning=registerShortcut();send(win,'desktop-settings-changed',{settings:desktop.settings,warning:shortcutWarning});}
+function checkSnippetShortcuts({refresh=false}={}){
+ if(!desktopShell||desktopShell.quitting)return;
+ if(shortcutRecording){
+  if(win&&!win.isDestroyed()&&win.isVisible()&&!win.isMinimized()&&win.isFocused())return;
+  endShortcutRecording();
+  return;
+ }
+ desktopShell.recoverShortcuts({refresh});
+}
+function refreshSnippetShortcuts(){checkSnippetShortcuts({refresh:true});}
+function logSnippetShortcutStatus(accelerator,status){
+ const messages={registered:'快捷鍵已註冊',recovered:'快捷鍵已重新註冊',unavailable:'系統未能註冊快捷鍵',conflict:'快捷鍵與程式內的其他綁定衝突','focus-mode':'專注模式已暫停快捷鍵'};
+ diagnostics.record('floating','snippet-shortcut-registration',{code:status,message:messages[status]+'（'+accelerator+'）'},{level:['unavailable','conflict'].includes(status)?'warn':'info'});
+}
 
 
 let snippetCapture;
@@ -439,15 +457,20 @@ app.whenReady().then(() => {
   desktopShell=new DesktopShell({readLoginRegistration:process.platform==='win32'?require('./startup-registration').readRegistration:undefined,app,Tray,Menu,nativeImage,globalShortcut,platform:process.platform,packaged:app.isPackaged,portable:Boolean(process.env.PORTABLE_EXECUTABLE_FILE),executable:process.execPath,getSettings:()=>desktop.settings,showMain:focusMain,showFloating,isMainVisible:()=>Boolean(win&&!win.isDestroyed()&&win.isVisible()),stickerMenu:()=>stickerMenuItems(),openTaskbarSettings:()=>shell.openExternal('ms-settings:taskbar'),showDrafts:floatingAction(openDrafts),showSnippets:floatingAction(()=>openToolOverlay('snippets')),newSnippet:floatingAction(()=>snippetCapture.openFromShortcut()),showCalendar:floatingAction(()=>openToolOverlay('planning')),toggleFocusMode:floatingAction(()=>configureDesktop({focusMode:!desktop.settings.focusMode})),extraShortcuts:settings=>{
    const actions=settings.floatingQuickActions.filter(item=>item.shortcut);
    const snippets=(productivity?.store.get().snippets||[]).filter(item=>item.shortcut);
-   const actionBinding=item=>['accelerator:'+item.shortcut,item.label,floatingAction(()=>runShortcutQuickAction(item.id)),'action:'+item.id];
+   const actionBinding=item=>['accelerator:'+item.shortcut,item.label,floatingAction(()=>runShortcutQuickAction(item.id)),'action:'+item.id,isSnippetMenu(item)];
    return [
     ...actions.filter(item=>item.enabled).map(actionBinding),
     ...snippets.map(item=>['accelerator:'+item.shortcut,'複製 '+item.name,floatingAction(()=>productivity.copySnippet(item.id,'')),'snippet:'+item.id]),
     // On upgrade, an older hidden binding may duplicate a previously active key.
     ...actions.filter(item=>!item.enabled).map(actionBinding)
    ];
-  },showSearch:floatingAction(()=>{if(!desktop.settings.floatingGlobalSearch)throw new Error('浮動全域搜尋已停用');if(!floating||floating.isDestroyed()||!floating.isVisible())showFloating();return floatingSearchController().open();}),hideMain:()=>win?.hide(),hideFloating:()=>floating?.hide(),openStartupSettings:()=>shell.openExternal('ms-settings:startupapps'),onWarning:message=>{shellWarning=message;send(win,'desktop-settings-changed',{warning:message});}});
-  handle('shortcuts-recording',(_,enabled)=>{if(typeof enabled!=='boolean')throw new Error('快捷鍵錄製狀態無效');if(!enabled){endShortcutRecording();return {capturing:false};}if(!win.isFocused())return {capturing:false};shortcutRecording=true;snippetPicker?.close();globalShortcut.unregisterAll();return {capturing:true};});
+  },onShortcutStatus:logSnippetShortcutStatus,showSearch:floatingAction(()=>{if(!desktop.settings.floatingGlobalSearch)throw new Error('浮動全域搜尋已停用');if(!floating||floating.isDestroyed()||!floating.isVisible())showFloating();return floatingSearchController().open();}),hideMain:()=>win?.hide(),hideFloating:()=>floating?.hide(),openStartupSettings:()=>shell.openExternal('ms-settings:startupapps'),onWarning:message=>{shellWarning=message;send(win,'desktop-settings-changed',{warning:message});}});
+  handle('shortcuts-recording',(_,enabled)=>{
+    if(typeof enabled!=='boolean')throw new Error('快捷鍵錄製狀態無效');
+    if(!enabled||!win.isFocused()){endShortcutRecording();return {capturing:false};}
+    if(!shortcutRecording&&desktopShell.recoverableShortcuts.length)diagnostics.record('floating','snippet-shortcut-registration',{code:'recording',message:'錄製快捷鍵期間暫停全域快捷鍵'},{level:'info'});
+    shortcutRecording=true;closeSnippetPicker();globalShortcut.unregisterAll();return {capturing:true};
+  });
   handle('draft-open',openDrafts);
   const draftHandlers={
    data:()=>({...drafts.data(),stickerIds:stickerService.draftPins()}),read:id=>notesStore().draft(id),new:()=>notesStore().createDraft(),
@@ -561,29 +584,54 @@ app.whenReady().then(() => {
     const {snippets,snippetUsage}=productivity.store.get();
     return snippetList.group(snippets,snippetUsage,desktop.settings);
   }
-  let shortcutMenuTrigger,snippetPickerRequest=0,snippetCapturePending=false;
+  let shortcutMenuTrigger,snippetCapturePending=false;
   async function runShortcutQuickAction(id){
-    const action=configuredQuick(id),capture=action.type==='open-snippets'&&action.snippetAction==='paste';
-    if(capture&&snippetCapturePending)return {canceled:true};
-    const request=++snippetPickerRequest;
-    snippetPicker?.close();
-    if(capture){
+    const action=configuredQuick(id),picker=isSnippetMenu(action),capture=picker&&action.snippetAction==='paste';
+    if(capture&&snippetCapturePending){
+      diagnostics.record('floating','snippet-shortcut',{code:'capture-pending',message:'上一個快捷鍵正在擷取貼上目標'},{level:'info'});
+      return {canceled:true};
+    }
+    closeSnippetPicker();
+    const request=snippetPickerRequest;
+    if(picker){
+      shortcutMenuTrigger?.close();
+      const log=(code,message,level='info')=>diagnostics.record('floating','snippet-shortcut',{code,message:'#'+request+' '+message},{level});
+      log('triggered','已收到全域快捷鍵（'+action.shortcut+'，'+(capture?'貼上':'複製')+'）');
       const {SnippetPicker,captureForPicker}=require('./snippet-picker'),paste=require('./snippet-paste');
-      snippetCapturePending=true;
       let pasteTarget;
-      try{pasteTarget=await captureForPicker(paste.capture,{onUnexpected:error=>diagnostics.record('floating','snippet-target-capture',error)});}
-      finally{snippetCapturePending=false;}
-      if(request!==snippetPickerRequest)return {canceled:true};
-      closeFloatingMenu();
-      snippetPicker??=new SnippetPicker({BrowserWindow,screen,secureWindow,globalShortcut,isCurrentTarget:paste.isCurrentTarget,settings:()=>desktop.settings,groupStates:()=>desktop.snippetPickerGroups(),saveGroups:changes=>desktop.saveSnippetPickerGroups(changes,[snippetList.FREQUENT,...productivity.store.get().snippets.map(item=>item.category)]),onError:error=>{diagnostics.record('floating','snippet-picker-open',error);send(floating,'desktop-settings-changed',{error:'片段選擇窗未能開啟：'+String(error.message||error)});}});
-      const rows=[...snippetMenuGroups()].flatMap(([groupKey,items])=>items.map(item=>({id:item.id,title:item.name,groupKey,summary:item.body.slice(0,220)})));
-      return snippetPicker.open(rows,pasteTarget,async(snippetId,target)=>{
+      if(capture){
+        snippetCapturePending=true;
         try{
-          const current=configuredQuick(id);
-          if(current.type!=='open-snippets'||current.snippetAction!=='paste')throw new Error('快捷動作已變更，請重新開啟');
-          return target?await productivity.pasteSnippet(snippetId,target):await productivity.copySnippet(snippetId,'');
-        }catch(error){reportSnippetPasteFailure(error,{copyOnly:!target});throw error;}
-      });
+          pasteTarget=await captureForPicker(paste.capture,{
+            onUnexpected:error=>diagnostics.record('floating','snippet-target-capture',error),
+            onFallback:reason=>log(reason,'未取得貼上目標，改用複製')
+          });
+        }finally{snippetCapturePending=false;}
+      }
+      if(request!==snippetPickerRequest){log('superseded','選單請求已取消');return {canceled:true};}
+      closeFloatingMenu();
+      const onError=error=>{diagnostics.record('floating','snippet-picker-open',error);send(floating,'desktop-settings-changed',{error:'片段選擇窗未能開啟：'+String(error.message||error)});};
+      snippetPicker??=new SnippetPicker({BrowserWindow,screen,secureWindow,globalShortcut,isCurrentTarget:paste.isCurrentTarget,settings:()=>desktop.settings,groupStates:()=>desktop.snippetPickerGroups(),saveGroups:changes=>desktop.saveSnippetPickerGroups(changes,[snippetList.FREQUENT,...productivity.store.get().snippets.map(item=>item.category)]),onError});
+      const rows=[...snippetMenuGroups()].flatMap(([groupKey,items])=>items.map(item=>({id:item.id,title:item.name,groupKey,summary:item.body.slice(0,220)})));
+      try{
+        return snippetPicker.open(rows,pasteTarget,async(snippetId,target)=>{
+          try{
+            const current=configuredQuick(id);
+            if(!isSnippetMenu(current)||(current.snippetAction==='paste')!==capture)throw new Error('快捷動作已變更，請重新開啟');
+            return target?await productivity.pasteSnippet(snippetId,target):await productivity.copySnippet(snippetId,'');
+          }catch(error){reportSnippetPasteFailure(error,{copyOnly:!target});throw error;}
+        },{
+          copyFallback:capture&&!pasteTarget,
+          onStatus:status=>{
+            if(status==='shown')log(status,'外部選單已顯示（'+(pasteTarget?'貼上':'複製')+'）');
+            else if(status==='target-changed')log(status,'原貼上目標的焦點已切換，已關閉選單');
+            else if(status==='open-failed')log(status,'外部選單顯示失敗','warn');
+          }
+        });
+      }catch(error){
+        snippetPicker.close();onError(error);log('open-failed','外部選單顯示失敗','warn');
+        return {opened:false};
+      }
     }
     if(['open-tag-menu','sticker-controls','new-master'].includes(action.type)||action.display==='menu'){
       closeFloatingMenu();
@@ -891,11 +939,11 @@ app.whenReady().then(() => {
   handle('diagnostics-status',(_,recent=false)=>{if(typeof recent!=='boolean')throw new Error('紀錄查詢無效');return diagnostics.status(recent);});
   handle('diagnostics-open',async()=>{const error=await shell.openPath(diagnostics.prepareFolder());if(error)throw new Error(error);return {opened:true};});
   handle('diagnostics-export',async()=>{
-    const data=diagnostics.exportData(),result=await outputDialog(win,{title:'匯出本機錯誤紀錄',defaultPath:'BulkFileStudio-diagnostics-'+new Date().toISOString().slice(0,10)+'.json',filters:[{name:'JSON',extensions:['json']}]});
+    const data=diagnostics.exportData(),result=await outputDialog(win,{title:'匯出本機診斷紀錄',defaultPath:'BulkFileStudio-diagnostics-'+new Date().toISOString().slice(0,10)+'.json',filters:[{name:'JSON',extensions:['json']}]});
     if(result.canceled||!result.filePath)return {canceled:true};writeSettingsExport(result.filePath,data);return {canceled:false,path:result.filePath,count:data.entries.length};
   });
   handle('diagnostics-clear',async()=>{
-    const result=await dialog.showMessageBox(win,{type:'warning',title:'清除錯誤紀錄',message:'清除所有本機錯誤紀錄？',detail:'不會影響工作區、收藏或復原紀錄。已匯出的副本需另行刪除。',buttons:['清除紀錄','取消'],defaultId:1,cancelId:1,noLink:true});
+    const result=await dialog.showMessageBox(win,{type:'warning',title:'清除診斷紀錄',message:'清除所有本機診斷紀錄？',detail:'不會影響工作區、收藏或復原紀錄。已匯出的副本需另行刪除。',buttons:['清除紀錄','取消'],defaultId:1,cancelId:1,noLink:true});
     return result.response===0?{canceled:false,...diagnostics.clear()}:{canceled:true};
   });
   handle('desktop-main-size',(_,width,height)=>{if(!Number.isFinite(width)||!Number.isFinite(height)||width<800||width>8000||height<500||height>8000)throw new Error('視窗尺寸無效');return applyMainBounds({...win.getNormalBounds(),width,height});});
@@ -940,7 +988,7 @@ app.whenReady().then(() => {
     const focusChanged=previous.focusMode!==candidate.focusMode||candidate.focusMode&&JSON.stringify(previous.focusShortcutIds)!==JSON.stringify(candidate.focusShortcutIds);
     const changed=bindingsChanged||localKeysChanged||focusChanged;
     if(changed){
-     snippetPicker?.close();
+     closeSnippetPicker();
      const warning=desktopShell.registerShortcuts(candidate);
      if(warning&&bindingsChanged){shortcutWarning=desktopShell.registerShortcuts(previous);if(shortcutRecording)globalShortcut.unregisterAll();throw new Error(warning+' 已保留原設定。'+shortcutWarning);}
      shortcutWarning=warning;
@@ -1392,6 +1440,10 @@ app.whenReady().then(() => {
   if(queuedFavorites.length)receiveFavorites([]);
   for(const request of selections.splice(0))openBrowserSnippet(request);
   shortcutWarning=registerShortcut();if(shortcutWarning)send(win,'desktop-settings-changed',{warning:shortcutWarning});
+  shortcutRecoveryTimer=require('node:timers').setInterval(checkSnippetShortcuts,15000);
+  shortcutRecoveryTimer.unref();
+  powerMonitor?.on('resume',refreshSnippetShortcuts);
+  powerMonitor?.on('unlock-screen',refreshSnippetShortcuts);
   if(desktop.settings.floatingStartup)showFloating();
   toolOverlay.restore();restoreDesktopStickers();desktopShell.refreshTrayMenu();
   displayRecovery=new(require('./floating-displays').FloatingDisplays)(screen,()=>[()=>{if(floating&&!floating.isDestroyed())floatingWindow.ensureVisible();},...([...toolOverlay.windows.values()].map(entry=>()=>toolOverlay.recover(entry))),()=>logStickers.recover(),()=>{if(drafts?.active)drafts.window.setBounds(require('./desktop-state').fitBounds(drafts.window.getNormalBounds(),screen.getAllDisplays(),{width:620,height:620,minWidth:460,minHeight:460}));}],{onError:error=>diagnostics.record('floating','display-recovery',error)});
@@ -1400,7 +1452,7 @@ app.whenReady().then(() => {
   app.on('activate',focusMain);
 });
 app.on('before-quit',event=>{if(fileOperationBusy||trashing){event?.preventDefault();send(win,'desktop-settings-changed',{error:'檔案操作仍在執行，請完成後再結束程式'});return;}if(drafts?.requestClose(true)){event?.preventDefault();return;}recordReminders?.close();recordAttention?.close();logStickers?.persist();logStickers?.close();if(desktopShell)desktopShell.quitting=true;});
-app.on('will-quit',()=>{clearTimeout(shellRecoveryTimer);clearTimeout(shellFollowUpTimer);displayRecovery?.close();pasteTargetSession?.close();nativeFileIcons?.close();snippetPicker?.close();require('./snippet-paste').close();toolOverlay?.close();logStickers?.close();productivity?.close();recordReminders?.close();recordAttention?.close();recordNotification?.close?.();process.removeListener('uncaughtExceptionMonitor',monitorException);sharedNotification?.close();for(const reply of shareIdleRequests.values())reply(false);capture?.destroy();drafts?.destroy();floatingSearch?.destroy();everything?.cancel();notesShare?.close();notes?.close();desktopShell?.destroy();});
+app.on('will-quit',()=>{require('node:timers').clearInterval(shortcutRecoveryTimer);powerMonitor?.removeListener('resume',refreshSnippetShortcuts);powerMonitor?.removeListener('unlock-screen',refreshSnippetShortcuts);clearTimeout(shellRecoveryTimer);clearTimeout(shellFollowUpTimer);displayRecovery?.close();pasteTargetSession?.close();nativeFileIcons?.close();closeSnippetPicker();require('./snippet-paste').close();toolOverlay?.close();logStickers?.close();productivity?.close();recordReminders?.close();recordAttention?.close();recordNotification?.close?.();process.removeListener('uncaughtExceptionMonitor',monitorException);sharedNotification?.close();for(const reply of shareIdleRequests.values())reply(false);capture?.destroy();drafts?.destroy();floatingSearch?.destroy();everything?.cancel();notesShare?.close();notes?.close();desktopShell?.destroy();});
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 } else {
   app.quit();

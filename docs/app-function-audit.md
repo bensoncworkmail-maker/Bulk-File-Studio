@@ -1,6 +1,6 @@
 # 應用程式功能與模組盤點
 
-版本：v1.159.0。以 `npm run audit:functions` 重新產生。
+版本：v1.159.1。以 `npm run audit:functions` 重新產生。
 
 讀取 src 全部 256 個 JS／HTML／CSS 檔案；核對 13 個頁面、8 個工具入口、29 項功能導覽與 243 個介面／桌面偏好。
 
@@ -69,7 +69,7 @@
 | [app-navigation.js](../src/app-navigation.js) | `configure`、`create`、`groupState` |
 | [bounded-file-read.js](../src/bounded-file-read.js) | `readStableBytes`、`readStableBytesAsync`、`same` |
 | [checkbox-migration.js](../src/checkbox-migration.js) | `convertCheckboxes` |
-| [diagnostic-log.js](../src/diagnostic-log.js) | `clear`、`entries`、`escape`、`exportData`、`files`、`masked`、`prepareFolder`、`prune`、`record`、`scrub`、`settings`、`status`、`text` |
+| [diagnostic-log.js](../src/diagnostic-log.js) | `clear`、`entries`、`escape`、`exportData`、`files`、`masked`、`prepareFolder`、`prune`、`scrub`、`settings`、`status`、`text` |
 | [diagnostics-runtime.js](../src/diagnostics-runtime.js) | `report` |
 | [diagnostics-settings.js](../src/diagnostics-settings.js) | `$`、`init`、`refresh`、`render`、`run` |
 | [document-preview.js](../src/document-preview.js) | `allowedPreviewRequest`、`close`、`decodePreview`、`escape`、`isPreviewImage`、`previewLimit`、`previewType`、`readPreview`、`readSelectedPreview`、`show`、`showContent` |
@@ -84,7 +84,7 @@
 | [intranet-path.js](../src/intranet-path.js) | `assertIntranetPath`、`hostKey`、`isUNC`、`isValidated`、`privateAddress`、`run`、`uncServer`、`withIntranetPaths` |
 | [launch-navigation.js](../src/launch-navigation.js) | `itemArguments`、`launchArguments`、`launchTarget` |
 | [list-pagination.js](../src/list-pagination.js) | `paginate` |
-| [main.js](../src/main.js) | `actOnTool`、`actionBinding`、`actionBindings`、`applyMainBounds`、`bounded`、`bytes`、`captureController`、`checkTool`、`closeFloatingMenu`、`completeShellHandoff`、`configureDesktop`、`configuredQuick`、`confirmBatch`、`confirmTrackedBatch`、`confirmTrackedTrash`、`confirmTrash`、`copyLaunchItem`、`createWindow`、`deliverLaunch`、`draftNotes`、`dropCapture`、`endShortcutRecording`、`fileOperation`、`finishRenameJob`、`floatingAction`、`floatingSearchController`、`floatingTags`、`focusMain`、`go`、`handle`、`hideFloating`、`historyFile`、`invalidateNotesImport`、`invalidateSharedImport`、`item`、`journal`、`keepFloatingAfterQuick`、`launchWithShell`、`loggedInvocation`、`menuLabel`、`monitorException`、`move`、`navigateWorkspace`、`newWorkspaceMaster`、`notesChanged`、`notesStore`、`notifyFavorites`、`openBrowserSnippet`、`openDrafts`、`openFavorite`、`openInMainWindow`、`openMainTool`、`openQuickSearch`、`openQuickToolMenu`、`openToolOverlay`、`outputDialog`、`overlayAction`、`performMovePlan`、`popupFloatingMenu`、`preparePasteWorker`、`quote`、`readHistory`、`receiveFavorites`、`recoverFloatingPins`、`registerShortcut`、`rememberAuxSize`、`renameProgress`、`reportFloatingBatch`、`reportSnippetPasteFailure`、`resolve`、`resolveTrackingLaunch`、`restoreDesktopStickers`、`runShortcutQuickAction`、`saveHistory`、`saveToolLayout`、`saveWorkspaceRecord`、`searchLocalData`、`secureWindow`、`send`、`sendDraftSelection`、`shareIdle`、`shellHandoffActive`、`showCategories`、`showFloating`、`showMonth`、`showStickerMenu`、`showTagMenu`、`showToolRows`、`snippetInboxFolder`、`snippetMenuGroups`、`startApp`、`stickerMenuItems`、`syncFavoriteMoves`、`toggle`、`toolsChanged`、`toolsStore`、`trackingChanged`、`undoJournalOperation`、`updateSharedNotification`、`validatedLinkPaths`、`workspaceAttachmentSheet`、`workspaceImages` |
+| [main.js](../src/main.js) | `actOnTool`、`actionBinding`、`actionBindings`、`applyMainBounds`、`bounded`、`bytes`、`captureController`、`checkSnippetShortcuts`、`checkTool`、`closeFloatingMenu`、`closeSnippetPicker`、`completeShellHandoff`、`configureDesktop`、`configuredQuick`、`confirmBatch`、`confirmTrackedBatch`、`confirmTrackedTrash`、`confirmTrash`、`copyLaunchItem`、`createWindow`、`deliverLaunch`、`draftNotes`、`dropCapture`、`endShortcutRecording`、`fileOperation`、`finishRenameJob`、`floatingAction`、`floatingSearchController`、`floatingTags`、`focusMain`、`go`、`handle`、`hideFloating`、`historyFile`、`invalidateNotesImport`、`invalidateSharedImport`、`isSnippetMenu`、`item`、`journal`、`keepFloatingAfterQuick`、`launchWithShell`、`log`、`logSnippetShortcutStatus`、`loggedInvocation`、`menuLabel`、`monitorException`、`move`、`navigateWorkspace`、`newWorkspaceMaster`、`notesChanged`、`notesStore`、`notifyFavorites`、`onError`、`openBrowserSnippet`、`openDrafts`、`openFavorite`、`openInMainWindow`、`openMainTool`、`openQuickSearch`、`openQuickToolMenu`、`openToolOverlay`、`outputDialog`、`overlayAction`、`performMovePlan`、`popupFloatingMenu`、`preparePasteWorker`、`quote`、`readHistory`、`receiveFavorites`、`recoverFloatingPins`、`refreshSnippetShortcuts`、`registerShortcut`、`rememberAuxSize`、`renameProgress`、`reportFloatingBatch`、`reportSnippetPasteFailure`、`resolve`、`resolveTrackingLaunch`、`restoreDesktopStickers`、`runShortcutQuickAction`、`saveHistory`、`saveToolLayout`、`saveWorkspaceRecord`、`searchLocalData`、`secureWindow`、`send`、`sendDraftSelection`、`shareIdle`、`shellHandoffActive`、`showCategories`、`showFloating`、`showMonth`、`showStickerMenu`、`showTagMenu`、`showToolRows`、`snippetInboxFolder`、`snippetMenuGroups`、`startApp`、`stickerMenuItems`、`syncFavoriteMoves`、`toggle`、`toolsChanged`、`toolsStore`、`trackingChanged`、`undoJournalOperation`、`updateSharedNotification`、`validatedLinkPaths`、`workspaceAttachmentSheet`、`workspaceImages` |
 | [menu-dismiss.js](../src/menu-dismiss.js) | `closeOutside` |
 | [navigation-model.js](../src/navigation-model.js) | `normalize` |
 | [navigation-settings.js](../src/navigation-settings.js) | `mount`、`render` |
@@ -192,7 +192,7 @@
 | [snippet-picker-ui.js](../src/snippet-picker-ui.js) | `activate`、`failure`、`navigate`、`persist` |
 | [snippet-picker.css](../src/snippet-picker.css) | 版面、主題與互動狀態樣式 |
 | [snippet-picker.html](../src/snippet-picker.html) | 視窗／頁面結構及本機資源引用 |
-| [snippet-picker.js](../src/snippet-picker.js) | `bind`、`captureForPicker`、`close`、`constructor`、`data`、`open`、`owns`、`select`、`setGroups` |
+| [snippet-picker.js](../src/snippet-picker.js) | `active`、`bind`、`captureForPicker`、`close`、`constructor`、`data`、`failed`、`owns`、`report`、`select`、`setGroups`、`show` |
 | [snippet-selection-inbox.js](../src/snippet-selection-inbox.js) | `discard`、`inboxFile`、`isShown`、`markShown`、`receiveSelection`、`stageSelection` |
 | [snippet-selection-message.js](../src/snippet-selection-message.js) | `encodeMessage`、`readMessage`、`selectionFromMessage`、`selectionText` |
 | [snippet-selection-reader.js](../src/snippet-selection-reader.js) | `readFocusedText`、`readWindowSelection`、`readWindowsSelection` |

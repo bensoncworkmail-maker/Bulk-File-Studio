@@ -4,7 +4,7 @@ const shortcutInventory=require('./shortcut-inventory-model');
 const {DEFAULTS:favoriteShortcutDefaults}=require('./shortcuts');
 // Native lifecycle only. No file operations or renderer-provided launch commands.
 class DesktopShell {
- constructor(options){Object.assign(this,options);this.tray=null;this.quitting=false;}
+ constructor(options){Object.assign(this,options);this.tray=null;this.quitting=false;this.recoverableShortcuts=[];}
  ensureTray(){
   if(this.tray)return true;
   try{
@@ -44,22 +44,60 @@ class DesktopShell {
  hideToTray(){if(!this.ensureTray())return false;this.hideMain();this.hideFloatingForTray();return true;}
  onClose(event){if(this.quitting||!this.getSettings().closeToTray)return false;if(!this.ensureTray())return false;event.preventDefault();this.hideMain();this.hideFloatingForTray();return true;}
  registerShortcuts(settings=this.getSettings()){
-  this.globalShortcut.unregisterAll();const warnings=[],registered=new Set();
+  this.globalShortcut.unregisterAll();
+  const warnings=[],registered=new Map();
+  this.registeredShortcuts=registered;this.recoverableShortcuts=[];
   // Older profiles could save hidden actions with keys reserved by the app.
   const localKeys=new Set(shortcutInventory.rows(settings,[],settings.favoriteShortcuts||favoriteShortcutDefaults)
    .filter(row=>row.scope!=='global'&&row.enabled&&row.shortcut)
    .map(row=>shortcutInventory.canonical(row.shortcut)));
-  for(const [key,label,callback,actionId=key] of [['mainShortcut','主視窗',()=>this.showMain()],['floatingShortcut','浮動工具',()=>this.showFloating(true)],['collapseShortcut','浮動工具替代快捷鍵',()=>this.showFloating(true)],['searchShortcut','浮動搜尋面板',()=>this.showSearch?.()],['draftShortcut','草稿筆記',()=>this.showDrafts?.()],['snippetsShortcut','常用文字片段',()=>this.showSnippets?.()],['snippetNewShortcut','新增常用文字片段',()=>this.newSnippet?.()],['calendarShortcut','小月曆',()=>this.showCalendar?.()],['focusShortcut','專注模式切換',()=>this.toggleFocusMode?.()],...(this.extraShortcuts?.(settings)||[]) ]){
-   if(key!=='focusShortcut'&&settings.focusMode===true&&!settings.focusShortcutIds?.includes(actionId))continue;
+  for(const [key,label,callback,actionId=key,recover=false] of [['mainShortcut','主視窗',()=>this.showMain()],['floatingShortcut','浮動工具',()=>this.showFloating(true)],['collapseShortcut','浮動工具替代快捷鍵',()=>this.showFloating(true)],['searchShortcut','浮動搜尋面板',()=>this.showSearch?.()],['draftShortcut','草稿筆記',()=>this.showDrafts?.()],['snippetsShortcut','常用文字片段',()=>this.showSnippets?.()],['snippetNewShortcut','新增常用文字片段',()=>this.newSnippet?.()],['calendarShortcut','小月曆',()=>this.showCalendar?.()],['focusShortcut','專注模式切換',()=>this.toggleFocusMode?.()],...(this.extraShortcuts?.(settings)||[]) ]){
    const accelerator=key.startsWith('accelerator:')?key.slice(12):settings[key];if(!accelerator)continue;
+   if(key!=='focusShortcut'&&settings.focusMode===true&&!settings.focusShortcutIds?.includes(actionId)){
+    if(recover)this.onShortcutStatus?.(accelerator,'focus-mode');
+    continue;
+   }
    const chord=shortcutInventory.canonical(accelerator);
-   if(registered.has(chord)||actionId.startsWith('action:')&&localKeys.has(chord)){warnings.push(label+'快捷鍵與本程式的其他快捷鍵相同。');continue;}
+   if(registered.has(chord)||actionId.startsWith('action:')&&localKeys.has(chord)){
+    warnings.push(label+'快捷鍵與本程式的其他快捷鍵相同。');
+    if(recover)this.onShortcutStatus?.(accelerator,'conflict');
+    continue;
+   }
+   const binding={accelerator,chord,callback,unavailable:false};
+   if(recover)this.recoverableShortcuts.push(binding);
    try{
-    if(this.globalShortcut.register(accelerator,callback))registered.add(chord);
+    if(this.globalShortcut.register(accelerator,callback))registered.set(chord,binding);
     else warnings.push(label+'快捷鍵已被其他程式使用，請在設定選擇另一組。');
    }
    catch(e){warnings.push('無法註冊'+label+'快捷鍵：'+e.message);}
-  }return warnings.join('\n');
+   if(recover){
+    binding.unavailable=!registered.has(chord);
+    this.onShortcutStatus?.(accelerator,binding.unavailable?'unavailable':'registered');
+   }
+  }
+  return warnings.join('\n');
+ }
+ recoverShortcuts({refresh=false}={}){
+  if(!this.globalShortcut.isRegistered)return;
+  for(const binding of this.recoverableShortcuts){
+   const {accelerator,chord,callback}=binding,owner=this.registeredShortcuts.get(chord);
+   if(owner&&owner!==binding)continue;
+   let registered=false;
+   try{
+    const active=this.globalShortcut.isRegistered(accelerator);
+    if(active&&!refresh)continue;
+    if(active)this.globalShortcut.unregister(accelerator);
+    registered=this.globalShortcut.register(accelerator,callback);
+   }catch{/* A later check can retry a failed registration. */}
+   if(registered){
+    this.registeredShortcuts.set(chord,binding);
+    binding.unavailable=false;
+    this.onShortcutStatus?.(accelerator,'recovered');
+   }else if(!binding.unavailable){
+    binding.unavailable=true;
+    this.onShortcutStatus?.(accelerator,'unavailable');
+   }
+  }
  }
  loginSupported(){return this.platform==='win32'&&this.packaged&&!this.portable;}
  loginOptions(){return {name:'BulkFileStudio',path:this.executable,args:['--login-startup']};}

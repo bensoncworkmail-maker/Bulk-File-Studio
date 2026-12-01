@@ -40,7 +40,7 @@
   }
   const verb=data.copyOnly?'複製':'貼上';
   $('picker-action').textContent='選取'+verb;
-  $('copy-notice').hidden=!data.copyOnly;
+  $('copy-notice').hidden=!data.copyFallback;
   $('hint').hidden=!prefs.showHint;
   $('hint').textContent=(data.keyboard?'↑ ↓ 移動 · ← → 收合／展開 · Enter '+verb:'點選片段即'+verb)+(data.escape?' · Esc 關閉':' · 點擊 × 關閉');
   const grouped=M.grouped(data.rows,prefs,data.groupStates);

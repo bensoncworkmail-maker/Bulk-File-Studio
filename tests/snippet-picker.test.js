@@ -11,6 +11,50 @@ test('picker reads custom geometry, clamps it to the display and only persists e
  assert.throws(()=>picker.setGroups([['forged',true]]),/狀態無效/);assert.equal(picker.setGroups([['Work',true]]).saved,true);remember=false;assert.equal(picker.setGroups([['Work',false]]).saved,false);assert.equal(saved.length,1);picker.close();
 });
 
+test('loaded picker shows without ready-to-show and cleans up when showing fails',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const keys=new Set(),status=[],errors=[];
+ let fail=false;
+ class Window extends EventEmitter{
+  constructor(){super();this.webContents=new EventEmitter();this.shows=0;}
+  loadFile(){return Promise.resolve();}
+  showInactive(){if(fail)throw Error('display unavailable');this.shows++;}
+  isDestroyed(){return !!this.dead;}
+  destroy(){this.dead=true;this.emit('closed');}
+ }
+ const picker=new SnippetPicker({BrowserWindow:Window,screen:{getAllDisplays:()=>[{workArea:{x:0,y:0,width:800,height:600}}]},globalShortcut:{register:key=>(keys.add(key),true),unregister:key=>keys.delete(key)},secureWindow(){},settings:()=>({}),onError:error=>errors.push(error.message)});
+ const open=()=>picker.open([],null,()=>{},{onStatus:event=>status.push(event)});
+ open();const first=picker.window;
+ await Promise.resolve();t.mock.timers.tick(150);
+ assert.equal(first.shows,1);
+ first.emit('ready-to-show');assert.equal(first.shows,1);
+ assert.deepEqual(status,['shown']);
+ fail=true;open();const second=picker.window;
+ await Promise.resolve();t.mock.timers.tick(150);
+ assert.equal(first.dead,true);assert.equal(second.dead,true);
+ assert.equal(picker.window,null);assert.equal(keys.size,0);
+ assert.deepEqual(status,['shown','open-failed']);
+ assert.deepEqual(errors,['display unavailable']);
+});
+test('transient probe failure leaves the picker visible while confirmed focus loss closes it',async t=>{
+ t.mock.timers.enable({apis:['setInterval']});
+ const probes=[null,false,null,false,false],events=[];
+ class Window extends EventEmitter{
+  constructor(){super();this.webContents=new EventEmitter();}
+  loadFile(){}
+  showInactive(){}
+  isDestroyed(){return !!this.dead;}
+  destroy(){this.dead=true;this.emit('closed');}
+ }
+ const picker=new SnippetPicker({BrowserWindow:Window,screen:{getAllDisplays:()=>[{workArea:{x:0,y:0,width:800,height:600}}]},globalShortcut:{register:()=>false},secureWindow(){},settings:()=>({}),isCurrentTarget:()=>probes.shift()});
+ picker.open([],{pid:42,handle:'100'},()=>{},{onStatus:event=>events.push(event)});
+ const owner=picker.window;owner.emit('ready-to-show');
+ for(let step=0;step<4;step++){t.mock.timers.tick(250);await Promise.resolve();assert.equal(picker.window,owner);}
+ t.mock.timers.tick(250);await Promise.resolve();
+ assert.equal(picker.window,null);
+ assert.deepEqual(events,['shown','target-changed']);
+});
+
 test('keyboard navigation skips closed categories and activates the highlighted snippet',async()=>{
  const fs=require('node:fs'),vm=require('node:vm'),{documentFromHTML}=require('./helpers/dom');
  const doc=documentFromHTML(fs.readFileSync(require.resolve('../src/snippet-picker.html'),'utf8'));
@@ -24,7 +68,7 @@ test('keyboard navigation skips closed categories and activates the highlighted 
   snippetPickerModel:require('../src/snippet-picker-model'),
   snippetPicker:{
    onKey:callback=>navigate=callback,
-   get:async()=>({rows,keyboard:true,escape:true,prefs:{defaultExpanded:false},copyOnly:true}),
+   get:async()=>({rows,keyboard:true,escape:true,prefs:{defaultExpanded:false},copyOnly:true,copyFallback:true}),
    close:async()=>{},groups:async()=>{},select:async id=>selected.push(id)
   }
  };
