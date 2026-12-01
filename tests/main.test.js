@@ -35,7 +35,7 @@ function harness(t, overrides = {}) {
   }
   const electron = {
     app: {commandLine:{appendSwitch(){}},getVersion:()=>require('../package.json').version, getPath:()=>dir, requestSingleInstanceLock:()=>true, whenReady:()=>({ then:callback=>callback() }), on:(name,callback)=>events.set(name,callback), isPackaged:false },
-    Tray:overrides.Tray,nativeImage:overrides.nativeImage,Notification:overrides.Notification,utilityProcess:overrides.utilityProcess,Menu:{buildFromTemplate:template=>({template,popup:options=>{popup={template,options};},closePopup:()=>popupClosed++})},BrowserWindow:Window, nativeTheme,screen:overrides.screen||{getAllDisplays:()=>[{workArea:{x:0,y:0,width:1920,height:1080}}]},globalShortcut:{unregisterAll:()=>registered.clear(),register:(key,callback)=>{registered.set(key,callback);return true;}},
+    powerMonitor:overrides.powerMonitor,Tray:overrides.Tray,nativeImage:overrides.nativeImage,Notification:overrides.Notification,utilityProcess:overrides.utilityProcess,Menu:{buildFromTemplate:template=>({template,popup:options=>{popup={template,options};},closePopup:()=>popupClosed++})},BrowserWindow:Window, nativeTheme,screen:overrides.screen||{getAllDisplays:()=>[{workArea:{x:0,y:0,width:1920,height:1080}}]},globalShortcut:{unregisterAll:()=>registered.clear(),unregister:key=>registered.delete(key),isRegistered:key=>registered.has(key),register:(key,callback)=>{if(registered.has(key)||overrides.shortcutOccupied?.(key))return false;registered.set(key,callback);return true;}},
     ipcMain:{ handle:(name,handler)=>{rawHandlers.set(name,handler);handlers.set(name,(_, ...args)=>handler({sender:windows[0].webContents,senderFrame:{url:require('node:url').pathToFileURL(path.join(path.dirname(main),'index.html')).href}},...args));} }, dialog:{}, clipboard:{writeText:text=>{copied=text;}},shell:{openPath:async filepath=>{opened.push(filepath);return '';},showItemInFolder:filepath=>shown.push(filepath)}
   };
   vm.runInNewContext(fs.readFileSync(main, 'utf8'), {
@@ -1031,9 +1031,58 @@ test('configurable document previews show escaped snapshots and bounded folder l
  h.handlers.get('desktop-settings-set')(null,{workspacePreviewMode:'system'});const external=await h.handlers.get('productivity-preview-choose')(null,source);assert.equal(external.type,'system');assert.ok(h.opened.includes(source));
 });
 
+test('copy picker opens from the tray without a floating owner and records trigger and display',async t=>{
+ const h=harness(t,{'./snippet-paste':{warm(){},close(){},capture:()=>assert.fail('copy must not capture')}});
+ const {snippets:[snippet]}=h.handlers.get('productivity-save')(null,'snippets',{name:'Reply',category:'Work',body:'private sample'});
+ const key='CommandOrControl+Alt+Shift+Q',main=h.windows[0],initialWindows=h.windows.length;
+ h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{id:require('node:crypto').randomUUID(),type:'open-snippets',label:'Copy',display:'menu',snippetAction:'copy',shortcut:key}]});
+ main.hide();
+ await h.registered.get(key)();
+ assert.equal(h.windows.length,initialWindows+1);
+ const picker=h.windows.at(-1),event={sender:picker.webContents,senderFrame:{url:picker.url}},data=h.rawHandlers.get('snippet-picker-get')(event);
+ assert.equal(picker.options.focusable,false);
+ assert.equal(data.copyOnly,true);
+ assert.equal(data.copyFallback,false);
+ assert.equal(main.isVisible(),false);
+ assert.equal(h.popup(),undefined);
+ picker.emit('ready-to-show');
+ assert.equal(picker.inactiveShown,true);
+ await h.rawHandlers.get('snippet-picker-select')(event,snippet.id);
+ assert.equal(h.getCopied(),'private sample');
+ const recent=h.handlers.get('diagnostics-status')(null,true).recent;
+ for(const code of ['registered','triggered','shown'])assert.ok(recent.some(row=>row.level==='info'&&row.code===code));
+ assert.ok(!JSON.stringify(recent).includes('private sample'));
+});
+test('a missing snippet binding is retried without opening the main window or replacing unrelated bindings',async t=>{
+ const powerMonitor=new(require('node:events').EventEmitter)(),key='CommandOrControl+Alt+Shift+Q';
+ let busy=false,check;
+ const h=harness(t,{powerMonitor,shortcutOccupied:value=>busy&&key===value,'node:timers':{setInterval:fn=>{check=fn;return {unref(){}};},clearInterval(){}}});
+ const action={id:require('node:crypto').randomUUID(),type:'open-snippets',label:'Copy',display:'menu',shortcut:key};
+ h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});
+ const main=h.windows[0];main.hide();
+ const other=[...h.registered].find(([accelerator])=>accelerator!==key);
+ h.registered.delete(key);busy=true;check();
+ assert.equal(h.registered.has(key),false);
+ busy=false;check();
+ assert.equal(h.registered.has(key),true);
+ assert.equal(h.registered.get(other[0]),other[1]);
+ const previous=h.registered.get(key);
+ powerMonitor.emit('resume');
+ assert.equal(h.registered.get(key),previous);
+ await h.registered.get(key)();
+ assert.equal(h.windows.at(-1).options.focusable,false);
+ assert.equal(main.isVisible(),false);
+ const recent=h.handlers.get('diagnostics-status')(null,true).recent;
+ assert.ok(recent.some(row=>row.code==='unavailable'&&row.level==='warn'));
+ assert.ok(recent.some(row=>row.code==='recovered'));
+ h.handlers.get('desktop-settings-set')(null,{focusMode:true,focusShortcutIds:[]});
+ powerMonitor.emit('unlock-screen');check();
+ assert.equal(h.registered.has(key),false);
+});
 test('shortcut recording temporarily suspends app bindings and restores the latest assignments on blur',t=>{
  const h=harness(t),owner=h.windows[0];owner.isFocused=()=>true;assert.ok(h.registered.size>0);assert.equal(h.handlers.get('shortcuts-recording')(null,true).capturing,true);assert.equal(h.registered.size,0);
  h.handlers.get('desktop-settings-set')(null,{mainShortcut:'Ctrl+Alt+H'});assert.equal(h.registered.size,0);owner.emit('blur');assert.ok(h.registered.has('CommandOrControl+Alt+H'));
+ assert.equal(h.handlers.get('shortcuts-recording')(null,true).capturing,true);owner.emit('minimize');assert.ok(h.registered.has('CommandOrControl+Alt+H'));
  owner.isFocused=()=>false;assert.equal(h.handlers.get('shortcuts-recording')(null,true).capturing,false);assert.ok(h.registered.size>0);
  const stranger=new owner.constructor({width:320,height:400});stranger.loadFile(path.resolve(__dirname,'../src/floating.html'));assert.throws(()=>h.rawHandlers.get('shortcuts-recording')({sender:stranger.webContents,senderFrame:{url:stranger.url}},true),/不受信任/);
 });
@@ -1091,6 +1140,7 @@ test('paste shortcut without an external target opens a copy-only picker and nev
  assert.equal(h.handlers.get('productivity-get')().data.snippetUsage[snippet.id].count,1);
  const recent=h.handlers.get('diagnostics-status')(null,true).recent;
  assert.equal(recent.some(row=>['snippet-target-capture','native-menu'].includes(row.action)),false);
+ assert.ok(recent.some(row=>row.code==='SNIPPET_NO_TARGET'&&row.level==='info'));
 });
 test('snippet paste uses a nonactivating picker without opening or focusing a native menu',async t=>{
  const target={handle:'123',pid:456,at:Date.now(),released:true,workerEpoch:'test'},pasted=[];const real=require('../src/productivity-ipc');const h=harness(t,{'./snippet-paste':{warm(){},close(){},capture:async()=>target},'./shortcut-menu-trigger':{ShortcutMenuTrigger:class{run(task){return task();}}},'./productivity-ipc':{registerProductivity:options=>({...real.registerProductivity(options),pasteSnippet:async(id,selected)=>{pasted.push({id,selected});return {pasted:true};}})}});

@@ -30,14 +30,15 @@ class DiagnosticLog{
   for(const file of files.filter(file=>file.date<cutoff)){fs.unlinkSync(file.filename);}files=files.filter(file=>file.date>=cutoff);
   while(files.length>this.maxFiles){fs.unlinkSync(files.shift().filename);}return files;
  }
- record(source,action,error){
+ record(source,action,error,{level='error'}={}){
   try{
    const settings=this.settings();if(!settings.diagnosticsEnabled)return null;
+   if(level!=='info'&&level!=='warn')level='error';
    const rawMessage=typeof error==='string'?error:error?.message;if(rawMessage==='分享作業已取消')return null;
-   const message=this.scrub(rawMessage||'未知錯誤',6000,settings),code=typeof error?.code==='string'||typeof error?.code==='number'?String(error.code).slice(0,64):'',now=this.now(),fingerprint=code+'\n'+message;
+   const message=this.scrub(rawMessage||'未知錯誤',6000,settings),code=typeof error?.code==='string'||typeof error?.code==='number'?String(error.code).slice(0,64):'',now=this.now(),fingerprint=level+'\n'+code+'\n'+message;
    const previous=this.seen.get(fingerprint);if(previous!==undefined&&now-previous<2000){this.suppressed++;return null;}this.seen.set(fingerprint,now);if(this.seen.size>500)this.seen.delete(this.seen.keys().next().value);
    if(now-this.rateStart>=60000){this.rateStart=now;this.rateCount=0;}if(this.rateCount++>=120){this.suppressed++;return null;}
-   const entry={id:crypto.randomUUID(),at:new Date(now).toISOString(),level:'error',version:text(this.environment.version,40),platform:text(this.environment.platform,20),arch:text(this.environment.arch,20),electron:text(this.environment.electron,40),node:text(this.environment.node,40),source:this.scrub(source,40,settings),action:this.scrub(action,120,settings),code,message};
+   const entry={id:crypto.randomUUID(),at:new Date(now).toISOString(),level,version:text(this.environment.version,40),platform:text(this.environment.platform,20),arch:text(this.environment.arch,20),electron:text(this.environment.electron,40),node:text(this.environment.node,40),source:this.scrub(source,40,settings),action:this.scrub(action,120,settings),code,message};
    if(settings.diagnosticsIncludeStack&&typeof error?.stack==='string')entry.stack=this.scrub(error.stack,12000,settings);
    const line=JSON.stringify(entry)+'\n';if(Buffer.byteLength(line)>this.maxBytes)return null;
    assertLocalPath(this.folder);fs.mkdirSync(this.folder,{recursive:true,mode:0o700});const files=this.prune(),today=entry.at.slice(0,10),last=files.filter(file=>file.date===today).at(-1);let index=last?.index||0;
