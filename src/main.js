@@ -76,6 +76,10 @@ function recoverFloatingPins({raise=false}={}){
   floating?.pinController?.sync(options);
   toolOverlay?.syncTopmost(options);
   logStickers?.syncTopmost(options);
+  // Pin recovery can move a sticker above an open external picker in the same native band.
+  try{
+   if(snippetPicker?.raise())diagnostics.record('floating','snippet-shortcut',{code:'raised-after-pin-recovery',message:'#'+snippetPickerRequest+' 已將外部選單移回便條與浮動工具上方'},{level:'info'});
+  }catch(error){diagnostics.record('floating','snippet-picker-raise',error);}
  });
 }
 let shellRecoveryTimer,shellFollowUpTimer,pendingShellLaunches=0;
@@ -580,7 +584,7 @@ app.whenReady().then(() => {
     },menuItems);
     popupFloatingMenu(result.template,{});return {count:result.count};
   };
-  for(const [channel,method] of [['snippet-picker-get','data'],['snippet-picker-select','select'],['snippet-picker-close','close'],['snippet-picker-groups','setGroups']])ipcMain.handle(channel,(event,...args)=>loggedInvocation('snippet-picker',channel,()=>{if(!snippetPicker?.owns(event))throw new Error('不受信任的片段選擇來源');return snippetPicker[method](...args);}));
+  for(const [channel,method] of [['snippet-picker-get','data'],['snippet-picker-ready','ready'],['snippet-picker-select','select'],['snippet-picker-close','close'],['snippet-picker-groups','setGroups']])ipcMain.handle(channel,(event,...args)=>loggedInvocation('snippet-picker',channel,()=>{if(!snippetPicker?.owns(event))throw new Error('不受信任的片段選擇來源');return snippetPicker[method](...args);}));
   function snippetMenuGroups(){
     const {snippets,snippetUsage}=productivity.store.get();
     return snippetList.group(snippets,snippetUsage,desktop.settings);

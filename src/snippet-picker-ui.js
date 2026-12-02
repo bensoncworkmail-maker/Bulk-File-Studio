@@ -75,5 +75,6 @@
    const changes=[];for(const group of groups)if(group.open!==open){group.open=open;group.node.open=open;changes.push([group.key,open]);}
    if(prefs.rememberGroups&&changes.length)persist(changes);
   });
+  await api.ready();
  }catch(error){failure(error);}
 })();
