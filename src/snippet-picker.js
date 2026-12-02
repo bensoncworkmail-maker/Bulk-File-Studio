@@ -1,7 +1,7 @@
 'use strict';
 const path=require('node:path'),{pathToFileURL}=require('node:url'),model=require('./snippet-picker-model');
-const normalCaptureFailures=new Set(['SNIPPET_NO_TARGET','SNIPPET_TARGET_CHANGED','SNIPPET_SHORTCUT_HELD','SNIPPET_WORKER_BUSY']);
-async function captureForPicker(capture,{wait=2600,onUnexpected,onFallback}={}){
+const normalCaptureFailures=new Set(['SNIPPET_NO_TARGET','SNIPPET_TARGET_CHANGED','SNIPPET_SHORTCUT_HELD','SNIPPET_WORKER_BUSY','SNIPPET_WORKER_STARTING']);
+async function captureForPicker(capture,{wait=350,onUnexpected,onFallback}={}){
  let timer,reason='no-target',finished=false;
  const report=error=>{
   if(finished)return;
@@ -11,7 +11,7 @@ async function captureForPicker(capture,{wait=2600,onUnexpected,onFallback}={}){
  };
  try{
   const target=await Promise.race([
-   Promise.resolve().then(()=>capture({onError:report})),
+   Promise.resolve().then(()=>capture({onError:report,waitForRelease:false})),
    new Promise(resolve=>{timer=setTimeout(()=>{reason='capture-timeout';resolve(null);},wait);})
   ]);
   if(!target)onFallback?.(reason);
@@ -21,6 +21,7 @@ async function captureForPicker(capture,{wait=2600,onUnexpected,onFallback}={}){
 }
 class SnippetPicker {
  constructor(options){Object.assign(this,options);this.window=null;}
+ isLoading(){return Boolean(this.window&&!this.shown);}
  owns(event){return Boolean(this.window&&!this.window.isDestroyed()&&event?.sender===this.window.webContents&&event.senderFrame?.url===pathToFileURL(path.join(__dirname,'snippet-picker.html')).href);}
  open(rows,target,onSelect,{copyFallback=!target,onStatus}={}){
   this.close();this.target=target;this.copyFallback=copyFallback;this.rows=rows;this.onSelect=onSelect;this.used=false;
@@ -43,7 +44,7 @@ class SnippetPicker {
    if(this.window===owner&&!owner.isDestroyed())owner.webContents.send('snippet-picker-key',key);
   }));
   if(!this.keyboard)for(const key of this.keys.splice(firstNavigationKey))this.globalShortcut.unregister(key);
-  let shown=false;
+  this.shown=false;
   const active=()=>this.window===owner&&!owner.isDestroyed();
   const failed=error=>{
    if(!active())return;
@@ -52,13 +53,13 @@ class SnippetPicker {
    onStatus?.('open-failed');
   };
   const show=()=>{
-   if(shown||!active())return;
+   if(this.shown||!active())return;
    clearTimeout(this.showTimer);
    try{
     owner.showInactive();
     if(owner.isVisible?.()===false)throw new Error('片段選擇窗未能顯示');
    }catch(error){failed(error);return;}
-   shown=true;
+   this.shown=true;
    onStatus?.('shown');
    if(!target||!this.isCurrentTarget)return;
    let checking=false,changed=false;
@@ -83,7 +84,7 @@ class SnippetPicker {
    Promise.resolve(owner.loadFile(path.join(__dirname,'snippet-picker.html'))).then(()=>{
     if(!active())return;
     clearTimeout(this.loadTimer);
-    if(!shown){this.showTimer=setTimeout(show,150);this.showTimer.unref?.();}
+    if(!this.shown){this.showTimer=setTimeout(show,150);this.showTimer.unref?.();}
    },failed);
   }catch(error){failed(error);}
   return {opened:true,popup:true,nonActivating:true};

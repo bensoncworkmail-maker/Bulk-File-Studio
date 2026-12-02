@@ -1141,10 +1141,10 @@ test('snippet paste uses a nonactivating picker without opening or focusing a na
  const target={handle:'123',pid:456,at:Date.now(),released:true,workerEpoch:'test'},pasted=[];const real=require('../src/productivity-ipc');const h=harness(t,{'./snippet-paste':{warm(){},close(){},capture:async()=>target},'./shortcut-menu-trigger':{ShortcutMenuTrigger:class{run(task){return task();}}},'./productivity-ipc':{registerProductivity:options=>({...real.registerProductivity(options),pasteSnippet:async(id,selected)=>{pasted.push({id,selected});return {pasted:true};}})}});
  const snippet=h.handlers.get('productivity-save')(null,'snippets',{name:'Hello',category:'Work',body:'Hello'}).snippets[0];h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{id:require('node:crypto').randomUUID(),type:'open-snippets',label:'Paste',display:'menu',snippetAction:'paste',shortcut:'Ctrl+Alt+Shift+Q'}]});await h.registered.get('CommandOrControl+Alt+Shift+Q')();const owner=h.windows.at(-1);assert.equal(owner.options.focusable,false);assert.equal(owner.options.frame,false);assert.equal(h.popup(),undefined);const event={sender:owner.webContents,senderFrame:{url:owner.url}};assert.equal(h.rawHandlers.get('snippet-picker-get')(event).rows[0].title,'Hello');assert.throws(()=>h.rawHandlers.get('snippet-picker-get')({sender:h.windows[0].webContents,senderFrame:{url:owner.url}}),/不受信任/);assert.throws(()=>h.rawHandlers.get('snippet-picker-groups')({sender:h.windows[0].webContents,senderFrame:{url:owner.url}},[['Work',false]]),/不受信任/);h.rawHandlers.get('snippet-picker-groups')(event,[['Work',false]]);assert.equal(h.rawHandlers.get('snippet-picker-get')(event).groupStates[0][1],false);h.handlers.get('snippet-picker-reset-groups')(null);assert.equal(h.rawHandlers.get('snippet-picker-get')(event).groupStates.length,0);await h.rawHandlers.get('snippet-picker-select')(event,snippet.id);assert.equal(owner.destroyed,true);assert.equal(pasted.length,1);assert.equal(pasted[0].id,snippet.id);assert.equal(pasted[0].selected.noActivate,true);assert.equal(pasted[0].selected.handle,target.handle);
 });
-test('snippet external menus share stored sorting and frequent groups, and ignore a repeating capture shortcut',async t=>{
- const target={handle:'123',pid:456,at:Date.now(),released:true};
+test('snippet external menus share stored sorting and frequent groups, and ignore repeated presses during capture and window loading',async t=>{
+ const target={handle:'123',pid:456,at:Date.now(),released:false};
  let finishCapture,captures=0;
- const h=harness(t,{'./snippet-paste':{warm(){},close(){},capture:()=>{captures++;return new Promise(resolve=>{finishCapture=resolve;});}}});
+ const h=harness(t,{'./snippet-paste':{warm(){},close(){},capture:({waitForRelease})=>{assert.equal(waitForRelease,false);captures++;return new Promise(resolve=>{finishCapture=resolve;});}}});
  const handlers=h.handlers,save=(name,category)=>handlers.get('productivity-save')(null,'snippets',{name,category,body:name}).snippets.at(-1);
  const high=save('Alpha','Work'),low=save('Zulu','Work'),other=save('Unsorted','');
  for(const id of [high.id,high.id,low.id])handlers.get('productivity-snippet-used')(null,id);
@@ -1156,6 +1156,15 @@ test('snippet external menus share stored sorting and frequent groups, and ignor
  finishCapture(target);
  await opening;
  const owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:{url:owner.url}},get=()=>h.rawHandlers.get('snippet-picker-get')(event);
+ await shortcut();
+ assert.equal(captures,1);
+ assert.equal(h.windows.at(-1),owner);
+ assert.equal(owner.isDestroyed(),false);
+ owner.emit('ready-to-show');
+ const recent=handlers.get('diagnostics-status')(null,true).recent;
+ assert.ok(recent.some(row=>row.code==='opening-pending'));
+ assert.ok(recent.some(row=>row.code==='target-captured'&&/\d+ ms/.test(row.message)));
+ assert.ok(recent.some(row=>row.code==='shown'&&/開窗 \d+ ms，總計 \d+ ms/.test(row.message)));
  const {FREQUENT}=require('../src/snippet-list-model');
  assert.deepEqual(Array.from(get().rows,({id,groupKey})=>[id,groupKey]),[[high.id,FREQUENT],[low.id,'Work'],[high.id,'Work'],[other.id,'']]);
  h.rawHandlers.get('snippet-picker-groups')(event,[[FREQUENT,false]]);
@@ -1182,6 +1191,7 @@ test('foreground change during capture opens copy mode and a new shortcut can ca
  await shortcut();
  assert.equal(picker().copyOnly,true);
  const initial=h.windows.at(-1);
+ initial.emit('ready-to-show');
  await shortcut();
  assert.equal(initial.destroyed,true);
  assert.equal(picker().copyOnly,false);

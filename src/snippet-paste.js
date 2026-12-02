@@ -16,7 +16,8 @@ public class BFSPaste {
 [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
 [DllImport("user32.dll")] static extern uint SendInput(uint count,INPUT[] input,int size);
 public static void Warm(){Marshal.SizeOf(typeof(INPUT));GetForegroundWindow();GetAsyncKeyState(0);foreach(var method in typeof(BFSPaste).GetMethods(System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static)){if(method.Name!="Warm"&&method.GetMethodBody()!=null)System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(method.MethodHandle);}}
-public static string CaptureReleased(uint appPid){var target=GetForegroundWindow();var result=CaptureWindow(appPid,target);for(int i=0;i<100;i++){if(GetForegroundWindow()!=target)throw new Exception("目標視窗已切換");bool held=false;foreach(int key in new int[]{16,17,18,91,92})if((GetAsyncKeyState(key)&0x8000)!=0)held=true;if(!held)return result;Thread.Sleep(20);}throw new Exception("快捷鍵尚未放開");}
+static bool ModifiersHeld(){foreach(int key in new int[]{16,17,18,91,92})if((GetAsyncKeyState(key)&0x8000)!=0)return true;return false;}
+public static string CaptureReleased(uint appPid){var target=GetForegroundWindow();var result=CaptureWindow(appPid,target);for(int i=0;i<100;i++){if(GetForegroundWindow()!=target)throw new Exception("目標視窗已切換");if(!ModifiersHeld())return result;Thread.Sleep(20);}throw new Exception("快捷鍵尚未放開");}
 public static string Capture(uint appPid){return CaptureWindow(appPid,GetForegroundWindow());}
 static string CaptureWindow(uint appPid,IntPtr h){uint pid;GetWindowThreadProcessId(h,out pid);if(h==IntPtr.Zero||pid==0||pid==appPid||pid==(uint)System.Diagnostics.Process.GetCurrentProcess().Id)throw new Exception("請先將游標放到目標程式，再按快捷鍵");return h.ToInt64().ToString()+":"+pid.ToString();}
 public static void Paste(uint appPid,long handle=0,uint targetPid=0,bool noActivate=false){var target=GetForegroundWindow();uint pid;
@@ -26,7 +27,7 @@ if(GetForegroundWindow()!=requested)throw new Exception("無法回到原目標�
 UIntPtr reply;if(SendMessageTimeout(requested,0,UIntPtr.Zero,IntPtr.Zero,3,300,out reply)==IntPtr.Zero)throw new Exception("目標程式尚未回應，文字已複製；請手動貼上");
 if(GetForegroundWindow()!=requested)throw new Exception("目標焦點已變更，取消貼上");GetWindowThreadProcessId(requested,out actualPid);if(actualPid!=targetPid)throw new Exception("原目標程序已改變");target=requested;}
 GetWindowThreadProcessId(target,out pid);if(target==IntPtr.Zero||pid==appPid)throw new Exception("請在目標程式的文字欄位按貼上快捷鍵");
-for(int i=0;i<100;i++){if(GetForegroundWindow()!=target)throw new Exception("目標視窗已切換，已取消貼上");bool held=false;foreach(int key in new int[]{16,17,18,91,92})if((GetAsyncKeyState(key)&0x8000)!=0)held=true;if(!held){Thread.Sleep(40);if(GetForegroundWindow()!=target)throw new Exception("目標視窗已切換");var keys=new INPUT[4];for(int j=0;j<4;j++){keys[j].type=1;keys[j].u.ki.vk=(ushort)(j==0||j==3?17:86);keys[j].u.ki.flags=(uint)(j>=2?2:0);}if(SendInput(4,keys,Marshal.SizeOf(typeof(INPUT)))!=4){SendInput(2,new INPUT[]{keys[2],keys[3]},Marshal.SizeOf(typeof(INPUT)));throw new Exception("系統拒絕貼上，請手動按 Ctrl+V");}return;}Thread.Sleep(20);}throw new Exception("快捷鍵尚未放開，已取消貼上");}
+for(int i=0;i<100;i++){if(GetForegroundWindow()!=target)throw new Exception("目標視窗已切換，已取消貼上");if(!ModifiersHeld()){Thread.Sleep(40);if(GetForegroundWindow()!=target)throw new Exception("目標視窗已切換");if(ModifiersHeld())continue;var keys=new INPUT[4];for(int j=0;j<4;j++){keys[j].type=1;keys[j].u.ki.vk=(ushort)(j==0||j==3?17:86);keys[j].u.ki.flags=(uint)(j>=2?2:0);}if(SendInput(4,keys,Marshal.SizeOf(typeof(INPUT)))!=4){SendInput(2,new INPUT[]{keys[2],keys[3]},Marshal.SizeOf(typeof(INPUT)));throw new Exception("系統拒絕貼上，請手動按 Ctrl+V");}return;}Thread.Sleep(20);}throw new Exception("快捷鍵尚未放開，已取消貼上");}
 }
 '@
 try { [BFSPaste]::Paste(APP_PID); exit 0 } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }`;
@@ -36,9 +37,28 @@ const captureCodes=new Map([
  ['快捷鍵尚未放開','SNIPPET_SHORTCUT_HELD'],
  ['請先將游標放到目標程式，再按快捷鍵','SNIPPET_NO_TARGET']
 ]);
-async function capture({platform=process.platform,pid=process.pid,run,onError}={}){
+async function capture({platform=process.platform,pid=process.pid,run,onError,waitForRelease=true}={}){
  if(platform!=='win32')return null;
- if(!run){try{const helper=worker(),value=await helper.request({op:'capture',appPid:pid},{exclusive:true}),parts=String(value).match(/^(\d{1,18}):(\d+)$/);return parts?{handle:parts[1],pid:Number(parts[2]),at:Date.now(),released:true,workerEpoch:helper.epoch}:null;}catch(error){const code=captureCodes.get(error.message);if(code)error.code=code;onError?.(error);return null;}}
+ if(!run){
+  try{
+   const helper=worker();
+   // A late startup could capture a different window from the original shortcut target.
+   if(!waitForRelease&&!helper.isReady){
+    void helper.start().catch(()=>{});
+    throw Object.assign(new Error('貼上輔助程序仍在準備'),{code:'SNIPPET_WORKER_STARTING'});
+   }
+   const epoch=helper.epoch;
+   const options=waitForRelease?{exclusive:true}:{exclusive:true,readyOnly:true,epoch};
+   const value=await helper.request({op:waitForRelease?'capture':'foreground',appPid:pid},options);
+   const parts=String(value).match(/^(\d{1,18}):(\d+)$/);
+   return parts?{handle:parts[1],pid:Number(parts[2]),at:Date.now(),released:waitForRelease,workerEpoch:waitForRelease?helper.epoch:epoch}:null;
+  }catch(error){
+   const code=captureCodes.get(error.message);
+   if(code)error.code=code;
+   onError?.(error);
+   return null;
+  }
+ }
  const script=SCRIPT.slice(0,SCRIPT.indexOf('try {'))+'try { [Console]::WriteLine([BFSPaste]::Capture('+pid+')); exit 0 } catch { exit 1 }';
  return new Promise(resolve=>run(path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe'),['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(script,'utf16le').toString('base64')],{windowsHide:true,timeout:10000,maxBuffer:16384},(error,stdout)=>{const parts=String(stdout||'').trim().match(/^(\d{1,18}):(\d+)$/);resolve(!error&&parts?{handle:parts[1],pid:Number(parts[2]),at:Date.now()}:null);}));
 }

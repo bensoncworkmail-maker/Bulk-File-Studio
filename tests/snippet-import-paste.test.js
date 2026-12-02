@@ -20,4 +20,6 @@ test('nonactivating selection carries the no-activation flag and checks it befor
  assert.match(code,/Paste\(123,12345,88,\$true\)/);assert.match(code,/bool noActivate=false/);
  assert.ok(code.indexOf('if(noActivate&&GetForegroundWindow()!=requested)')<code.indexOf('SetForegroundWindow(requested)'));
  assert.ok(code.indexOf('if(noActivate)throw')<code.indexOf('SetForegroundWindow(requested)'));
+ assert.ok(code.indexOf('Thread.Sleep(40);')<code.indexOf('if(ModifiersHeld())continue;'));
+ assert.ok(code.indexOf('if(ModifiersHeld())continue;')<code.indexOf('if(SendInput(4,keys,'));
 });

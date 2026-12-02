@@ -90,11 +90,21 @@ test('keyboard navigation skips closed categories and activates the highlighted 
  assert.deepEqual(selected,['a']);
 });
 
-test('slow capture resolves to copy mode and a delayed target cannot replace it',async()=>{
- const {captureForPicker}=require('../src/snippet-picker');
+test('slow capture falls back after a short budget and ignores a delayed target',async t=>{
+ const {captureForPicker}=require('../src/snippet-picker'),reasons=[];
+ t.mock.timers.enable({apis:['setTimeout']});
  let finish;
- const result=await captureForPicker(()=>new Promise(resolve=>{finish=resolve;}),{wait:5});
- assert.equal(result,null);
- finish({pid:123,handle:'8'});
- assert.equal(await captureForPicker(async()=>({handle:'9'}),{wait:25}).then(target=>target.handle),'9');
+ const result=captureForPicker(({waitForRelease})=>{
+  assert.equal(waitForRelease,false);
+  return new Promise(resolve=>{finish=resolve;});
+ },{onFallback:reason=>reasons.push(reason)});
+ await Promise.resolve();
+ t.mock.timers.tick(349);
+ assert.deepEqual(reasons,[]);
+ t.mock.timers.tick(1);
+ assert.equal(await result,null);
+ finish({handle:'7'});
+ await Promise.resolve();
+ assert.deepEqual(reasons,['capture-timeout']);
+ assert.equal(await captureForPicker(async()=>({handle:'9'})).then(target=>target.handle),'9');
 });
