@@ -26,3 +26,37 @@ test('exclusive foreground capture does not queue behind work or replace an in-f
  child.stdout.emit('data',JSON.stringify({id:child.requests[0].id,ok:true,value:'1:2'})+'\n');
  assert.equal(await first,'1:2');
 });
+
+test('picker captures the current window without waiting for modifiers or a cold helper',async t=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const {worker,children}=fixture({auto:false});
+ const module={exports:{}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../src/snippet-paste'),'utf8'),{
+  module,process:{platform:'win32',pid:123},
+  require:name=>name==='./snippet-paste-worker'?{PasteWorker:class{constructor(){return worker;}}}:require(name)
+ });
+ const {capture,close}=module.exports,errors=[];
+ t.after(close);
+ const opts={waitForRelease:false,onError:error=>errors.push(error.code)};
+ assert.equal(await capture(opts),null);
+ assert.deepEqual(errors,['SNIPPET_WORKER_STARTING']);
+ const child=children[0];
+ assert.equal(child.requests.length,0);
+ child.stdout.emit('data','{"ready":true}\n');
+ const current=capture(opts);
+ const probe=child.requests[0];
+ assert.equal(probe.op,'foreground');
+ child.stdout.emit('data',JSON.stringify({id:probe.id,ok:true,value:'40:50'})+'\n');
+ const target=await current;
+ assert.equal(target.handle,'40');
+ assert.equal(target.pid,50);
+ assert.equal(target.released,false);
+ assert.equal(target.workerEpoch,worker.epoch);
+
+ const afterRelease=capture();
+ await tick();
+ const request=child.requests[1];
+ assert.equal(request.op,'capture');
+ child.stdout.emit('data',JSON.stringify({id:request.id,ok:true,value:'40:50'})+'\n');
+ assert.equal((await afterRelease).released,true);
+});

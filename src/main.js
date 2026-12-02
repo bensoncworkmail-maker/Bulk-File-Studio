@@ -7,6 +7,7 @@ const {createSettingsExport,writeSettingsExport}=require('./settings-export');
 const {DesktopState}=require('./desktop-state');
 const {DiagnosticLog}=require('./diagnostic-log');
 const {Buffer}=require('node:buffer');
+const {performance}=require('node:perf_hooks');
 const {DraftNotes}=require('./draft-notes');
 const {NotesStore}=require('./notes-store');
 const {NotesToolsStore}=require('./notes-tools-store');
@@ -584,35 +585,43 @@ app.whenReady().then(() => {
     const {snippets,snippetUsage}=productivity.store.get();
     return snippetList.group(snippets,snippetUsage,desktop.settings);
   }
-  let shortcutMenuTrigger,snippetCapturePending=false;
+  let shortcutMenuTrigger,pendingSnippetCapture,pickerActionId;
   async function runShortcutQuickAction(id){
     const action=configuredQuick(id),picker=isSnippetMenu(action),capture=picker&&action.snippetAction==='paste';
-    if(capture&&snippetCapturePending){
-      diagnostics.record('floating','snippet-shortcut',{code:'capture-pending',message:'上一個快捷鍵正在擷取貼上目標'},{level:'info'});
+    if(capture&&pendingSnippetCapture){
+      diagnostics.record('floating','snippet-shortcut',{code:'capture-pending',message:'#'+pendingSnippetCapture+' 正在擷取貼上目標，略過重複按鍵'},{level:'info'});
+      return {canceled:true};
+    }
+    if(picker&&pickerActionId===id&&snippetPicker?.isLoading()){
+      diagnostics.record('floating','snippet-shortcut',{code:'opening-pending',message:'#'+snippetPickerRequest+' 外部選單正在載入，略過重複按鍵'},{level:'info'});
       return {canceled:true};
     }
     closeSnippetPicker();
     const request=snippetPickerRequest;
     if(picker){
+      pickerActionId=id;
+      const started=performance.now(),elapsed=since=>Math.round(performance.now()-since);
       shortcutMenuTrigger?.close();
       const log=(code,message,level='info')=>diagnostics.record('floating','snippet-shortcut',{code,message:'#'+request+' '+message},{level});
       log('triggered','已收到全域快捷鍵（'+action.shortcut+'，'+(capture?'貼上':'複製')+'）');
       const {SnippetPicker,captureForPicker}=require('./snippet-picker'),paste=require('./snippet-paste');
       let pasteTarget;
       if(capture){
-        snippetCapturePending=true;
+        pendingSnippetCapture=request;
         try{
           pasteTarget=await captureForPicker(paste.capture,{
             onUnexpected:error=>diagnostics.record('floating','snippet-target-capture',error),
-            onFallback:reason=>log(reason,'未取得貼上目標，改用複製')
+            onFallback:reason=>log(reason,'未取得貼上目標，改用複製（擷取 '+elapsed(started)+' ms）')
           });
-        }finally{snippetCapturePending=false;}
+        }finally{pendingSnippetCapture=null;}
       }
       if(request!==snippetPickerRequest){log('superseded','選單請求已取消');return {canceled:true};}
+      if(pasteTarget)log('target-captured','已擷取原貼上視窗（'+elapsed(started)+' ms）');
       closeFloatingMenu();
       const onError=error=>{diagnostics.record('floating','snippet-picker-open',error);send(floating,'desktop-settings-changed',{error:'片段選擇窗未能開啟：'+String(error.message||error)});};
       snippetPicker??=new SnippetPicker({BrowserWindow,screen,secureWindow,globalShortcut,isCurrentTarget:paste.isCurrentTarget,settings:()=>desktop.settings,groupStates:()=>desktop.snippetPickerGroups(),saveGroups:changes=>desktop.saveSnippetPickerGroups(changes,[snippetList.FREQUENT,...productivity.store.get().snippets.map(item=>item.category)]),onError});
       const rows=[...snippetMenuGroups()].flatMap(([groupKey,items])=>items.map(item=>({id:item.id,title:item.name,groupKey,summary:item.body.slice(0,220)})));
+      const openStarted=performance.now();
       try{
         return snippetPicker.open(rows,pasteTarget,async(snippetId,target)=>{
           try{
@@ -623,7 +632,7 @@ app.whenReady().then(() => {
         },{
           copyFallback:capture&&!pasteTarget,
           onStatus:status=>{
-            if(status==='shown')log(status,'外部選單已顯示（'+(pasteTarget?'貼上':'複製')+'）');
+            if(status==='shown')log(status,'外部選單已顯示（'+(pasteTarget?'貼上':'複製')+'，開窗 '+elapsed(openStarted)+' ms，總計 '+elapsed(started)+' ms）');
             else if(status==='target-changed')log(status,'原貼上目標的焦點已切換，已關閉選單');
             else if(status==='open-failed')log(status,'外部選單顯示失敗','warn');
           }
