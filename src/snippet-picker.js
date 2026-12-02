@@ -20,11 +20,11 @@ async function captureForPicker(capture,{wait=350,onUnexpected,onFallback}={}){
  finally{finished=true;clearTimeout(timer);}
 }
 class SnippetPicker {
- constructor(options){Object.assign(this,options);this.window=null;}
+ constructor(options){Object.assign(this,{platform:process.platform},options);this.window=null;}
  isLoading(){return Boolean(this.window&&!this.shown);}
  owns(event){return Boolean(this.window&&!this.window.isDestroyed()&&event?.sender===this.window.webContents&&event.senderFrame?.url===pathToFileURL(path.join(__dirname,'snippet-picker.html')).href);}
  open(rows,target,onSelect,{copyFallback=!target,onStatus}={}){
-  this.close();this.target=target;this.copyFallback=copyFallback;this.rows=rows;this.onSelect=onSelect;this.used=false;
+  this.close();this.target=target;this.copyFallback=copyFallback;this.rows=rows;this.onSelect=onSelect;this.onStatus=onStatus;this.used=false;this.shown=false;
   this.prefs=model.normalize(this.settings().snippetPicker);
   const point=this.screen.getCursorScreenPoint?.()||{x:100,y:100},area=(this.screen.getDisplayNearestPoint?.(point)||this.screen.getAllDisplays()[0]).workArea;
   const width=Math.min(this.prefs.width,area.width),height=Math.min(this.prefs.height,area.height);
@@ -44,50 +44,54 @@ class SnippetPicker {
    if(this.window===owner&&!owner.isDestroyed())owner.webContents.send('snippet-picker-key',key);
   }));
   if(!this.keyboard)for(const key of this.keys.splice(firstNavigationKey))this.globalShortcut.unregister(key);
-  this.shown=false;
-  const active=()=>this.window===owner&&!owner.isDestroyed();
-  const failed=error=>{
-   if(!active())return;
-   this.close();
-   this.onError?.(error);
-   onStatus?.('open-failed');
-  };
-  const show=()=>{
-   if(this.shown||!active())return;
-   clearTimeout(this.showTimer);
-   try{
-    owner.showInactive();
-    if(owner.isVisible?.()===false)throw new Error('片段選擇窗未能顯示');
-   }catch(error){failed(error);return;}
-   this.shown=true;
-   onStatus?.('shown');
-   if(!target||!this.isCurrentTarget)return;
-   let checking=false,changed=false;
-   this.targetTimer=setInterval(async()=>{
-    if(checking)return;
-    checking=true;
-    let current;
-    try{current=await this.isCurrentTarget(target);}
-    catch{/* A failed probe cannot confirm a focus change. */}
-    finally{checking=false;}
-    if(!active())return;
-    if(current===false&&changed){onStatus?.('target-changed');this.close();}
-    changed=current===false;
-   },250);
-   this.targetTimer.unref?.();
-  };
-  owner.once('ready-to-show',show);
-  owner.webContents.on?.('render-process-gone',(_,details)=>failed(new Error('片段選擇窗停止回應（'+details.reason+'）')));
-  this.loadTimer=setTimeout(()=>failed(new Error('載入片段選擇窗逾時')),5000);
+  owner.webContents.on?.('render-process-gone',(_,details)=>this.fail(owner,new Error('片段選擇窗停止回應（'+details.reason+'）')));
+  this.loadTimer=setTimeout(()=>this.fail(owner,new Error('片段選擇窗未完成初始化')),5000);
   this.loadTimer.unref?.();
   try{
-   Promise.resolve(owner.loadFile(path.join(__dirname,'snippet-picker.html'))).then(()=>{
-    if(!active())return;
-    clearTimeout(this.loadTimer);
-    if(!this.shown){this.showTimer=setTimeout(show,150);this.showTimer.unref?.();}
-   },failed);
-  }catch(error){failed(error);}
+   Promise.resolve(owner.loadFile(path.join(__dirname,'snippet-picker.html'))).catch(error=>this.fail(owner,error));
+  }catch(error){this.fail(owner,error);}
   return {opened:true,popup:true,nonActivating:true};
+ }
+ fail(owner,error){
+  if(this.window!==owner)return;
+  const onStatus=this.onStatus;
+  this.close();
+  this.onError?.(error);
+  onStatus?.('open-failed');
+ }
+ raise(){
+  const owner=this.window;
+  if(!this.shown||!owner||owner.isDestroyed()||owner.isVisible?.()===false)return false;
+  // Use the same Windows topmost level as desktop stickers before adjusting z-order.
+  if(this.platform==='win32')owner.setAlwaysOnTop(true,'pop-up-menu');
+  owner.moveTop?.();
+  return true;
+ }
+ ready(){
+  const owner=this.window;
+  if(!owner||owner.isDestroyed()||this.shown)return;
+  clearTimeout(this.loadTimer);
+  try{
+   owner.showInactive();
+   this.shown=true;
+   if(!this.raise())throw new Error('片段選擇窗未能顯示');
+  }catch(error){this.fail(owner,error);return;}
+  this.onStatus?.('shown');
+  const target=this.target;
+  if(!target||!this.isCurrentTarget)return;
+  let checking=false,changed=false;
+  this.targetTimer=setInterval(async()=>{
+   if(checking)return;
+   checking=true;
+   let current;
+   try{current=await this.isCurrentTarget(target);}
+   catch{/* A failed probe cannot confirm a focus change. */}
+   finally{checking=false;}
+   if(this.window!==owner||owner.isDestroyed())return;
+   if(current===false&&changed){this.onStatus?.('target-changed');this.close();}
+   changed=current===false;
+  },250);
+  this.targetTimer.unref?.();
  }
  data(){return {copyOnly:!this.target,copyFallback:this.copyFallback,keyboard:this.keyboard,escape:this.escape,rows:this.rows.map(({id,title,detail,groupKey,summary})=>({id,title,groupKey:groupKey??detail??'',summary})),theme:this.settings().theme,prefs:this.prefs,groupStates:model.history(this.groupStates?.())};}
  setGroups(changes){
@@ -96,6 +100,6 @@ class SnippetPicker {
   return this.saveGroups(changes);
  }
  async select(id){if(this.used||!this.window||!this.rows.some(row=>row.id===id))throw new Error('片段選擇已失效');this.used=true;const target=this.target,select=this.onSelect;this.close();return select(id,target?{...target,noActivate:true}:null);}
- close(){const owner=this.window;this.window=null;clearTimeout(this.timer);clearTimeout(this.loadTimer);clearTimeout(this.showTimer);clearInterval(this.targetTimer);for(const key of this.keys||[])this.globalShortcut.unregister?.(key);this.keys=[];this.rows=[];this.target=null;this.onSelect=null;if(owner&&!owner.isDestroyed())owner.destroy();}
+ close(){const owner=this.window;this.window=null;clearTimeout(this.timer);clearTimeout(this.loadTimer);clearInterval(this.targetTimer);for(const key of this.keys||[])this.globalShortcut.unregister?.(key);this.keys=[];this.rows=[];this.target=null;this.onSelect=null;this.onStatus=null;if(owner&&!owner.isDestroyed())owner.destroy();}
 }
 module.exports={SnippetPicker,captureForPicker};

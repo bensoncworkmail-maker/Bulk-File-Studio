@@ -1041,6 +1041,9 @@ test('copy picker opens from the tray without a floating owner and records trigg
  assert.equal(main.isVisible(),false);
  assert.equal(h.popup(),undefined);
  picker.emit('ready-to-show');
+ assert.equal(picker.inactiveShown,undefined);
+ assert.throws(()=>h.rawHandlers.get('snippet-picker-ready')({sender:main.webContents,senderFrame:{url:picker.url}}),/不受信任/);
+ h.rawHandlers.get('snippet-picker-ready')(event);
  assert.equal(picker.inactiveShown,true);
  await h.rawHandlers.get('snippet-picker-select')(event,snippet.id);
  assert.equal(h.getCopied(),'private sample');
@@ -1160,7 +1163,7 @@ test('snippet external menus share stored sorting and frequent groups, and ignor
  assert.equal(captures,1);
  assert.equal(h.windows.at(-1),owner);
  assert.equal(owner.isDestroyed(),false);
- owner.emit('ready-to-show');
+ h.rawHandlers.get('snippet-picker-ready')(event);
  const recent=handlers.get('diagnostics-status')(null,true).recent;
  assert.ok(recent.some(row=>row.code==='opening-pending'));
  assert.ok(recent.some(row=>row.code==='target-captured'&&/\d+ ms/.test(row.message)));
@@ -1191,7 +1194,7 @@ test('foreground change during capture opens copy mode and a new shortcut can ca
  await shortcut();
  assert.equal(picker().copyOnly,true);
  const initial=h.windows.at(-1);
- initial.emit('ready-to-show');
+ h.rawHandlers.get('snippet-picker-ready')({sender:initial.webContents,senderFrame:{url:initial.url}});
  await shortcut();
  assert.equal(initial.destroyed,true);
  assert.equal(picker().copyOnly,false);
@@ -2495,6 +2498,57 @@ test('desktop stickers apply saved opacity on blur and stay opaque while focused
  first.emit('focus');
  await settle();
  assert.equal(first.opacity,1);
+});
+
+test('paste picker stays above a draft sticker during attachment launch recovery without taking browser focus',async t=>{
+ const timers=new Set(),order=[];
+ const target={handle:'123',pid:456,at:Date.now(),workerEpoch:'browser'};
+ const h=harness(t,{
+  setTimeoutFn:(callback,ms)=>{const timer={callback,ms};timers.add(timer);return timer;},
+  clearTimeoutFn:timer=>timers.delete(timer),
+  './snippet-paste':{warm(){},close(){},capture:async()=>target}
+ }),H=h.handlers,raw=h.rawHandlers;
+ const eventFor=window=>({sender:window.webContents,senderFrame:{url:window.url}});
+ const key='CommandOrControl+Alt+Shift+E',id=require('node:crypto').randomUUID();
+ H.get('desktop-settings-set')(null,{floatingQuickActions:[{id,type:'open-snippets',label:'Paste picker',display:'menu',snippetAction:'paste',shortcut:'Ctrl+Alt+Shift+E'}]});
+ H.get('draft-open')();
+ const editor=eventFor(h.windows.at(-1)),draft=raw.get('draft-new')(editor);
+ const file=path.join(h.dir,'attachment.txt');fs.writeFileSync(file,'draft attachment');
+ const linked=await raw.get('draft-attach')(editor,draft.id,draft.version,[file]);
+ raw.get('draft-sticker-pin')(editor,linked.id,linked.version,true);
+ const sticker=h.windows.at(-1);
+ const track=(window,label)=>{
+  window.moveTop=()=>order.push(label);
+  window.isAlwaysOnTop=()=>window.onTop;
+  window.focus=()=>assert.fail('External paste must keep the browser focused');
+ };
+ track(sticker,'sticker');
+ sticker.emit('ready-to-show');
+ const [link]=raw.get('log-sticker-get')(eventFor(sticker)).links;
+ await raw.get('log-sticker-open-link')(eventFor(sticker),0,link.ref,'open',link.location);
+ assert.deepEqual(h.opened,[file]);
+ await h.registered.get(key)();
+ const picker=h.windows.at(-1);
+ track(picker,'picker');
+ assert.equal(picker.options.focusable,false);
+ const ready=()=>raw.get('snippet-picker-ready')(eventFor(picker));
+ const codes=()=>H.get('diagnostics-status')(null,true).recent.map(row=>row.code);
+ assert.ok(!codes().includes('shown'));
+ ready();
+ assert.equal(picker.inactiveShown,true);
+ assert.equal(order.at(-1),'picker');
+ for(const ms of [250,1000]){
+  const timer=[...timers].find(entry=>entry.ms===ms);
+  assert.ok(timer);
+  timers.delete(timer);
+  timer.callback();
+  await new Promise(setImmediate);
+  assert.deepEqual(order.slice(-2),['sticker','picker']);
+  assert.equal(raw.get('snippet-picker-get')(eventFor(picker)).copyOnly,false);
+ }
+ assert.ok(codes().includes('shown'));
+ assert.ok(codes().includes('raised-after-pin-recovery'));
+ assert.equal(picker.isDestroyed(),false);
 });
 
 test('opening a sticker thumbnail externally and locating a folder restore the native stacking order without reclaiming focus',async t=>{

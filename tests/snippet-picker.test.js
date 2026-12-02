@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),{EventEmitter}=require('node:events'),{pathToFileURL}=require('node:url'),{SnippetPicker}=require('../src/snippet-picker');
 test('picker uses showInactive with focusable false, validates own frame and allows one selection without focus restoration',async()=>{
  const windows=[],keys=new Map(),selected=[],commands=[];class Window extends EventEmitter{constructor(options){super();this.options=options;this.webContents={send:(...args)=>commands.push(args)};windows.push(this);}loadFile(file){this.url=pathToFileURL(file).href;}showInactive(){this.shown=true;}focus(){throw new Error('must never activate');}show(){throw new Error('must never activate');}isDestroyed(){return !!this.dead;}destroy(){this.dead=true;this.emit('closed');}}
- const picker=new SnippetPicker({BrowserWindow:Window,screen:{getAllDisplays:()=>[{workArea:{x:0,y:0,width:800,height:600}}]},globalShortcut:{register:(key,fn)=>(keys.set(key,fn),true),unregister:key=>keys.delete(key)},secureWindow(){},settings:()=>({theme:'light'}),onError:error=>{throw error;}}),target={handle:'5',pid:6};picker.open([{id:'one',title:'Hello',detail:'Work',summary:'text'}],target,(id,value)=>selected.push({id,value}));const win=windows[0];win.emit('ready-to-show');assert.equal(win.shown,true);assert.equal(picker.data().keyboard,true);keys.get('Down')();keys.get('Enter')();assert.deepEqual(commands,[['snippet-picker-key','Down'],['snippet-picker-key','Enter']]);assert.equal(win.options.focusable,false);assert.equal(win.options.skipTaskbar,true);assert.equal(picker.owns({sender:win.webContents,senderFrame:{url:win.url}}),true);assert.equal(picker.owns({sender:win.webContents,senderFrame:{url:'file:///wrong'}}),false);await assert.rejects(picker.select('forged'),/失效/);await picker.select('one');assert.equal(selected.length,1);assert.equal(selected[0].value.noActivate,true);assert.equal(win.dead,true);assert.equal(keys.size,0);await assert.rejects(picker.select('one'),/失效/);picker.open([],target,()=>{});keys.get('Escape')();assert.equal(windows[1].dead,true);assert.equal(keys.size,0);
+ const picker=new SnippetPicker({BrowserWindow:Window,screen:{getAllDisplays:()=>[{workArea:{x:0,y:0,width:800,height:600}}]},globalShortcut:{register:(key,fn)=>(keys.set(key,fn),true),unregister:key=>keys.delete(key)},secureWindow(){},settings:()=>({theme:'light'}),onError:error=>{throw error;}}),target={handle:'5',pid:6};picker.open([{id:'one',title:'Hello',detail:'Work',summary:'text'}],target,(id,value)=>selected.push({id,value}));const win=windows[0];picker.ready();assert.equal(win.shown,true);assert.equal(picker.data().keyboard,true);keys.get('Down')();keys.get('Enter')();assert.deepEqual(commands,[['snippet-picker-key','Down'],['snippet-picker-key','Enter']]);assert.equal(win.options.focusable,false);assert.equal(win.options.skipTaskbar,true);assert.equal(picker.owns({sender:win.webContents,senderFrame:{url:win.url}}),true);assert.equal(picker.owns({sender:win.webContents,senderFrame:{url:'file:///wrong'}}),false);await assert.rejects(picker.select('forged'),/失效/);await picker.select('one');assert.equal(selected.length,1);assert.equal(selected[0].value.noActivate,true);assert.equal(win.dead,true);assert.equal(keys.size,0);await assert.rejects(picker.select('one'),/失效/);picker.open([],target,()=>{});keys.get('Escape')();assert.equal(windows[1].dead,true);assert.equal(keys.size,0);
 });
 test('picker reads custom geometry, clamps it to the display and only persists existing categories when memory is enabled',()=>{
  const saved=[];let remember=true;class Window extends EventEmitter{constructor(options){super();this.options=options;this.webContents={};}loadFile(){}isDestroyed(){return !!this.dead;}destroy(){this.dead=true;this.emit('closed');}}
@@ -11,30 +11,42 @@ test('picker reads custom geometry, clamps it to the display and only persists e
  assert.throws(()=>picker.setGroups([['forged',true]]),/狀態無效/);assert.equal(picker.setGroups([['Work',true]]).saved,true);remember=false;assert.equal(picker.setGroups([['Work',false]]).saved,false);assert.equal(saved.length,1);picker.close();
 });
 
-test('loaded picker shows without ready-to-show and cleans up when showing fails',async t=>{
+test('picker waits for content, raises above Windows pins, and reports presentation errors',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});
- const keys=new Set(),status=[],errors=[];
+ const keys=new Set(),status=[],errors=[],stacking=[];
  let fail=false;
  class Window extends EventEmitter{
   constructor(){super();this.webContents=new EventEmitter();this.shows=0;}
   loadFile(){return Promise.resolve();}
   showInactive(){if(fail)throw Error('display unavailable');this.shows++;}
+  setAlwaysOnTop(...args){stacking.push(args);}
+  moveTop(){stacking.push('top');}
   isDestroyed(){return !!this.dead;}
   destroy(){this.dead=true;this.emit('closed');}
  }
- const picker=new SnippetPicker({BrowserWindow:Window,screen:{getAllDisplays:()=>[{workArea:{x:0,y:0,width:800,height:600}}]},globalShortcut:{register:key=>(keys.add(key),true),unregister:key=>keys.delete(key)},secureWindow(){},settings:()=>({}),onError:error=>errors.push(error.message)});
+ const picker=new SnippetPicker({BrowserWindow:Window,platform:'win32',screen:{getAllDisplays:()=>[{workArea:{x:0,y:0,width:800,height:600}}]},globalShortcut:{register:key=>(keys.add(key),true),unregister:key=>keys.delete(key)},secureWindow(){},settings:()=>({}),onError:error=>errors.push(error.message)});
  const open=()=>picker.open([],null,()=>{},{onStatus:event=>status.push(event)});
  open();const first=picker.window;
- await Promise.resolve();t.mock.timers.tick(150);
+ await Promise.resolve();first.emit('ready-to-show');
+ assert.equal(picker.raise(),false);
+ assert.equal(first.shows,0);
+ assert.deepEqual(status,[]);
+ picker.ready();
  assert.equal(first.shows,1);
- first.emit('ready-to-show');assert.equal(first.shows,1);
+ assert.deepEqual(stacking,[[true,'pop-up-menu'],'top']);
+ picker.ready();assert.equal(first.shows,1);
  assert.deepEqual(status,['shown']);
  fail=true;open();const second=picker.window;
- await Promise.resolve();t.mock.timers.tick(150);
+ picker.ready();
  assert.equal(first.dead,true);assert.equal(second.dead,true);
  assert.equal(picker.window,null);assert.equal(keys.size,0);
  assert.deepEqual(status,['shown','open-failed']);
  assert.deepEqual(errors,['display unavailable']);
+ open();await Promise.resolve();
+ t.mock.timers.tick(5000);
+ assert.equal(picker.window,null);assert.equal(keys.size,0);
+ assert.deepEqual(status,['shown','open-failed','open-failed']);
+ assert.match(errors.at(-1),/未完成初始化/);
 });
 test('transient probe failure leaves the picker visible while confirmed focus loss closes it',async t=>{
  t.mock.timers.enable({apis:['setInterval']});
@@ -48,7 +60,7 @@ test('transient probe failure leaves the picker visible while confirmed focus lo
  }
  const picker=new SnippetPicker({BrowserWindow:Window,screen:{getAllDisplays:()=>[{workArea:{x:0,y:0,width:800,height:600}}]},globalShortcut:{register:()=>false},secureWindow(){},settings:()=>({}),isCurrentTarget:()=>probes.shift()});
  picker.open([],{pid:42,handle:'100'},()=>{},{onStatus:event=>events.push(event)});
- const owner=picker.window;owner.emit('ready-to-show');
+ const owner=picker.window;picker.ready();
  for(let step=0;step<4;step++){t.mock.timers.tick(250);await Promise.resolve();assert.equal(picker.window,owner);}
  t.mock.timers.tick(250);await Promise.resolve();
  assert.equal(picker.window,null);
@@ -59,7 +71,7 @@ test('keyboard navigation skips closed categories and activates the highlighted 
  const fs=require('node:fs'),vm=require('node:vm'),{documentFromHTML}=require('./helpers/dom');
  const doc=documentFromHTML(fs.readFileSync(require.resolve('../src/snippet-picker.html'),'utf8'));
  const selected=[];
- let navigate;
+ let navigate,ready=false;
  const rows=[
   {id:'a',title:'First',groupKey:'A',summary:'one'},
   {id:'b',title:'Second',groupKey:'B',summary:'two'}
@@ -69,10 +81,12 @@ test('keyboard navigation skips closed categories and activates the highlighted 
   snippetPicker:{
    onKey:callback=>navigate=callback,
    get:async()=>({rows,keyboard:true,escape:true,prefs:{defaultExpanded:false},copyOnly:true,copyFallback:true}),
+   ready:async()=>{ready=Boolean(doc.getElementById('items').querySelector('details'));},
    close:async()=>{},groups:async()=>{},select:async id=>selected.push(id)
   }
  };
  await vm.runInNewContext(fs.readFileSync(require.resolve('../src/snippet-picker-ui'),'utf8'),{window,document:doc});
+ assert.equal(ready,true);
  assert.equal(doc.getElementById('picker-action').textContent,'選取複製');
  assert.equal(doc.getElementById('copy-notice').hidden,false);
  assert.match(doc.getElementById('hint').textContent,/Enter 複製/);

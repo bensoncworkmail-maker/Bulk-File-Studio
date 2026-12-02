@@ -31,7 +31,7 @@ test('group states survive restart, retain filtered-out groups and prune deleted
 });
 async function renderer(prefs={},groupStates=[]){
  const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/snippet-picker.html'),'utf8')),saved=[],selected=[];
- const window={snippetPickerModel:M,snippetPicker:{get:async()=>({theme:'light',prefs:M.normalize(prefs),groupStates,rows:[{id:'a',title:'<script>name</script>',groupKey:'Work',summary:'Hello\nSecond line'},{id:'b',title:'Other',groupKey:'Other',summary:'World'}]}),groups:async changes=>{saved.push(plain(changes));},select:async id=>{selected.push(id);},close:async()=>{}}};
+ const window={snippetPickerModel:M,snippetPicker:{get:async()=>({theme:'light',prefs:M.normalize(prefs),groupStates,rows:[{id:'a',title:'<script>name</script>',groupKey:'Work',summary:'Hello\nSecond line'},{id:'b',title:'Other',groupKey:'Other',summary:'World'}]}),ready:async()=>{},groups:async changes=>{saved.push(plain(changes));},select:async id=>{selected.push(id);},close:async()=>{}}};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/snippet-picker-ui.js'),'utf8'),{window,document});await flush();return {document,saved,selected,$:id=>document.getElementById(id)};
 }
 test('renderer restores each category without saving initial toggle events and batches expand/collapse updates',async()=>{
