@@ -38,7 +38,7 @@ const { FavoritesStore,inspectPath } = require('./favorites-store');
 const {EverythingBridge}=require('./everything-bridge');
 const { WindowsContextMenu, favoriteArguments, validFavoritePaths } = require('./windows-context-menu');
 const {SnippetCapture,snippetContextMenu}=require('./snippet-capture');
-const {readWindowSelection,readWindowsSelection}=require('./snippet-selection-reader');
+const {readWindowSelection}=require('./snippet-selection-reader');
 const securedWindows=new WeakSet();
 const snippetSelection=require('./snippet-selection-message');
 const snippetInbox=require('./snippet-selection-inbox');
@@ -1388,8 +1388,7 @@ app.whenReady().then(() => {
     BrowserWindow,secureWindow,theme:()=>desktop.settings.theme,
     readSelection:()=>{
       const focused=BrowserWindow.getFocusedWindow();
-      if(focused)return securedWindows.has(focused)?readWindowSelection(focused):'';
-      return readWindowsSelection({packaged:app.isPackaged,resourcesPath:process.resourcesPath});
+      return focused&&securedWindows.has(focused)?readWindowSelection(focused):'';
     },
     onError:error=>diagnostics.record('main','snippet-capture-load',error),
     categories:()=>[...new Set(productivity.store.get().snippets.map(item=>item.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-Hant')),
