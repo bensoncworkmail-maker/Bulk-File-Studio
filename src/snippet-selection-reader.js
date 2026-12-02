@@ -1,6 +1,4 @@
 'use strict';
-const {execFile}=require('node:child_process');
-const path=require('node:path');
 const {MAX_SELECTION_LENGTH}=require('./snippet-selection-message');
 const SELECTION_WORLD_ID=1001;
 
@@ -29,14 +27,4 @@ async function readWindowSelection(window){
  }finally{clearTimeout(timer);}
 }
 
-function readWindowsSelection({packaged,resourcesPath}){
- if(process.platform!=='win32')return '';
- const directory=packaged?path.join(resourcesPath,'app.asar.unpacked','src'):__dirname;
- const executable=path.join(directory,'native','SnippetSelection.exe');
- return new Promise(resolve=>{
-  execFile(executable,[String(MAX_SELECTION_LENGTH)],{windowsHide:true,timeout:1500,maxBuffer:MAX_SELECTION_LENGTH*4,encoding:'utf8'},
-   (error,stdout)=>resolve(error?'':stdout));
- });
-}
-
-module.exports={readWindowSelection,readWindowsSelection};
+module.exports={readWindowSelection};

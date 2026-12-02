@@ -154,11 +154,10 @@ test('browser capture opens independently of the main window and cancel keeps th
  assert.equal(editor.isDestroyed(),true);
  assert.equal(h.handlers.get('productivity-get')().data.snippets.length,0);
 });
-test('the configurable global shortcut prefills one independent snippet editor and preserves browser capture',async t=>{
- let deliverSelection;
- const body='  回覆 📝\r\n第二行  ';
+test('the configurable global shortcut opens one empty editor from an external program and preserves browser capture',async t=>{
+ let externalReads=0;
  const h=harness(t,{'./snippet-selection-reader':{
-  readWindowsSelection:()=>new Promise(resolve=>{deliverSelection=resolve;})
+  readWindowsSelection:()=>{externalReads++;return '外部選取文字';}
  }}),H=h.handlers,raw=h.rawHandlers,main=h.windows[0];
  const key='CommandOrControl+Alt+Shift+J';
  assert.equal(H.get('desktop-settings-get')().snippetNewShortcut,'');
@@ -167,27 +166,23 @@ test('the configurable global shortcut prefills one independent snippet editor a
  assert.equal(H.get('desktop-settings-get')().snippetNewShortcut,key);
  main.hide();
  const launch=h.registered.get(key);
- const first=launch();
- await launch();
- assert.equal(h.windows.length,1);
- deliverSelection(body);
- await first;
+ await Promise.all([launch(),launch()]);
+ assert.equal(h.windows.length,2);
  const editor=h.windows[1],event={sender:editor.webContents,senderFrame:{url:editor.url}};
  assert.match(editor.url,/snippet-capture\.html$/);
  editor.emit('ready-to-show');
  await launch();
  assert.equal(h.windows.length,2);
  assert.equal(main.isVisible(),false);
- assert.equal(raw.get('snippet-capture-get')(event).body,body);
+ assert.equal(raw.get('snippet-capture-get')(event).body,'');
+ assert.equal(externalReads,0);
  assert.equal(h.getCopied(),'');
  h.events.get('second-instance')({},[],h.dir,{snippetSelection:'瀏覽器選取文字'});
  const browser=h.windows[2];
  assert.equal(raw.get('snippet-capture-get')({sender:browser.webContents,senderFrame:{url:browser.url}}).body,'瀏覽器選取文字');
  assert.equal(raw.get('snippet-capture-save')(event,{name:'快捷新增',category:'工作',body:'測試內容'}).saved,true);
  assert.equal(H.get('productivity-get')().data.snippets[0].body,'測試內容');
- const nextLaunch=launch();
- deliverSelection('');
- await nextLaunch;
+ await launch();
  const next=h.windows[3],nextEvent={sender:next.webContents,senderFrame:{url:next.url}};
  assert.equal(raw.get('snippet-capture-get')(nextEvent).body,'');
  raw.get('snippet-capture-close')(nextEvent);

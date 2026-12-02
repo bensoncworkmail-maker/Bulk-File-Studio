@@ -1,6 +1,6 @@
 # 應用程式功能與模組盤點
 
-版本：v1.159.1。以 `npm run audit:functions` 重新產生。
+版本：v1.159.2。以 `npm run audit:functions` 重新產生。
 
 讀取 src 全部 256 個 JS／HTML／CSS 檔案；核對 13 個頁面、8 個工具入口、29 項功能導覽與 243 個介面／桌面偏好。
 
@@ -195,7 +195,7 @@
 | [snippet-picker.js](../src/snippet-picker.js) | `active`、`bind`、`captureForPicker`、`close`、`constructor`、`data`、`failed`、`owns`、`report`、`select`、`setGroups`、`show` |
 | [snippet-selection-inbox.js](../src/snippet-selection-inbox.js) | `discard`、`inboxFile`、`isShown`、`markShown`、`receiveSelection`、`stageSelection` |
 | [snippet-selection-message.js](../src/snippet-selection-message.js) | `encodeMessage`、`readMessage`、`selectionFromMessage`、`selectionText` |
-| [snippet-selection-reader.js](../src/snippet-selection-reader.js) | `readFocusedText`、`readWindowSelection`、`readWindowsSelection` |
+| [snippet-selection-reader.js](../src/snippet-selection-reader.js) | `readFocusedText`、`readWindowSelection` |
 ### 設定與桌面整合
 
 | 原始檔 | 函式索引／用途 |
