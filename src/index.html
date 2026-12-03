@@ -46,6 +46,7 @@
           <button id="tab-favorites" class="studio-tab" aria-pressed="false">☆ 我的收藏 <span id="favorite-count" class="count-pill">0</span></button>
           <button id="tab-tracking" class="studio-tab" aria-pressed="false">⌕ Everything 追蹤</button>
           <button id="tab-planning" class="studio-tab" aria-pressed="false">日曆／看板</button>
+          <button id="tab-worksets" class="studio-tab" type="button" aria-pressed="false">工作集</button>
           <button id="tab-snippets" class="studio-tab" type="button" aria-pressed="false">常用文字片段</button>
           <details class="app-nav-group" id="nav-files">
             <summary class="studio-tab" title="更多頁面"><span class="app-nav-label" data-default-label="更多">更多</span> ▾</summary>
@@ -496,10 +497,72 @@
             <div id="rule-list"></div>
           </section>
           <section id="productivity-preview" class="productivity-panel" hidden><h2>文件內建預覽</h2><p>本機及內網文件均可預覽。支援圖片、PDF、純文字及 HTML 原始碼。也可以從工作區紀錄的「相關檔案」按「預覽」。文字上限 2 MB，圖片／PDF 上限 25 MB。</p><button id="document-choose" class="btn btn-primary">選擇文件預覽</button></section>
-          <section id="productivity-worksets" class="productivity-panel" hidden><h2>工作集</h2><p>把同一工作需要的檔案、資料夾和紀錄放在一起，確認後一次開啟。</p><form id="workset-form"><input id="workset-id" type="hidden"><label class="field"><span>工作集名稱</span><input id="workset-name" required maxlength="100"></label><label class="field"><span>直接檔案／資料夾位置（每行一個，可拖放）</span><textarea id="workset-paths" rows="3" placeholder="例如：\\FileServer\Share\Project"></textarea></label><div class="productivity-actions"><button id="workset-pick-files" type="button" class="btn btn-secondary">選擇檔案</button><button id="workset-pick-folders" type="button" class="btn btn-secondary">選擇資料夾</button></div><label class="field"><span>篩選收藏與紀錄</span><input id="workset-query" type="search" maxlength="200" placeholder="搜尋名稱、路徑或表格"></label><details id="workset-favorites-section" class="workset-resource-section"><summary>收藏位置 <span id="workset-favorites-count">0 項已選</span></summary><div id="workset-favorites" class="productivity-choice-list"></div></details><details id="workset-records-section" class="workset-resource-section"><summary>工作區紀錄 <span id="workset-records-count">0 項已選</span></summary><div id="workset-records" class="productivity-choice-list"></div></details><p id="workset-count" class="notes-hint"></p><div class="productivity-actions"><button type="submit" class="btn btn-primary">儲存工作集</button><button id="workset-cancel" type="button" class="btn btn-ghost">取消編輯</button></div></form><div id="workset-list"></div></section>
 
 
         </div></div>
+      </section>
+      <section id="worksets-page" class="productivity-page worksets-page hidden" aria-labelledby="worksets-title">
+        <header class="productivity-heading worksets-heading">
+          <h1 id="worksets-title">工作集</h1>
+          <div class="productivity-actions">
+            <button id="workset-refresh" type="button" class="btn btn-secondary">重新整理</button>
+            <button id="workset-new" type="button" class="btn btn-primary">＋ 新增工作集</button>
+          </div>
+        </header>
+        <section id="productivity-worksets" class="productivity-panel">
+          <div class="tool-split worksets-split" id="worksets-split">
+            <aside class="tool-master worksets-master" aria-label="已儲存的工作集">
+              <div class="worksets-search">
+                <label class="field"><span>搜尋工作集</span><input id="worksets-master-query" type="search" placeholder="名稱或資源…"></label>
+                <p id="workset-list-status" class="notes-hint"></p>
+              </div>
+              <div id="workset-list"></div>
+            </aside>
+            <div class="tool-detail worksets-detail">
+              <form id="workset-form" class="workset-editor">
+                <h2 id="workset-editor-title">新增工作集</h2>
+                <input id="workset-id" type="hidden">
+                <label class="field">
+                  <span>工作集名稱</span>
+                  <input id="workset-name" type="text" required maxlength="100">
+                </label>
+                <div class="workset-editor-group">
+                  <label class="field">
+                    <span>直接路徑</span>
+                    <textarea id="workset-paths" rows="3" placeholder="每行一個路徑，也可以拖入檔案或資料夾"></textarea>
+                  </label>
+                  <div class="productivity-actions">
+                    <button id="workset-pick-files" type="button" class="btn btn-secondary">選擇檔案</button>
+                    <button id="workset-pick-folders" type="button" class="btn btn-secondary">選擇資料夾</button>
+                  </div>
+                </div>
+                <div class="workset-editor-group">
+                  <div class="workset-choice-filters">
+                    <label class="field"><span>篩選收藏與紀錄</span><input id="workset-query" type="search" maxlength="200" placeholder="名稱、路徑或表格"></label>
+                    <label class="check-row"><input id="workset-selected-only" type="checkbox">只顯示已選資源</label>
+                  </div>
+                  <details id="workset-favorites-section" class="workset-resource-section">
+                    <summary>收藏位置 <span id="workset-favorites-count">0 項已選</span></summary>
+                    <div id="workset-favorites" class="productivity-choice-list"></div>
+                  </details>
+                  <details id="workset-records-section" class="workset-resource-section">
+                    <summary>工作區紀錄 <span id="workset-records-count">0 項已選</span></summary>
+                    <div id="workset-records" class="productivity-choice-list"></div>
+                  </details>
+                </div>
+                <footer class="workset-editor-actions">
+                  <p id="workset-count" class="notes-hint"></p>
+                  <div class="productivity-actions">
+                    <button type="submit" class="btn btn-primary">儲存工作集</button>
+                    <button id="workset-cancel" type="button" class="btn btn-ghost">取消編輯</button>
+                  </div>
+                </footer>
+              </form>
+              <div id="workset-detail" hidden></div>
+            </div>
+          </div>
+          <p id="workset-status" class="notes-hint" role="status"></p>
+        </section>
       </section>
       <section id="planning-page" class="productivity-page hidden">
         <section id="productivity-calendar" class="productivity-panel">
@@ -1488,6 +1551,7 @@
                   <label class="check-row"><input id="sticker-settings-tracking" type="checkbox" checked>Everything 追蹤可釘選</label>
                   <label class="check-row"><input id="sticker-settings-favorites" type="checkbox" checked>我的收藏可釘選</label>
                   <label class="check-row"><input id="sticker-settings-draft" type="checkbox" checked>草稿筆記可釘選</label>
+                  <label class="check-row"><input id="sticker-settings-worksets" type="checkbox" checked>工作集可釘選</label>
                   <h3>紀錄便條標題</h3>
                   <label class="field"><span>紀錄表格</span><select id="sticker-settings-table"></select></label>
                   <div class="settings-actions">
@@ -1642,7 +1706,7 @@
                       <option value="favorites">我的收藏</option><option value="tracking">Everything 追蹤</option>
                       <option value="notes">資料工作區</option>
                       <option value="search">全域搜尋</option>
-                      <option value="productivity">工具箱</option><option value="planning">日曆／看板</option><option value="logs">查看紀錄</option>
+                      <option value="productivity">工具箱</option><option value="worksets">工作集</option><option value="planning">日曆／看板</option><option value="logs">查看紀錄</option>
                     </select>
                   </label>
                   <label class="check-row">

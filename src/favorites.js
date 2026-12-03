@@ -307,6 +307,7 @@
         if(view==='notes')activation=window.notesUI?.activate();
         if(view==='search')window.appSearchUI?.activate();
         if(['productivity','planning','snippets'].includes(view))activation=window.productivityUI?.activate();
+        if(view==='worksets')activation=window.productivityUI?.activateWorksets?.();
         if(view==='logs')window.productivityUI?.openLogs();
         if(['settings','info'].includes(view))window.settingsUI.refreshInfo();
         if(view==='info')$('info-title').focus();

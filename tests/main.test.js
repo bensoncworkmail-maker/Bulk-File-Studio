@@ -1008,6 +1008,39 @@ test('workset direct file and folder links open without favorites and missing pa
  const result=await h.handlers.get('productivity-workset-open')(null,saved.worksets[0].id);assert.equal(result.opened,2);assert.equal(result.failures.length,1);assert.equal(h.handlers.get('favorites-list')().items.length,0);assert.ok(h.opened.includes(file)&&h.opened.includes(folder));
 });
 
+test('workset stickers open only saved resources, update in place and clear their pins on deletion',async t=>{
+ const h=harness(t),H=h.handlers,raw=h.rawHandlers;
+ const first=path.join(h.dir,'first.txt'),second=path.join(h.dir,'second.txt'),favorite=path.join(h.dir,'favorite.txt');
+ for(const file of [first,second,favorite])fs.writeFileSync(file,'test');
+ const favoriteId=H.get('favorites-add')(null,[favorite],[]).ids[0];
+ const save=(input)=>H.get('productivity-save')(null,'worksets',input).worksets.at(-1);
+ const input={name:'工作集 A',favoriteIds:[favoriteId],recordIds:[],paths:[first]},value=save(input);
+ const id=value.id,pin=()=>H.get('desktop-stickers-pin')(null,'worksets',{kind:'workset',id,pinned:true});
+ await pin();
+ const window=h.windows.at(-1),event={sender:window.webContents,senderFrame:{url:window.url}};
+ const get=()=>raw.get('log-sticker-get')(event);
+ const open=link=>raw.get('log-sticker-open-link')(event,1,link.ref,'open',link.location);
+ const detail=get(),oldLink=detail.links[1];
+ assert.equal(detail.heading,'工作集 · 工作集 A');
+ assert.deepEqual(detail.links.map(link=>link.label),['favorite.txt','first.txt']);
+ assert.deepEqual(H.get('productivity-get')().worksetPins,[id]);
+ await raw.get('log-sticker-open-link')(event,0,detail.links[0].ref,'open',detail.links[0].location);
+ await open(oldLink);
+ assert.deepEqual(h.opened,[favorite,first]);
+ await assert.rejects(H.get('productivity-workset-path')(null,id,0,second),/位置已變更/);
+ await raw.get('log-sticker-visit')(event);
+ assert.equal(h.messages.findLast(([channel])=>channel==='open-app-page')[1].workset,id);
+ save({...input,id,name:'工作集 B',paths:[second]});
+ assert.equal(get().title,'工作集 B');
+ await assert.rejects(open(oldLink),/附件清單已更新/);
+ await H.get('productivity-workset-path')(null,id,0,second);
+ assert.equal(h.opened.at(-1),second);
+ H.get('productivity-remove')(null,'worksets',id);
+ assert.deepEqual(H.get('desktop-stickers-get')().worksetPins,[]);
+ assert.equal(window.isDestroyed(),true);
+ await assert.rejects(pin(),/工作集已移除/);
+});
+
 test('backup center deletes only selected files, exports a batch without overwrites and schedules a backup',async t=>{
  const h=harness(t),first=h.handlers.get('productivity-backup-create')(null,{}),second=h.handlers.get('productivity-backup-create')(null,{}),out=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-batch-backup-'));t.after(()=>fs.rmSync(out,{recursive:true,force:true}));
  h.dialog.showMessageBox=async()=>({response:0});h.dialog.showOpenDialog=async()=>({canceled:false,filePaths:[out]});let result=await h.handlers.get('productivity-backup-export-many')(null,[first.name,second.name]);assert.equal(result.count,2);assert.equal(fs.readdirSync(out).length,2);

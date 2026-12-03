@@ -54,7 +54,54 @@
 .productivity-layout{grid-template-columns:210px minmax(0,1fr)}.productivity-nav>button{height:auto;min-height:55px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:9px 12px;gap:4px}.productivity-nav>button small{font-size:11px;font-weight:400;opacity:.85}.toolbox-subnav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.toolbox-steps{display:flex;gap:10px;flex-wrap:wrap;list-style:none;counter-reset:toolbox-step;padding:0;margin:12px 0 20px}.toolbox-steps li{counter-increment:toolbox-step;display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px}.toolbox-steps li::before{content:counter(toolbox-step);display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--surface-2);border:1px solid var(--line);color:var(--text);font-weight:700}.toolbox-options{padding:12px 14px;margin:12px 0;border:1px solid var(--line);border-radius:10px}.toolbox-options summary{cursor:pointer;font-weight:650}:root #productivity-nav .btn[aria-current="page"],:root .toolbox-subnav .btn[aria-pressed="true"]{background:#1d4ed8;color:#fff;border-color:#1d4ed8;font-weight:750;box-shadow:inset 3px 0 0 #ffffff88}:root #productivity-nav .btn[aria-current="page"]:not(:disabled):hover,:root .toolbox-subnav .btn[aria-pressed="true"]:not(:disabled):hover{background:#1e40af;color:#fff}:root #productivity-nav .btn:focus-visible{outline:2px solid var(--text);outline-offset:2px}@media(max-width:1000px){.productivity-layout{grid-template-columns:1fr}.productivity-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.toolbox-steps{gap:7px}.productivity-nav>button small{font-size:11px}}
 .productivity-page [hidden]{display:none!important}
 
-#workset-detail li{margin-block:6px;overflow-wrap:anywhere}
+.worksets-heading{margin-bottom:14px}
+.worksets-page .productivity-actions{margin:0}
+.worksets-split{align-items:stretch;min-height:490px}
+.worksets-master{
+ display:flex;flex-direction:column;max-height:clamp(490px,72vh,880px);
+ padding:0;align-self:start;
+}
+.worksets-search{padding:14px 12px 8px;border-bottom:1px solid var(--line)}
+.worksets-search .field,.worksets-search p{margin:0}
+#workset-list{overflow:auto;min-height:80px;padding:8px}
+.workset-list-row{display:flex;align-items:center;gap:4px;margin-bottom:3px}
+.workset-list-row .tool-master-item{flex:1;min-width:0}
+.workset-list-row .tool-master-item small{white-space:normal}
+.workset-pin[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+.workset-list-row .workset-pin{min-height:28px;padding-inline:7px;font-size:.85em}
+.worksets-detail{padding:clamp(14px,2vw,24px)}
+.workset-detail-heading,.workset-editor-actions,.workset-choice-filters{
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px
+}
+.workset-detail-heading{align-items:flex-start;margin-bottom:18px}
+.workset-detail-heading h2{margin:0;font-size:1.2rem;overflow-wrap:anywhere}
+.workset-resource-group,.workset-editor-group{
+ border:1px solid var(--line);border-radius:9px;margin-bottom:10px;
+}
+.workset-resource-group h3{
+ margin:0;padding:9px 12px;background:var(--surface);
+ border-radius:9px 9px 0 0;font-size:.94rem;
+}
+.workset-resource-group ul{list-style:none;margin:0;padding:0}
+.workset-resource-row{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;
+ overflow-wrap:anywhere;
+}
+.workset-resource-row + .workset-resource-row{border-top:1px solid var(--line)}
+.workset-resource-row div{min-width:0}
+.workset-resource-row small,.workset-editor-group small{display:block;color:var(--muted)}
+.workset-resource-row .workset-resource-error{color:var(--danger,#a83232)}
+.workset-editor-group{display:grid;gap:10px;padding:12px;margin:0}
+.workset-editor-group .field,.workset-editor-actions p{margin:0}
+.workset-choice-filters .field{flex:1 1 210px}
+.workset-editor .productivity-choice-list label{
+ display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;overflow-wrap:anywhere
+}
+.workset-editor .productivity-choice-list small{grid-column:2}
+@media(max-width:760px){
+ .worksets-master{max-height:260px}
+ .worksets-master,.worksets-detail{box-sizing:border-box}
+}
 
 .snippets-heading { margin-bottom: 14px; }
 .snippets-heading .productivity-actions { margin: 0; }

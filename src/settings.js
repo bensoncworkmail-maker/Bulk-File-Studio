@@ -110,6 +110,7 @@
       const page=typeof target==='string'&&Object.hasOwn(routes.PAGES,target);
       const tool=target&&typeof target==='object'&&Object.hasOwn(routes.TOOLS,target.tool);
       const tracking=target&&typeof target==='object'&&Object.hasOwn(target,'everything')&&(target.everything===null||typeof target.everything==='string'&&window.quickActionsModel.ID.test(target.everything));
+      if(typeof target?.workset==='string'&&routes.ID.test(target.workset)){window.productivityUI.openWorksets(target.workset);return;}
       const stickerTag=target?.stickerTag;
       const tagRoute=['favorites','workspace','tracking'].includes(stickerTag?.scope)&&typeof stickerTag.tag==='string'&&stickerTag.tag.trim()&&stickerTag.tag.length<=64;
       if(!page&&!tool&&!tracking&&!tagRoute)return;
