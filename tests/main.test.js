@@ -1041,6 +1041,45 @@ test('workset stickers open only saved resources, update in place and clear thei
  await assert.rejects(pin(),/工作集已移除/);
 });
 
+test('workset sticker summaries and navigation are limited to live linked records',async t=>{
+ const h=harness(t),H=h.handlers,raw=h.rawHandlers,folder=path.join(h.dir,'database');
+ fs.mkdirSync(folder);
+ const file=path.join(h.dir,'extensionless');fs.writeFileSync(file,'test');
+ const [sheet]=H.get('notes-template')(null,'projects').document.sheets;
+ const input={sheetId:sheet.id,title:'HR Dev Prod',notes:'正文',tags:[],favoriteIds:[],keepUnlinked:[],
+  values:Object.fromEntries(sheet.fields.map(({id,type})=>[id,({text:'專案 A',date:'2026-12-03',select:'進行中'})[type]]))};
+ const save=patch=>{
+  const result=H.get('notes-record-save')(null,{...input,...patch});
+  return result.document.records.find(record=>record.id===result.result.id);
+ };
+ const record=save(),unlinked=save({title:'Other record'});
+ const workset={name:'Project',favoriteIds:[],recordIds:[record.id],paths:[folder,file]};
+ const {id}=H.get('productivity-save')(null,'worksets',workset).worksets[0];
+ await H.get('desktop-stickers-pin')(null,'worksets',{kind:'workset',id,pinned:true});
+ const window=h.windows.at(-1),event={sender:window.webContents,senderFrame:{url:window.url}};
+ const detail=()=>raw.get('log-sticker-get')(event);
+ const summary=(id,sender=event)=>raw.get('log-sticker-workset-record-summary')(sender,id);
+ const open=id=>raw.get('log-sticker-workset-record-open')(event,id);
+ assert.equal(detail().worksetRecords[0].title,record.title);
+ assert.equal(detail().worksetRecords[0].available,true);
+ assert.ok(!JSON.stringify(detail()).includes('專案 A'));
+ assert.deepEqual(summary(record.id),{sheet:sheet.name,fields:sheet.fields.slice(0,3).map(field=>({label:field.label,value:input.values[field.id]}))});
+ assert.throws(()=>summary(unlinked.id),/紀錄已從工作集移除/);
+ assert.throws(()=>open(unlinked.id),/紀錄已從工作集移除/);
+ assert.throws(()=>summary(record.id,{sender:h.windows[0].webContents,senderFrame:{url:h.windows[0].url}}),/不受信任/);
+ open(record.id);
+ const target=H.get('notes-navigation')();
+ assert.equal(target.recordId,record.id);assert.equal(target.sheetId,null);
+ const [folderLink,fileLink]=detail().links;
+ assert.deepEqual(await raw.get('log-sticker-workset-path-types')(event),{[folderLink.ref]:'folder',[fileLink.ref]:'file'});
+ const updated=save({id:record.id,expectedVersion:record.version,title:'HR Dev Prod (new)'});
+ assert.equal(detail().worksetRecords[0].version,updated.version);
+ H.get('notes-trash')(null,'record',record.id,updated.version,false);
+ assert.equal(detail().worksetRecords[0].available,false);
+ assert.throws(()=>summary(record.id),/紀錄已移除/);
+ assert.throws(()=>open(record.id),/紀錄已移除/);
+});
+
 test('backup center deletes only selected files, exports a batch without overwrites and schedules a backup',async t=>{
  const h=harness(t),first=h.handlers.get('productivity-backup-create')(null,{}),second=h.handlers.get('productivity-backup-create')(null,{}),out=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-batch-backup-'));t.after(()=>fs.rmSync(out,{recursive:true,force:true}));
  h.dialog.showMessageBox=async()=>({response:0});h.dialog.showOpenDialog=async()=>({canceled:false,filePaths:[out]});let result=await h.handlers.get('productivity-backup-export-many')(null,[first.name,second.name]);assert.equal(result.count,2);assert.equal(fs.readdirSync(out).length,2);

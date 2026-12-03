@@ -94,8 +94,8 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   const catalog=targets.size||includesWorksets||files.some(pin=>pin.kind==='favorite'||['favorites','workspace'].includes(pin.scope))?favorites.read().items:[];
   const favoritesById=new Map(catalog.map(item=>[item.id,item]));
   const records=new Map(doc?.records.map(record=>[record.id,record]));
+  const sheets=new Map(doc?.sheets.filter(sheet=>!sheet.deletedAt).map(sheet=>[sheet.id,sheet]));
   if(targets.size){
-   const sheets=new Map(doc.sheets.map(sheet=>[sheet.id,sheet]));
    for(const id of targets){
     const record=records.get(id);
     if(record&&M.live(doc,record))result.set(id,model.recordDetail(doc,record,prefs,records,sheets,favoritesById));
@@ -103,8 +103,7 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   }
   const tagged=new Map();
   const draftIds=files.some(pin=>pin.kind==='draft')?new Set(notes().draftList().map(item=>item.id)):null;
-  const liveSheets=new Set(includesWorksets?doc.sheets.filter(sheet=>!sheet.deletedAt).map(sheet=>sheet.id):[]);
-  const liveRecords=includesWorksets?new Map(doc.records.filter(record=>!record.deletedAt&&liveSheets.has(record.sheetId)).map(record=>[record.id,record])):null;
+  const liveRecords=includesWorksets?new Map(doc.records.filter(record=>!record.deletedAt&&sheets.has(record.sheetId)).map(record=>[record.id,record])):null;
   for(const pin of files){
    const key=model.fileKey(pin.kind,pin.id);
    if(pin.kind==='tag'){
@@ -114,7 +113,7 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
     if(draftIds.has(pin.id))result.set(key,model.draftDetail(notes().draft(pin.id),preferences().draftBodyLimit??100000,prefs.showStickerType));
    }else if(pin.kind==='workset'){
     const value=worksetRows.get(pin.id);
-    if(value)result.set(key,model.worksetDetail(value,favoritesById,liveRecords,prefs));
+    if(value)result.set(key,model.worksetDetail(value,favoritesById,liveRecords,sheets,prefs));
    }else result.set(key,model.locationDetail(pin,pin.kind==='favorite'?favoritesById.get(pin.id):pin,prefs));
   }
   return result;
@@ -180,6 +179,29 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   const doc=document(),record=doc.records.find(row=>row.id===id&&M.live(doc,row));
   if(!record)throw Error('紀錄已移除');
   return {doc,record};
+ }
+ function pinnedWorkset(entry){
+  if(entry.detail.kind!=='workset')throw Error('只有工作集便條可使用此操作');
+  const pin=filePinByKey(tools().get().fileStickerPins||[],entry.id);
+  if(pin?.kind!=='workset')throw Error('便條已取消釘選');
+  return worksetFor(pin.id);
+ }
+ function worksetRecord(entry,id){
+  const workset=pinnedWorkset(entry);
+  if(!workset.recordIds.includes(id))throw Error('紀錄已從工作集移除');
+  return recordFor(id);
+ }
+ async function worksetPathTypes(entry){
+  const workset=pinnedWorkset(entry);
+  // Icons never trigger an automatic UNC connection.
+  const links=entry.detail.links.filter(link=>link.kind==='workset-path'&&!network.isUNC(link.path));
+  const types=await Promise.all(links.map(async link=>{
+   try{
+    const type=await withWorksetPath(workset.id,link.index,link.path,item=>item.type);
+    return [linkRef(link),type];
+   }catch{return null;}
+  }));
+  return Object.fromEntries(types.filter(Boolean));
  }
  function editableDraft(entry){
   if(entry.detail.kind!=='draft')throw Error('只有草稿筆記便條可以編輯正文');
@@ -313,9 +335,7 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
  async function openAttachment(entry,link,action){
   if(link.kind==='item')return openLocation(entry,action,link.path);
   if(link.kind==='workset-path'||link.kind==='workset-favorite'){
-   const pin=filePinByKey(tools().get().fileStickerPins||[],entry.id);
-   if(pin?.kind!=='workset')throw Error('便條已取消釘選');
-   const value=worksetFor(pin.id);
+   const value=pinnedWorkset(entry);
    if(link.kind==='workset-path')return withWorksetPath(value.id,link.index,link.path,item=>openPathAction(item.path,item.type,action));
    if(!value.favoriteIds.includes(link.id)||favorites.get(link.id).path!==link.path)throw Error('收藏位置已變更');
    return action==='preview'?previewFavorite(link.id,link.path):openFavorite(link.id,action);
@@ -428,6 +448,15 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   ['get',entry=>manager.payload(entry)],
   ['menu',showHeaderMenu],
   ['attachment-menu',showAttachmentMenu],
+  ['workset-record-summary',(entry,id)=>{
+   const {doc,record}=worksetRecord(entry,id);
+   return model.worksetRecordSummary(doc,record);
+  }],
+  ['workset-record-open',(entry,id)=>{
+   worksetRecord(entry,id);
+   return visitRecord(id);
+  }],
+  ['workset-path-types',worksetPathTypes],
   ['draft-read',readDraftBody],
   ['draft-save',saveDraftBody],
   ['draft-attach',(entry,version,paths)=>addDraftAttachment(entry,version,paths,attachDraft)],
