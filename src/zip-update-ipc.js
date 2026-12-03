@@ -1,11 +1,20 @@
 'use strict';
 const path=require('node:path'),fs=require('node:fs'),{ZipUpdate,MAX_BATCH,within}=require('./zip-update'),{assertLocalPath,assertSafeOpen}=require('./offline-policy');
+const {randomUUID}=require('node:crypto'),zipCreate=require('./zip-create');
 function existing(filepath){
  try{return fs.lstatSync(filepath);}catch(error){if(error.code!=='ENOENT')throw error;return null;}
 }
 function register({handle,root,downloads,dialog,parent,fileOperation,progress,openPath,locate,pickMenu,trash,onTrashed,tracking}){
  const service=new ZipUpdate(path.join(root,'zip-updates'),{progress}),{FolderBrowser}=require('./zip-update-browser'),browsers={source:new FolderBrowser('source'),target:new FolderBrowser('target',{forbiddenRoot:service.root})};
  let lockedZip,batchTarget='',lastBatchTarget='';
+ let lastCreatedZip='';
+ const createProfiles=()=>Array.isArray(service.history.createProfiles)?service.history.createProfiles:[];
+ function saveCreateProfiles(profiles){
+  const previous=service.history.createProfiles;
+  service.history.createProfiles=profiles;
+  try{service.save();}catch(error){service.history.createProfiles=previous;throw error;}
+  return profiles;
+ }
  const batchTargetState=()=>{
   if(!batchTarget){
    const remembered=service.history.batchTarget;
@@ -120,6 +129,44 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
   if(action==='state')return state();
   if(action==='cancel')return service.cancel();
   if(service.busy)throw Error('ZIP 操作仍在執行，請稍候或取消');
+  if(action==='create-profiles')return createProfiles();
+  if(action==='create-source-items')return zipCreate.sourceItems(value,root);
+  if(action==='create-choose-source'||action==='create-choose-target'){
+   const source=action==='create-choose-source';
+   const picked=await choose({title:source?'選擇來源資料夾':'選擇 ZIP 輸出資料夾',
+    defaultPath:value?assertLocalPath(value):source?undefined:downloads,
+    properties:source?['openDirectory']:['openDirectory','createDirectory']});
+   return picked.canceled?{canceled:true}:{folder:zipCreate.folder(picked.filePaths[0],root)};
+  }
+  if(action==='create-save-profile'){
+   const profiles=createProfiles(),id=value?.id,name=typeof value?.name==='string'?value.name.trim():'';
+   if(!name||name.length>80)throw Error('請輸入打包設定名稱（最多 80 字）');
+   if(id&&!profiles.some(item=>item.id===id))throw Error('打包設定已變更，請重新選擇');
+   if(!id&&profiles.length>=zipCreate.profileLimit)throw Error('已達可儲存的打包設定上限');
+   if(profiles.some(item=>item.id!==id&&item.name.toLowerCase()===name.toLowerCase()))throw Error('已有同名打包設定，請使用其他名稱');
+   const profile={id:id||randomUUID(),name,...zipCreate.settings(value)};
+   return {profile,profiles:saveCreateProfiles([profile,...profiles.filter(item=>item.id!==id)])};
+  }
+  if(action==='create-remove-profile'){
+   const profile=createProfiles().find(item=>item.id===value);
+   if(!profile)throw Error('打包設定已變更，請重新選擇');
+   const confirmation=await dialog.showMessageBox(parent(),{type:'question',title:'移除打包設定',
+    message:'移除「'+profile.name+'」？',detail:'已建立的 ZIP 會保留。',
+    buttons:['取消','移除設定'],defaultId:0,cancelId:0,noLink:true});
+   return confirmation.response===1?saveCreateProfiles(createProfiles().filter(item=>item.id!==value)):{canceled:true};
+  }
+  if(action==='create-preview')return service.guard(()=>zipCreate.preview(value,root,service));
+  if(action==='create-run')return fileOperation(()=>service.guard(async()=>{
+   const result=await zipCreate.create(value,root,service);
+   lastCreatedZip=result.path;
+   return result;
+  }));
+  if(action==='create-locate'){
+   assertLocalPath(lastCreatedZip);
+   if(!fs.lstatSync(lastCreatedZip).isFile())throw Error('已建立的 ZIP 不在原位置');
+   locate(lastCreatedZip);
+   return {opened:true};
+  }
   if(action==='refresh-locations')return refreshLocations();
   if(action==='choose-latest'){
    const source=browsers.source;
