@@ -11,3 +11,71 @@ test('normal startup uses the homepage by default and explicit collection activa
  async function start(activate){const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8')),preferences=require('../src/settings-model').normalize(),errors=[];let homeOpened=0;document.addEventListener=()=>{};const window={favoritesAPI:{list:async()=>({items:[],promptIds:[],activate}),onChanged(){},contextStatus:async()=>({supported:false,enabled:false})},favoritesModel:require('../src/favorites-model'),studioPagination:require('../src/list-pagination'),studioNavigation:require('../src/app-navigation'),settingsUI:{get:()=>preferences,refreshInfo(){}},homeUI:{activate:()=>homeOpened++},notesUI:{canLeave:()=>true},pathImportUI:{init(){},hasOpenDialog:()=>false},sidebarResize:{init(){}},desktopAPI:{onChanged(){}},movingUI:{hasOpenDialog:()=>false},studioShortcuts:{matches:()=>false},addEventListener(){}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/favorites.js'),'utf8'),{window,document,setTimeout,clearTimeout});await window.favoritesUI.init({isBusy:()=>false,showToast(){},showFailure:(title,error)=>errors.push(String(error.message||error))});return {document,homeOpened,errors};}
  const normal=await start(false);assert.equal(normal.document.getElementById('tab-home').getAttribute('aria-current'),'page');assert.equal(normal.document.getElementById('home-page').classList.contains('hidden'),false);assert.equal(normal.homeOpened,1);assert.deepEqual(normal.errors,[]);const explicit=await start(true);assert.equal(explicit.document.getElementById('tab-favorites').getAttribute('aria-current'),'page');assert.deepEqual(explicit.errors,[]);
 });
+
+test('dropping files and folders uses the visible favorites tag without prompting or removing existing tags', async t => {
+ const os = require('node:os'), {FavoritesStore} = require('../src/favorites-store');
+ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bfs-favorite-drop-'));
+ t.after(() => fs.rmSync(dir, {recursive:true, force:true}));
+ const make = name => {
+  const file = path.join(dir, name);
+  fs.writeFileSync(file, name);
+  return file;
+ };
+ const store = new FavoritesStore(path.join(dir, 'favorites.json'));
+ const project = make('project.txt'), existing = make('existing.txt'), folder = path.join(dir, 'folder');
+ fs.mkdirSync(folder);
+ store.addPaths([project], ['Project']);
+ store.addPaths([existing], ['Keep']);
+
+ const document = documentFromHTML(fs.readFileSync(path.join(__dirname, '../src/index.html'), 'utf8'));
+ const preferences = require('../src/settings-model').normalize({startPage:'favorites'});
+ const errors = [], toasts = [];
+ document.addEventListener = () => {};
+ const window = {
+  favoritesAPI:{
+   list:async () => ({items:store.list(), promptIds:[]}),
+   add:async (paths, tags) => store.addPaths(paths, tags),
+   onChanged(){}, contextStatus:async () => ({supported:false, enabled:false})
+  },
+  favoritesModel:require('../src/favorites-model'), studioPagination:require('../src/list-pagination'),
+  studioNavigation:require('../src/app-navigation'), settingsUI:{get:() => preferences, refreshInfo(){}},
+  pathImportUI:{init(){}, hasOpenDialog:() => false}, sidebarResize:{init(){}}, desktopAPI:{onChanged(){}},
+  movingUI:{hasOpenDialog:() => false}, studioShortcuts:{matches:() => false}, addEventListener(){}
+ };
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/favorites.js'), 'utf8'), {window, document, setTimeout, clearTimeout});
+ const ui = window.favoritesUI;
+ await ui.init({isBusy:() => false, showToast:message => toasts.push(message), showFailure:(title,error) => errors.push([title,error])});
+ const selectTag = name => document.getElementById('favorite-tags').children
+  .find(button => button.children[0].textContent === name).dispatch('click');
+ const tags = file => store.read().items.find(item => item.path === file).tags;
+ assert.match(ui.fileDrop().hint, /新項目不加標籤/);
+ const all = make('all.txt');
+ await ui.fileDrop().apply([all]);
+ assert.deepEqual(tags(all), []);
+
+ await selectTag('Project');
+ assert.match(ui.fileDrop().hint, /「Project」/);
+ await ui.fileDrop().apply([existing, folder]);
+ assert.deepEqual(tags(existing), ['Keep','Project']);
+ assert.deepEqual(tags(folder), ['Project']);
+ assert.equal(store.read().items.filter(item => item.path === existing).length, 1);
+ assert.match(toasts.at(-1), /已套用「Project」/);
+ assert.equal(fs.readFileSync(existing, 'utf8'), 'existing.txt');
+ assert.equal(document.querySelector('dialog[open]'), null);
+
+ await selectTag('未分類');
+ const untagged = make('untagged.txt');
+ await ui.fileDrop().apply([untagged, existing]);
+ assert.deepEqual(tags(untagged), []);
+ assert.deepEqual(tags(existing), ['Keep','Project']);
+
+ await selectTag('Project');
+ document.getElementById('favorite-files-layout').hidden = true;
+ const workspace = make('workspace.txt');
+ assert.doesNotMatch(ui.fileDrop().hint, /Project/);
+ await ui.fileDrop().apply([workspace]);
+ assert.deepEqual(tags(workspace), []);
+ assert.deepEqual(errors, []);
+ assert.equal(ui.show('notes'), true);
+ assert.equal(ui.fileDrop(), null);
+});

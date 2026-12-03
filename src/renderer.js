@@ -664,7 +664,7 @@ function wireEvents() {
     }
     if(document.querySelector('dialog[open]'))return null;
     if(!$('notes-page').classList.contains('hidden'))return {hint:'放開以新增紀錄，可選擇連結、複製或移動',apply:window.notesUI.dropRecord};
-    if(window.favoritesUI.isActive())return {hint:'放開以加入收藏',apply:window.favoritesUI.addPaths};
+    if(window.favoritesUI.isActive())return window.favoritesUI.fileDrop();
     if(!$('rename-workspace').classList.contains('hidden'))return {
       hint:'放開以加入檔案',apply:async paths=>addFromResult(await api.addPaths(paths,$('recursive').checked))
     };

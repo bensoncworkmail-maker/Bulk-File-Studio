@@ -7,7 +7,7 @@
   const collator=new Intl.Collator('zh-Hant',{numeric:true,sensitivity:'base'});
   const basename=filepath=>filepath.split(/[\\/]/).filter(Boolean).pop()||filepath;
   const labels={ready:'可使用',missing:'找不到位置',replaced:'檔案可能已替換',unavailable:'無法存取'};
-  let items=[],selected=new Set(),activeTag=null,active=false,busy=false,loaded=false,revision=0;
+  let items=[],selected=new Set(),activeTag=null,activeTagName='',active=false,busy=false,loaded=false,revision=0;
   let settingsActive=false,pageIndex=0;
   let managedTag=null,tagSaving=false,anchor=null,taggingIds=[],columnDraft=[],pendingPromptIds=new Set(),promptTimer;
   let labelItemId,openingIds=[],callbacks,editingIds=[],removingIds=[],pendingLink=null,contextState=null;
@@ -29,7 +29,9 @@
     const container=$('favorite-tags');container.replaceChildren();const settings=window.settingsUI.get();
     $('tag-sort').value=settings.tagSort;$('tag-direction').textContent=settings.tagDirection==='asc'?'↑':'↓';
     const tags=model.tagList(items,settings.tagSort,settings.tagDirection);
-    if(loaded&&activeTag&&!tags.some(tag=>tag.key===activeTag))activeTag=null;
+    const current=tags.find(tag=>tag.key===activeTag);
+    activeTagName=current?.name||'';
+    if(loaded&&activeTag&&!current)activeTag=null;
     for(const tag of [{key:null,name:'全部收藏',count:items.length},{key:'',name:'未分類',count:items.filter(item=>!item.tags.length).length},...tags]){
       const el=button('',()=>{activeTag=tag.key;pageIndex=0;render();},'favorite-tag-filter'+(activeTag===tag.key?' active':''));
       el.addEventListener('contextmenu',event=>tagMenu(event,tag));
@@ -171,12 +173,24 @@
     catch(e){callbacks.showFailure('收藏操作未完成',e);}
     finally {busy=false;render();}
   }
-  function reportAdded(result) {
+  function reportAdded(result,tag='') {
     if(result.canceled)return;
-    callbacks.showToast(`已收藏 ${result.added} 項；${result.existing} 項已存在`,'success');
+    const applied=tag&&(result.added||result.existing)?'；已套用「'+tag+'」':'';
+    callbacks.showToast(`已收藏 ${result.added} 項；${result.existing} 項已存在${applied}`,'success');
     if(result.issues?.length)callbacks.showFailure('部分項目未能收藏',result.issues.join('\n'));
   }
-  async function addPaths(paths) {await run(async()=>reportAdded(await api.add(paths)),true);}
+  async function addPaths(paths,tag='') {
+    await run(async()=>reportAdded(await api.add(paths,tag?[tag]:[]),tag),true);
+  }
+  function fileDrop() {
+    if(!active||busy)return null;
+    if($('favorite-files-layout').hidden)return {hint:'放開以加入收藏',apply:addPaths};
+    const tag=activeTagName;
+    return {
+      hint:tag?'放開以收藏並加上「'+tag+'」':'放開以加入收藏（新項目不加標籤）',
+      apply:paths=>addPaths(paths,tag)
+    };
+  }
   async function importSelected() {
     if(!selected.size)return;
     await run(async()=>{
@@ -398,7 +412,7 @@
     api.onChanged(payload=>{if(payload.trashedPaths?.length)callbacks.onTrashed?.(payload.trashedPaths);if(payload.activate&&setView('favorites'))window.workspaceFavoritesUI?.showFiles();refresh();});
     setView(window.settingsUI.get().startPage);await Promise.all([refresh(),activation]);await updateContextStatus();
   }
-  window.favoritesUI=Object.freeze({configureNavigation:value=>navigation?.configure(value),init,isActive:()=>active,isSettings:()=>settingsActive,addPaths,refresh,render,resetPage:()=>{pageIndex=0;},
+  window.favoritesUI=Object.freeze({configureNavigation:value=>navigation?.configure(value),init,isActive:()=>active,isSettings:()=>settingsActive,addPaths,fileDrop,refresh,render,resetPage:()=>{pageIndex=0;},
     hasOpenDialog:()=>$('everything-tag-dialog').open||$('everything-dialog').open||$('tag-manage-dialog').open||$('favorite-edit-dialog').open||$('favorite-label-dialog').open||$('favorite-remove-dialog').open||$('favorite-open-dialog').open||$('favorite-columns-dialog').open||$('quick-tag-dialog').open||window.pathImportUI.hasOpenDialog()||window.movingUI.hasOpenDialog(),
     selection:()=>({kind:'favorites',ids:[...selected]}),showMenu:menuAt,openColumns,showItem:async id=>{if(busy)return false;if(!loaded)await refresh();if(!items.some(item=>item.id===id))throw new Error('收藏已移除');if(!setView('favorites'))return false;window.workspaceFavoritesUI?.showFiles();activeTag=null;$('favorite-search').value=items.find(item=>item.id===id).path;$('favorite-type').value='all';$('favorite-status').value='all';selected=new Set([id]);pageIndex=0;render();return true;},show:view=>setView(view),showTag:tag=>{if(typeof tag!=='string'||!tag.trim()||busy)return false;if(!setView('favorites'))return false;window.workspaceFavoritesUI?.showFiles();activeTag=tag.trim().toLocaleLowerCase();$('favorite-search').value='';$('favorite-type').value='all';$('favorite-status').value='all';pageIndex=0;selected.clear();render();return true;},
     showSourceMenu:(event,filepath)=>{
