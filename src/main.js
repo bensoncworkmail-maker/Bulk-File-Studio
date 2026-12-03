@@ -1380,6 +1380,7 @@ app.whenReady().then(() => {
     visitTracking:id=>openInMainWindow('open-app-page',{everything:id}),
     worksets:()=>productivity?.store.get().worksets||[],
     visitWorkset:id=>openInMainWindow('open-app-page',{workset:id}),
+    openWorkset:(id,owner)=>productivity.openWorkset(id,owner),
     withWorksetPath:(...args)=>productivity.withWorksetPath(...args),
     changed:()=>{
       desktopShell.refreshTrayMenu();toolsChanged();toolOverlay.invalidate('logs');send(win,'desktop-stickers-changed');

@@ -16,6 +16,13 @@
  </header>
  <main id="record">
   <h1 id="title"></h1>
+  <div id="workset-shortcuts" hidden>
+   <div class="workset-shortcut-buttons">
+    <button id="workset-open-batch" type="button" class="workset-sticker-button">批次開啟</button>
+    <button id="workset-copy-paths" type="button" class="workset-sticker-button">複製路徑</button>
+   </div>
+   <p id="workset-action-status" role="status"></p>
+  </div>
   <section id="draft-editor" aria-label="草稿正文" hidden>
    <textarea id="draft-body" rows="1" spellcheck="false" aria-label="草稿正文" placeholder="輸入草稿正文" title="可貼上 PNG 圖片或拖入檔案／資料夾"></textarea>
    <div class="draft-status-row">
@@ -38,7 +45,8 @@
     <thead><tr><th id="attachment-name-column" scope="col">檔案名稱</th><th id="attachment-location-column" scope="col">所在位置</th></tr></thead>
     <tbody id="attachment-rows"></tbody>
    </table>
-   <div id="attachment-icons" hidden></div>
+   <div id="attachment-icons" class="sticker-attachment-icons" hidden></div>
+   <div id="workset-attachment-groups" hidden></div>
   </section>
   <div id="links" aria-label="相關網址" hidden></div>
  </main>

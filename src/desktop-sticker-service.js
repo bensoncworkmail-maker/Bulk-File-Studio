@@ -11,7 +11,7 @@ const {LogStickers}=require('./log-stickers');
 const {FloatingMenu}=require('./floating-menu');
 const {readSelectedPreview,isPreviewImage}=require('./document-preview');
 
-function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,notes,tools,favorites,tracking,preferences,changed,visitRecord,visitTag,visitDraft,attachDraft,pasteDraft,onDraftBodySaved,visitFavorite,visitTracking,worksets,visitWorkset,withWorksetPath,openFavorite,showImage,shell,clipboard,...windowOptions}){
+function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,notes,tools,favorites,tracking,preferences,changed,visitRecord,visitTag,visitDraft,attachDraft,pasteDraft,onDraftBodySaved,visitFavorite,visitTracking,worksets,visitWorkset,openWorkset,withWorksetPath,openFavorite,showImage,shell,clipboard,...windowOptions}){
  const document=()=>notes().get().document;
  const config=()=>preferences().desktopStickers;
  const filePinByKey=(list,key)=>list.find(pin=>model.fileKey(pin.kind,pin.id)===key);
@@ -202,6 +202,39 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
    }catch{return null;}
   }));
   return Object.fromEntries(types.filter(Boolean));
+ }
+ function worksetRecordSummary(entry,id){
+  const {doc,record}=worksetRecord(entry,id);
+  return model.worksetRecordSummary(doc,record);
+ }
+ const worksetUrlRef=(id,fieldId,url)=>linkRef({kind:'workset-record-url',id,fieldId,url});
+ function previewWorksetRecord(entry,id){
+  const {sheet,fields}=worksetRecordSummary(entry,id);
+  return {sheet,fields:fields.map(({label,value,fieldId,url})=>({
+   label,value,...(url?{link:{fieldId,ref:worksetUrlRef(id,fieldId,url)}}:{})
+  }))};
+ }
+ function openWorksetRecordUrl(entry,id,fieldId,ref){
+  const field=worksetRecordSummary(entry,id).fields.find(item=>item.fieldId===fieldId&&item.url);
+  if(!field||ref!==worksetUrlRef(id,fieldId,field.url))throw Error('紀錄連結已變更，請重新展開摘要');
+  return shell.openExternal(field.url);
+ }
+ async function openWorksetBatch(entry){
+  const {id}=pinnedWorkset(entry);
+  const result=await openWorkset(id,entry.window);
+  if(result.canceled)return {canceled:true};
+  if(result.recordId)visitRecord(result.recordId);
+  return {opened:result.opened,skipped:result.failures.length,recordOpened:Boolean(result.recordId)};
+ }
+ function copyWorksetPaths(entry){
+  pinnedWorkset(entry);
+  const paths=new Map();
+  for(const {path} of entry.detail.links){
+   const key=process.platform==='win32'?path.toLowerCase():path;
+   if(!paths.has(key))paths.set(key,path);
+  }
+  if(paths.size)clipboard.writeText([...paths.values()].join('\r\n'));
+  return paths.size;
  }
  function editableDraft(entry){
   if(entry.detail.kind!=='draft')throw Error('只有草稿筆記便條可以編輯正文');
@@ -448,10 +481,10 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   ['get',entry=>manager.payload(entry)],
   ['menu',showHeaderMenu],
   ['attachment-menu',showAttachmentMenu],
-  ['workset-record-summary',(entry,id)=>{
-   const {doc,record}=worksetRecord(entry,id);
-   return model.worksetRecordSummary(doc,record);
-  }],
+  ['workset-record-summary',previewWorksetRecord],
+  ['workset-record-url',openWorksetRecordUrl],
+  ['workset-open',openWorksetBatch],
+  ['workset-copy-paths',copyWorksetPaths],
   ['workset-record-open',(entry,id)=>{
    worksetRecord(entry,id);
    return visitRecord(id);

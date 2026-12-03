@@ -219,7 +219,10 @@ function worksetRecordSummary(doc,record){
   if(['longtext','relation'].includes(field.type)||M.structured.isType(field.type))continue;
   const value=logValue(doc,record,field).trim();
   if(!value)continue;
-  fields.push({label:field.label,value:value.length>160?value.slice(0,159)+'…':value});
+  const [link]=web.links(value,{whole:true});
+  fields.push(link?
+   {label:field.label,value:new URL(link.url).host,fieldId:field.id,url:link.url}:
+   {label:field.label,value:value.length>160?value.slice(0,159)+'…':value});
   if(fields.length===3)break;
  }
  return {sheet:sheet.name,fields};
