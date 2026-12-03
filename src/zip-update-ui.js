@@ -8,7 +8,7 @@
  const tableSelection=window.tableSelection;
  const browserSelection=Object.fromEntries(['source','target'].map(kind=>[kind,tableSelection?.create({isBusy:()=>busy})]));
  const batch=window.zipBatchUI?.create({api,runTask,status:(...args)=>status(...args)});
- const creator=window.zipCreateUI?.create({api,runTask,status:(...args)=>status(...args)});
+ const creator=window.zipCreateUI?.create({api,runTask,status:(...args)=>status(...args),formatSize:bytes=>size(bytes)});
  const browserPages={source:0,target:0},eligible=row=>['added','changed'].includes(row.status),status=(text,error=false)=>{$('status').textContent=text;$('status').classList.toggle('error',error);};
  const size=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB';
  function persistView(){window.settingsUI?.update({zipUpdateView:view.normalize(prefs)});}
@@ -16,26 +16,31 @@
  function jump(id){$(id).scrollIntoView({behavior:'smooth',block:'start'});}
  const resizeHandles=[...root.querySelectorAll('[data-zip-resize]')];
  function renderPanelSize(handle){
-  const key=handle.getAttribute('data-zip-resize'),value=prefs.layout[key],{min,max}=view.dimensions[key];
+  const key=handle.getAttribute('data-zip-resize'),{min,max,initial}=view.dimensions[key];
+  const natural=prefs.layout[key]===null,value=prefs.layout[key]??initial;
   if(key==='batch-split'){
    root.style.setProperty('--zip-batch-source-fr',value+'fr');root.style.setProperty('--zip-batch-target-fr',(100-value)+'fr');
   }else if(key==='split'){
    root.style.setProperty('--zip-source-fr',value+'fr');root.style.setProperty('--zip-target-fr',(100-value)+'fr');
-  }else root.style.setProperty('--zip-'+key+'-height',value+'px');
+  }else if(key.endsWith('split')){
+   root.style.setProperty('--zip-'+key+'-first',value+'fr');root.style.setProperty('--zip-'+key+'-second',(100-value)+'fr');
+  }else root.style.setProperty('--zip-'+key+'-height',natural?'auto':value+'px');
   handle.setAttribute('aria-valuemin',min);handle.setAttribute('aria-valuemax',max);
-  handle.setAttribute('aria-valuenow',value);handle.setAttribute('aria-valuetext',value+(key.endsWith('split')?'%':' 像素'));
+  handle.setAttribute('aria-valuenow',value);handle.setAttribute('aria-valuetext',natural?'自動高度':value+(key.endsWith('split')?'%':' 像素'));
  }
  function bindPanelResize(handle){
-  const key=handle.getAttribute('data-zip-resize'),{min,max,initial}=view.dimensions[key],split=key.endsWith('split');
-  const panels=key==='batch-split'?document.getElementById('zip-batch-layout'):$('source-target-panels');
+  const key=handle.getAttribute('data-zip-resize'),{min,max,initial,auto}=view.dimensions[key],split=key.endsWith('split');
+  const panels=handle.parentElement;
+  const primary=auto?document.getElementById(handle.getAttribute('aria-controls')):null;
   const increase=split?'ArrowRight':'ArrowDown',decrease=split?'ArrowLeft':'ArrowUp';
   const coordinate=event=>split?event.clientX:event.clientY;
   let drag;
+  const currentSize=()=>prefs.layout[key]??(primary?.offsetHeight||initial);
   function resize(value){prefs.layout[key]=view.dimension(key,value);renderPanelSize(handle);}
   handle.addEventListener('pointerdown',event=>{
    if(event.button!==0)return;
    event.preventDefault();handle.focus();handle.setPointerCapture(event.pointerId);
-   drag={id:event.pointerId,start:coordinate(event),size:prefs.layout[key]};
+   drag={id:event.pointerId,start:coordinate(event),size:currentSize()};
   });
   handle.addEventListener('pointermove',event=>{
    if(!drag||drag.id!==event.pointerId)return;
@@ -49,12 +54,26 @@
   handle.addEventListener('keydown',event=>{
    if(![increase,decrease,'Home','End'].includes(event.key))return;
    event.preventDefault();
-   resize(event.key==='Home'?min:event.key==='End'?max:prefs.layout[key]+(event.key===increase?1:-1)*(split?2:16));
+   resize(event.key==='Home'?min:event.key==='End'?max:currentSize()+(event.key===increase?1:-1)*(split?2:16));
    persistView();
   });
-  handle.addEventListener('dblclick',()=>{resize(initial);persistView();});
+  handle.addEventListener('dblclick',()=>{
+   prefs.layout[key]=auto?null:initial;
+   renderPanelSize(handle);
+   persistView();
+  });
   renderPanelSize(handle);
  }
+ $('create').querySelector('#zip-create-reset-layout').addEventListener('click',()=>{
+  for(const handle of $('create').querySelectorAll('[data-zip-resize]')){
+   const key=handle.getAttribute('data-zip-resize');
+   const {initial,auto}=view.dimensions[key];
+   prefs.layout[key]=auto?null:initial;
+   renderPanelSize(handle);
+  }
+  persistView();
+  status('已還原「建立 ZIP」的版面尺寸。');
+ });
  function bindEntryMenu(tr,value){
   tr.tabIndex=0;
   const show=async event=>{
@@ -232,7 +251,7 @@
   catch(error){status(error.message||String(error),true);}
   finally{
    busy=false;
-   if($('status').textContent==='處理中…')status(mode==='create'?'選擇打包設定，或指定來源、規則與輸出位置。':mode==='normal'?'加入 ZIP，選擇目標位置並預覽。':plan?'比較已就緒，請核對後套用。':data.files.length&&data.selected.target?'來源與目標已就緒，可按「重新比較」。':'請選擇 ZIP 與目標資料夾。');
+   if($('status').textContent==='處理中…')status(mode==='create'?'':mode==='normal'?'加入 ZIP，選擇目標位置並預覽。':plan?'比較已就緒，請核對後套用。':data.files.length&&data.selected.target?'來源與目標已就緒，可按「重新比較」。':'請選擇 ZIP 與目標資料夾。');
    render();
   }
  }

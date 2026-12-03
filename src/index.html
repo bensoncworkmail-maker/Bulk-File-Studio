@@ -170,48 +170,96 @@
           </section>
         </div>
         <div id="zip-update-create" hidden>
-          <section class="zip-normal-card zip-create-profile" aria-label="打包設定">
-            <label>打包設定<select id="zip-create-profiles"><option value="">新增打包設定</option></select></label>
-            <label>設定名稱<input id="zip-create-name" maxlength="80" placeholder="例如 HR Flutter Web 原始碼"></label>
-            <div class="zip-update-actions">
-              <button id="zip-create-save" class="btn btn-secondary" type="button">儲存設定</button>
-              <button id="zip-create-remove" class="btn btn-ghost" type="button">移除設定</button>
+          <section class="zip-normal-card zip-create-profile" aria-labelledby="zip-create-profile-title">
+            <div class="zip-update-section-heading">
+              <h3 id="zip-create-profile-title">打包設定</h3>
+              <button id="zip-create-reset-layout" class="btn btn-ghost" type="button">還原版面尺寸</button>
             </div>
+            <div id="zip-create-profile-fields" class="zip-create-profile-fields">
+              <label>選擇設定<select id="zip-create-profiles"><option value="">新增打包設定</option></select></label>
+              <label>設定名稱<input id="zip-create-name" type="text" maxlength="80" placeholder="例如 HR Flutter Web 原始碼"></label>
+              <div class="zip-update-actions">
+                <button id="zip-create-save" class="btn btn-secondary" type="button">儲存設定</button>
+                <button id="zip-create-remove" class="btn btn-ghost" type="button">移除設定</button>
+              </div>
+            </div>
+            <div class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整打包設定高度" aria-controls="zip-create-profile-fields" data-zip-resize="create-profile" title="拖曳調整打包設定高度，按兩下還原"></div>
           </section>
           <div class="zip-create-grid">
-            <section class="zip-normal-card">
-              <div class="zip-update-section-heading"><h3>來源與打包規則</h3><button id="zip-create-source" class="btn btn-secondary" type="button">選擇來源資料夾</button></div>
+            <section id="zip-create-source-panel" class="zip-normal-card" aria-labelledby="zip-create-source-title">
+              <div class="zip-update-section-heading"><h3 id="zip-create-source-title">來源與規則</h3><button id="zip-create-source" class="btn btn-secondary" type="button">選擇來源資料夾</button></div>
               <p id="zip-create-source-path" class="zip-update-path">尚未選擇來源</p>
-              <details class="zip-browser">
-                <summary>勾選第一層檔案與資料夾</summary>
-                <p id="zip-create-source-summary" class="notes-hint"></p>
-                <div id="zip-create-source-items" class="zip-create-source-items"></div>
+              <details class="zip-browser zip-create-source-list" open>
+                <summary>來源檔案與資料夾</summary>
+                <div class="zip-create-filter-bar">
+                  <input id="zip-create-source-query" type="search" aria-label="搜尋來源清單" placeholder="搜尋名稱…">
+                  <button id="zip-create-source-refresh" class="btn btn-ghost" type="button">重新整理</button>
+                </div>
+                <p id="zip-create-source-summary" class="notes-hint" aria-live="polite"></p>
+                <div id="zip-create-source-items" class="zip-create-source-items" aria-label="來源第一層檔案及資料夾"></div>
+                <div class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整來源清單高度" aria-controls="zip-create-source-items" data-zip-resize="create-source" title="拖曳調整來源清單高度，按兩下還原"></div>
               </details>
-              <label>包含規則<textarea id="zip-create-include" rows="4" maxlength="12000" spellcheck="false" placeholder="lib/&#10;packages/&#10;web/"></textarea></label>
-              <label>排除規則<textarea id="zip-create-exclude" rows="4" maxlength="12000" spellcheck="false"></textarea></label>
-              <p class="notes-hint">每行一條相對路徑。選取資料夾會包含子資料夾。可用 <code>*</code>、<code>?</code> 或 <code>**/</code>，例如 <code>lib/**/*.dart</code>。排除規則優先。</p>
-            </section>
-            <section class="zip-normal-card">
-              <div class="zip-update-section-heading"><h3>ZIP 輸出</h3><button id="zip-create-target" class="btn btn-secondary" type="button">選擇輸出資料夾</button></div>
-              <p id="zip-create-target-path" class="zip-update-path">尚未選擇輸出</p>
-              <label>ZIP 檔名<input id="zip-create-filename" maxlength="124" placeholder="例如 HR_Flutter_Web_latest" spellcheck="false"></label>
-              <label class="check-row"><input id="zip-create-timestamp" type="checkbox"> 在檔名加入日期與時間</label>
-              <p class="notes-hint">遇到同名會加上 (2)、(3) 等編號，保留原有 ZIP。</p>
-              <div id="zip-create-result" hidden>
-                <p id="zip-create-result-path" class="zip-update-path"></p>
-                <button id="zip-create-locate" class="btn btn-secondary" type="button">在檔案總管顯示 ZIP</button>
+              <div class="zip-create-rules">
+                <div id="zip-create-include-panel">
+                  <label for="zip-create-include">包含規則 <span id="zip-create-include-count" class="notes-hint"></span></label>
+                  <textarea id="zip-create-include" rows="4" maxlength="12000" spellcheck="false" aria-describedby="zip-create-rule-help" placeholder="lib/&#10;packages/&#10;web/"></textarea>
+                  <div class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整包含規則高度" aria-controls="zip-create-include" data-zip-resize="create-include" title="拖曳調整包含規則高度，按兩下還原"></div>
+                </div>
+                <div class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="調整包含與排除規則寬度" aria-controls="zip-create-include-panel" data-zip-resize="create-rule-split" title="拖曳調整規則欄寬，按兩下還原"></div>
+                <div>
+                  <label for="zip-create-exclude">排除規則 <span id="zip-create-exclude-count" class="notes-hint"></span></label>
+                  <textarea id="zip-create-exclude" rows="4" maxlength="12000" spellcheck="false" aria-describedby="zip-create-rule-help"></textarea>
+                  <div class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整排除規則高度" aria-controls="zip-create-exclude" data-zip-resize="create-exclude" title="拖曳調整排除規則高度，按兩下還原"></div>
+                </div>
               </div>
+              <p id="zip-create-rule-help" class="notes-hint">每行一條相對路徑。勾選資料夾會包含子資料夾。可用 <code>*</code>、<code>?</code>、<code>**/</code>。排除規則優先。</p>
             </section>
-          </div>
-          <section id="zip-create-preview-panel" class="zip-normal-card zip-normal-result" hidden>
-            <h3>打包預覽</h3>
-            <p id="zip-create-preview-summary" class="zip-update-path"></p>
-            <div class="zip-browser-scroll zip-create-preview-table">
-              <table><thead><tr><th>ZIP 內相對路徑／規則</th><th>結果</th></tr></thead><tbody id="zip-create-preview-rows"></tbody></table>
+            <div class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="調整來源與 ZIP 輸出寬度" aria-controls="zip-create-source-panel" data-zip-resize="create-split" title="拖曳調整來源與輸出欄寬，按兩下還原"></div>
+            <div class="zip-create-output-column">
+              <section class="zip-normal-card" aria-labelledby="zip-create-output-title">
+                <div class="zip-update-section-heading"><h3 id="zip-create-output-title">ZIP 輸出</h3><button id="zip-create-target" class="btn btn-secondary" type="button">選擇輸出資料夾</button></div>
+                <div id="zip-create-output-fields">
+                  <p id="zip-create-target-path" class="zip-update-path">尚未選擇輸出</p>
+                  <label>ZIP 檔名<input id="zip-create-filename" type="text" maxlength="124" placeholder="例如 HR_Flutter_Web_latest" spellcheck="false"></label>
+                  <label class="check-row"><input id="zip-create-timestamp" type="checkbox"> 在檔名加入日期與時間</label>
+                  <p class="notes-hint">同名時自動加上 (2)、(3) 等編號，保留原有 ZIP。</p>
+                </div>
+                <div class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整輸出設定高度" aria-controls="zip-create-output-fields" data-zip-resize="create-output" title="拖曳調整輸出設定高度，按兩下還原"></div>
+              </section>
+              <section id="zip-create-result" class="zip-normal-card zip-create-result" aria-labelledby="zip-create-result-title" hidden>
+                <div class="zip-update-section-heading"><h3 id="zip-create-result-title">最近建立的 ZIP</h3><button id="zip-create-locate" class="btn btn-secondary" type="button">在檔案總管顯示 ZIP</button></div>
+                <div id="zip-create-result-fields">
+                  <p id="zip-create-result-path" class="zip-update-path"></p>
+                  <p id="zip-create-result-summary" class="notes-hint"></p>
+                </div>
+                <div class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整建立結果高度" aria-controls="zip-create-result-fields" data-zip-resize="create-result" title="拖曳調整建立結果高度，按兩下還原"></div>
+              </section>
             </div>
+          </div>
+          <section id="zip-create-preview-panel" class="zip-normal-card zip-normal-result" aria-labelledby="zip-create-preview-title" hidden>
+            <div class="zip-update-section-heading zip-create-preview-heading">
+              <div>
+                <h3 id="zip-create-preview-title">打包預覽</h3>
+                <p id="zip-create-preview-summary" class="zip-update-path"></p>
+              </div>
+              <div class="zip-create-filter-bar">
+                <input id="zip-create-preview-query" type="search" aria-label="搜尋預覽路徑或原因" placeholder="搜尋路徑或原因…">
+                <select id="zip-create-preview-filter" aria-label="篩選打包結果">
+                  <option value="all">全部</option>
+                  <option value="included">包含</option>
+                  <option value="excluded">排除</option>
+                  <option value="missing">未找到</option>
+                </select>
+              </div>
+            </div>
+            <p id="zip-create-preview-totals" class="notes-hint"></p>
+            <div id="zip-create-preview-table" class="zip-browser-scroll zip-create-preview-table">
+              <table><thead><tr><th scope="col">ZIP 內相對路徑／規則</th><th scope="col">狀態</th><th scope="col">大小或原因</th></tr></thead><tbody id="zip-create-preview-rows"></tbody></table>
+            </div>
+            <div class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整打包預覽高度" aria-controls="zip-create-preview-table" data-zip-resize="create-preview" title="拖曳調整打包預覽高度，按兩下還原"></div>
             <div class="zip-browser-pager">
               <button id="zip-create-prev" class="btn btn-ghost" type="button">上一頁</button>
-              <span id="zip-create-preview-page"></span>
+              <span id="zip-create-preview-page" aria-live="polite"></span>
               <button id="zip-create-next" class="btn btn-ghost" type="button">下一頁</button>
             </div>
           </section>
@@ -231,6 +279,7 @@
           <button id="zip-batch-run" class="btn btn-primary" type="button" disabled>開始解壓</button>
         </div>
         <div id="zip-update-create-actions" class="zip-update-actions zip-update-primary-actions" role="group" aria-label="建立 ZIP 操作" hidden>
+          <span id="zip-create-readiness" class="notes-hint"></span>
           <button id="zip-create-preview-button" class="btn btn-secondary" type="button">預覽打包</button>
           <button id="zip-create-run" class="btn btn-primary" type="button">建立 ZIP</button>
         </div>

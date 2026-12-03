@@ -115,8 +115,8 @@ test('Missing literal paths abort ZIP creation and cancellation leaves no partia
   assert.deepEqual(fs.readdirSync(target), []);
 });
 
-test('ZIP creation mode exposes saved settings, preview and the actual renamed output', async t => {
-  const { config, start } = fixture(t);
+test('ZIP creation mode filters source entries and preview outcomes and shows the actual renamed output', async t => {
+  const { config, write, start } = fixture(t);
   const { invoke } = start();
   await invoke('create-save-profile', config);
   await invoke('create-run', config);
@@ -137,11 +137,35 @@ test('ZIP creation mode exposes saved settings, preview and the actual renamed o
   assert.equal($('zip-update-compare-actions').hidden, true);
   assert.equal($('zip-update-normal-actions').hidden, true);
   assert.equal($('zip-create-name').value, config.name);
+  const sourceQuery = $('zip-create-source-query');
+  sourceQuery.value = 'lib';
+  await sourceQuery.dispatch('input');
+  assert.equal($('zip-create-source-items').querySelectorAll('label').filter(label => !label.hidden).length, 1);
+  assert.match($('zip-create-source-summary').textContent, /顯示 1 項/);
+  sourceQuery.value = 'README';
+  await sourceQuery.dispatch('input');
+  assert.equal($('zip-create-source-items').hidden, true);
+  write('README.md');
+  await $('zip-create-source-refresh').dispatch('click');
+  assert.equal($('zip-create-source-items').hidden, false);
+  assert.match($('zip-create-source-summary').textContent, /顯示 1 項/);
+
   await $('zip-create-preview-button').dispatch('click');
   assert.match($('zip-create-preview-summary').textContent, /Project \(2\)\.zip/);
   assert.match($('zip-create-preview-rows').textContent, /lib\/main\.dart/);
+  const filter = $('zip-create-preview-filter');
+  filter.value = 'excluded';
+  await filter.dispatch('change');
+  assert.match($('zip-create-preview-rows').textContent, /lib\/debug\.log/);
+  assert.doesNotMatch($('zip-create-preview-rows').textContent, /lib\/main\.dart/);
+  const previewQuery = $('zip-create-preview-query');
+  previewQuery.value = '.env';
+  await previewQuery.dispatch('input');
+  assert.match($('zip-create-preview-rows').textContent, /lib\/ui\/\.env/);
+  assert.doesNotMatch($('zip-create-preview-rows').textContent, /lib\/debug\.log/);
   await $('zip-create-run').dispatch('click');
   assert.equal($('zip-create-result').hidden, false);
   assert.equal($('zip-create-result-path').textContent, path.join(config.target, 'Project (2).zip'));
+  assert.match($('zip-create-result-summary').textContent, /3 個檔案/);
   assert.match($('zip-update-status').textContent, /同名 ZIP 已保留/);
 });

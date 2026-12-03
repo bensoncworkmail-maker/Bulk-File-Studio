@@ -7,8 +7,9 @@
   ].join('\n');
   const fields = ['name', 'filename', 'include', 'exclude'];
   const pageSize = 100;
+  const outcomes = { included: '包含', excluded: '排除', missing: '未找到' };
 
-  function create({ api, runTask, status }) {
+  function create({ api, runTask, status, formatSize }) {
     const $ = id => document.getElementById('zip-create-' + id);
     const node = (tag, text) => {
       const element = document.createElement(tag);
@@ -16,9 +17,10 @@
       return element;
     };
     let profiles;
-    let id = '', source = '', target = '', busy = false, result, preview, page = 0, rows = [];
+    let id = '', source = '', target = '', busy = false, result, preview, page = 0, rows = [], filteredRows = [];
+    let sourceTotal = 0, sourceError = '';
     const sourceChecks = new Map();
-    const lines = () => $('include').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    const lines = (field = 'include') => $(field).value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     const ruleName = value => value.replaceAll('\\', '/').replace(/^\.\//, '').replace(/\/$/, '').toLowerCase();
     const config = () => ({
       id, source, target, timestamp: $('timestamp').checked,
@@ -27,20 +29,33 @@
 
     function controls(value = busy) {
       busy = value;
-      const ready = Boolean(source && target && $('filename').value.trim() && $('include').value.trim());
+      const includeCount = lines().length;
+      const needed = [
+        !source && '來源資料夾', !includeCount && '包含規則',
+        !target && '輸出資料夾', !$('filename').value.trim() && 'ZIP 檔名'
+      ].filter(Boolean);
+      const requiredMissing = preview?.missing.some(item => item.required);
+      const ready = !needed.length;
+      $('include-count').textContent = includeCount + ' 條';
+      $('exclude-count').textContent = lines('exclude').length + ' 條';
+      $('readiness').textContent = busy ? '' : !ready ? '待填寫：' + needed.join('、') :
+        requiredMissing ? '修正找不到的指定路徑後再建立。' :
+        preview && !preview.files.length ? '沒有符合規則的檔案。' : '';
       $('save').disabled = busy || !ready || !$('name').value.trim();
       $('remove').disabled = busy || !id;
+      $('source-refresh').disabled = busy || !source;
+      $('source-query').disabled = busy || !sourceChecks.size;
       $('preview-button').disabled = busy || !ready;
-      $('run').disabled = busy || !ready ||
-        Boolean(preview && (!preview.files.length || preview.missing.some(item => item.required)));
+      $('run').disabled = busy || !ready || requiredMissing || Boolean(preview && !preview.files.length);
       $('prev').disabled = busy || page === 0;
-      $('next').disabled = busy || (page + 1) * pageSize >= rows.length;
+      $('next').disabled = busy || (page + 1) * pageSize >= filteredRows.length;
     }
 
     function clearPreview() {
       preview = null;
       page = 0;
       rows = [];
+      filteredRows = [];
       $('preview-panel').hidden = true;
       controls();
     }
@@ -64,16 +79,42 @@
 
     function syncChecks() {
       const selected = new Set(lines().map(ruleName));
-      for (const [rule, check] of sourceChecks) check.checked = selected.has(ruleName(rule));
+      for (const [rule, { check }] of sourceChecks) check.checked = selected.has(ruleName(rule));
+      filterSource();
+    }
+
+    function filterSource() {
+      const query = $('source-query').value.trim().toLowerCase();
+      let visible = 0, selected = 0;
+      for (const [rule, { check, label }] of sourceChecks) {
+        label.hidden = !rule.toLowerCase().includes(query);
+        if (!label.hidden) visible++;
+        if (check.checked) selected++;
+      }
+      $('source-items').hidden = !visible;
+      const summary = !source ? '選擇來源資料夾後即可勾選。' :
+        sourceError ? sourceError :
+        !sourceTotal ? '來源沒有可勾選的第一層項目。' :
+        !visible ? '找不到符合搜尋的項目。' :
+        '顯示 ' + visible + ' 項 · 已勾選 ' + selected + ' 項';
+      $('source-summary').textContent = summary +
+        (sourceTotal > sourceChecks.size ? '（只載入前 ' + sourceChecks.size + ' 項，其餘可手動輸入）' : '');
     }
 
     async function loadSource() {
       sourceChecks.clear();
+      sourceTotal = 0;
+      sourceError = '';
       $('source-items').replaceChildren();
-      $('source-summary').textContent = source ? '讀取來源…' : '選擇來源資料夾後即可勾選。';
-      if (!source) return;
+      $('source-items').hidden = true;
+      if (!source) {
+        filterSource();
+        return;
+      }
+      $('source-summary').textContent = '讀取來源…';
       try {
         const { items, total } = await api.command('create-source-items', source);
+        sourceTotal = total;
         const options = items.map(item => {
           const rule = item.name + (item.directory ? '/' : '');
           const label = node('label');
@@ -84,20 +125,23 @@
             const remaining = lines().filter(line => ruleName(line) !== ruleName(rule));
             if (check.checked) remaining.push(rule);
             $('include').value = remaining.join('\n');
+            syncChecks();
             clearPreview();
           });
-          sourceChecks.set(rule, check);
+          sourceChecks.set(rule, { check, label });
           label.className = 'check-row';
-          label.append(check, node('span', rule));
+          const name = node('span', item.name);
+          name.className = 'zip-create-source-name';
+          const kind = node('span', item.directory ? '資料夾' : '檔案');
+          kind.className = 'zip-create-source-kind';
+          label.append(check, name, kind);
           return label;
         });
         $('source-items').replaceChildren(...options);
-        $('source-summary').textContent = total > items.length ? '顯示前 ' + items.length + ' 項。其他路徑可手動輸入。' :
-          total ? '' : '資料夾目前沒有檔案或子資料夾。';
-        syncChecks();
       } catch (error) {
-        $('source-summary').textContent = error.message;
+        sourceError = error.message;
       }
+      syncChecks();
     }
 
     async function select(profile) {
@@ -106,6 +150,9 @@
       target = profile?.target || '';
       for (const field of fields) $(field).value = profile?.[field] ?? (field === 'exclude' ? defaultExclude : '');
       $('timestamp').checked = profile?.timestamp === true;
+      $('source-query').value = '';
+      $('preview-query').value = '';
+      $('preview-filter').value = 'all';
       result = null;
       $('result').hidden = true;
       clearPreview();
@@ -115,13 +162,34 @@
     }
 
     function renderPreviewPage() {
-      $('preview-rows').replaceChildren(...rows.slice(page * pageSize, (page + 1) * pageSize).map(([label, outcome]) => {
+      const current = filteredRows.slice(page * pageSize, (page + 1) * pageSize);
+      const tableRows = current.map(({ path, outcome, detail }) => {
         const tr = node('tr');
-        tr.append(node('td', label), node('td', outcome));
+        const state = node('td', outcomes[outcome]);
+        state.setAttribute('data-zip-outcome', outcome);
+        tr.append(node('td', path), state, node('td', detail));
         return tr;
-      }));
-      $('preview-page').textContent = rows.length ? (page + 1) + '／' + Math.ceil(rows.length / pageSize) + ' 頁' : '沒有項目';
+      });
+      if (!tableRows.length) {
+        const row = node('tr'), cell = node('td', '沒有符合篩選的項目。');
+        cell.colSpan = 3;
+        row.append(cell);
+        tableRows.push(row);
+      }
+      $('preview-rows').replaceChildren(...tableRows);
+      $('preview-table').scrollTop = 0;
+      $('preview-page').textContent = filteredRows.length ?
+        (page + 1) + '／' + Math.ceil(filteredRows.length / pageSize) + ' 頁 · ' + filteredRows.length + ' 項' : '0 項';
       controls();
+    }
+
+    function filterPreview() {
+      const query = $('preview-query').value.trim().toLowerCase();
+      const filter = $('preview-filter').value;
+      page = 0;
+      filteredRows = rows.filter(row => (filter === 'all' || row.outcome === filter) &&
+        (!query || row.path.toLowerCase().includes(query) || row.detail.toLowerCase().includes(query)));
+      renderPreviewPage();
     }
 
     const on = (id, task) => $(id).addEventListener('click', () => runTask(task));
@@ -133,10 +201,19 @@
       });
     }
     $('name').addEventListener('input', () => controls());
+    $('source-query').addEventListener('input', filterSource);
+    $('preview-query').addEventListener('input', filterPreview);
+    $('preview-filter').addEventListener('change', filterPreview);
+    on('source-refresh', async () => {
+      clearPreview();
+      await loadSource();
+      if (!sourceError) status('來源清單已重新整理。');
+    });
     on('source', async () => {
       const picked = await api.command('create-choose-source', source);
       if (picked.canceled) return;
       source = picked.folder;
+      $('source-query').value = '';
       clearPreview();
       renderPaths();
       await loadSource();
@@ -169,16 +246,19 @@
       preview = await api.command('create-preview', config());
       const required = preview.missing.some(item => item.required);
       rows = [
-        ...preview.missing.map(item => [item.rule, item.required ? '找不到指定路徑' : '沒有符合的檔案或資料夾']),
-        ...preview.files.map(item => [item.name, '包含 · ' + item.size.toLocaleString() + ' B']),
-        ...preview.excluded.map(item => [item.name, item.reason])
+        ...preview.missing.map(item => ({
+          path: item.rule, outcome: 'missing', detail: item.required ? '找不到指定路徑' : '沒有符合的檔案或資料夾'
+        })),
+        ...preview.files.map(item => ({ path: item.name, outcome: 'included', detail: formatSize(item.size) })),
+        ...preview.excluded.map(item => ({ path: item.name, outcome: 'excluded', detail: item.reason }))
       ];
-      $('preview-summary').textContent = '預計輸出 ' + preview.filename + (preview.renamed ? '（同名已加編號）' : '') +
-        ' · ' + preview.files.length + ' 個檔案 · ' + preview.totalSize.toLocaleString() + ' B' +
-        (preview.excludedCount ? ' · 排除 ' + preview.excludedCount + ' 項' : '') +
-        (preview.excludedCount > preview.excluded.length ? '（僅顯示前 ' + preview.excluded.length + ' 項）' : '');
+      $('preview-summary').textContent = '預計輸出 ' + preview.filename + (preview.renamed ? '（同名已加編號）' : '');
+      $('preview-totals').textContent = '包含 ' + preview.files.length + ' 個檔案（' + formatSize(preview.totalSize) + '）' +
+        ' · 排除 ' + preview.excludedCount + ' 項' +
+        (preview.excludedCount > preview.excluded.length ? '（列出前 ' + preview.excluded.length + ' 項）' : '') +
+        ' · 未找到 ' + preview.missing.length + ' 條規則';
       $('preview-panel').hidden = false;
-      renderPreviewPage();
+      filterPreview();
       $('preview-panel').scrollIntoView({ block: 'start' });
       status(required ? '請修正找不到的指定路徑。' : preview.files.length ? '預覽完成。' : '沒有符合規則的檔案。', required);
     });
@@ -189,8 +269,10 @@
       result = await api.command('create-run', config());
       $('result').hidden = false;
       $('result-path').textContent = result.path;
-      status('已建立 ' + result.filename + ' · ' + result.count + ' 個檔案' +
-        (result.renamed ? '。同名 ZIP 已保留。' : '。'));
+      $('result-summary').textContent = result.count + ' 個檔案 · ' + formatSize(result.size) +
+        (result.renamed ? ' · 同名 ZIP 已保留' : '');
+      $('result').scrollIntoView({ block: 'nearest' });
+      status('已建立 ' + result.filename + (result.renamed ? '。同名 ZIP 已保留。' : '。'));
     });
     on('locate', async () => {
       await api.command('create-locate');
