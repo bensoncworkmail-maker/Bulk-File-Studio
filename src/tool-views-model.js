@@ -157,4 +157,4 @@ function logDetail(doc,record){
   fields:sheet.fields.map(field=>({label:field.label,value:logValue(doc,record,field)})).filter(field=>field.value)};
 }
 
-module.exports={configuration,viewData,snippetRows,logRecord,logDetail};
+module.exports={configuration,viewData,snippetRows,logRecord,logDetail,logValue};

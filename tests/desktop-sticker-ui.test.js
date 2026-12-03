@@ -329,3 +329,49 @@ test('sticker attachment visibility and compact icons keep menu access and leave
  assert.equal($('image-previews').hidden,true);
  assert.equal($('attachment-icons').children.length,1);
 });
+
+
+test('workset sticker previews one record at a time, opens linked records, and labels verified folders',async()=>{
+ const document=documentFromHTML(fs.readFileSync(require.resolve('../src/log-sticker.html'),'utf8'));
+ const $=id=>document.getElementById(id),requests=[],opened=[];
+ let publish;
+ const data={kind:'workset',title:'testing',heading:'工作集 · testing',fields:[],notes:'',visit:'在工作集開啟',attachmentView:'icons',
+  links:[{kind:'workset-path',label:'Front_End',location:'/src',ref:'folder-ref'}],
+  worksetRecords:[{id:'first',title:'HR Dev Prod',available:true,version:1},{id:'next',title:'<b>Literal title</b>',available:true,version:1},
+   {id:'missing',title:'紀錄已移除',available:false}]};
+ const window={logSticker:{
+  get:async()=>data,onChanged:callback=>publish=callback,onError:()=>{},
+  worksetPathTypes:async()=>({'folder-ref':'folder'}),
+  worksetRecordSummary:id=>new Promise(resolve=>requests.push({id,resolve})),
+  openWorksetRecord:async id=>opened.push(id)
+ }};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../src/log-sticker-ui'),'utf8'),{window,document,setTimeout,clearTimeout});
+ await Promise.resolve();await Promise.resolve();
+ assert.ok($('heading').classList.contains('workset-heading'));
+ assert.equal($('workset-records-count').textContent,'3');
+ assert.equal($('attachment-icons').querySelector('button').dataset.type,'資料夾');
+ assert.equal(requests.length,0);
+ const list=$('workset-record-list'),[first,next]=list.querySelectorAll('.workset-record-toggle');
+ assert.equal(list.children[2].querySelectorAll('button').length,0);
+ const panes=list.querySelectorAll('.workset-record-preview');
+ const pending=first.dispatch('click'),latest=next.dispatch('click');
+ assert.equal(first.getAttribute('aria-expanded'),'false');
+ assert.equal(next.getAttribute('aria-expanded'),'true');
+ requests[1].resolve({sheet:'工作表',fields:[{label:'代號',value:'<em>字面文字</em>'}]});await latest;
+ requests[0].resolve({sheet:'過時回應',fields:[]});await pending;
+ assert.equal(panes[0].hidden,true);assert.doesNotMatch(panes[0].textContent,/過時回應/);
+ assert.equal(panes[1].hidden,false);assert.match(panes[1].textContent,/<em>字面文字<\/em>/);
+ assert.equal(panes[1].querySelectorAll('em').length,0);
+ await list.querySelectorAll('.workset-record-open')[1].dispatch('click');
+ assert.deepEqual(opened,['next']);
+ next.focus();
+ publish({...data,worksetRecords:data.worksetRecords.map(item=>item.id==='next'?{...item,version:2}:item)});
+ assert.equal(requests[2].id,'next');
+ const current=list.querySelectorAll('.workset-record-toggle')[1];
+ assert.equal(document.activeElement,current);
+ await current.dispatch('click');assert.equal(current.getAttribute('aria-expanded'),'false');
+ requests[2].resolve({sheet:'更新後表格',fields:[]});await Promise.resolve();
+ assert.equal(list.querySelectorAll('.workset-record-preview')[1].hidden,true);
+ publish({...data,collapsed:true});
+ assert.ok($('heading').classList.contains('workset-heading'));assert.equal($('record').hidden,true);
+});
