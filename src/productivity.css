@@ -78,9 +78,11 @@
 .workset-resource-group,.workset-editor-group{
  border:1px solid var(--line);border-radius:9px;margin-bottom:10px;
 }
+.workset-resource-group{border-color:color-mix(in srgb,var(--text) 38%,var(--line))}
 .workset-resource-group h3{
- margin:0;padding:9px 12px;background:var(--surface);
- border-radius:9px 9px 0 0;font-size:.94rem;
+ margin:0;padding:9px 12px;background:var(--surface-2);
+ border-bottom:1px solid color-mix(in srgb,var(--text) 38%,var(--line));
+ border-radius:8px 8px 0 0;font-size:.94rem;
 }
 .workset-resource-group ul{list-style:none;margin:0;padding:0}
 .workset-resource-row{

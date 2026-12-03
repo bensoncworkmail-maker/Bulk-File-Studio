@@ -7,10 +7,6 @@ header{display:grid;grid-template-columns:clamp(24px,var(--sticker-header-height
 .drag-handle span{width:14px;height:10px;border-block:2px solid currentColor;position:relative}
 .drag-handle span::after{content:"";position:absolute;inset:4px 0 auto;border-top:2px solid currentColor}
 #heading{grid-column:2;grid-row:1;min-width:0;align-self:center;padding-inline:4px;text-align:center;font-size:inherit;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:inherit}
-#heading.workset-heading::before{
- content:"";display:inline-block;width:16px;height:16px;margin-inline-end:5px;vertical-align:-3px;
- background:currentColor;mask:url('workset-icon.svg') center/contain no-repeat
-}
 #heading:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
 #close{grid-column:3;grid-row:1;border:0;background:transparent;color:inherit;font-size:18px}
 #close:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
@@ -48,14 +44,17 @@ button{cursor:pointer;font:inherit}
 .sticker-attachment-name{display:flex;align-items:baseline;gap:6px}
 .sticker-attachment-name .sticker-link{flex:1;min-width:0}
 .sticker-attachment-type{flex:none;white-space:nowrap;font-size:.8em;color:color-mix(in srgb,currentColor 75%,transparent)}
-#attachment-icons{display:flex;flex-wrap:wrap;gap:5px}
+.sticker-attachment-icons{display:flex;flex-wrap:wrap;gap:5px}
 .sticker-attachment-icon{display:grid;place-items:center;width:31px;height:29px;padding:0;border:1px solid color-mix(in srgb,currentColor 23%,transparent);border-radius:5px;background:transparent;color:inherit}
 .sticker-attachment-icon:hover,.sticker-attachment-icon:focus-visible{background:color-mix(in srgb,currentColor 10%,transparent)}
-.sticker-attachment-icon::before{content:'';width:18px;height:18px;background:url('file-icon.svg') center/contain no-repeat}
+:is(.sticker-attachment-icon,.workset-attachment-group .sticker-attachment-type)::before{
+ content:'';display:block;width:18px;height:18px;background:url('file-icon.svg') center/contain no-repeat
+}
+.workset-attachment-group .sticker-attachment-type{display:inline-flex;margin-block:auto;font-size:0}
 .sticker-attachment-icon:has(.sticker-icon-label){width:auto;max-width:min(148px,100%);padding-inline:6px;grid-template-columns:auto minmax(0,1fr);gap:4px}
 .sticker-icon-label{min-width:0;justify-self:stretch;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.88em}
-.sticker-attachment-icon[data-type="資料夾"]::before{background-image:url('folder-icon.svg')}
-.sticker-attachment-icon[data-type="圖片"]::before{
+:is(.sticker-attachment-icon,.workset-attachment-group .sticker-attachment-type)[data-type="資料夾"]::before{background-image:url('folder-icon.svg')}
+:is(.sticker-attachment-icon,.workset-attachment-group .sticker-attachment-type)[data-type="圖片"]::before{
  box-sizing:border-box;width:16px;height:13px;border:1px solid currentColor;border-radius:2px;
  background:radial-gradient(circle at 75% 30%,currentColor 1.2px,transparent 1.8px),linear-gradient(135deg,transparent 45%,currentColor 46%) bottom left/60% 65% no-repeat;
 }
@@ -64,25 +63,54 @@ button{cursor:pointer;font:inherit}
  .sticker-attachment-type{display:none}
 }
 #tag-items{padding-inline-start:20px}
+.workset-sticker{
+ --workset-outline:color-mix(in srgb,var(--sticker-foreground,#171717) 76%,var(--sticker-background,#fff));
+ --workset-surface:color-mix(in srgb,var(--sticker-foreground,#171717) 12%,var(--sticker-background,#fff))
+}
+.workset-shortcut-buttons{display:flex;flex-wrap:wrap;gap:6px}
+.workset-sticker-button,.workset-record-open{
+ background:var(--workset-surface);color:inherit;border:1px solid var(--workset-outline);
+ border-radius:5px;min-height:28px;padding:3px 7px;font-size:.92em
+}
+.workset-sticker-button:hover:not(:disabled),.workset-record-open:hover{
+ background:color-mix(in srgb,currentColor 17%,var(--sticker-background,#fff))
+}
+.workset-sticker-button:disabled{opacity:.6;cursor:default}
+#workset-action-status:not(:empty){margin-top:4px}
+#workset-attachment-groups{display:grid;gap:8px}
+.workset-attachment-group{min-width:0;border:1px solid var(--workset-outline);border-radius:6px;overflow:hidden}
+.workset-attachment-group h3{
+ font-size:.95em;font-weight:650;background:var(--workset-surface);
+ margin:0;padding:5px 7px;border-bottom:1px solid var(--workset-outline)
+}
+.workset-attachment-group table th:first-child:has(+th){width:47%}
+.workset-attachment-group tbody tr:last-child td{border-bottom:0}
+.workset-attachment-group .sticker-attachment-icons{padding:6px}
+.workset-attachment-group .sticker-attachment-icon{border-color:var(--workset-outline)}
+.workset-sticker :is(.workset-record-url,.workset-record-open,.workset-record-toggle,.workset-sticker-button):focus-visible{
+ outline:2px solid currentColor;outline-offset:1px
+}
 #workset-records-title{font-size:1em;font-weight:650;margin:0 0 4px}
 #workset-records-count{margin-inline-start:4px;font-size:.88em;color:color-mix(in srgb,currentColor 75%,transparent)}
 #workset-record-list{list-style:none;margin:0;padding:0}
 #workset-record-list li{padding-block:4px;border-bottom:1px solid color-mix(in srgb,currentColor 16%,transparent)}
 .workset-record-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px}
-.workset-record-toggle,.workset-record-open{
- color:inherit;background:transparent;border:1px solid transparent;border-radius:4px;min-height:26px
-}
 .workset-record-toggle{
  display:grid;grid-template-columns:8px minmax(0,1fr);align-items:center;gap:6px;
+ color:inherit;background:transparent;border:1px solid transparent;border-radius:4px;min-height:26px;
  text-align:start;overflow-wrap:anywhere;padding:3px 2px
 }
 .workset-record-toggle::before{
  content:"";width:5px;height:5px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(-45deg)
 }
 .workset-record-toggle[aria-expanded=true]::before{transform:rotate(45deg)}
-.workset-record-open{padding:2px 5px;font-size:.9em;border-color:color-mix(in srgb,currentColor 24%,transparent)}
-.workset-record-toggle:hover,.workset-record-open:hover{background:color-mix(in srgb,currentColor 8%,transparent)}
-.workset-record-preview{margin-block:4px;padding:6px 7px;border-radius:4px;background:color-mix(in srgb,currentColor 6%,transparent);font-size:.9em}
+.workset-record-toggle:hover{background:var(--workset-surface)}
+.workset-record-preview{
+ margin-block:4px;padding:6px 7px;border:1px solid var(--workset-outline);border-inline-start-width:3px;
+ border-radius:4px;background:var(--workset-surface);font-size:.9em
+}
+.workset-record-url{font-weight:650;text-underline-offset:3px}
+.workset-record-url::after{content:" ↗"}
 .workset-record-preview dl{margin:0;gap:3px 6px}
 @media(max-width:160px){.workset-record-preview dl{grid-template-columns:1fr}.workset-record-preview dd + dt{margin-top:3px}}
 
