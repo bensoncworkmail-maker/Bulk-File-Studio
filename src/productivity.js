@@ -3,14 +3,19 @@
  const $=id=>document.getElementById(id),api=window.productivityAPI,M=window.studioProductivity,T=window.toolboxModel;
  const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
  const button=(label,task,cls='btn btn-ghost')=>{const el=node('button',label,cls);el.type='button';el.addEventListener('click',()=>{if(!busy)task();});return el;};
- let callbacks,busy=false,dirty=true,loaded=false,section='worksets',state=null,repair=null,restore=null,suggestions=null,workFavorites=new Set(),workRecords=new Set(),editingWorkset=true,refreshRequest=0,planning,pendingSource;
+ let callbacks,busy=false,dirty=true,loaded=false,section='rules',state=null,repair=null,restore=null,suggestions=null,workFavorites=new Set(),workRecords=new Set(),editingWorkset=true,refreshRequest=0,planning,pendingSource,pendingWorkset;
  let snippetRefreshPending=false,snippetUsageChanged=false,editingSnippetCategory=null;
  const organizeSources=new Set();
  const selectedTools={rules:null,worksets:null,snippets:null},snippetSelection=new Set(),backupSelection=new Set();const splitControls=[];let advancedConditions;
  const snippetGroups=new Map(),foldedSnippetGroups=new Set(),foldedFilteredGroups=new Set();
  const snippetList=window.studioSnippetList,frequentGroup=snippetList.FREQUENT;
  const snippetsOpen=()=>!$('snippets-page').classList.contains('hidden');
- const liveRecords=()=>state?.workspace.document.records.filter(record=>!record.deletedAt&&state.workspace.document.sheets.some(sheet=>sheet.id===record.sheetId&&!sheet.deletedAt))||[];
+ const worksetsOpen=()=>!$('worksets-page').classList.contains('hidden');
+ function liveRecords(){
+  if(!state)return [];
+  const {records,sheets}=state.workspace.document,liveSheets=new Set(sheets.filter(sheet=>!sheet.deletedAt).map(sheet=>sheet.id));
+  return records.filter(record=>!record.deletedAt&&liveSheets.has(record.sheetId));
+ }
  const configuration=()=>({settings:window.settingsUI.get(),shortcuts:window.studioShortcuts.getBindings(),...callbacks.configuration()});
  function status(text,error=false,id='productivity-status'){
   const target=$(id);
@@ -19,9 +24,9 @@
  async function run(task,message){
   if(busy||callbacks.isBusy())return;
   const onPlanning=!$('planning-page').classList.contains('hidden');
-  const target=snippetsOpen()?'snippets-status':onPlanning?'planning-status':'productivity-status';
+  const target=worksetsOpen()?'workset-status':snippetsOpen()?'snippets-status':onPlanning?'planning-status':'productivity-status';
   busy=true;status('處理中…',false,target);
-  const controls=$(snippetsOpen()?'snippets-page':'productivity-page');
+  const controls=$(worksetsOpen()?'worksets-page':snippetsOpen()?'snippets-page':'productivity-page');
   const disabled=[...controls.querySelectorAll('button,input,textarea,select')].map(el=>[el,el.disabled]);
   disabled.forEach(([el])=>el.disabled=true);
   try{
@@ -43,9 +48,10 @@
   if(request!==refreshRequest)return;
   state=data;loaded=true;dirty=snippetRefreshPending;render();
  }
- function canSwitch(value){if(busy)return false;if(value===section)return true;if(window.workflowHub?.canLeave?.()===false)return false;const kind={rules:'rules',worksets:'worksets'}[section];return !kind||discard(kind);}
+ function canSwitch(value){if(busy)return false;if(value===section)return true;if(window.workflowHub?.canLeave?.()===false)return false;return section!=='rules'||discard('rules');}
  function show(value,source){
   if(value==='calendar'||value==='logs')return window.favoritesUI.show(value==='calendar'?'planning':'logs');
+  if(value==='worksets')return openWorksets();
   const route=T.get(value);if(!route||!canSwitch(value))return false;const wasWorkflow=Boolean(T.get(section)?.workflow);section=value;const parent=T.parent(value);
   for(const item of $('productivity-nav').querySelectorAll('[data-productivity]')){const active=item.dataset.productivity===parent;item.setAttribute('aria-pressed',String(active));if(active)item.setAttribute('aria-current','page');else item.removeAttribute('aria-current');}
   for(const panel of $('productivity-page').querySelectorAll('.productivity-panel'))panel.hidden=panel.id!=='productivity-'+value;
@@ -53,11 +59,30 @@
   for(const id of ids){const entry=T.get(id),control=button(entry.title,()=>show(id));control.setAttribute('aria-pressed',String(value===id));sub.append(control);}
   if(route.workflow)void window.workflowHub?.mount?.(route.workflow,source);else{window.workflowHub?.deactivate?.();if(wasWorkflow&&loaded)void run(load).then(()=>{if(value==='rules'){suggestions=null;renderSuggestions();const rule=state.data.rules.find(row=>row.id===selectedTools.rules);if(rule)editRule(rule);}});}return true;
  }
- function openSection(tool,options={}){if(!T.get(tool))return false;if(!$('productivity-page').classList.contains('hidden'))return show(tool,options.source);if(!canSwitch(tool))return false;const previous=section;section=tool;pendingSource=options.source;if(window.favoritesUI.show('productivity')===false){section=previous;pendingSource=undefined;return false;}if(busy)return true;const source=pendingSource;pendingSource=undefined;return show(tool,source);}
+ function openSection(tool,options={}){if(tool==='worksets')return openWorksets();if(!T.get(tool))return false;if(!$('productivity-page').classList.contains('hidden'))return show(tool,options.source);if(!canSwitch(tool))return false;const previous=section;section=tool;pendingSource=options.source;if(window.favoritesUI.show('productivity')===false){section=previous;pendingSource=undefined;return false;}if(busy)return true;const source=pendingSource;pendingSource=undefined;return show(tool,source);}
+ function openWorksets(id){
+  if(busy||callbacks.isBusy())return false;
+  if(worksetsOpen()){void activateWorksets(id);return true;}
+  pendingWorkset=id;
+  const opened=window.favoritesUI.show('worksets');
+  if(!opened)pendingWorkset=undefined;
+  return opened;
+ }
+ async function activateWorksets(id=pendingWorkset){
+  pendingWorkset=undefined;
+  window.workflowHub?.deactivate?.();
+  if(!loaded||dirty)await run(load);
+  if(!state||!worksetsOpen())return;
+  const rows=state.data.worksets,value=id?rows.find(item=>item.id===id):
+   (!selectedTools.worksets&&$('workset-form').dataset.dirty!=='true'?rows[0]:null);
+  if(value)selectWorkset(value);
+  else if(id)status('工作集已移除。',true,'workset-status');
+  else{renderWorksets();renderWorkChoices();}
+ }
 
  function options(id,items,empty='請選擇'){const select=$(id),old=select.value;select.replaceChildren();if(empty!==null){const option=node('option',empty);option.value='';select.append(option);}for(const item of items){const option=node('option',item.label);option.value=item.id;select.append(option);}if(items.some(item=>item.id===old))select.value=old;}
  function empty(root,text){if(!root.children.length)root.append(node('p',text,'productivity-empty'));}
- function render(){renderBackups();renderRules();updateSnippetCategories(state.data.snippets);renderSnippets();renderWorksets();renderWorkChoices();planning.update(state);updateActions();}
+ function render(){renderBackups();renderRules();updateSnippetCategories(state.data.snippets);renderSnippets();if(worksetsOpen()){renderWorksets();renderWorkChoices();}planning.update(state);updateActions();}
  function renderRepair(){const root=$('repair-list');root.replaceChildren();for(const row of repair?.rows||[]){const label=node('label',undefined,'productivity-check'),check=node('input');check.type='checkbox';check.dataset.key=row.key;check.disabled=!row.ready;check.checked=row.ready;const content=node('span',({favorite:'收藏／標籤位置',link:'紀錄檔案連結',field:'紀錄路徑欄位'}[row.scope]||'位置')+' · '+row.label);content.append(node('small',row.source+'\n→ '+row.destination+(row.error?'\n無法修復：'+row.error:'')));label.append(check,content);root.append(label);}empty(root,'沒有符合舊根路徑的連結。');const rows=repair?.rows||[];$('repair-summary').textContent=repair?'符合 '+rows.length+' 項，可修復 '+rows.filter(row=>row.ready).length+' 項；請核對新舊路徑。':'';updateActions();}
  function repairKeys(){return [...$('repair-list').querySelectorAll('input:checked')].map(el=>el.dataset.key);}
  function updateBackupSelection(){const valid=new Set(state?.backups.map(item=>item.name)||[]);for(const name of backupSelection)if(!valid.has(name))backupSelection.delete(name);$('backup-selection-count').textContent='已選 '+backupSelection.size+' 份';$('backup-export-selected').disabled=busy||!backupSelection.size;$('backup-delete-selected').disabled=busy||!backupSelection.size;const all=$('backup-select-all');all.checked=Boolean(valid.size)&&backupSelection.size===valid.size;all.indeterminate=backupSelection.size>0&&backupSelection.size<valid.size;}
@@ -148,6 +173,7 @@
  function clearWorkset(){
   selectedTools.worksets=null;editingWorkset=true;workFavorites.clear();workRecords.clear();
   for(const id of ['id','name','paths','query'])$('workset-'+id).value='';
+  $('workset-selected-only').checked=false;
   $('workset-form').dataset.dirty='false';renderWorkChoices();
  }
  function renderWorkChoices(){
@@ -159,13 +185,17 @@
    ['workset-records',liveRecords().map(value=>({id:value.id,label:value.title,detail:sheets.get(value.sheetId)})),workRecords]
   ];
   for(const [id,items,selected] of choices){
-   const root=$(id),filtered=items.filter(value=>(value.label+' '+value.detail).toLocaleLowerCase().includes(query));
+   const ids=new Set(items.map(item=>item.id));
+   for(const key of selected)if(!ids.has(key))items.push({id:key,label:'資源已移除',detail:'取消勾選以移除連結'});
+   const root=$(id),selectedOnly=$('workset-selected-only').checked;
+   const filtered=items.filter(value=>(!selectedOnly||selected.has(value.id))&&(value.label+' '+value.detail).toLocaleLowerCase().includes(query));
    root.replaceChildren();
    for(const item of filtered.slice(0,100)){
     const label=node('label'),check=node('input');check.type='checkbox';check.checked=selected.has(item.id);
     check.addEventListener('change',()=>{
      if(check.checked)selected.add(item.id);else selected.delete(item.id);
-     $('workset-form').dataset.dirty='true';updateWorkCounts();
+     $('workset-form').dataset.dirty='true';
+     if(selectedOnly&&!check.checked)renderWorkChoices();else updateWorkCounts();
     });
     label.append(check,node('span',item.label),node('small',item.detail));root.append(label);
    }
@@ -184,43 +214,100 @@
   workFavorites=new Set(value.favoriteIds);workRecords=new Set(value.recordIds);
   $('workset-id').value=value.id;$('workset-name').value=value.name;
   $('workset-paths').value=(value.paths||[]).join('\n');$('workset-query').value='';
+  $('workset-selected-only').checked=false;
   renderWorkChoices();renderWorksets();
  }
+ const worksetPathName=path=>path.split(/[\\/]/).filter(Boolean).at(-1)||path;
+ function worksetPinButton(value,pinned,compact=false){
+  const control=button(compact?'釘選':pinned?'取消釘選便條':'釘選桌面便條',()=>void run(async()=>{
+   const result=await window.stickersAPI.pin('worksets',{kind:'workset',id:value.id,pinned:!pinned});
+   state.worksetPins=result.worksetPins;
+   renderWorksets();
+  },pinned?'已取消釘選便條。':'已釘選桌面便條。'),'btn btn-ghost workset-pin');
+  if(compact)control.textContent=pinned?'已釘選':'釘選';
+  control.title=(pinned?'取消釘選「':'釘選「')+value.name+'」的桌面便條';
+  control.setAttribute('aria-label',control.title);
+  control.setAttribute('aria-pressed',String(pinned));
+  return control;
+ }
  function renderWorksets(){
-  const root=$('workset-list'),saved=state.data.worksets;
+  const root=$('workset-list'),saved=state.data.worksets,favorites=new Map(state.favorites.map(item=>[item.id,item]));
+  const records=new Map(liveRecords().map(item=>[item.id,item]));
+  const pins=new Set(state.worksetPins||[]),pinEnabled=window.stickersAPI&&state.preferences?.desktopStickers?.sources?.worksets!==false;
+  const canPin=id=>window.stickersAPI&&(pinEnabled||pins.has(id));
   root.replaceChildren();
-  if(selectedTools.worksets&&!saved.some(item=>item.id===selectedTools.worksets))clearWorkset();
-  const query=($('worksets-master-query')?.value||'').trim().toLocaleLowerCase();
-  for(const value of saved.filter(value=>(value.name+' '+(value.paths||[]).join(' ')).toLocaleLowerCase().includes(query))){
+  if(selectedTools.worksets&&!saved.some(item=>item.id===selectedTools.worksets)&&$('workset-form').dataset.dirty!=='true')clearWorkset();
+  const query=$('worksets-master-query').value.trim().toLocaleLowerCase();
+  const matching=query?saved.filter(value=>[value.name,...(value.paths||[]),...value.favoriteIds.flatMap(id=>{
+   const item=favorites.get(id);return item?[item.label,item.path]:[];
+  }),...value.recordIds.map(id=>records.get(id)?.title||'')].some(text=>String(text||'').toLocaleLowerCase().includes(query))):saved;
+  $('workset-list-status').textContent='顯示 '+matching.length+'／'+saved.length+' 個工作集';
+  for(const value of matching){
+   const row=node('div',undefined,'workset-list-row');
    const item=button(value.name,()=>selectWorkset(value),'tool-master-item');
    item.setAttribute('aria-current',String(selectedTools.worksets===value.id));
    item.append(node('small',value.favoriteIds.length+(value.paths?.length||0)+' 個位置 · '+value.recordIds.length+' 筆紀錄'));
-   root.append(item);
+   row.append(item);
+   if(canPin(value.id))row.append(worksetPinButton(value,pins.has(value.id),true));
+   root.append(row);
   }
   empty(root,query?'沒有符合條件的工作集。':'新增工作集，集中開啟同一項工作的資料。');
   const detail=$('workset-detail'),value=saved.find(item=>item.id===selectedTools.worksets);
   $('workset-form').hidden=!editingWorkset;
-  $('workset-cancel').hidden=!value;
+  $('workset-editor-title').textContent=selectedTools.worksets?'編輯工作集':'新增工作集';
+  $('workset-cancel').hidden=!saved.length;
   detail.replaceChildren();detail.hidden=editingWorkset||!value;
   if(!value||editingWorkset)return;
-  const actions=node('div',undefined,'productivity-actions');
+  const heading=node('header',undefined,'workset-detail-heading'),actions=node('div',undefined,'productivity-actions');
   actions.append(button('開啟工作集',async()=>{
    const result=await run(()=>api.worksetOpen(value.id),result=>result.canceled?'已取消':'已開啟 '+result.opened+' 個位置'+(result.failures.length?'；'+result.failures.join('；'):''));
    if(result?.recordId)openRecord(result.recordId);
-  },'btn btn-primary'),button('編輯',()=>{editingWorkset=true;renderWorksets();$('workset-name').focus();}),
-  button('刪除',()=>remove('worksets',value.id)));
-  detail.append(node('h3',value.name),actions);
-  const list=node('ul');
-  for(const id of value.recordIds){
-   const record=liveRecords().find(record=>record.id===id),item=node('li');
-   item.append(record?button(record.title,()=>openRecord(id)):node('span','紀錄已移除'));list.append(item);
+  },'btn btn-primary'),button('編輯',()=>{editingWorkset=true;renderWorksets();$('workset-name').focus();}));
+  if(canPin(value.id))actions.append(worksetPinButton(value,pins.has(value.id)));
+  actions.append(button('刪除',()=>{
+   const message='確定刪除「'+value.name+'」？'+(pins.has(value.id)?'對應的桌面便條也會移除。':'');
+   if(!window.confirm(message))return;
+   void run(async()=>{
+    await api.remove('worksets',value.id);
+    await load();
+    if(state.data.worksets.length)selectWorkset(state.data.worksets[0]);
+   },'工作集已刪除。');
+  }));
+  heading.append(node('h2',value.name),actions);
+  detail.append(heading);
+  const groups=[
+   ['收藏位置',value.favoriteIds.map(id=>{
+    const item=favorites.get(id);
+    return item?{label:item.label||worksetPathName(item.path),detail:item.path,available:item.status==='ready',
+     error:item.reason,open:()=>run(()=>window.favoritesAPI.open(id),'已開啟收藏位置。')}:{label:'收藏已移除'};
+   })],
+   ['直接路徑',(value.paths||[]).map((path,index)=>({label:worksetPathName(path),detail:path,available:true,
+    open:()=>run(()=>api.worksetPath(value.id,index,path),'已開啟位置。')}))],
+   ['工作區紀錄',value.recordIds.map(id=>{
+    const record=records.get(id);
+    return record?{label:record.title,detail:state.workspace.document.sheets.find(sheet=>sheet.id===record.sheetId)?.name,
+     available:true,open:()=>openRecord(id)}:{label:'紀錄已移除'};
+   })]
+  ];
+  for(const [name,resources] of groups){
+   if(!resources.length)continue;
+   const group=node('section',undefined,'workset-resource-group'),list=node('ul');
+   group.append(node('h3',name+' · '+resources.length),list);
+   for(const resource of resources){
+    const row=node('li',undefined,'workset-resource-row'),description=node('div');
+    description.append(node('strong',resource.label));
+    if(resource.detail)description.append(node('small',resource.detail));
+    if(resource.error)description.append(node('small',resource.error,'workset-resource-error'));
+    row.append(description);
+    if(resource.available){
+     const open=button('開啟',resource.open);
+     open.setAttribute('aria-label','開啟 '+resource.label);
+     row.append(open);
+    }
+    list.append(row);
+   }
+   detail.append(group);
   }
-  for(const path of value.paths||[])list.append(node('li',path));
-  for(const id of value.favoriteIds){
-   const favorite=state.favorites.find(item=>item.id===id);
-   list.append(node('li',favorite?(favorite.label||favorite.path)+(favorite.status==='ready'?'':'（暫時無法使用）'):'收藏已移除'));
-  }
-  detail.append(list);
  }
 
  const snippetQuery=()=>$('snippet-query').value.trim().toLocaleLowerCase();
@@ -546,23 +633,22 @@
   for(const [kind,split] of splitControls)split.set(prefs.toolSplitWidths?.[kind]||(kind==='snippets'?300:250));
  }
  function setupToolSplits(){
-  for(const [kind,listId,formId] of [['rules','rule-list','rule-form'],['worksets','workset-list','workset-form']]){
-   const panel=$('productivity-'+kind),list=$(listId),form=$(formId),layout=node('div',undefined,'tool-split'),master=node('aside',undefined,'tool-master'),detail=node('div',undefined,'tool-detail');
-   const children=[...panel.children],description=children.find(item=>item.tagName==='P');
-   for(const child of children){if(child===list||child===description||child.tagName==='H2'||child.classList.contains('tool-view-heading'))continue;detail.append(child);}
-   const listHeader=node('div',undefined,'tool-master-header');
-   listHeader.append(node('strong','已儲存項目'),button('＋ 新增',()=>{
-    if(!discard(kind))return;
-    if(kind==='rules'){clearRule();renderRules();}else{clearWorkset();renderWorksets();}
-    form.querySelector('input:not([type=hidden])')?.focus();
-   }));
-   const search=node('input');search.id=kind+'-master-query';search.type='search';search.placeholder='搜尋名稱或位置';search.setAttribute('aria-label','搜尋已儲存項目');
-   search.addEventListener('input',()=>kind==='rules'?renderRules():renderWorksets());
-   master.append(listHeader,search,list);layout.append(master,detail);panel.append(layout);
-   if(kind==='worksets'){const actions=node('div',undefined,'productivity-card');actions.id='workset-detail';detail.append(actions);}
-   form.addEventListener('input',()=>form.dataset.dirty='true');
-   attachSplit(kind,layout);
-  }
+  const panel=$('productivity-rules'),list=$('rule-list'),form=$('rule-form');
+  const layout=node('div',undefined,'tool-split'),master=node('aside',undefined,'tool-master'),detail=node('div',undefined,'tool-detail');
+  const children=[...panel.children],description=children.find(item=>item.tagName==='P');
+  for(const child of children){if(child===list||child===description||child.tagName==='H2'||child.classList.contains('tool-view-heading'))continue;detail.append(child);}
+  const listHeader=node('div',undefined,'tool-master-header');
+  listHeader.append(node('strong','已儲存項目'),button('＋ 新增',()=>{
+   if(!discard('rules'))return;
+   clearRule();renderRules();
+   $('rule-name').focus();
+  }));
+  const search=node('input');search.id='rules-master-query';search.type='search';search.placeholder='搜尋名稱或位置';search.setAttribute('aria-label','搜尋已儲存項目');
+  search.addEventListener('input',()=>{if(state)renderRules();});
+  master.append(listHeader,search,list);layout.append(master,detail);panel.append(layout);
+  form.addEventListener('input',()=>form.dataset.dirty='true');
+  attachSplit('rules',layout);
+  attachSplit('worksets',$('worksets-split'));
   attachSplit('snippets',$('snippets-split'));
   window.desktopAPI.get().then(applyToolSplitWidths).catch(()=>{});
  }
@@ -576,6 +662,7 @@
   $('snippet-import-commit').addEventListener('click',()=>{const token=importToken;if(!token)return;invalidateImport();run(async()=>{const result=await api.snippetImportCommit(token);await load();$('snippet-import-status').textContent='已新增 '+result.count+' 筆文字片段。';},'片段匯入完成。');});
   $('tab-planning')?.addEventListener('click',()=>window.favoritesUI.show('planning'));
   $('tab-logs')?.addEventListener('click',()=>window.favoritesUI.show('logs'));
+  $('tab-worksets').addEventListener('click',()=>openWorksets());
   $('tab-snippets').addEventListener('click',()=>window.favoritesUI.show('snippets'));
   for(const [id,kind] of [['planning-overlay','planning'],['snippets-overlay','snippets']]){
    $(id)?.addEventListener('click',()=>window.desktopAPI.openFloatingTool(kind).catch(error=>callbacks.showFailure('無法開啟浮動工具',error)));
@@ -596,7 +683,7 @@ $('tab-productivity').addEventListener('click',()=>openSection(section));$('prod
    $(id).dispatchEvent(new Event('input',{bubbles:true}));
   });
   for(const [zone,input] of [['repair-from','repair-from'],['repair-to','repair-to'],['repair-folder','repair-to'],['rule-folder','rule-folder'],['rule-pick-folder','rule-folder']])drop?.bind(zone,setFolder(input));
-  drop?.bind('rule-source-drop',paths=>run(()=>addRuleSources(paths)),()=>!busy);drop?.bind('workset-paths',addWorksetPaths);
+  drop?.bind('rule-source-drop',paths=>run(()=>addRuleSources(paths)),()=>!busy);drop?.bind('workset-paths',addWorksetPaths,()=>!busy&&worksetsOpen()&&editingWorkset);
   drop?.bind('productivity-preview',async paths=>showPreview(await run(()=>api.previewChoose(drop.single(paths)))));
   drop?.bind('backup-import',paths=>previewBackup(undefined,drop.single(paths)));
   $('repair-folder').addEventListener('click',()=>run(async()=>{const value=await api.folder();if(value)$('repair-to').value=value;}));$('repair-form').addEventListener('submit',event=>{event.preventDefault();run(async()=>{repair=null;$('repair-list').replaceChildren();repair=await api.repairPreview($('repair-from').value,$('repair-to').value);renderRepair();},value=>'請核對新舊位置後勾選修復項目。');});for(const id of ['repair-from','repair-to'])$(id).addEventListener('input',()=>{repair=null;$('repair-list').replaceChildren();$('repair-summary').textContent='';updateActions();});$('repair-select').addEventListener('click',()=>{for(const check of $('repair-list').querySelectorAll('input'))check.checked=!check.disabled;updateActions();});$('repair-list').addEventListener('change',updateActions);$('repair-apply').addEventListener('click',()=>run(async()=>{const result=await api.repairApply(repair.token,repairKeys(),configuration());if(!result.canceled){repair=null;$('repair-list').replaceChildren();await load();}return result;},result=>result.canceled?'已取消':'已修復 '+result.updated+' 項；修復前備份已保留。'));
@@ -638,6 +725,13 @@ $('tab-productivity').addEventListener('click',()=>openSection(section));$('prod
   $('rule-results').addEventListener('change',updateActions);
   for(const action of ['tag','rename','move'])$('rule-'+action).addEventListener('click',()=>ruleAction(action));
   renderRuleSources();
+  $('workset-new').addEventListener('click',()=>{
+   if(busy||!state||!discard('worksets'))return;
+   clearWorkset();renderWorksets();$('workset-name').focus();
+  });
+  $('worksets-master-query').addEventListener('input',()=>{if(state)renderWorksets();});
+  $('workset-refresh').addEventListener('click',()=>void run(load,'已重新整理。'));
+  for(const id of ['workset-name','workset-paths'])$(id).addEventListener('input',()=>$('workset-form').dataset.dirty='true');
   $('workset-form').addEventListener('submit',event=>{
    event.preventDefault();
    void run(async()=>{
@@ -651,13 +745,15 @@ $('tab-productivity').addEventListener('click',()=>openSection(section));$('prod
     if(saved)selectWorkset(saved);
    },'工作集已儲存。');
   });
-  $('workset-query').addEventListener('input',()=>{
+  const filterWorkChoices=()=>{
    for(const kind of ['favorites','records'])$('workset-'+kind+'-section').open=true;
    renderWorkChoices();
-  });
+  };
+  $('workset-query').addEventListener('input',filterWorkChoices);
+  $('workset-selected-only').addEventListener('change',filterWorkChoices);
   $('workset-paths').addEventListener('input',updateWorkCounts);
   $('workset-cancel').addEventListener('click',()=>{
-   const saved=state.data.worksets.find(item=>item.id===selectedTools.worksets);
+   const saved=state.data.worksets.find(item=>item.id===selectedTools.worksets)||state.data.worksets[0];
    if(saved)selectWorkset(saved);
   });
   for(const kind of ['files','folders'])$('workset-pick-'+kind).addEventListener('click',()=>{
@@ -714,7 +810,7 @@ $('tab-productivity').addEventListener('click',()=>openSection(section));$('prod
   setInterval(()=>void backupTick(),60000);void backupTick();
   window.desktopAPI.onChanged(({settings})=>{
    if(!settings)return;
-   applyToolSplitWidths(settings);if(state){state.preferences=settings;planning?.update(state);}
+   applyToolSplitWidths(settings);if(state){state.preferences=settings;planning?.update(state);if(worksetsOpen())renderWorksets();}
    const next=JSON.stringify(settings.logView);
    if(next!==logSettings)logView?.refresh();
    logSettings=next;
@@ -722,8 +818,20 @@ $('tab-productivity').addEventListener('click',()=>openSection(section));$('prod
   const changed=()=>{
    dirty=true;
    if(!$('logs-page')?.classList.contains('hidden'))logView?.refresh();
-   if(!busy&&$('planning-page')&&!$('planning-page').classList.contains('hidden'))run(load);
+   if(!busy&&(worksetsOpen()||!$('planning-page').classList.contains('hidden')))void run(load);
   };window.favoritesAPI.onChanged(changed);window.workspaceAPI.onChanged(changed);window.remindersAPI.onChanged(changed);api.restoredUI().then(value=>{if(value)return applyRestored(value);}).catch(error=>{status('資料已還原，但介面設定待套用：'+error.message,true);});
+  window.stickersAPI?.onChanged?.(async()=>{
+   if(!worksetsOpen()){dirty=true;return;}
+   try{
+    const result=await window.stickersAPI.get();
+    if(!state||!result.worksetPins)return;
+    if(JSON.stringify(state.worksetPins)===JSON.stringify(result.worksetPins))return;
+    state.worksetPins=result.worksetPins;
+    if(worksetsOpen())renderWorksets();
+   }catch(error){
+    if(worksetsOpen())status('無法更新便條狀態：'+error.message,true,'workset-status');
+   }
+  });
   api.onShortcutSources?.(()=>{
    dirty=true;
    if(snippetsOpen()){
@@ -741,5 +849,5 @@ $('tab-productivity').addEventListener('click',()=>openSection(section));$('prod
   const install=$('snippet-browser-setup');
   install?.addEventListener('click',()=>void run(()=>api.setupBrowserSnippets(),()=> '擴充功能資料夾已開啟，請在瀏覽器載入。'));
  }
- window.productivityUI=Object.freeze({invalidate:()=>{dirty=true;},init,openLogs,snippetPicker,openSnippet,openSection,currentSection:()=>section,workflowReady:()=>{if(!$('productivity-page').classList.contains('hidden'))show(section);},canLeave:()=>!busy&&window.workflowHub?.canLeave?.()!==false,activate:()=>{if(snippetsOpen())window.workflowHub?.deactivate?.();if(!loaded||dirty)return run(load).then(()=>{if(!$('productivity-page').classList.contains('hidden')){const source=pendingSource;pendingSource=undefined;show(section,source);}});if(snippetsOpen())renderSnippets();if(!$('productivity-page').classList.contains('hidden'))show(section);},previewLink:async(recordId,index)=>showPreview(await run(()=>api.previewLink(recordId,index)))});
+ window.productivityUI=Object.freeze({invalidate:()=>{dirty=true;},init,openLogs,snippetPicker,openSnippet,openSection,openWorksets,activateWorksets,currentSection:()=>section,workflowReady:()=>{if(!$('productivity-page').classList.contains('hidden'))show(section);},canLeave:()=>!busy&&window.workflowHub?.canLeave?.()!==false,activate:()=>{if(snippetsOpen())window.workflowHub?.deactivate?.();if(!loaded||dirty)return run(load).then(()=>{if(!$('productivity-page').classList.contains('hidden')){const source=pendingSource;pendingSource=undefined;show(section,source);}});if(snippetsOpen())renderSnippets();if(!$('productivity-page').classList.contains('hidden'))show(section);},previewLink:async(recordId,index)=>showPreview(await run(()=>api.previewLink(recordId,index)))});
 })();

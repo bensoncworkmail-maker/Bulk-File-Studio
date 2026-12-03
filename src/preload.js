@@ -128,7 +128,7 @@ contextBridge.exposeInMainWorld('productivityAPI',Object.freeze({
  snippetImportFile:filepath=>invoke('productivity-snippet-import-file',filepath),snippetImportPreview:input=>invoke('productivity-snippet-import-preview',input),snippetImportCommit:token=>invoke('productivity-snippet-import-commit',token),
  recordSnippetUse:id=>invoke('productivity-snippet-used',id),
  onSnippetUsed:callback=>ipcRenderer.on('snippet-usage-changed',(_,value)=>callback(value)),
- snippetCopy:(id,customer)=>invoke('productivity-snippet-copy',id,customer),worksetPick:kind=>invoke('productivity-workset-pick',kind),worksetOpen:id=>invoke('productivity-workset-open',id),previewChoose:filepath=>invoke('productivity-preview-choose',filepath),previewLink:(recordId,index)=>invoke('productivity-preview-link',recordId,index),boardMove:(recordId,fieldId,value,revision)=>invoke('productivity-board-move',recordId,fieldId,value,revision)
+ snippetCopy:(id,customer)=>invoke('productivity-snippet-copy',id,customer),worksetPick:kind=>invoke('productivity-workset-pick',kind),worksetOpen:id=>invoke('productivity-workset-open',id),worksetPath:(id,index,filepath)=>invoke('productivity-workset-path',id,index,filepath),previewChoose:filepath=>invoke('productivity-preview-choose',filepath),previewLink:(recordId,index)=>invoke('productivity-preview-link',recordId,index),boardMove:(recordId,fieldId,value,revision)=>invoke('productivity-board-move',recordId,fieldId,value,revision)
 }));
 
 contextBridge.exposeInMainWorld('stickersAPI',Object.freeze({

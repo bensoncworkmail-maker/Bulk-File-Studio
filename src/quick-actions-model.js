@@ -26,7 +26,7 @@
  ];
  const ICONS=new Set(ICON_GROUPS.flatMap(([,icons])=>icons.map(([icon])=>icon)));
  const MENU_ITEMS=Object.freeze({main:'在主視窗顯示此分類',copy:'複製此篩選結果全部路徑',batchOpen:'批次開啟檔案／資料夾',batchLocations:'批次開啟所在資料夾'});
- const PAGES=Object.freeze({zip:'ZIP 更新助手',home:'首頁',notes:'資料工作區',tracking:'Everything 追蹤',favorites:'我的收藏',search:'全域搜尋',rename:'檔案工具',settings:'設定',productivity:'工具箱',snippets:'常用文字片段',planning:'日曆／看板',logs:'查看紀錄',info:'資訊與更新紀錄'});
+ const PAGES=Object.freeze({zip:'ZIP 更新助手',home:'首頁',notes:'資料工作區',worksets:'工作集',tracking:'Everything 追蹤',favorites:'我的收藏',search:'全域搜尋',rename:'檔案工具',settings:'設定',productivity:'工具箱',snippets:'常用文字片段',planning:'日曆／看板',logs:'查看紀錄',info:'資訊與更新紀錄'});
  const TOOLS=(typeof module!=='undefined'&&module.exports?require('./toolbox-model'):window.toolboxModel).tools;
  const FLOATING_TOOLS=(typeof module!=='undefined'&&module.exports?require('./floating-tool-layout'):window.floatingToolLayout).TOOLS;
  const TYPE_GROUPS=[

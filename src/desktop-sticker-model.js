@@ -6,7 +6,7 @@ const web=require('./web-link-model');
 const {locationPath}=require('./notes-location-links');
 const {parentPath}=require('./favorites-batch');
 const LIMIT=100;
-const SOURCES=['workspace','tracking','favorites','draft'];
+const SOURCES=['workspace','tracking','favorites','draft','worksets'];
 const TAG_SCOPES=['favorites','workspace','tracking'];
 const DIMENSIONS={width:[120,1200,280],height:[100,1000,245],collapsedWidth:[120,1200,280],collapsedHeight:[24,96,36]};
 const FILE_HEADERS={favorite:{prefix:['none','folder','tag'],title:['label','name','path']},tracking:{prefix:['none','folder','query'],title:['name','path']}};
@@ -64,7 +64,7 @@ function desktopLayout(value){
  const layouts={};
  for(const [key,layout] of Object.entries(object(value?.layouts)?value.layouts:{}).slice(0,LIMIT)){
   const parts=key.split(':'),id=parts.at(-1);
-  if(!M.ID.test(id)||parts.length>2||parts.length===2&&!['favorite','tracking','tag','draft'].includes(parts[0]))continue;
+  if(!M.ID.test(id)||parts.length>2||parts.length===2&&!['favorite','tracking','tag','draft','workset'].includes(parts[0]))continue;
   const bounds=layout?.bounds;
   if(!bounds||!['x','y','width','height'].every(field=>Number.isSafeInteger(bounds[field]))||bounds.width<1||bounds.height<1||bounds.width>1200||bounds.height>1000)continue;
   const {x,y,width,height}=bounds;
@@ -81,11 +81,11 @@ function filePins(input){
  if(!Array.isArray(input)||input.length>LIMIT)throw Error('檔案便條釘選資料無效');
  const keys=new Set();
  return input.map(pin=>{
-  if(!pin||!['favorite','tracking','tag','draft'].includes(pin.kind))throw Error('檔案便條來源無效');
+  if(!pin||!['favorite','tracking','tag','draft','workset'].includes(pin.kind))throw Error('檔案便條來源無效');
   const id=M.id(pin.id),key=fileKey(pin.kind,id);
   if(keys.has(key))throw Error('檔案便條釘選重複');
   keys.add(key);
-  if(['favorite','draft'].includes(pin.kind))return {kind:pin.kind,id};
+  if(['favorite','draft','workset'].includes(pin.kind))return {kind:pin.kind,id};
   if(pin.kind==='tag'){
    if(!TAG_SCOPES.includes(pin.scope))throw Error('便條標籤來源無效');
    return {kind:'tag',id,scope:pin.scope,tag:tagName(pin.tag)};
@@ -193,4 +193,19 @@ function draftDetail(draft,limit,showStickerType=true){
   draft:{body:draft.body,version:draft.version,maxLength:limit?Math.max(limit,draft.body.length):null}};
 }
 
-module.exports={desktopLayout,attachmentLabel,attachmentRow,draftDetail,LIMIT,SOURCES,TAG_SCOPES,tagName,tagDetail,DEFAULTS,DIMENSIONS,FILE_HEADERS,settings,filePins,fileKey,tableOptions,recordDetail,locationDetail,colorText,pathName};
+function worksetDetail(workset,favorites,records,prefs){
+ const links=workset.favoriteIds.flatMap(id=>{
+  const item=favorites.get(id);
+  return item?[{...attachmentRow('workset-favorite',item.path,attachmentLabel(prefs,item.path,item)),type:item.type,id}]:[];
+ });
+ for(const [index,raw] of (workset.paths||[]).entries()){
+  // Older profiles can contain an invalid direct path. Retain the rest of the set.
+  try{links.push({...attachmentRow('workset-path',locationPath(raw)),index});}catch{}
+ }
+ const items=workset.recordIds.map(id=>records.get(id)?.title||'紀錄已移除');
+ const missing=workset.favoriteIds.length+(workset.paths?.length||0)-links.length;
+ return {kind:'workset',title:workset.name,heading:headline(prefs.showStickerType?'工作集':'',workset.name),fields:[],
+  links,items,notes:missing?'有 '+missing+' 個位置無法顯示。':'',visit:'在工作集開啟'};
+}
+
+module.exports={desktopLayout,attachmentLabel,attachmentRow,draftDetail,worksetDetail,LIMIT,SOURCES,TAG_SCOPES,tagName,tagDetail,DEFAULTS,DIMENSIONS,FILE_HEADERS,settings,filePins,fileKey,tableOptions,recordDetail,locationDetail,colorText,pathName};
