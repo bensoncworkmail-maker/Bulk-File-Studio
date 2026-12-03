@@ -22,8 +22,9 @@
 .zip-update-primary-actions{justify-content:flex-end}
 #zip-update-batch-list{color:var(--text);overflow-wrap:anywhere}
 #zip-update-batch-list li+li{margin-top:6px}
-.zip-update-footer .zip-update-quick-target{display:block;width:calc(104px * var(--font-scale,1));max-width:100%;flex:0 0 auto;cursor:pointer}
-.zip-update-footer .zip-update-quick-target:disabled{cursor:not-allowed;opacity:.47}
+.zip-update-footer :is(.zip-update-quick-target,.zip-create-quick-profile){display:block;width:calc(var(--zip-quick-width,104px) * var(--font-scale,1));max-width:100%;flex:0 0 auto;cursor:pointer}
+.zip-update-footer :is(.zip-update-quick-target,.zip-create-quick-profile):disabled{cursor:not-allowed;opacity:.47}
+.zip-create-quick-profile{--zip-quick-width:144px}
 @media(max-width:800px){.zip-update-primary-actions{width:100%}}
 
 .zip-update-page{position:relative}
@@ -160,6 +161,8 @@
 #zip-update-status:empty{display:none}
 #zip-update-create-actions{margin-inline-start:auto}
 #zip-create-readiness{font-size:12px;max-width:100%;overflow-wrap:anywhere}
+#zip-create-readiness:empty{display:none}
+@media(max-width:800px){#zip-create-readiness{flex-basis:100%}}
 @container zip-create (max-width: 780px){
   .zip-create-grid{grid-template-columns:minmax(0,1fr);gap:12px}
   #zip-update-create [data-zip-resize=create-split]{display:none}

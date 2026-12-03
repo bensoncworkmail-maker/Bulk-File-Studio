@@ -115,11 +115,7 @@ test('Missing literal paths abort ZIP creation and cancellation leaves no partia
   assert.deepEqual(fs.readdirSync(target), []);
 });
 
-test('ZIP creation mode filters source entries and preview outcomes and shows the actual renamed output', async t => {
-  const { config, write, start } = fixture(t);
-  const { invoke } = start();
-  await invoke('create-save-profile', config);
-  await invoke('create-run', config);
+async function openCreate(invoke) {
   const document = documentFromHTML(fs.readFileSync(require.resolve('../src/index.html'), 'utf8'));
   const window = {
     zipUpdateView: require('../src/zip-update-view'),
@@ -132,7 +128,15 @@ test('ZIP creation mode filters source entries and preview outcomes and shows th
   }
   window.zipUpdateUI.activate();
   while (window.zipUpdateUI.isBusy()) await new Promise(setImmediate);
-  const $ = id => document.getElementById(id);
+  return id => document.getElementById(id);
+}
+
+test('ZIP creation mode filters source entries and preview outcomes and shows the actual renamed output', async t => {
+  const { config, write, start } = fixture(t);
+  const { invoke } = start();
+  await invoke('create-save-profile', config);
+  await invoke('create-run', config);
+  const $ = await openCreate(invoke);
   assert.equal($('zip-update-mode-create').getAttribute('aria-pressed'), 'true');
   assert.equal($('zip-update-compare-actions').hidden, true);
   assert.equal($('zip-update-normal-actions').hidden, true);
@@ -168,4 +172,52 @@ test('ZIP creation mode filters source entries and preview outcomes and shows th
   assert.equal($('zip-create-result-path').textContent, path.join(config.target, 'Project (2).zip'));
   assert.match($('zip-create-result-summary').textContent, /3 個檔案/);
   assert.match($('zip-update-status').textContent, /同名 ZIP 已保留/);
+});
+
+test('ZIP creation quick profiles sync with saved settings and switching invalidates the old preview', async t => {
+  const { config, source, target, start } = fixture(t);
+  const { invoke } = start();
+  const { profile: original } = await invoke('create-save-profile', config);
+  const { profile: alternate } = await invoke('create-save-profile', {
+    ...config, name: 'Web', filename: 'Web.zip', source: path.join(source, 'lib'),
+    target: source, include: 'main.dart', exclude: '*.log', timestamp: true
+  });
+  const $ = await openCreate(invoke);
+  const quick = $('zip-create-quick-profile');
+  const choices = () => quick.querySelectorAll('option').map(option => option.textContent);
+  const choose = async profile => {
+    quick.value = profile.id;
+    await quick.dispatch('change');
+    assert.equal(quick.value, '');
+  };
+
+  assert.equal(quick.parentElement, $('zip-create-run').parentElement);
+  assert.equal(quick.disabled, false);
+  assert.deepEqual(choices(), ['常用打包設定', 'Web（目前）', config.name]);
+  await $('zip-create-preview-button').dispatch('click');
+  assert.equal($('zip-create-preview-panel').hidden, false);
+  await choose(alternate);
+  assert.equal($('zip-create-preview-panel').hidden, false);
+  await choose(original);
+  assert.equal($('zip-create-preview-panel').hidden, true);
+  assert.deepEqual(choices(), ['常用打包設定', 'Web', config.name + '（目前）']);
+  assert.equal($('zip-create-profiles').value, original.id);
+  assert.equal($('zip-create-source-path').textContent, source);
+  assert.equal($('zip-create-target-path').textContent, target);
+  assert.equal($('zip-create-include').value, config.include);
+  assert.equal($('zip-create-filename').value, config.filename);
+  assert.equal($('zip-create-timestamp').checked, false);
+  assert.deepEqual(fs.readdirSync(target), []);
+
+  $('zip-create-name').value = '更新後的設定';
+  await $('zip-create-save').dispatch('click');
+  assert.deepEqual(choices(), ['常用打包設定', '更新後的設定（目前）', 'Web']);
+  await $('zip-create-remove').dispatch('click');
+  assert.deepEqual(choices(), ['常用打包設定', 'Web']);
+  await choose(alternate);
+  assert.equal($('zip-create-filename').value, 'Web.zip');
+  assert.equal($('zip-create-timestamp').checked, true);
+  await $('zip-create-remove').dispatch('click');
+  assert.equal(quick.disabled, true);
+  assert.deepEqual(choices(), ['常用打包設定']);
 });

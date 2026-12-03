@@ -43,6 +43,7 @@
         preview && !preview.files.length ? '沒有符合規則的檔案。' : '';
       $('save').disabled = busy || !ready || !$('name').value.trim();
       $('remove').disabled = busy || !id;
+      $('quick-profile').disabled = busy || !profiles?.length;
       $('source-refresh').disabled = busy || !source;
       $('source-query').disabled = busy || !sourceChecks.size;
       $('preview-button').disabled = busy || !ready;
@@ -61,15 +62,20 @@
     }
 
     function renderProfiles() {
-      const options = profiles.map(item => {
-        const option = node('option', item.name);
-        option.value = item.id;
-        return option;
-      });
-      const blank = node('option', '新增打包設定');
-      blank.value = '';
-      $('profiles').replaceChildren(blank, ...options);
+      const option = (label, value) => {
+        const entry = node('option', label);
+        entry.value = value;
+        return entry;
+      };
+      $('profiles').replaceChildren(option('新增打包設定', ''), ...profiles.map(item => option(item.name, item.id)));
       $('profiles').value = id;
+      const quick = $('quick-profile');
+      const placeholder = option('常用打包設定', '');
+      placeholder.disabled = true;
+      quick.replaceChildren(placeholder, ...profiles.map(item =>
+        option(item.id === id ? item.name + '（目前）' : item.name, item.id)));
+      quick.value = '';
+      quick.title = profiles.length ? '切換已儲存的打包設定' : '儲存打包設定後可在此切換';
     }
 
     function renderPaths() {
@@ -194,6 +200,16 @@
 
     const on = (id, task) => $(id).addEventListener('click', () => runTask(task));
     $('profiles').addEventListener('change', () => runTask(() => select(profiles.find(profile => profile.id === $('profiles').value))));
+    $('quick-profile').addEventListener('change', () => {
+      const quick = $('quick-profile');
+      const profile = profiles?.find(item => item.id === quick.value);
+      quick.value = '';
+      if (!profile || profile.id === id) return;
+      return runTask(async () => {
+        await select(profile);
+        status('已載入打包設定「' + profile.name + '」。');
+      });
+    });
     for (const field of ['include', 'exclude', 'filename', 'timestamp']) {
       $(field).addEventListener('input', () => {
         if (field === 'include') syncChecks();
