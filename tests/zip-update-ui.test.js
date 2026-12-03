@@ -79,6 +79,36 @@ test('ZIP panel handles remember mouse and keyboard changes independently',async
  assert.equal(prefs.zipUpdateView.layout.source,244);
 });
 
+test('ZIP creation remembers each height and both column splits, and resets only the creation layout',async()=>{
+ const prefs={zipUpdateView:{layout:{'batch-target':200}}},h=fixture(prefs);
+ const handle=(key,ui=h)=>ui.$('page').querySelector('[data-zip-resize="'+key+'"]');
+ const heights=['profile','source','include','exclude','output','preview','result'];
+ for(const name of heights)await handle('create-'+name).dispatch('keydown',{key:'ArrowDown'});
+ const split=handle('create-split');
+ split.parentElement.clientWidth=1014;
+ split.setPointerCapture=()=>{};
+ await split.dispatch('pointerdown',{button:0,pointerId:4,clientX:400});
+ await split.dispatch('pointermove',{pointerId:4,clientX:500});
+ await split.dispatch('pointerup',{pointerId:4});
+ await handle('create-rule-split').dispatch('keydown',{key:'ArrowLeft'});
+ const reopened=fixture(prefs);
+ assert.equal(handle('create-split',reopened).getAttribute('aria-valuetext'),'72%');
+ assert.equal(handle('create-rule-split',reopened).getAttribute('aria-valuetext'),'48%');
+ const {dimensions}=require('../src/zip-update-view');
+ for(const name of heights){
+  const key='create-'+name;
+  assert.equal(handle(key,reopened).getAttribute('aria-valuenow'),String(dimensions[key].initial+16));
+ }
+ await handle('create-exclude',reopened).dispatch('dblclick');
+ assert.equal(prefs.zipUpdateView.layout['create-exclude'],dimensions['create-exclude'].initial);
+ assert.equal(prefs.zipUpdateView.layout['create-include'],dimensions['create-include'].initial+16);
+ await reopened.document.getElementById('zip-create-reset-layout').dispatch('click');
+ for(const [key,{initial,auto}] of Object.entries(dimensions)){
+  if(key.startsWith('create-'))assert.equal(prefs.zipUpdateView.layout[key],auto?null:initial);
+ }
+ assert.equal(prefs.zipUpdateView.layout['batch-target'],200);
+});
+
 test('ZIP source, target and comparison rows dispatch their own menu selection',async()=>{
  const h=fixture();h.window.zipUpdateUI.open();await flush();
  const row=(kind,text)=>h.$(kind+'-browser-rows').querySelectorAll('tr').find(tr=>tr.textContent.includes(text));
