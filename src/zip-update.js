@@ -348,4 +348,4 @@ class ZipUpdate{
   run.status=run.items.some(r=>['applied','writing'].includes(r.state))?'partial-undo':'restored';writeJSON(file,run);const summary=this.history.runs.find(r=>r.id===id);summary.status=run.status;this.save();return this.result(run,dir);
  });}
 }
-module.exports={ZipUpdate,LIMITS,MAX_BATCH,entryPath,inspectArchive,fingerprint,within};
+module.exports={ZipUpdate,LIMITS,MAX_BATCH,entryPath,inspectArchive,fingerprint,within,reserveName,zipNameKey};

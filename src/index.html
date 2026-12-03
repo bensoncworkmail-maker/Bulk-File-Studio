@@ -91,6 +91,7 @@
       <header class="zip-update-heading"><div><h2 id="zip-update-title">ZIP 更新助手</h2></div><div class="zip-update-actions" role="group" aria-label="ZIP 助手模式">
         <button id="zip-update-mode-compare" class="btn btn-secondary" type="button" aria-pressed="true">比較更新</button>
         <button id="zip-update-mode-normal" class="btn btn-secondary" type="button" aria-pressed="false">一般解壓</button>
+        <button id="zip-update-mode-create" class="btn btn-secondary" type="button" aria-pressed="false">建立 ZIP</button>
       </div></header>
       <nav id="zip-update-steps" class="zip-update-steps" aria-label="ZIP 更新步驟"><button id="zip-update-go-setup" type="button" class="btn btn-ghost">① 選擇 ZIP 與目標</button><span id="zip-update-flow-hint">選好來源與目標後會自動比較。</span><button id="zip-update-go-compare" type="button" class="btn btn-ghost">② 比較與套用</button><button id="zip-update-go-history" type="button" class="btn btn-ghost">更新結果／還原</button></nav>
       <div id="zip-update-drop" class="zip-update-drop" role="status" hidden>拖放 ZIP 至此。</div>
@@ -168,6 +169,53 @@
             <div class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整解壓結果高度" aria-controls="zip-batch-result-rows" data-zip-resize="batch-result" title="調整解壓結果高度，按兩下還原預設"></div>
           </section>
         </div>
+        <div id="zip-update-create" hidden>
+          <section class="zip-normal-card zip-create-profile" aria-label="打包設定">
+            <label>打包設定<select id="zip-create-profiles"><option value="">新增打包設定</option></select></label>
+            <label>設定名稱<input id="zip-create-name" maxlength="80" placeholder="例如 HR Flutter Web 原始碼"></label>
+            <div class="zip-update-actions">
+              <button id="zip-create-save" class="btn btn-secondary" type="button">儲存設定</button>
+              <button id="zip-create-remove" class="btn btn-ghost" type="button">移除設定</button>
+            </div>
+          </section>
+          <div class="zip-create-grid">
+            <section class="zip-normal-card">
+              <div class="zip-update-section-heading"><h3>來源與打包規則</h3><button id="zip-create-source" class="btn btn-secondary" type="button">選擇來源資料夾</button></div>
+              <p id="zip-create-source-path" class="zip-update-path">尚未選擇來源</p>
+              <details class="zip-browser">
+                <summary>勾選第一層檔案與資料夾</summary>
+                <p id="zip-create-source-summary" class="notes-hint"></p>
+                <div id="zip-create-source-items" class="zip-create-source-items"></div>
+              </details>
+              <label>包含規則<textarea id="zip-create-include" rows="4" maxlength="12000" spellcheck="false" placeholder="lib/&#10;packages/&#10;web/"></textarea></label>
+              <label>排除規則<textarea id="zip-create-exclude" rows="4" maxlength="12000" spellcheck="false"></textarea></label>
+              <p class="notes-hint">每行一條相對路徑。選取資料夾會包含子資料夾。可用 <code>*</code>、<code>?</code> 或 <code>**/</code>，例如 <code>lib/**/*.dart</code>。排除規則優先。</p>
+            </section>
+            <section class="zip-normal-card">
+              <div class="zip-update-section-heading"><h3>ZIP 輸出</h3><button id="zip-create-target" class="btn btn-secondary" type="button">選擇輸出資料夾</button></div>
+              <p id="zip-create-target-path" class="zip-update-path">尚未選擇輸出</p>
+              <label>ZIP 檔名<input id="zip-create-filename" maxlength="124" placeholder="例如 HR_Flutter_Web_latest" spellcheck="false"></label>
+              <label class="check-row"><input id="zip-create-timestamp" type="checkbox"> 在檔名加入日期與時間</label>
+              <p class="notes-hint">遇到同名會加上 (2)、(3) 等編號，保留原有 ZIP。</p>
+              <div id="zip-create-result" hidden>
+                <p id="zip-create-result-path" class="zip-update-path"></p>
+                <button id="zip-create-locate" class="btn btn-secondary" type="button">在檔案總管顯示 ZIP</button>
+              </div>
+            </section>
+          </div>
+          <section id="zip-create-preview-panel" class="zip-normal-card zip-normal-result" hidden>
+            <h3>打包預覽</h3>
+            <p id="zip-create-preview-summary" class="zip-update-path"></p>
+            <div class="zip-browser-scroll zip-create-preview-table">
+              <table><thead><tr><th>ZIP 內相對路徑／規則</th><th>結果</th></tr></thead><tbody id="zip-create-preview-rows"></tbody></table>
+            </div>
+            <div class="zip-browser-pager">
+              <button id="zip-create-prev" class="btn btn-ghost" type="button">上一頁</button>
+              <span id="zip-create-preview-page"></span>
+              <button id="zip-create-next" class="btn btn-ghost" type="button">下一頁</button>
+            </div>
+          </section>
+        </div>
       </div>
       <footer class="zip-update-footer">
         <p id="zip-update-status" role="status" aria-live="polite"></p>
@@ -181,6 +229,10 @@
         <div id="zip-update-normal-actions" class="zip-update-actions zip-update-primary-actions" role="group" aria-label="一般解壓操作" hidden>
           <button id="zip-batch-preview-button" class="btn btn-secondary" type="button">預覽解壓</button>
           <button id="zip-batch-run" class="btn btn-primary" type="button" disabled>開始解壓</button>
+        </div>
+        <div id="zip-update-create-actions" class="zip-update-actions zip-update-primary-actions" role="group" aria-label="建立 ZIP 操作" hidden>
+          <button id="zip-create-preview-button" class="btn btn-secondary" type="button">預覽打包</button>
+          <button id="zip-create-run" class="btn btn-primary" type="button">建立 ZIP</button>
         </div>
           <button id="zip-update-cancel" type="button" class="btn btn-secondary" hidden>停止後續項目</button>
       </footer>
@@ -818,7 +870,7 @@
               <div id="settings-panel-workspace" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-workspace" hidden>
                 <section class="settings-card">
                   <h2>ZIP 更新助手</h2>
-                  <label class="field"><span>開啟時的模式</span><select id="settings-zip-start-mode"><option value="compare">比較更新</option><option value="normal">一般解壓</option></select></label>
+                  <label class="field"><span>開啟時的模式</span><select id="settings-zip-start-mode"><option value="compare">比較更新</option><option value="normal">一般解壓</option><option value="create">建立 ZIP</option></select></label>
                   <label class="field"><span>預設解壓方式</span><select id="settings-zip-extract-mode"><option value="direct">解壓到目標根目錄（/）</option><option value="folder">解壓至各自的 ZIP 同名資料夾</option><option value="flat">只取檔案，平鋪於目標資料夾</option></select></label>
                   <label class="check-row"><input id="settings-zip-remember-mode" type="checkbox"><span>記住一般解壓最後使用的方式</span></label>
                   <label class="check-row"><input id="settings-zip-ask-recycle" type="checkbox"><span>解壓後詢問是否回收已完成的 ZIP</span></label>
@@ -2978,7 +3030,7 @@
       </div>
     </dialog>
 <dialog id="document-preview-dialog" class="modal productivity-preview" aria-labelledby="document-preview-title"><h2 id="document-preview-title">文件預覽</h2><p id="document-preview-path" class="notes-hint"></p><div id="document-preview-content"></div><div class="modal-buttons"><button id="document-preview-close" class="btn btn-secondary">關閉</button></div></dialog>
-    <link rel="stylesheet" href="zip-update.css"><script src="zip-update-tree.js" defer></script><script src="zip-batch-ui.js" defer></script><script src="zip-update-ui.js" defer></script>
+    <link rel="stylesheet" href="zip-update.css"><script src="zip-update-tree.js" defer></script><script src="zip-batch-ui.js" defer></script><script src="zip-create-ui.js" defer></script><script src="zip-update-ui.js" defer></script>
     <div id="toast-container" aria-live="polite"></div>
     <script src="presets.js" defer></script>
     <script src="list-pagination.js" defer></script>

@@ -62,6 +62,21 @@
 .zip-normal-result article{border-top:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
 .zip-normal-result ul{padding-inline-start:22px;white-space:pre-wrap;overflow-wrap:anywhere}
 .zip-normal-result :is(li,p){font-size:12px;margin:5px 0}
+.zip-create-profile,.zip-create-grid{display:grid;gap:12px}
+.zip-create-profile{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end;margin-bottom:12px}
+.zip-create-profile label{margin:0}
+.zip-create-grid{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}
+.zip-create-source-items{max-height:185px;overflow:auto;overflow-wrap:anywhere}
+.zip-create-source-items label.check-row{margin:0;padding:4px}
+.zip-create-source-items input{flex:none}
+#zip-update-create textarea{display:block;width:100%;resize:vertical}
+.zip-create-preview-table{max-height:300px}
+.zip-create-preview-table table{width:100%;table-layout:fixed}
+.zip-create-preview-table th:first-child{width:65%}
+.zip-create-preview-table :is(th,td){overflow-wrap:anywhere}
+@media(max-width:800px){
+  .zip-create-grid,.zip-create-profile{grid-template-columns:minmax(0,1fr)}
+}
 #zip-password-dialog{width:min(480px,90vw)}
 
 .zip-panel-resize[data-zip-resize=batch-split]{height:100%;align-self:stretch;cursor:ew-resize}

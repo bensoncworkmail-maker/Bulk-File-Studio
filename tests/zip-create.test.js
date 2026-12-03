@@ -1,0 +1,147 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const vm = require('node:vm');
+const JSZip = require('jszip');
+const { register } = require('../src/zip-update-ipc');
+const { documentFromHTML } = require('./helpers/dom');
+
+function fixture(t, { inSource = false } = {}) {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'bfs-create-test-'));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const source = path.join(temp, 'source');
+  const target = inSource ? source : path.join(temp, 'output');
+  const root = path.join(temp, 'app');
+  const write = (relative, content = relative) => {
+    const filename = path.join(source, relative);
+    fs.mkdirSync(path.dirname(filename), { recursive: true });
+    fs.writeFileSync(filename, content);
+  };
+  write('lib/main.dart', 'original');
+  write('lib/ui/中文.dart');
+  write('lib/debug.log');
+  write('lib/ui/.env', 'excluded');
+  write('pubspec.yaml', 'name: test');
+  fs.mkdirSync(target, { recursive: true });
+  const config = {
+    source, target, filename: 'Project.zip', name: '專案原始碼',
+    include: 'lib/**/*.dart\npubspec.yaml', exclude: '**/.env\n**/*.log'
+  };
+  const start = (overrides = {}) => {
+    let invoke;
+    const service = register({
+      handle: (_, handler) => { invoke = (action, value) => handler({}, action, value); },
+      root, parent: () => null, fileOperation: task => task(),
+      dialog: { showMessageBox: async () => ({ response: 1 }) },
+      ...overrides
+    });
+    return { invoke, service };
+  };
+  return { config, source, target, write, start };
+}
+
+test('ZIP creation saves settings across restart and recreates current files under relative paths', async t => {
+  const { config, source, target, write, start } = fixture(t);
+  const { profile } = await start().invoke('create-save-profile', { ...config, include: 'lib/\npubspec.yaml' });
+  const located = [];
+  const { invoke } = start({ locate: filename => located.push(filename) });
+  assert.deepEqual(await invoke('create-profiles'), [profile]);
+
+  const plan = await invoke('create-preview', profile);
+  assert.equal(plan.filename, 'Project.zip');
+  assert.deepEqual(plan.files.map(item => item.name), ['lib/main.dart', 'lib/ui/中文.dart', 'pubspec.yaml']);
+  assert.deepEqual(plan.excluded.map(item => item.name), ['lib/debug.log', 'lib/ui/.env']);
+  assert.deepEqual(fs.readdirSync(target), []);
+
+  const first = await invoke('create-run', profile);
+  const previous = fs.readFileSync(first.path);
+  fs.unlinkSync(path.join(source, 'lib', 'ui', '中文.dart'));
+  write('lib/main.dart', 'current');
+  write('lib/ui/new.dart', '');
+  const second = await invoke('create-run', profile);
+  assert.equal(second.filename, 'Project (2).zip');
+  assert.equal(second.renamed, true);
+  assert.deepEqual(fs.readFileSync(first.path), previous);
+  const zip = await JSZip.loadAsync(fs.readFileSync(second.path), { checkCRC32: true });
+  assert.deepEqual(Object.keys(zip.files), ['lib/main.dart', 'lib/ui/new.dart', 'pubspec.yaml']);
+  assert.equal(await zip.file('lib/main.dart').async('string'), 'current');
+  await invoke('create-locate');
+  assert.deepEqual(located, [second.path]);
+  await invoke('create-remove-profile', profile.id);
+  assert.deepEqual(await invoke('create-profiles'), []);
+  assert.equal(fs.existsSync(second.path), true);
+});
+
+test('ZIP creation retries an exclusive output collision and excludes its earlier ZIPs from the source', async t => {
+  const { config, target, start } = fixture(t, { inSource: true });
+  const { invoke, service } = start();
+  service.now = () => new Date(2026, 11, 3, 10, 30, 0).getTime();
+  const options = { ...config, timestamp: true, include: '**' };
+  const { filename } = await invoke('create-preview', options);
+  assert.equal(filename, 'Project_20261203-103000.zip');
+
+  const link = fs.promises.link;
+  let collision = false;
+  t.mock.method(fs.promises, 'link', async (temporary, destination) => {
+    if (!collision) {
+      collision = true;
+      fs.writeFileSync(destination, 'created by a concurrent writer', { flag: 'wx' });
+    }
+    return link(temporary, destination);
+  });
+  const first = await invoke('create-run', options);
+  assert.equal(first.filename, 'Project_20261203-103000 (2).zip');
+  assert.equal(fs.readFileSync(path.join(target, filename), 'utf8'), 'created by a concurrent writer');
+  const preview = await invoke('create-preview', options);
+  assert.deepEqual(preview.excluded.filter(item => item.name.endsWith('.zip')).map(item => item.name),
+    [first.filename, filename]);
+  const next = await invoke('create-run', options);
+  assert.equal(next.filename, 'Project_20261203-103000 (3).zip');
+  assert.equal(fs.readdirSync(target).some(name => name.startsWith('.bfs-create-zip-')), false);
+});
+
+test('Missing literal paths abort ZIP creation and cancellation leaves no partial output', async t => {
+  const { config, target, start } = fixture(t);
+  const { invoke, service } = start({ progress: event => { if (event.phase === 'create') service.cancel(); } });
+  const invalid = { ...config, include: 'lib/**\nmissing.yaml\nother/*.txt' };
+  const preview = await invoke('create-preview', invalid);
+  assert.deepEqual(preview.missing, [{ rule: 'missing.yaml', required: true }, { rule: 'other/*.txt', required: false }]);
+  await assert.rejects(invoke('create-run', invalid), /missing\.yaml/);
+  await assert.rejects(invoke('create-run', config), { code: 'CANCELED' });
+  assert.deepEqual(fs.readdirSync(target), []);
+});
+
+test('ZIP creation mode exposes saved settings, preview and the actual renamed output', async t => {
+  const { config, start } = fixture(t);
+  const { invoke } = start();
+  await invoke('create-save-profile', config);
+  await invoke('create-run', config);
+  const document = documentFromHTML(fs.readFileSync(require.resolve('../src/index.html'), 'utf8'));
+  const window = {
+    zipUpdateView: require('../src/zip-update-view'),
+    zipUpdateTree: require('../src/zip-update-tree'),
+    zipUpdateAPI: { command: invoke },
+    settingsUI: { get: () => ({ zipStartMode: 'create' }) }
+  };
+  for (const script of ['zip-create-ui', 'zip-update-ui']) {
+    vm.runInNewContext(fs.readFileSync(require.resolve('../src/' + script), 'utf8'), { window, document, console });
+  }
+  window.zipUpdateUI.activate();
+  while (window.zipUpdateUI.isBusy()) await new Promise(setImmediate);
+  const $ = id => document.getElementById(id);
+  assert.equal($('zip-update-mode-create').getAttribute('aria-pressed'), 'true');
+  assert.equal($('zip-update-compare-actions').hidden, true);
+  assert.equal($('zip-update-normal-actions').hidden, true);
+  assert.equal($('zip-create-name').value, config.name);
+  await $('zip-create-preview-button').dispatch('click');
+  assert.match($('zip-create-preview-summary').textContent, /Project \(2\)\.zip/);
+  assert.match($('zip-create-preview-rows').textContent, /lib\/main\.dart/);
+  await $('zip-create-run').dispatch('click');
+  assert.equal($('zip-create-result').hidden, false);
+  assert.equal($('zip-create-result-path').textContent, path.join(config.target, 'Project (2).zip'));
+  assert.match($('zip-update-status').textContent, /同名 ZIP 已保留/);
+});
