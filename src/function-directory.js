@@ -2,9 +2,6 @@
 (() => {
  // User tasks and their canonical entry points; shared by the homepage and its tests.
  const entries=Object.freeze([
-  {group:'工具箱',title:'參數化文字範本',description:'範本參數、紀錄、剪貼簿、預覽與貼上',workflow:'snippets'},
-  {group:'工具箱',title:'Windows 離線 OCR',description:'本機圖片文字辨識、校正後儲存草稿',workflow:'ocr'},
-  {group:'工具箱',title:'整理條件與衝突',description:'巢狀 AND OR、逐條解釋、目的地衝突總覽',workflow:'rules'},
   {group:'檔案與收藏',title:'檔案／資料夾收藏',description:'位置收藏、標籤、批次開啟、複製路徑、圖示／清單、遺失位置',page:'favorites',favorite:'files'},
   {group:'檔案與收藏',title:'工作區紀錄與表格收藏',description:'單筆／整表同步收藏、標籤繼承、紀錄詳情、釘選',page:'favorites',favorite:'workspace'},
   {group:'檔案與收藏',title:'Everything 追蹤',description:'本機索引、搜尋預設、自訂副檔名、日期／大小、排序、右鍵選單',tracking:true},
@@ -19,6 +16,9 @@
   {group:'搜尋與規劃',title:'提醒排程',description:'紀錄提醒、到期通知、延後、提醒清單',reminders:true},
   {group:'快捷與工具',title:'草稿筆記',description:'隨手記錄、自動儲存、附件、PNG 預覽、轉工作區紀錄',draft:true},
   {group:'快捷與工具',title:'常用文字片段',description:'右鍵儲存選取文字、分類、匯入、複製與立即貼上',page:'snippets'},
+  {group:'快捷與工具',title:'參數化文字範本',description:'範本參數、紀錄、剪貼簿、預覽與貼上',workflow:'snippets'},
+  {group:'快捷與工具',title:'Windows 離線 OCR',description:'本機圖片文字辨識、校正後儲存草稿',workflow:'ocr'},
+  {group:'快捷與工具',title:'整理條件與衝突',description:'巢狀 AND OR、逐條解釋、目的地衝突總覽',workflow:'rules'},
   {group:'快捷與工具',title:'工作集',description:'集中開啟檔案／資料夾及連結紀錄、外部選單',tool:'worksets'},
   {group:'快捷與工具',title:'批次修復路徑',description:'前綴替換、磁碟／UNC、收藏、紀錄連結與路徑欄位、修復預覽',tool:'repair'},
   {group:'快捷與工具',title:'檔案整理規則',description:'依條件分類、整理預覽、檔案搬移',tool:'rules'},

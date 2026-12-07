@@ -1,22 +1,111 @@
 'use strict';
 // One owner for page visibility and active navigation. Data stays with each feature.
 (() => {
- const {pages:toolPages}=typeof module!=='undefined'&&module.exports?require('./toolbox-model'):window.toolboxModel;
- const PAGES=Object.freeze({home:{tab:'tab-home',sections:['home-page']},rename:{tab:'tab-rename',sections:['rename-intro','rename-workspace','rename-footer']},tracking:{tab:'tab-tracking',sections:['tracking-page']},favorites:{tab:'tab-favorites',sections:['favorites-page']},notes:{tab:'tab-notes',sections:['notes-page']},search:{tab:'tab-search',sections:['search-page']},zip:{tab:'tab-zip',sections:['zip-update-page']},planning:{tab:'tab-planning',sections:['planning-page']},logs:{tab:'tab-logs',sections:['logs-page']},snippets:{tab:'tab-snippets',sections:['snippets-page']},worksets:{tab:'tab-worksets',sections:['worksets-page']},productivity:{tab:'tab-productivity',sections:['productivity-page']},settings:{tab:'tab-settings',sections:['settings-page']},info:{tab:'tab-settings',sections:['info-page']},...Object.fromEntries(Object.keys(toolPages).map(key=>[key,{tab:'tab-'+key,sections:['productivity-page']}]))});
+ const isNode=typeof module!=='undefined'&&module.exports;
+ const {pages:toolPages}=isNode?require('./toolbox-model'):window.toolboxModel;
+ const model=isNode?require('./navigation-model'):window.studioNavigationModel;
+ const PAGES=Object.freeze({
+  home:{tab:'tab-home',sections:['home-page']},
+  rename:{tab:'tab-rename',sections:['rename-intro','rename-workspace','rename-footer']},
+  tracking:{tab:'tab-tracking',sections:['tracking-page']},
+  favorites:{tab:'tab-favorites',sections:['favorites-page']},
+  notes:{tab:'tab-notes',sections:['notes-page']},
+  search:{tab:'tab-search',sections:['search-page']},
+  zip:{tab:'tab-zip',sections:['zip-update-page']},
+  planning:{tab:'tab-planning',sections:['planning-page']},
+  logs:{tab:'tab-logs',sections:['logs-page']},
+  snippets:{tab:'tab-snippets',sections:['snippets-page']},
+  worksets:{tab:'tab-worksets',sections:['worksets-page']},
+  settings:{tab:'tab-settings',sections:['settings-page']},
+  info:{tab:'tab-settings',sections:['info-page']},
+  ...Object.fromEntries(Object.keys(toolPages).map(key=>[key,{tab:'tab-'+key,sections:['productivity-page']}]))
+ });
  const sectionIds=new Set(Object.values(PAGES).flatMap(page=>page.sections));
+ const tabIds=new Set(Object.values(PAGES).map(page=>page.tab));
+
  function create({document,canNavigate=()=>true,onShow=()=>{}}){
-  let current=null;const groups=[...document.querySelectorAll('.app-nav-group')];
-  for(const group of groups){group.addEventListener('toggle',()=>{if(group.open)for(const other of groups)if(other!==group)other.open=false;});group.addEventListener('keydown',event=>{if(event.key==='Escape'){group.open=false;group.querySelector('summary')?.focus();}});}
-  document.addEventListener?.('click',event=>{for(const group of groups)if(!group.contains(event.target))group.open=false;});
-  function groupState(){const selected=current?document.getElementById(PAGES[current].tab):null;for(const group of groups){const active=selected&&group.contains(selected),summary=group.querySelector('summary'),label=summary.querySelector('.app-nav-label');summary.classList.toggle('active',Boolean(active));if(group.id==='nav-files'){if(label)label.textContent='更多';summary.setAttribute('aria-label',active?'更多，目前頁面：'+selected.textContent.trim():'更多頁面');}else if(label)label.textContent=active?selected.textContent.trim():label.getAttribute('data-default-label');}}
-  function configure(value){const model=typeof module!=='undefined'&&module.exports?require('./navigation-model'):window.studioNavigationModel;if(!model)return;const prefs=model.normalize(value),bar=document.querySelector('.studio-tabs'),more=document.getElementById('nav-files'),menu=more?.querySelector('.app-nav-menu');if(!bar||!menu)return;const focused=document.activeElement;for(const key of prefs.order){const tab=document.getElementById(PAGES[key].tab);(prefs.collapsed.includes(key)?menu:bar).append(tab);}bar.append(more);more.hidden=!prefs.collapsed.length;more.classList.toggle('hidden',!prefs.collapsed.length);if(focused&&menu.contains(focused))more.querySelector('summary').focus();groupState();}
-  return Object.freeze({current:()=>current,configure,show(view){
+  const bar=document.querySelector('.studio-tabs');
+  const more=document.getElementById('nav-files'),toggle=more.querySelector('summary'),menu=more.querySelector('.app-nav-menu');
+  const tabs=new Map(model.ORDER.map(key=>[key,document.getElementById(PAGES[key].tab)]));
+  let current=null;
+
+  for(const [key,tab] of tabs){
+   const hint=document.createElement('small');
+   hint.id='nav-hint-'+key;
+   hint.className='app-nav-hint';
+   hint.textContent=model.HINTS[key];
+   hint.setAttribute('aria-hidden','true');
+   tab.append(hint);
+  }
+
+  function closeMore(restoreFocus=false){
+   if(!more.open)return;
+   more.open=false;
+   if(restoreFocus)toggle.focus();
+  }
+  more.addEventListener('keydown',event=>{
+   if(event.key!=='Escape'||!more.open)return;
+   event.preventDefault();
+   event.stopPropagation();
+   closeMore(true);
+  });
+  more.addEventListener('focusout',event=>{
+   if(event.relatedTarget&&!more.contains(event.relatedTarget))closeMore();
+  });
+  document.addEventListener?.('click',event=>{
+   if(!more.contains(event.target))closeMore(menu.contains(document.activeElement));
+  });
+
+  function updateMore(){
+   const active=menu.contains(tabs.get(current));
+   toggle.classList.toggle('active',active);
+   toggle.setAttribute('aria-label',active?'更多頁面，目前頁面：'+model.PAGES[current]:'更多頁面');
+  }
+  function configure(value){
+   const {order,collapsed}=model.normalize(value);
+   const overflow=new Set(collapsed),focused=document.activeElement;
+   for(const key of order){
+    const tab=tabs.get(key);
+    if(overflow.has(key)){
+     tab.setAttribute('aria-describedby','nav-hint-'+key);
+     menu.append(tab);
+    }else{
+     tab.removeAttribute('aria-describedby');
+     bar.insertBefore(tab,more);
+    }
+   }
+   more.hidden=!menu.children.length;
+   if(more.hidden)closeMore();
+   if(focused===toggle&&more.hidden)(tabs.get(current)||tabs.get('home')).focus();
+   else if([...tabs.values()].includes(focused))(menu.contains(focused)&&!more.open?toggle:focused).focus();
+   updateMore();
+  }
+  function show(target){
+   const view=model.normalizeTarget(target);
+   if(view===model.MORE){
+    if(!current&&!show('home'))return false;
+    if(more.hidden)return true;
+    more.open=true;
+    toggle.focus();
+    return true;
+   }
    if(!Object.hasOwn(PAGES,view)||!canNavigate(view))return false;
-   for(const id of sectionIds)document.getElementById(id)?.classList.toggle('hidden',!PAGES[view].sections.includes(id));
-   for(const id of new Set(Object.values(PAGES).map(page=>page.tab))){const active=id===PAGES[view].tab,tab=document.getElementById(id);if(tab){tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',String(active));if(active)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');}}
-   current=view;groupState();for(const group of groups){const focused=group.contains(document.activeElement);group.open=false;if(focused)group.querySelector('summary')?.focus();}
-   for(const id of ['btn-undo','btn-export','btn-favorite-selected'])document.getElementById(id)?.classList.toggle('hidden',view!=='rename');current=view;onShow(view);return true;
-  }});
+   const page=PAGES[view];
+   for(const id of sectionIds)document.getElementById(id)?.classList.toggle('hidden',!page.sections.includes(id));
+   for(const id of tabIds){
+    const active=id===page.tab,tab=document.getElementById(id);
+    tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',String(active));
+    if(active)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');
+   }
+   current=view;
+   updateMore();
+   closeMore(more.contains(document.activeElement));
+   for(const id of ['btn-undo','btn-export','btn-favorite-selected'])document.getElementById(id)?.classList.toggle('hidden',view!=='rename');
+   onShow(view);
+   return true;
+  }
+  return Object.freeze({current:()=>current,configure,show});
  }
- const api={PAGES,create};if(typeof module!=='undefined'&&module.exports)module.exports=api;else window.studioNavigation=Object.freeze(api);
+ const api={PAGES,create};
+ if(typeof module!=='undefined'&&module.exports)module.exports=api;else window.studioNavigation=Object.freeze(api);
 })();

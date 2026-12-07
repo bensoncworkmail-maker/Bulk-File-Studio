@@ -306,7 +306,7 @@
         if(view==='home')window.homeUI?.activate();
         if(view==='notes')activation=window.notesUI?.activate();
         if(view==='search')window.appSearchUI?.activate();
-        if(['productivity','planning','snippets'].includes(view)||Object.hasOwn(window.toolboxModel?.pages||{},view))activation=window.productivityUI?.activate(view);
+        if(['planning','snippets'].includes(view)||Object.hasOwn(window.toolboxModel?.pages||{},view))activation=window.productivityUI?.activate(view);
         if(view==='worksets')activation=window.productivityUI?.activateWorksets?.();
         if(view==='logs')window.productivityUI?.openLogs();
         if(['settings','info'].includes(view))window.settingsUI.refreshInfo();

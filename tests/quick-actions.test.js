@@ -87,7 +87,7 @@ test('grouped quick actions list every supported type and persist toolbox target
  const action=h.settings().floatingQuickActions[0];
  assert.equal(action.tool,'preview');
  assert.equal(action.sheetId,undefined);
- assert.throws(()=>M.normalize([{...action,tool:'https://example.com'}],true),/工具箱功能/);
+ assert.throws(()=>M.normalize([{...action,tool:'https://example.com'}],true),/有效工具/);
  await h.$('quick-action-add').dispatch('click');
  h.$('quick-action-type').value='open-floating-tool';
  await h.$('quick-action-type').dispatch('change');
