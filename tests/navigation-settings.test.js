@@ -31,3 +31,17 @@ test('navigation editor persists placement, order and reset through the normal s
  assert.deepEqual(settings.navigation,M.normalize());
  assert.equal(worksetPlacement().value,'more');
 });
+
+test('existing custom navigation retains placement and puts newly added tools in More',()=>{
+ const pages=Object.keys(require('../src/toolbox-model').pages);
+ const previous={order:M.ORDER.filter(key=>!pages.includes(key)).reverse(),collapsed:['search']};
+ const layout=M.normalize(previous);
+ assert.deepEqual(layout.order,[...previous.order,...pages]);
+ assert.deepEqual(layout.collapsed,['search',...pages]);
+ assert.deepEqual(M.normalize(layout),layout);
+ const document=documentFromHTML(fs.readFileSync(require.resolve('../src/index.html'),'utf8'));
+ create({document}).configure(layout);
+ for(const page of pages){
+  assert.equal(document.getElementById('tab-'+page).parentElement,document.querySelector('.app-nav-menu'));
+ }
+});

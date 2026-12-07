@@ -3,9 +3,12 @@
  const $=id=>document.getElementById(id),api=window.productivityAPI,M=window.studioProductivity,T=window.toolboxModel;
  const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
  const button=(label,task,cls='btn btn-ghost')=>{const el=node('button',label,cls);el.type='button';el.addEventListener('click',()=>{if(!busy)task();});return el;};
- let callbacks,busy=false,dirty=true,loaded=false,section='rules',state=null,repair=null,restore=null,suggestions=null,workFavorites=new Set(),workRecords=new Set(),editingWorkset=true,refreshRequest=0,planning,pendingSource,pendingWorkset;
+ let callbacks,busy=false,dirty=true,loaded=false,section='productivity',state=null,repair=null,restore=null,suggestions=null,workFavorites=new Set(),workRecords=new Set(),editingWorkset=true,refreshRequest=0,planning,pendingSource,pendingWorkset;
  let snippetRefreshPending=false,snippetUsageChanged=false,editingSnippetCategory=null;
- const organizeSources=new Set();
+ const RULE_PAGE_SIZE=50,organizeSources=new Map(),ruleSelection=new Set();
+ let sourcePage=0,previewPage=0,ruleRows=[],shownRuleRows=[],ruleMatches=0,ruleErrors=0;
+ let ruleSearch,searchPage=0;
+ const searchSelection=new Set();
  const selectedTools={rules:null,worksets:null,snippets:null},snippetSelection=new Set(),backupSelection=new Set();const splitControls=[];let advancedConditions;
  const snippetGroups=new Map(),foldedSnippetGroups=new Set(),foldedFilteredGroups=new Set();
  const snippetList=window.studioSnippetList,frequentGroup=snippetList.FREQUENT;
@@ -46,20 +49,71 @@
   snippetRefreshPending=false;
   const request=++refreshRequest,data=await api.get();
   if(request!==refreshRequest)return;
-  state=data;loaded=true;dirty=snippetRefreshPending;render();
+  const firstLoad=!loaded;
+  state=data;loaded=true;dirty=snippetRefreshPending;
+  if(firstLoad&&state.data.rules.length){
+   const first=state.data.rules[0];selectedTools.rules=first.id;editRule(first);$('rule-editor').open=false;
+  }
+  render();
  }
- function canSwitch(value){if(busy)return false;if(value===section)return true;if(window.workflowHub?.canLeave?.()===false)return false;return section!=='rules'||discard('rules');}
+ function canSwitch(value){
+  if(busy||window.workflowHub?.canLeave?.()===false)return false;
+  return value===section||section!=='rules'||discard('rules');
+ }
  function show(value,source){
-  if(value==='calendar'||value==='logs')return window.favoritesUI.show(value==='calendar'?'planning':'logs');
-  if(value==='worksets')return openWorksets();
-  const route=T.get(value);if(!route||!canSwitch(value))return false;const wasWorkflow=Boolean(T.get(section)?.workflow);section=value;const parent=T.parent(value);
-  for(const item of $('productivity-nav').querySelectorAll('[data-productivity]')){const active=item.dataset.productivity===parent;item.setAttribute('aria-pressed',String(active));if(active)item.setAttribute('aria-current','page');else item.removeAttribute('aria-current');}
-  for(const panel of $('productivity-page').querySelectorAll('.productivity-panel'))panel.hidden=panel.id!=='productivity-'+value;
-  const sub=$('toolbox-subnav');sub.replaceChildren();const ids=parent==='rules'?['rules','conditions']:[];sub.hidden=!ids.length;
-  for(const id of ids){const entry=T.get(id),control=button(entry.title,()=>show(id));control.setAttribute('aria-pressed',String(value===id));sub.append(control);}
-  if(route.workflow)void window.workflowHub?.mount?.(route.workflow,source);else{window.workflowHub?.deactivate?.();if(wasWorkflow&&loaded)void run(load).then(()=>{if(value==='rules'){suggestions=null;renderSuggestions();const rule=state.data.rules.find(row=>row.id===selectedTools.rules);if(rule)editRule(rule);}});}return true;
+  const route=T.get(value),overview=value==='productivity';
+  if(!overview&&!route)return false;
+  const wasWorkflow=Boolean(T.get(section)?.workflow);
+  section=value;
+  $('productivity-title').textContent=overview?'工具箱':route.title;
+  $('productivity-back').hidden=overview;
+  $('productivity-refresh').hidden=overview;
+  $('productivity-nav').hidden=!overview;
+  $('toolbox-content').hidden=overview;
+  for(const panel of $('toolbox-content').querySelectorAll('.productivity-panel'))panel.hidden=panel.id!=='productivity-'+value;
+  const sub=$('toolbox-subnav');sub.replaceChildren();
+  const ids=T.parent(value)==='rules'?['rules','conditions']:[];
+  sub.hidden=!ids.length;
+  for(const id of ids){
+   const control=button(id==='rules'?'整理規則':T.get(id).title,()=>{if(openSection(id))$('productivity-title').focus();});
+   control.setAttribute('aria-pressed',String(value===id));sub.append(control);
+  }
+  if(route?.workflow)void window.workflowHub?.mount?.(route.workflow,source);
+  else{
+   window.workflowHub?.deactivate?.();
+   if(wasWorkflow&&value==='rules'&&loaded)void run(async()=>{
+    await load();
+    const rule=state.data.rules.find(row=>row.id===selectedTools.rules);
+    if(rule)editRule(rule);
+    resetRulePreview();
+   });
+  }
+  return true;
  }
- function openSection(tool,options={}){if(tool==='worksets')return openWorksets();if(!T.get(tool))return false;if(!$('productivity-page').classList.contains('hidden'))return show(tool,options.source);if(!canSwitch(tool))return false;const previous=section;section=tool;pendingSource=options.source;if(window.favoritesUI.show('productivity')===false){section=previous;pendingSource=undefined;return false;}if(busy)return true;const source=pendingSource;pendingSource=undefined;return show(tool,source);}
+ function openSection(tool,{source}={}){
+  if(tool==='worksets')return openWorksets();
+  if(tool!=='productivity'&&!T.get(tool))return false;
+  const page=T.parent(tool);
+  if(!$('productivity-page').classList.contains('hidden')&&T.parent(section)===page){
+   return canSwitch(tool)&&show(tool,source);
+  }
+  pendingSource={tool,source};
+  const opened=window.favoritesUI.show(page);
+  if(!opened)pendingSource=undefined;
+  return opened;
+ }
+ async function activate(view='productivity'){
+  if(view==='planning'||view==='snippets'){
+   window.workflowHub?.deactivate?.();
+   if(!loaded||dirty)await run(load);
+   else if(snippetsOpen())renderSnippets();
+   return;
+  }
+  const request=pendingSource;pendingSource=undefined;
+  if(!show(request?.tool??view,request?.source))return;
+  if(!loaded||dirty)await run(load);
+  if(view==='rules'&&window.everythingAPI)void refreshRuleSearchStatus();
+ }
  function openWorksets(id){
   if(busy||callbacks.isBusy())return false;
   if(worksetsOpen()){void activateWorksets(id);return true;}
@@ -92,7 +146,21 @@
  function updateRuleEditor(){
   $('rule-basic-conditions').hidden=Boolean(advancedConditions);
   $('rule-advanced-notice').hidden=!advancedConditions;
+  $('rule-duplicate').disabled=busy||!$('rule-id').value;
   $('rule-delete').disabled=busy||!$('rule-id').value;
+  const rule=state?.data.rules.find(item=>item.id===selectedTools.rules);
+  $('rule-editor-title').textContent=rule?'編輯規則 · '+rule.name:'建立整理規則';
+  const modified=$('rule-form').dataset.dirty==='true';
+  $('rule-overview').hidden=!rule;
+  if(rule){
+   const criteria=[rule.extensions,rule.contains,rule.after?'自 '+rule.after:'',rule.before?'至 '+rule.before:''].filter(Boolean);
+   $('rule-overview-criteria').textContent=rule.conditions?'使用條件樹':criteria.join(' · ')||'所有檔案';
+   $('rule-overview-prefix').textContent=rule.prefix||'未設定';
+   $('rule-overview-folder').textContent=rule.folder||'搬移時選擇';
+   $('rule-overview-tags').textContent=rule.tags.join('、')||'未設定';
+  }
+  $('rule-preview').disabled=busy||!organizeSources.size||!rule||modified;
+  $('rule-preview-hint').textContent=!rule||modified?'儲存規則後即可預覽。':'每次預覽最多 '+(state?.ruleLimit??5000).toLocaleString('en-US')+' 個不同檔案。';
  }
  function clearRule(){
   advancedConditions=undefined;selectedTools.rules=null;$('rule-form').dataset.dirty='false';
@@ -102,50 +170,90 @@
  function editRule(rule){
   advancedConditions=rule.conditions;
   for(const key of ['id','name','extensions','contains','after','before','prefix','folder'])$(key==='prefix'?'organize-prefix':'rule-'+key).value=rule[key];
-  $('rule-tags').value=rule.tags.join(', ');updateRuleEditor();$('rule-name').focus();
+  $('rule-tags').value=rule.tags.join(', ');updateRuleEditor();
  }
  function renderRules(){
-  const root=$('rule-list'),query=($('rules-master-query')?.value||'').toLocaleLowerCase();
+  const root=$('rule-list'),query=$('rules-master-query').value.toLocaleLowerCase();
+  $('rule-new').disabled=!loaded||busy;
   root.replaceChildren();
   for(const rule of state.data.rules.filter(rule=>[rule.name,rule.extensions,rule.contains,rule.folder].join(' ').toLocaleLowerCase().includes(query))){
    const item=button(rule.name,()=>{
+    if(rule.id===selectedTools.rules){$('rule-editor').open=true;$('rule-name').focus();return;}
     if(!discard('rules'))return;
-    selectedTools.rules=rule.id;editRule(rule);$('rule-select').value=rule.id;
-    suggestions=null;renderRules();renderSuggestions();
+    selectedTools.rules=rule.id;editRule(rule);
+    resetRulePreview();renderRules();root.querySelector('[aria-current="true"]')?.focus();
    },'tool-master-item');
    item.setAttribute('aria-current',String(selectedTools.rules===rule.id));
    item.append(node('small',rule.conditions?'條件樹':[rule.extensions||'不限副檔名',rule.contains||'不限名稱'].join(' · ')));
    root.append(item);
   }
   empty(root,query?'沒有符合的規則。':'尚無儲存的整理規則。');
-  options('rule-select',state.data.rules.map(rule=>({id:rule.id,label:rule.name})));
   updateRuleEditor();
  }
  function renderRuleSources(){
-  const root=$('rule-sources');
-  root.replaceChildren();root.hidden=!organizeSources.size;
-  for(const path of organizeSources){
+  const root=$('rule-sources'),paths=[...organizeSources.keys()];
+  const pages=Math.max(1,Math.ceil(paths.length/RULE_PAGE_SIZE));
+  sourcePage=Math.min(sourcePage,pages-1);
+  root.replaceChildren();$('rule-source-list').hidden=!paths.length;
+  for(const path of paths.slice(sourcePage*RULE_PAGE_SIZE,(sourcePage+1)*RULE_PAGE_SIZE)){
    const row=node('li'),name=node('span',path),remove=button('移除',()=>{organizeSources.delete(path);resetRulePreview();});
    name.title=path;remove.setAttribute('aria-label','移除來源 '+path);row.append(name,remove);root.append(row);
   }
-  $('rule-source-count').textContent=organizeSources.size?'已加入 '+organizeSources.size+' 個位置':'尚未加入來源';
+  $('rule-source-count').textContent=paths.length?'已加入 '+paths.length+' 個位置':'尚未加入來源';
+  $('rule-source-pages').hidden=pages<2;$('rule-source-page').textContent=(sourcePage+1)+' / '+pages;
+  renderRuleSearch();
  }
- function resetRulePreview(){suggestions=null;renderRuleSources();renderSuggestions();}
- function addRuleSources(paths){
-  const next=new Set([...organizeSources,...paths]);
-  if(next.size>1000)throw Error('最多加入 1,000 個來源位置');
-  if(next.size===organizeSources.size)return;
-  organizeSources.clear();for(const path of next)organizeSources.add(path);
+ function resetRulePreview(){setRulePreview(null);renderRuleSources();}
+ function addRuleSources(paths,fileOnly=false){
+  const additions=[...new Set(paths)].filter(path=>!organizeSources.has(path));
+  const limit=state?.ruleLimit??5000;
+  if(organizeSources.size+additions.length>limit)throw Error('來源超過 '+limit.toLocaleString('en-US')+' 個位置，請先移除部分來源。');
+  if(!additions.length)return 0;
+  for(const path of additions)organizeSources.set(path,fileOnly);
   resetRulePreview();
+  return additions.length;
+ }
+ function setRulePreview(result){
+  suggestions=result;previewPage=0;ruleSelection.clear();
+  $('rule-result-query').value='';$('rule-result-filter').value='all';
+  const rows=result?.rows??[];
+  ruleMatches=0;ruleErrors=0;
+  for(const row of rows){
+   if(row.matched){ruleSelection.add(row.source);ruleMatches++;}
+   if(row.error)ruleErrors++;
+  }
+  filterRuleRows();
+ }
+ function filterRuleRows(){
+  const query=$('rule-result-query').value.trim().toLocaleLowerCase(),filter=$('rule-result-filter').value;
+  ruleRows=(suggestions?.rows??[]).filter(row=>{
+   const status=row.error?'error':row.matched?'matched':'unmatched';
+   return (filter==='all'||status===filter)&&[row.name,row.source,row.destination].some(value=>value?.toLocaleLowerCase().includes(query));
+  });
+  previewPage=0;renderSuggestions();
  }
  function renderSuggestions(){
-  const root=$('rule-results');root.replaceChildren();$('rule-result-table').hidden=!suggestions;
-  for(const row of suggestions?.rows||[]){
+  const pages=Math.max(1,Math.ceil(ruleRows.length/RULE_PAGE_SIZE)),start=previewPage*RULE_PAGE_SIZE;
+  shownRuleRows=ruleRows.slice(start,start+RULE_PAGE_SIZE);
+  const root=$('rule-results');root.replaceChildren();
+  $('rule-result-table').hidden=!shownRuleRows.length;
+  $('rule-result-controls').hidden=$('rule-result-actions').hidden=!suggestions;
+  $('rule-result-pages').hidden=pages<2;
+  $('rule-result-page').textContent=(start+1)+'–'+(start+shownRuleRows.length)+' / '+ruleRows.length;
+  $('rule-result-empty').hidden=!suggestions||Boolean(ruleRows.length);
+  $('rule-result-empty').textContent=suggestions?.rows.length?'沒有符合目前篩選的結果。':'來源資料夾沒有第一層檔案。';
+  for(const row of shownRuleRows){
    const tr=node('tr'),control=node('td'),check=node('input');
-   check.type='checkbox';check.checked=row.matched;check.disabled=!row.matched;check.dataset.path=row.source;
-   check.setAttribute('aria-label','選取 '+row.name);control.append(check);
-   const source=node('td',row.name);source.append(node('small',row.source));
-   const result=node('td',row.error?'無法處理':row.matched?'符合規則':'不符合條件');
+   check.type='checkbox';check.checked=ruleSelection.has(row.source);check.disabled=!row.matched;
+   check.setAttribute('aria-label','選取 '+row.source);control.append(check);
+   check.addEventListener('change',()=>{
+    if(check.checked)ruleSelection.add(row.source);else ruleSelection.delete(row.source);
+    updateActions();
+   });
+   const source=node('td');source.append(node('strong',row.name),node('small',row.source));
+   const result=node('td'),badge=node('span',row.error?'無法處理':row.matched?'符合規則':'不符合條件','organize-result-state');
+   badge.dataset.state=row.error?'error':row.matched?'matched':'unmatched';
+   result.append(badge);
    if(row.error)result.append(node('small',row.error));
    if(row.matched){
     result.append(node('small',row.destination));
@@ -155,8 +263,75 @@
   }
   updateActions();
  }
- function rulePaths(){return [...$('rule-results').querySelectorAll('input:checked')].map(el=>el.dataset.path);}
- async function ruleAction(action){const paths=rulePaths();if(!suggestions||!paths.length)return;const result=await run(()=>api.rulesAction(suggestions.token,paths,action),action==='tag'?value=>'已新增收藏 '+value.added+' 項、更新現有收藏 '+value.existing+' 項'+(value.issues.length?'；未完成：'+value.issues.join('；'):''):undefined);if(!result)return;if(action==='tag'){suggestions=null;renderSuggestions();await run(load);}else if(action==='rename'){if(!result.prefix){status('此規則沒有設定檔名前綴。',true);return;}try{await callbacks.rename(result.paths,result.prefix);}catch(error){callbacks.showFailure('無法開啟改名工具',error);}}else{try{await window.movingUI.start(result.paths,{sourceLabel:'整理規則建議',targetFolder:result.folder});status('請在搬移視窗選擇或核對目標：'+(result.folder||'尚未設定'));}catch(error){callbacks.showFailure('無法開啟搬移工具',error);}}}
+ function updateRuleResults(){
+  const selected=ruleSelection.size,onPage=shownRuleRows.filter(row=>row.matched);
+  const checked=onPage.filter(row=>ruleSelection.has(row.source)).length;
+  const all=$('rule-select-all');all.disabled=busy||!onPage.length;
+  all.checked=onPage.length>0&&checked===onPage.length;
+  all.indeterminate=checked>0&&checked<onPage.length;
+  const outside=selected-ruleRows.filter(row=>ruleSelection.has(row.source)).length;
+  $('rule-result-summary').textContent=suggestions?
+   '共 '+suggestions.rows.length+' 個檔案 · '+ruleMatches+' 筆符合 · '+ruleErrors+' 筆無法處理 · 已選 '+selected+
+   (ruleRows.length<suggestions.rows.length?' · 目前篩選 '+ruleRows.length+' 筆':'')+(outside?'（含篩選外 '+outside+' 筆）':''):
+   '選取規則並加入來源後即可預覽。';
+  $('rule-select-filtered').disabled=busy||!ruleRows.some(row=>row.matched);
+  $('rule-clear-selection').disabled=busy||!selected;
+  $('rule-result-prev').disabled=busy||previewPage===0;
+  $('rule-result-next').disabled=busy||(previewPage+1)*RULE_PAGE_SIZE>=ruleRows.length;
+  $('rule-tag').disabled=busy||!selected||!suggestions?.rule?.tags?.length;
+  $('rule-rename').disabled=busy||!selected||!suggestions?.rule?.prefix;
+  $('rule-move').disabled=busy||!selected;
+ }
+ async function refreshRuleSearchStatus(){
+  const availability=$('rule-search-availability');
+  try{
+   const value=await window.everythingAPI.status();
+   const ready=value.supported&&value.configured&&value.enabled;
+   $('rule-search-controls').hidden=!ready;
+   $('rule-search-settings').hidden=ready||!value.supported;
+   availability.textContent=ready?'勾選檔案後按「加入所選檔案」，再使用整理規則預覽。':
+    value.supported?'請先選取官方 es.exe 並啟用 Everything 整合。':'Everything 搜尋需要 Windows。';
+  }catch(error){availability.textContent=String(error.message||error);}
+ }
+ function updateRuleSearchActions(){
+  const available=ruleSearch?.rows.filter(row=>!organizeSources.has(row.path))??[];
+  const count=searchSelection.size,all=$('rule-search-all');
+  all.checked=available.length>0&&count===available.length;
+  all.indeterminate=count>0&&count<available.length;all.disabled=busy||!available.length;
+  $('rule-search-add').disabled=busy||!count;
+  $('rule-search-add').textContent=count?'加入所選檔案（'+count+'）':'加入所選檔案';
+  $('rule-search-prev').disabled=busy||!ruleSearch||searchPage===0;
+  $('rule-search-next').disabled=busy||!ruleSearch?.truncated;
+ }
+ function renderRuleSearch(){
+  const list=$('rule-search-list');list.replaceChildren();
+  $('rule-search-results').hidden=!ruleSearch;
+  for(const row of ruleSearch?.rows??[]){
+   const item=node('li'),label=node('label',undefined,'check-row'),check=node('input');
+   const added=organizeSources.has(row.path),name=node('span',row.path+(added?'（已加入）':''));
+   check.type='checkbox';check.checked=searchSelection.has(row.path);check.disabled=added;
+   name.title=row.path;label.append(check,name);item.append(label);list.append(item);
+   check.addEventListener('change',()=>{
+    if(check.checked)searchSelection.add(row.path);else searchSelection.delete(row.path);
+    updateRuleSearchActions();
+   });
+  }
+  updateRuleSearchActions();
+ }
+ function searchRuleFiles(page){
+  const query=$('rule-search-query').value.trim();
+  if(!query||busy)return;
+  return run(async()=>{
+   $('rule-search-status').textContent='正在查詢 Everything…';
+   try{
+    ruleSearch=await api.rulesSearch(query,page);searchPage=page;searchSelection.clear();
+    const {rows,skipped,skippedReasons}=ruleSearch;
+    $('rule-search-status').textContent='第 '+(page+1)+' 頁 · '+rows.length+' 個檔案'+
+     (skipped?' · 略過 '+skipped+' 筆（'+skippedReasons.join('、')+'）':'');
+   }catch(error){$('rule-search-status').textContent=String(error.message||error);}
+  }).then(renderRuleSearch);
+ }
+ async function ruleAction(action){const paths=[...ruleSelection];if(!suggestions||!paths.length)return;const result=await run(()=>api.rulesAction(suggestions.token,paths,action),action==='tag'?value=>'已新增收藏 '+value.added+' 項、更新現有收藏 '+value.existing+' 項'+(value.issues.length?'；未完成：'+value.issues.join('；'):''):undefined);if(!result)return;if(action==='tag'){setRulePreview(null);await run(load);}else if(action==='rename'){if(!result.prefix){status('此規則沒有設定檔名前綴。',true);return;}try{await callbacks.rename(result.paths,result.prefix);}catch(error){callbacks.showFailure('無法開啟改名工具',error);}}else{try{await window.movingUI.start(result.paths,{sourceLabel:'整理規則建議',targetFolder:result.folder});status('請在搬移視窗選擇或核對目標：'+(result.folder||'尚未設定'));}catch(error){callbacks.showFailure('無法開啟搬移工具',error);}}}
  function worksetPaths(){
   return [...new Set($('workset-paths').value.split(/\r?\n/).map(path=>path.trim()).filter(Boolean))];
  }
@@ -566,7 +741,18 @@
   await run(async()=>{await api.boardMove(id,fieldId,value,state.workspace.revision);await load();},'狀態已更新。');
  }
  async function showPreview(value){if(!value||value.canceled)return;if(value.opened||value.type==='pdf'){status('已開啟 PDF 預覽視窗：'+value.name);return;}$('document-preview-title').textContent=value.name;$('document-preview-path').textContent=value.path;const root=$('document-preview-content');root.replaceChildren();if(value.type==='image'){const image=node('img');image.alt=value.name;image.addEventListener('error',()=>root.replaceChildren(node('p','此圖片無法解碼，請確認格式與檔案是否完整。')));image.src=value.data;root.append(image);}else root.append(node('pre',value.text));$('document-preview-dialog').showModal();}
- function updateActions(){const hasRepair=Boolean(repair?.rows.some(row=>row.ready));$('repair-select').disabled=busy||!hasRepair;$('repair-apply').disabled=busy||!hasRepair||!repairKeys().length;const rows=suggestions?.rows||[],matched=rows.filter(row=>row.matched).length,selected=rulePaths().length;const all=$('rule-select-all');all.disabled=busy||!matched;all.checked=matched>0&&selected===matched;all.indeterminate=selected>0&&selected<matched;$('rule-result-summary').textContent=suggestions?'共 '+rows.length+' 個檔案 · '+matched+' 筆符合 · 已選 '+selected+(rows.some(row=>row.error)?' · '+rows.filter(row=>row.error).length+' 筆無法處理':''):'加入來源後即可預覽。';$('rule-tag').disabled=busy||!selected||!suggestions?.rule?.tags?.length;$('rule-rename').disabled=busy||!selected||!suggestions?.rule?.prefix;$('rule-move').disabled=busy||!selected;$('rule-preview').disabled=busy||!organizeSources.size||!$('rule-select').value;$('rule-clear-sources').disabled=busy||!organizeSources.size;updateRuleEditor();$('backup-restore').disabled=busy||!restore;if(state)updateBackupSelection();updateSnippetActions();}
+ function updateActions(){
+  const hasRepair=Boolean(repair?.rows.some(row=>row.ready));
+  $('repair-select').disabled=busy||!hasRepair;$('repair-apply').disabled=busy||!hasRepair||!repairKeys().length;
+  $('rule-clear-sources').disabled=busy||!organizeSources.size;
+  $('rule-source-prev').disabled=busy||sourcePage===0;
+  $('rule-source-next').disabled=busy||(sourcePage+1)*RULE_PAGE_SIZE>=organizeSources.size;
+  $('rule-new').disabled=busy||!loaded;
+  updateRuleResults();updateRuleEditor();updateRuleSearchActions();
+  $('backup-restore').disabled=busy||!restore;
+  if(state)updateBackupSelection();
+  updateSnippetActions();
+ }
  let logView,pendingLogs;
  function openLogs(reset=false){
   const config=pendingLogs||{kind:'logs'};
@@ -616,12 +802,29 @@
   return details;
  }
  function previewRules(){return run(async()=>{
-  if(!$('rule-select').value||!organizeSources.size)return;
-  suggestions=null;renderSuggestions();
-  suggestions=await api.rulesPreview($('rule-select').value,[...organizeSources]);renderSuggestions();
-  $('rule-preview-heading').scrollIntoView?.({block:'nearest'});
- },'已產生整理建議。');}
- function discard(kind){const form=$({rules:'rule-form',worksets:'workset-form',snippets:'snippet-form'}[kind]);if(form.dataset.dirty==='true'&&!window.confirm('放棄尚未儲存的修改並切換項目？'))return false;form.dataset.dirty='false';return true;}
+  if(!selectedTools.rules||!organizeSources.size||$('rule-form').dataset.dirty==='true')return;
+  setRulePreview(null);
+  const paths=[...organizeSources.keys()],indexed=paths.filter(path=>organizeSources.get(path));
+  setRulePreview(await api.rulesPreview(selectedTools.rules,paths,indexed));
+ }).then(()=>{
+  if(suggestions)$('rule-preview-heading').focus();
+ });}
+ function discard(kind){
+  const form=$({rules:'rule-form',worksets:'workset-form',snippets:'snippet-form'}[kind]);
+  if(form.dataset.dirty==='true'){
+   if(!window.confirm('放棄尚未儲存的修改並切換項目？'))return false;
+   if(kind==='rules'){
+    const saved=state?.data.rules.find(rule=>rule.id===selectedTools.rules);
+    if(saved)editRule(saved);else clearRule();
+   }
+  }
+  form.dataset.dirty='false';updateRuleEditor();
+  return true;
+ }
+ function markRuleEdited(){
+  if($('rule-form').dataset.dirty==='true')return;
+  $('rule-form').dataset.dirty='true';setRulePreview(null);
+ }
  function attachSplit(kind,layout){
   const split=window.resizableSplit.attach(layout,{width:250,save:async width=>{
    const toolSplitWidths={...(await window.desktopAPI.get()).toolSplitWidths,[kind]:width};
@@ -633,20 +836,21 @@
   for(const [kind,split] of splitControls)split.set(prefs.toolSplitWidths?.[kind]||(kind==='snippets'?300:250));
  }
  function setupToolSplits(){
-  const panel=$('productivity-rules'),list=$('rule-list'),form=$('rule-form');
-  const layout=node('div',undefined,'tool-split'),master=node('aside',undefined,'tool-master'),detail=node('div',undefined,'tool-detail');
-  const children=[...panel.children],description=children.find(item=>item.tagName==='P');
-  for(const child of children){if(child===list||child===description||child.tagName==='H2'||child.classList.contains('tool-view-heading'))continue;detail.append(child);}
+  const panel=$('productivity-rules'),list=$('rule-list');
+  const layout=node('div',undefined,'tool-split organize-split'),master=node('aside',undefined,'tool-master'),detail=node('div',undefined,'tool-detail');
+  master.setAttribute('aria-label','已儲存的整理規則');
+  detail.append(panel.querySelector('.organize-workspace'));
   const listHeader=node('div',undefined,'tool-master-header');
-  listHeader.append(node('strong','已儲存項目'),button('＋ 新增',()=>{
+  const add=button('新增規則',()=>{
    if(!discard('rules'))return;
-   clearRule();renderRules();
-   $('rule-name').focus();
-  }));
-  const search=node('input');search.id='rules-master-query';search.type='search';search.placeholder='搜尋名稱或位置';search.setAttribute('aria-label','搜尋已儲存項目');
+   clearRule();resetRulePreview();renderRules();
+   $('rule-editor').open=true;$('rule-name').focus();
+  },'btn btn-secondary');add.id='rule-new';add.disabled=true;
+  listHeader.append(node('strong','已儲存規則'),add);
+  const search=node('input');search.id='rules-master-query';search.type='search';search.placeholder='搜尋規則';search.setAttribute('aria-label','搜尋已儲存規則');
   search.addEventListener('input',()=>{if(state)renderRules();});
   master.append(listHeader,search,list);layout.append(master,detail);panel.append(layout);
-  form.addEventListener('input',()=>form.dataset.dirty='true');
+  $('rule-form').addEventListener('input',markRuleEdited);
   attachSplit('rules',layout);
   attachSplit('worksets',$('worksets-split'));
   attachSplit('snippets',$('snippets-split'));
@@ -676,7 +880,17 @@
     return;
    }
   });
-$('tab-productivity').addEventListener('click',()=>openSection(section));$('productivity-nav').addEventListener('click',event=>{const target=event.target.closest('[data-productivity]');if(target)show(target.dataset.productivity);});$('productivity-refresh').addEventListener('click',()=>{if(!canSwitch('__refresh'))return;window.workflowHub?.deactivate?.();run(load,'已重新整理。').then(()=>show(section));});
+  for(const page of ['productivity',...Object.keys(T.pages)])$('tab-'+page).addEventListener('click',()=>openSection(page));
+  $('productivity-back').addEventListener('click',()=>{if(openSection('productivity'))$('productivity-title').focus();});
+  $('productivity-nav').addEventListener('click',event=>{
+   const target=event.target.closest('[data-productivity]');
+   if(target&&openSection(target.dataset.productivity)&&target.dataset.productivity!=='worksets')$('productivity-title').focus();
+  });
+  $('productivity-refresh').addEventListener('click',()=>{
+   if(!canSwitch('__refresh'))return;
+   window.workflowHub?.deactivate?.();
+   run(load,'已重新整理。').then(()=>show(section));
+  });
   const drop=window.studioFileDrop;
   const setFolder=id=>paths=>run(async()=>{
    $(id).value=await api.folder(drop.single(paths));
@@ -692,7 +906,7 @@ $('tab-productivity').addEventListener('click',()=>openSection(section));$('prod
   $('backup-export-selected').addEventListener('click',()=>run(()=>api.backupExportMany([...backupSelection]),result=>result.canceled?'已取消':'已匯出 '+result.count+' 份備份'+(result.failures.length?'；'+result.failures.join('；'):'')));
   $('backup-delete-selected').addEventListener('click',()=>run(async()=>{const result=await api.backupDelete([...backupSelection]);if(!result.canceled){backupSelection.clear();await load();}return result;},result=>result.canceled?'已取消':'已刪除 '+result.count+' 份備份'+(result.failures.length?'；'+result.failures.join('；'):'')));
   $('backup-trial-preview').addEventListener('click',()=>run(()=>api.backupTrial(undefined,restore?.token),value=>value.message));$('backup-create').addEventListener('click',()=>run(async()=>{const result=await api.backupCreate(configuration(),{includeHistory:$('backup-include-history').checked,includeDocuments:$('backup-include-files').checked});await load();return result;},'完整備份已建立。'));$('backup-import').addEventListener('click',()=>previewBackup());$('backup-cancel').addEventListener('click',()=>{restore=null;$('backup-preview').hidden=true;updateActions();});$('backup-restore').addEventListener('click',()=>run(async()=>{const result=await api.backupRestore(restore.token,configuration());if(!result.canceled)await applyRestored(result.ui);return result;},result=>result.canceled?'已取消':'還原完成，正在重新載入。'));
-  $('rule-use-basic').addEventListener('click',()=>{advancedConditions=undefined;updateRuleEditor();$('rule-form').dataset.dirty='true';});
+  $('rule-use-basic').addEventListener('click',()=>{advancedConditions=undefined;markRuleEdited();updateRuleEditor();});
   $('rule-open-conditions').addEventListener('click',()=>window.workflowHub?.editConditions($('rule-id').value));
   $('rule-form').addEventListener('submit',event=>{
    event.preventDefault();
@@ -703,26 +917,69 @@ $('tab-productivity').addEventListener('click',()=>openSection(section));$('prod
     if(advancedConditions)input.conditions=advancedConditions;
     const data=await api.save('rules',input),rule=data.rules.find(item=>item.id===input.id)||data.rules.at(-1);
     $('rule-form').dataset.dirty='false';selectedTools.rules=rule.id;
-    resetRulePreview();await load();editRule(rule);$('rule-select').value=rule.id;
+    resetRulePreview();await load();editRule(rule);
    },'規則已儲存。');
   });
-  $('rule-new').addEventListener('click',()=>{if(discard('rules')){clearRule();renderRules();$('rule-name').focus();}});
+  $('rule-duplicate').addEventListener('click',()=>{
+   if(!$('rule-id').value)return;
+   const name=$('rule-name'),suffix='（副本）';
+   name.value=name.value.slice(0,name.maxLength-suffix.length)+suffix;
+   $('rule-id').value='';selectedTools.rules=null;
+   markRuleEdited();renderRules();name.focus();
+  });
   $('rule-delete').addEventListener('click',()=>{
    if(!$('rule-id').value||!window.confirm('刪除這項整理規則？'))return;
    run(async()=>{await api.remove('rules',$('rule-id').value);clearRule();resetRulePreview();await load();},'規則已刪除。');
   });
   $('rule-pick-folder').addEventListener('click',()=>run(async()=>{
-   const value=await api.folder();if(value){$('rule-folder').value=value;$('rule-form').dataset.dirty='true';}
+   const value=await api.folder();if(value){$('rule-folder').value=value;markRuleEdited();}
   }));
   for(const kind of ['files','folders'])$('rule-add-'+kind).addEventListener('click',()=>run(async()=>addRuleSources(await api.rulesChoose(kind))));
   $('rule-clear-sources').addEventListener('click',()=>{if(!busy){organizeSources.clear();resetRulePreview();}});
   $('rule-preview').addEventListener('click',previewRules);
-  $('rule-select').addEventListener('change',()=>{suggestions=null;renderSuggestions();});
+  $('rule-result-query').addEventListener('input',filterRuleRows);
+  $('rule-result-filter').addEventListener('change',filterRuleRows);
   $('rule-select-all').addEventListener('change',()=>{
-   for(const check of $('rule-results').querySelectorAll('input'))if(!check.disabled)check.checked=$('rule-select-all').checked;
-   updateActions();
+   const checked=$('rule-select-all').checked;
+   for(const row of shownRuleRows)if(row.matched){
+    if(checked)ruleSelection.add(row.source);else ruleSelection.delete(row.source);
+   }
+   renderSuggestions();
   });
-  $('rule-results').addEventListener('change',updateActions);
+  $('rule-select-filtered').addEventListener('click',()=>{
+   ruleSelection.clear();
+   for(const row of ruleRows)if(row.matched)ruleSelection.add(row.source);
+   renderSuggestions();
+  });
+  $('rule-clear-selection').addEventListener('click',()=>{ruleSelection.clear();renderSuggestions();});
+  for(const [id,change] of [['prev',-1],['next',1]]){
+   $('rule-result-'+id).addEventListener('click',()=>{previewPage+=change;renderSuggestions();});
+   $('rule-source-'+id).addEventListener('click',()=>{sourcePage+=change;renderRuleSources();});
+   $('rule-search-'+id).addEventListener('click',()=>searchRuleFiles(searchPage+change));
+  }
+  $('rule-search-form').addEventListener('submit',event=>{event.preventDefault();void searchRuleFiles(0);});
+  function clearRuleSearch(){
+   ruleSearch=null;searchPage=0;searchSelection.clear();$('rule-search-status').textContent='';renderRuleSearch();
+  }
+  $('rule-search-query').addEventListener('input',clearRuleSearch);
+  for(const button of $('rule-search-form').querySelectorAll('[data-rule-search-preset]')){
+   button.addEventListener('click',()=>{
+    const [, ,text,type]=window.everythingWorkbench.PRESETS.find(item=>item[0]===button.dataset.ruleSearchPreset);
+    $('rule-search-query').value=window.everythingQuery.searchExpression({text,type,mode:'syntax'});
+    clearRuleSearch();$('rule-search-query').focus();
+   });
+  }
+  $('rule-search-all').addEventListener('change',()=>{
+   searchSelection.clear();
+   if($('rule-search-all').checked)for(const row of ruleSearch?.rows??[])if(!organizeSources.has(row.path))searchSelection.add(row.path);
+   renderRuleSearch();
+  });
+  $('rule-search-add').addEventListener('click',()=>run(()=>{
+   const count=addRuleSources([...searchSelection],true);
+   searchSelection.clear();
+   return count;
+  },count=>'已從 Everything 加入 '+count+' 個檔案。').then(renderRuleSearch));
+  $('rule-search-settings').addEventListener('click',()=>window.settingsUI.openCategory('system'));
   for(const action of ['tag','rename','move'])$('rule-'+action).addEventListener('click',()=>ruleAction(action));
   renderRuleSources();
   $('workset-new').addEventListener('click',()=>{
@@ -849,5 +1106,8 @@ $('tab-productivity').addEventListener('click',()=>openSection(section));$('prod
   const install=$('snippet-browser-setup');
   install?.addEventListener('click',()=>void run(()=>api.setupBrowserSnippets(),()=> '擴充功能資料夾已開啟，請在瀏覽器載入。'));
  }
- window.productivityUI=Object.freeze({invalidate:()=>{dirty=true;},init,openLogs,snippetPicker,openSnippet,openSection,openWorksets,activateWorksets,currentSection:()=>section,workflowReady:()=>{if(!$('productivity-page').classList.contains('hidden'))show(section);},canLeave:()=>!busy&&window.workflowHub?.canLeave?.()!==false,activate:()=>{if(snippetsOpen())window.workflowHub?.deactivate?.();if(!loaded||dirty)return run(load).then(()=>{if(!$('productivity-page').classList.contains('hidden')){const source=pendingSource;pendingSource=undefined;show(section,source);}});if(snippetsOpen())renderSnippets();if(!$('productivity-page').classList.contains('hidden'))show(section);},previewLink:async(recordId,index)=>showPreview(await run(()=>api.previewLink(recordId,index)))});
+ window.productivityUI=Object.freeze({invalidate:()=>{dirty=true;},init,openLogs,snippetPicker,openSnippet,openSection,openWorksets,activateWorksets,currentSection:()=>section,workflowReady:()=>{if(!$('productivity-page').classList.contains('hidden'))show(section);},canLeave:view=>{
+  if(busy||window.workflowHub?.canLeave?.()===false)return false;
+  return !view||!['productivity',...Object.keys(T.pages)].includes(view)||T.parent(section)===view||canSwitch(view);
+ },activate,previewLink:async(recordId,index)=>showPreview(await run(()=>api.previewLink(recordId,index)))});
 })();

@@ -908,6 +908,14 @@ app.whenReady().then(() => {
     return require('./everything-tracking-actions').trackingAction({tracking:everythingTracking,id,token,indices,action,input,favorites,notifyFavorites,clipboard,shell,listPaths,bulkOpen:confirmTrackedBatch,trash:confirmTrackedTrash,renameItem:(source,name)=>performMovePlan(planRename(source,name))});
   }));
   handle('everything-search',(_,input)=>everything.search(input));
+  handle('everything-organize-search',async(_,query,page)=>{
+    if(!Number.isSafeInteger(page)||page<0)throw Error('Everything 頁碼無效');
+    const pageSize=100;
+    const {rows,truncated,skipped,skippedReasons}=await everything.search(
+      {text:query,type:'file',mode:'syntax'},{publish:false,offset:page*pageSize,pageSize}
+    );
+    return {rows,truncated,skipped,skippedReasons};
+  });
   handle('everything-cancel',()=>everything.cancel());
   handle('everything-favorite',(_,token,indices,tags)=>{const paths=everything.selection(token,indices);return require('./intranet-path').withIntranetPaths(paths,()=>{const result=favorites.addPaths(paths,tags);notifyFavorites();return result;});});
   handle('everything-to-rename',(_,token,indices)=>{const paths=everything.selection(token,indices);for(const file of paths)if(inspectPath(file).type!=='file')throw new Error('加入改名只接受一般檔案，資料夾可先加入收藏');return listPaths(paths,false);});

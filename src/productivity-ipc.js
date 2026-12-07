@@ -3,14 +3,14 @@ const {openFileInput}=require('./open-file-input');
 const {inspectPath}=require('./favorites-store');
 const {withIntranetPaths,isUNC}=require('./intranet-path');
 const {locationPath,inspectLocation,inspectIntranetLocation,assertOpenableLocation}=require('./notes-location-links');
-const fs=require('node:fs'),path=require('node:path'),M=require('./notes-model'),{ProductivityStore,writeJSON}=require('./productivity-store'),{ProfileService,readJSON}=require('./profile-service'),{PathRepair}=require('./path-repair'),{FileRules}=require('./file-rules'),{DocumentPreview}=require('./document-preview'),{assertLocalPath}=require('./offline-policy');
+const fs=require('node:fs'),path=require('node:path'),M=require('./notes-model'),{ProductivityStore,writeJSON}=require('./productivity-store'),{ProfileService,readJSON}=require('./profile-service'),{PathRepair}=require('./path-repair'),{FileRules,collectRuleSources,RULE_LIMIT}=require('./file-rules'),{DocumentPreview}=require('./document-preview'),{assertLocalPath}=require('./offline-policy');
 function registerProductivity(options){
  const {handle,root,notes,favorites,tools,desktop,reminders,dialog,parent,clipboard,BrowserWindow,fileOperation,changed,notifyFavorites,navigate,openPath,blocked,pauseSharing,reload}=options;
  const store=new ProductivityStore(path.join(root,'productivity.json')),profile=new ProfileService({root,notes,favorites,tools,productivity:store,desktop,reminders,onIncomplete:options.onIncomplete,reload:()=>{store.reload();reload();}}),repair=new PathRepair(profile),rules=new FileRules({store,favorites}),preview=new DocumentPreview({BrowserWindow,root:path.join(root,'document-preview-cache'),parent,screen:options.screen,size:options.previewSize,remember:options.rememberPreview,setupImageMenu:options.setupImageMenu});let chooser=0;
  const destinations=new(require('./workflow-store').WorkflowStore)(path.join(root,'workflow-state.json'));const recent=()=>destinations.read().recentFolders[0];const remember=folder=>{if(inspectPath(folder).type!=='folder')throw Error('請選擇資料夾');destinations.change(data=>{data.recentFolders=[folder,...data.recentFolders.filter(value=>value!==folder)].slice(0,12);});return folder;};
  function ensure(ignoreBusy=false){if(blocked(ignoreBusy))throw new Error('另一項操作或浮動表單仍在使用，請先完成');}
  const schedule=new(require('./scheduled-backup').ScheduledBackup)({filename:path.join(root,'backup-schedule.json'),settings:()=>desktop().settings,backup:(ui,label)=>profile.backup(ui,label)});
- function state(){return {preferences:desktop().settings,backupFolder:profile.folder,backupScheduleLast:schedule.last,data:store.get(),workspace:notes().get(),favorites:favorites.list(),reminders:reminders().list(),backups:profile.history(),worksetPins:(tools().get().fileStickerPins||[]).filter(pin=>pin.kind==='workset').map(pin=>pin.id)};}
+ function state(){return {ruleLimit:RULE_LIMIT,preferences:desktop().settings,backupFolder:profile.folder,backupScheduleLast:schedule.last,data:store.get(),workspace:notes().get(),favorites:favorites.list(),reminders:reminders().list(),backups:profile.history(),worksetPins:(tools().get().fileStickerPins||[]).filter(pin=>pin.kind==='workset').map(pin=>pin.id)};}
  const confirm=async(title,message,detail,owner=parent())=>{const result=await dialog.showMessageBox(owner,{type:'warning',title,message,detail,buttons:['確認','取消'],defaultId:1,cancelId:1,noLink:true});return result.response===0&&!owner.isDestroyed();};
  handle('productivity-get',()=>state());
  function saveSnippet(input){
@@ -42,7 +42,19 @@ function registerProductivity(options){
   const folders=kind==='folders',result=await dialog.showOpenDialog(parent(),{title:folders?'加入整理來源資料夾':'加入整理來源檔案',properties:[folders?'openDirectory':'openFile','multiSelections']});
   return result.canceled?[]:result.filePaths;
  });
- handle('productivity-rules-preview',async(_,id,paths)=>{ensure();if(!Array.isArray(paths)||!paths.length||paths.length>1000)throw new Error('請拖放 1–1000 個檔案或資料夾');const expanded=[];for(const raw of paths){const filepath=require('./notes-location-links').locationPath(raw);await require('./intranet-path').withIntranetPaths([filepath],()=>{});const stat=await fs.promises.lstat(filepath);if(stat.isDirectory()&&!stat.isSymbolicLink()){const dir=await fs.promises.opendir(filepath);for await(const child of dir){if(child.isFile())expanded.push(path.join(filepath,child.name));if(expanded.length>1000)throw new Error('一次最多 1,000 個檔案，資料夾只讀取第一層');}}else expanded.push(filepath);if(expanded.length>1000)throw new Error('一次最多 1,000 個檔案');}const target=store.get().rules.find(rule=>rule.id===id)?.folder;return require('./intranet-path').withIntranetPaths([...expanded,...(target?[target]:[])],()=>rules.preview(id,[...new Set(expanded)]));});
+ handle('productivity-rules-preview',async(_,id,paths,fileOnly)=>{
+  ensure();
+  if(!Array.isArray(paths)||!paths.length||paths.length>RULE_LIMIT)throw Error('請加入 1–5,000 個來源位置');
+  const rule=store.get().rules.find(item=>item.id===id);
+  if(!rule)throw Error('整理規則已移除');
+  const sources=paths.map(locationPath);
+  return withIntranetPaths([...sources,...(rule.folder?[rule.folder]:[])],async()=>{
+   const expanded=await collectRuleSources(sources,fileOnly);
+   ensure();
+   if(JSON.stringify(store.get().rules.find(item=>item.id===id))!==JSON.stringify(rule))throw Error('規則已變更，請重新預覽');
+   return rules.preview(id,expanded);
+  });
+ });
  handle('productivity-rules-action',(_,token,paths,action)=>{ensure();if(action==='tag'){const result=rules.tag(token,paths);notifyFavorites();return result;}if(!['rename','move'].includes(action))throw new Error('整理動作無效');const selected=rules.selected(token,paths);return {paths:selected.rows.map(row=>row.source),prefix:selected.rule.prefix,folder:selected.rule.folder};});
  function snippetText(id,customer){
   const snippet=store.get().snippets.find(item=>item.id===id);
