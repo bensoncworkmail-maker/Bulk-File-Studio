@@ -9,7 +9,7 @@
  let sourcePage=0,previewPage=0,ruleRows=[],shownRuleRows=[],ruleMatches=0,ruleErrors=0;
  let ruleSearch,searchPage=0;
  const searchSelection=new Set();
- const selectedTools={rules:null,worksets:null,snippets:null},snippetSelection=new Set(),backupSelection=new Set();const splitControls=[];let advancedConditions;
+ const selectedTools={rules:null,worksets:null,snippets:null},snippetSelection=new Set(),backupSelection=new Set();const splitControls=[];let advancedMode=false,conditionEditor;
  const snippetGroups=new Map(),foldedSnippetGroups=new Set(),foldedFilteredGroups=new Set();
  const snippetList=window.studioSnippetList,frequentGroup=snippetList.FREQUENT;
  const snippetsOpen=()=>!$('snippets-page').classList.contains('hidden');
@@ -63,7 +63,6 @@
  function show(value,source){
   const route=T.get(value);
   if(!route)return false;
-  const wasWorkflow=Boolean(T.get(section)?.workflow);
   section=value;
   $('productivity-title').textContent=route.title;
   for(const panel of $('toolbox-content').querySelectorAll('.productivity-panel'))panel.hidden=panel.id!=='productivity-'+value;
@@ -75,15 +74,7 @@
    control.setAttribute('aria-pressed',String(value===id));sub.append(control);
   }
   if(route?.workflow)void window.workflowHub?.mount?.(route.workflow,source);
-  else{
-   window.workflowHub?.deactivate?.();
-   if(wasWorkflow&&value==='rules'&&loaded)void run(async()=>{
-    await load();
-    const rule=state.data.rules.find(row=>row.id===selectedTools.rules);
-    if(rule)editRule(rule);
-    resetRulePreview();
-   });
-  }
+  else window.workflowHub?.deactivate?.();
   return true;
  }
  function openSection(tool,{source}={}){
@@ -140,8 +131,10 @@
  async function previewBackup(name,filepath){await run(async()=>{restore=null;$('backup-preview').hidden=true;const value=await api.backupPreview(name,filepath);if(value.canceled)return;restore=value;$('backup-summary').textContent=value.label+' ／ '+new Date(value.createdAt).toLocaleString()+'\n'+value.warning+(value.coverage?.omitted?.length?'\n未封裝共 '+value.coverage.omittedCount+' 項（最多列出 200 項）：'+value.coverage.omitted.map(item=>item.path+'：'+item.reason).join('\n'):'');const root=$('backup-counts');root.replaceChildren();const labels={drafts:'草稿',history:'紀錄歷史',assets:'封裝附件',records:'工作區紀錄',favorites:'收藏',reminders:'提醒',views:'儲存檢視',rules:'整理規則',worksets:'工作集',snippets:'文字片段'};for(const [key,counts] of Object.entries(value.counts))root.append(node('p',labels[key]+'：'+counts[0]+' → '+counts[1]));$('backup-preview').hidden=false;},'請核對還原前後數量。');}
  async function applyRestored(value){const entries={'brs-settings-v1':value.settings,'bfs-shortcuts-v1':value.shortcuts,'brs-presets-v1':value.naming.presets,'brs-rules-v1':value.naming.activeRules},previous=Object.fromEntries(Object.keys(entries).map(key=>[key,localStorage.getItem(key)]));try{for(const [key,data] of Object.entries(entries))localStorage.setItem(key,JSON.stringify(data));await api.ackRestored();}catch(error){for(const [key,data] of Object.entries(previous))try{if(data===null)localStorage.removeItem(key);else localStorage.setItem(key,data);}catch{/* The durable pending settings remain available for the next startup. */}throw new Error('資料已還原，但介面設定尚未套用。請重新啟動重試：'+error.message);}window.location.reload();}
  function updateRuleEditor(){
-  $('rule-basic-conditions').hidden=Boolean(advancedConditions);
-  $('rule-advanced-notice').hidden=!advancedConditions;
+  $('rule-basic-conditions').hidden=advancedMode;
+  $('rule-advanced-conditions').hidden=!advancedMode;
+  $('rule-open-conditions').hidden=advancedMode;
+  $('rule-use-basic').hidden=!advancedMode;
   $('rule-duplicate').disabled=busy||!$('rule-id').value;
   $('rule-delete').disabled=busy||!$('rule-id').value;
   const rule=state?.data.rules.find(item=>item.id===selectedTools.rules);
@@ -150,7 +143,7 @@
   $('rule-overview').hidden=!rule;
   if(rule){
    const criteria=[rule.extensions,rule.contains,rule.after?'自 '+rule.after:'',rule.before?'至 '+rule.before:''].filter(Boolean);
-   $('rule-overview-criteria').textContent=rule.conditions?'使用條件樹':criteria.join(' · ')||'所有檔案';
+   $('rule-overview-criteria').textContent=rule.conditions?'進階條件 · '+window.organizeConditionEditor.count(rule.conditions)+' 項':criteria.join(' · ')||'所有檔案';
    $('rule-overview-prefix').textContent=rule.prefix||'未設定';
    $('rule-overview-folder').textContent=rule.folder||'搬移時選擇';
    $('rule-overview-tags').textContent=rule.tags.join('、')||'未設定';
@@ -159,12 +152,12 @@
   $('rule-preview-hint').textContent=!rule||modified?'儲存規則後即可預覽。':'每次預覽最多 '+(state?.ruleLimit??5000).toLocaleString('en-US')+' 個不同檔案。';
  }
  function clearRule(){
-  advancedConditions=undefined;selectedTools.rules=null;$('rule-form').dataset.dirty='false';
+  advancedMode=false;conditionEditor.reset();selectedTools.rules=null;$('rule-form').dataset.dirty='false';
   for(const id of ['id','name','extensions','contains','after','before','prefix','tags','folder'])$(id==='prefix'?'organize-prefix':'rule-'+id).value='';
   updateRuleEditor();
  }
  function editRule(rule){
-  advancedConditions=rule.conditions;
+  advancedMode=Boolean(rule.conditions);conditionEditor.reset(rule.conditions);
   for(const key of ['id','name','extensions','contains','after','before','prefix','folder'])$(key==='prefix'?'organize-prefix':'rule-'+key).value=rule[key];
   $('rule-tags').value=rule.tags.join(', ');updateRuleEditor();
  }
@@ -180,7 +173,7 @@
     resetRulePreview();renderRules();root.querySelector('[aria-current="true"]')?.focus();
    },'tool-master-item');
    item.setAttribute('aria-current',String(selectedTools.rules===rule.id));
-   item.append(node('small',rule.conditions?'條件樹':[rule.extensions||'不限副檔名',rule.contains||'不限名稱'].join(' · ')));
+   item.append(node('small',rule.conditions?'進階條件 · '+window.organizeConditionEditor.count(rule.conditions)+' 項':[rule.extensions||'不限副檔名',rule.contains||'不限名稱'].join(' · ')));
    root.append(item);
   }
   empty(root,query?'沒有符合的規則。':'尚無儲存的整理規則。');
@@ -800,7 +793,7 @@
  function previewRules(){return run(async()=>{
   if(!selectedTools.rules||!organizeSources.size||$('rule-form').dataset.dirty==='true')return;
   setRulePreview(null);
-  const paths=[...organizeSources.keys()],indexed=paths.filter(path=>organizeSources.get(path));
+  const {paths,indexed}=ruleSources();
   setRulePreview(await api.rulesPreview(selectedTools.rules,paths,indexed));
  }).then(()=>{
   if(suggestions)$('rule-preview-heading').focus();
@@ -816,6 +809,23 @@
   }
   form.dataset.dirty='false';updateRuleEditor();
   return true;
+ }
+ function basicFields(){
+  const result={};
+  for(const key of ['extensions','contains','after','before'])result[key]=$('rule-'+key).value.trim();
+  result.extensions=result.extensions.toLowerCase().split(/[,，\s]+/).filter(Boolean).map(value=>value.replace(/^\./,'')).join(',');
+  return result;
+ }
+ function enableAdvanced(){
+  if(advancedMode)return;
+  advancedMode=true;
+  const legacy=window.workflowModel.legacyRule(basicFields());
+  conditionEditor.reset(legacy.rules.length?legacy:undefined);
+  markRuleEdited();updateRuleEditor();
+ }
+ function ruleSources(){
+  const paths=[...organizeSources.keys()];
+  return {paths,indexed:paths.filter(path=>organizeSources.get(path))};
  }
  function markRuleEdited(){
   if($('rule-form').dataset.dirty==='true')return;
@@ -897,15 +907,22 @@
   $('backup-export-selected').addEventListener('click',()=>run(()=>api.backupExportMany([...backupSelection]),result=>result.canceled?'已取消':'已匯出 '+result.count+' 份備份'+(result.failures.length?'；'+result.failures.join('；'):'')));
   $('backup-delete-selected').addEventListener('click',()=>run(async()=>{const result=await api.backupDelete([...backupSelection]);if(!result.canceled){backupSelection.clear();await load();}return result;},result=>result.canceled?'已取消':'已刪除 '+result.count+' 份備份'+(result.failures.length?'；'+result.failures.join('；'):'')));
   $('backup-trial-preview').addEventListener('click',()=>run(()=>api.backupTrial(undefined,restore?.token),value=>value.message));$('backup-create').addEventListener('click',()=>run(async()=>{const result=await api.backupCreate(configuration(),{includeHistory:$('backup-include-history').checked,includeDocuments:$('backup-include-files').checked});await load();return result;},'完整備份已建立。'));$('backup-import').addEventListener('click',()=>previewBackup());$('backup-cancel').addEventListener('click',()=>{restore=null;$('backup-preview').hidden=true;updateActions();});$('backup-restore').addEventListener('click',()=>run(async()=>{const result=await api.backupRestore(restore.token,configuration());if(!result.canceled)await applyRestored(result.ui);return result;},result=>result.canceled?'已取消':'還原完成，正在重新載入。'));
-  $('rule-use-basic').addEventListener('click',()=>{advancedConditions=undefined;markRuleEdited();updateRuleEditor();});
-  $('rule-open-conditions').addEventListener('click',()=>window.workflowHub?.editConditions($('rule-id').value));
+  conditionEditor=window.organizeConditionEditor.mount($('rule-advanced-conditions'),{change:markRuleEdited});
+  $('rule-use-basic').addEventListener('click',()=>{
+   if(!window.confirm('改回基本條件？儲存後會改用副檔名、檔名和日期欄位。'))return;
+   advancedMode=false;markRuleEdited();updateRuleEditor();$('rule-extensions').focus();
+  });
+  $('rule-open-conditions').addEventListener('click',()=>{enableAdvanced();conditionEditor.focus();});
+  for(const control of $('rule-form').querySelectorAll('[data-organize-preset]')){
+   control.addEventListener('click',()=>{enableAdvanced();conditionEditor.preset(control.getAttribute('data-organize-preset'));});
+  }
   $('rule-form').addEventListener('submit',event=>{
    event.preventDefault();
    run(async()=>{
     const input={};
     for(const key of ['id','name','extensions','contains','after','before','prefix','folder'])input[key]=$(key==='prefix'?'organize-prefix':'rule-'+key).value;
     input.tags=$('rule-tags').value.split(/[,，]/).map(value=>value.trim()).filter(Boolean);
-    if(advancedConditions)input.conditions=advancedConditions;
+    if(advancedMode)input.conditions=conditionEditor.value();
     const data=await api.save('rules',input),rule=data.rules.find(item=>item.id===input.id)||data.rules.at(-1);
     $('rule-form').dataset.dirty='false';selectedTools.rules=rule.id;
     resetRulePreview();await load();editRule(rule);
@@ -1097,7 +1114,7 @@
   const install=$('snippet-browser-setup');
   install?.addEventListener('click',()=>void run(()=>api.setupBrowserSnippets(),()=> '擴充功能資料夾已開啟，請在瀏覽器載入。'));
  }
- window.productivityUI=Object.freeze({invalidate:()=>{dirty=true;},init,openLogs,snippetPicker,openSnippet,openSection,openWorksets,activateWorksets,currentSection:()=>section,workflowReady:()=>{if(!$('productivity-page').classList.contains('hidden'))show(section);},canLeave:view=>{
+ window.productivityUI=Object.freeze({invalidate:()=>{dirty=true;},init,openLogs,snippetPicker,openSnippet,openSection,ruleSources,openWorksets,activateWorksets,currentSection:()=>section,workflowReady:()=>{if(!$('productivity-page').classList.contains('hidden'))show(section);},canLeave:view=>{
   if(busy||window.workflowHub?.canLeave?.()===false)return false;
   return !view||!Object.hasOwn(T.pages,view)||T.parent(section)===view||canSwitch(view);
  },activate,previewLink:async(recordId,index)=>showPreview(await run(()=>api.previewLink(recordId,index)))});

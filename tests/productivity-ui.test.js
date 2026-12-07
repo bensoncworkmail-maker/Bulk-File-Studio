@@ -7,7 +7,7 @@ function harness(){
  const doc=M.template(()=>crypto.randomUUID(),new Date().toISOString(),'projects'),sheet=doc.sheets[0],record={id:crypto.randomUUID(),sheetId:sheet.id,title:'<script>客戶 A</script>',notes:'測試',tags:[],values:{[sheet.fields.find(field=>field.type==='date').id]:new Date().toLocaleDateString('sv-SE')},fileLinks:[{favoriteId:null,path:'/data/a.txt',label:'',type:'file'}],version:1,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),deletedAt:null};doc.records=[record];
  let state={worksetPins:[],data:{version:1,rules:[],worksets:[],snippets:[]},workspace:{revision:1,document:doc},favorites:[{id:crypto.randomUUID(),path:'/data/a.txt',type:'file',status:'ready',label:'附件',reason:''}],reminders:{items:[]},backups:[]},failure=null,reloaded=0,restoreUI=null;const calls=[],storage=new Map(),listeners={},$=id=>document.getElementById(id);
  const api={onToolOpen:fn=>listeners.toolOpen=fn,get:async()=>structuredClone(state),save:async(kind,input)=>{const entry=P.entry(kind,{...input,id:input.id||crypto.randomUUID()});state.data[kind]=[...state.data[kind].filter(value=>value.id!==entry.id),entry];return state.data;},remove:async(kind,id)=>{state.data[kind]=state.data[kind].filter(value=>value.id!==id);},folder:async()=>'/new',repairPreview:async(from,to)=>({token:'repair',rows:[{key:'a',ready:true,label:'文件',source:from+'/a.txt',destination:to+'/a.txt'},{key:'b',ready:false,label:'缺失',source:from+'/b.txt',destination:to+'/b.txt',error:'找不到位置'}]}),repairApply:async(...args)=>{calls.push(['repair',...args]);return {updated:args[1].length};},backupCreate:async()=>{state.backups.push({name:'new.bfsbackup',size:2048});},backupPreview:async()=>({token:'restore',label:'手動備份',createdAt:new Date().toISOString(),counts:{records:[1,2],favorites:[1,3]},warning:'將取代資料'}),backupRestore:async()=>({ui:restoreUI}),backupExport:async()=>({path:'/backup'}),restoredUI:async()=>null,ackRestored:async()=>calls.push(['ack']),rulesChoose:async kind=>kind==='folders'?['/data/folder']:['/data/a.txt'],rulesPreview:async(id,paths)=>({token:'rule',rule:state.data.rules.find(row=>row.id===id),rows:paths.map(source=>({source,name:'a.txt',matched:true,destination:'/new/P_a.txt',tags:['文件']}))}),rulesAction:async(token,paths,action)=>{calls.push([action,token,paths]);return action==='tag'?{added:1,existing:0,issues:[]}:{paths,prefix:'P_',folder:'/new'};},snippetCopy:async(id,customer)=>{calls.push(['copy',id,customer]);},worksetPath:async(...args)=>calls.push(['workset-path',...args]),worksetOpen:async()=>({opened:1,failures:[],recordId:record.id}),previewChoose:async()=>({type:'text',name:'a.txt',path:'/data/a.txt',text:'<img src=x onerror=alert(1)>'}),previewLink:async()=>({type:'image',name:'a.png',path:'/data/a.png',data:'data:image/png;base64,AA=='}),boardMove:async(id,fieldId,value,revision)=>{calls.push(['board',id,fieldId,value,revision]);record.values[fieldId]=value;state.workspace.revision++;}};
- const window={studioFileDrop:{bind:(id,task)=>{listeners[id]=task;}},studioSnippetList:require('../src/snippet-list-model'),toolboxModel:require('../src/toolbox-model'),globalShortcutModel:require('../src/global-shortcuts'),productivityAPI:api,studioProductivity:P,settingsUI:{get:()=>({theme:'dark'})},studioShortcuts:{getBindings:()=>({})},favoritesUI:{show:value=>calls.push(['page',value])},notesUI:{openSearchTarget:async(...args)=>calls.push(['record',...args])},favoritesAPI:{onChanged:fn=>listeners.favorites=fn},workspaceAPI:{onChanged:fn=>listeners.notes=fn},desktopAPI:{get:async()=>({toolSplitWidths:{},calendarEventLimit:2}),configure:async patch=>({settings:patch}),onChanged:fn=>listeners.desktop=fn},remindersAPI:{onChanged:fn=>listeners.reminders=fn},movingUI:{start:async(...args)=>calls.push(['move-ui',...args])},confirm:()=>true,location:{reload:()=>reloaded++}};
+ const window={studioFileDrop:{bind:(id,task)=>{listeners[id]=task;}},studioSnippetList:require('../src/snippet-list-model'),toolboxModel:require('../src/toolbox-model'),globalShortcutModel:require('../src/global-shortcuts'),productivityAPI:api,studioProductivity:P,workflowModel:require('../src/workflow-model'),settingsUI:{get:()=>({theme:'dark'})},studioShortcuts:{getBindings:()=>({})},favoritesUI:{show:value=>calls.push(['page',value])},notesUI:{openSearchTarget:async(...args)=>calls.push(['record',...args])},favoritesAPI:{onChanged:fn=>listeners.favorites=fn},workspaceAPI:{onChanged:fn=>listeners.notes=fn},desktopAPI:{get:async()=>({toolSplitWidths:{},calendarEventLimit:2}),configure:async patch=>({settings:patch}),onChanged:fn=>listeners.desktop=fn},remindersAPI:{onChanged:fn=>listeners.reminders=fn},movingUI:{start:async(...args)=>calls.push(['move-ui',...args])},confirm:()=>true,location:{reload:()=>reloaded++}};
  const localStorage={getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)};
  window.stickersAPI={onChanged:fn=>listeners.stickers=fn,get:async()=>({worksetPins:[...state.worksetPins]}),pin:async(source,{id,pinned})=>{
   assert.equal(source,'worksets');
@@ -28,8 +28,8 @@ function harness(){
   }
   return true;
  };
- const context=vm.createContext({window,document,localStorage,console,setTimeout,clearTimeout,setInterval:()=>({unref(){}})});
- for(const file of ['resizable-split.js','shortcut-controls.js','calendar-scope.js','planning-view.js','productivity.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../src',file),'utf8'),context);window.productivityUI.init({configuration:()=>({rules:{},presets:[]}),isBusy:()=>false,showFailure:(_,error)=>failure=error,rename:async(...args)=>calls.push(['rename-ui',...args])});
+ const context=vm.createContext({window,document,localStorage,console,structuredClone,setTimeout,clearTimeout,setInterval:()=>({unref(){}})});
+ for(const file of ['resizable-split.js','shortcut-controls.js','calendar-scope.js','planning-view.js','organize-condition-editor.js','productivity.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../src',file),'utf8'),context);window.productivityUI.init({configuration:()=>({rules:{},presets:[]}),isBusy:()=>false,showFailure:(_,error)=>failure=error,rename:async(...args)=>calls.push(['rename-ui',...args])});
  return {context,document,$,state,api,window,calls,listeners,storage,localStorage,record,sheet,load:()=>{ $('productivity-page').classList.remove('hidden');return window.productivityUI.activate('rules');},failure:()=>failure,reloaded:()=>reloaded,setRestore:value=>restoreUI=value,click:async id=>{$(id).dispatch('click');await tick();},submit:async id=>{$(id).dispatch('submit');await tick();}};
 }
 test('tool shortcuts and direct navigation open the same independent pages',async()=>{
@@ -340,4 +340,39 @@ test('Everything adds selected files for saved-rule validation and pages the sam
  const call=h.calls.find(call=>call[0]==='preview');
  assert.equal(call[2].join(','),tracked.join(','));
  assert.equal(call[3].join(','),tracked.join(','));
+});
+
+test('quick conditions are staged and an existing OR expression is narrowed without discarding it',async()=>{
+ const h=harness();
+ const saved=P.entry('rules',{
+  id:crypto.randomUUID(),name:'舊規則',conditions:{mode:'any',rules:[
+   {field:'extension',op:'eq',value:'pdf'},{field:'extension',op:'eq',value:'docx'}
+  ]}
+ });
+ h.state.data.rules=[saved];await h.load();
+ assert.equal(h.$('rule-advanced-conditions').hidden,false);
+ const preset=h.$('rule-form').querySelector('[data-organize-preset=large]');
+ await preset.dispatch('click');
+ assert.equal(h.state.data.rules[0].conditions.mode,'any');
+ await h.submit('rule-form');
+ const combined=h.state.data.rules[0].conditions;
+ assert.equal(combined.mode,'all');
+ assert.deepEqual(combined.rules[0],saved.conditions);
+ assert.deepEqual(combined.rules[1],{field:'size',op:'gte',value:104857600});
+ assert.equal(h.failure(),null);
+});
+
+test('adding a quick condition brings basic filters into the same rule before its first save',async()=>{
+ const h=harness();await h.load();
+ h.$('rule-name').value='收據';h.$('rule-contains').value='receipt';h.$('rule-extensions').value='.PDF, docx';
+ const preset=h.$('rule-form').querySelector('[data-organize-preset=recent]');
+ await preset.dispatch('click');
+ assert.equal(h.state.data.rules.length,0);
+ assert.equal(h.$('rule-basic-conditions').hidden,true);
+ await h.submit('rule-form');
+ const rule=h.state.data.rules[0];
+ assert.deepEqual(structuredClone(rule.conditions.rules),[
+  {field:'extension',op:'in',value:'pdf,docx'},{field:'name',op:'contains',value:'receipt'},
+  {field:'ageDays',op:'lt',value:7}
+ ]);
 });

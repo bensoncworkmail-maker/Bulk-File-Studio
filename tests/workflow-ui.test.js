@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {documentFromHTML}=require('./helpers/dom'),W=require('../src/workflow-model');
 const flush=async()=>{for(let i=0;i<5;i++)await new Promise(setImmediate);};
 function fixture(){const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));document.addEventListener=()=>{};const proto=Object.getPrototypeOf(document.body);if(!Object.getOwnPropertyDescriptor(proto,'options'))Object.defineProperty(proto,'options',{get(){return this.children.filter(row=>row.tagName==='OPTION');}});const id=crypto.randomUUID(),master={id,name:'客戶',fields:[{id:crypto.randomUUID(),label:'狀態',type:'select'}]},record={id:crypto.randomUUID(),sheetId:id,title:'客戶 A',notes:'紀錄文字',values:{},deletedAt:null},snippet={id:crypto.randomUUID(),name:'信件',body:'{{customer}} {{record.title}}'},rule={id:crypto.randomUUID(),name:'文字檔',extensions:'txt',contains:'',tags:[],prefix:'',folder:''};let data={data:{revision:0,contexts:[],formulas:[],automations:[],inbox:[],runs:[],recentFolders:[]},workspace:{revision:1,document:{sheets:[master],records:[record]}},productivity:{snippets:[snippet],worksets:[],rules:[rule]},tools:{views:[]},favorites:[],tracking:{queries:[]},trackingChanges:{snapshots:{},monitors:[]},operations:[],drafts:[],platform:'linux'},calls=[];
- const api={state:async()=>structuredClone(data),onProgress:()=>{},select:async source=>{calls.push(['select',source]);return {token:'selection-token',rows:[{path:'/tmp/example.txt',type:'file'}]};},ocrDraft:async input=>{calls.push(['ocrDraft',input]);return {id:'draft'};},clipboard:async()=>'剪貼簿內容',snippet:async(id,values,recordId,copy)=>{calls.push(['snippet',id,values,recordId,copy]);return {text:W.expand(snippet.body,{...values,'record.title':record.title})};},save:async(kind,input,revision)=>{calls.push(['save',kind,input,revision]);return input;},ruleConditions:async(id,tree)=>calls.push(['conditions',id,tree]),analyze:async(kind,token)=>{calls.push(['analyze',kind,token]);return kind==='compare'?{type:'text',left:'a',right:'b',rows:[{kind:'removed',left:'<script>unsafe()</script>',right:''}]}:{token:'analysis-token',scanned:2,groups:[{size:4,rows:[{path:'/a'},{path:'/b'}]}],issues:[]};},duplicatesTrash:async(token,paths)=>{calls.push(['trash',token,paths]);return {trashed:paths.length,failures:[]};},analysisCancel:async()=>{},queuePause:async()=>{},cancel:async()=>{},previewFile:async()=>{}};
+ const api={state:async()=>structuredClone(data),onProgress:()=>{},select:async source=>{calls.push(['select',source]);return {token:'selection-token',rows:[{path:'/tmp/example.txt',type:'file'}]};},ocrDraft:async input=>{calls.push(['ocrDraft',input]);return {id:'draft'};},clipboard:async()=>'剪貼簿內容',snippet:async(id,values,recordId,copy)=>{calls.push(['snippet',id,values,recordId,copy]);return {text:W.expand(snippet.body,{...values,'record.title':record.title})};},save:async(kind,input,revision)=>{calls.push(['save',kind,input,revision]);return input;},analyze:async(kind,token)=>{calls.push(['analyze',kind,token]);return kind==='compare'?{type:'text',left:'a',right:'b',rows:[{kind:'removed',left:'<script>unsafe()</script>',right:''}]}:{token:'analysis-token',scanned:2,groups:[{size:4,rows:[{path:'/a'},{path:'/b'}]}],issues:[]};},duplicatesTrash:async(token,paths)=>{calls.push(['trash',token,paths]);return {trashed:paths.length,failures:[]};},analysisCancel:async()=>{},queuePause:async()=>{},cancel:async()=>{},previewFile:async()=>{}};
  const opened=[],window={toolboxModel:require('../src/toolbox-model'),notesModel:require('../src/notes-model'),workflowAPI:api,workflowModel:W,workflowGuideModel:require('../src/workflow-guide-model'),confirm:()=>true,notesUI:{context:()=>({sheetId:id,recordId:record.id}),openSearchTarget:async(...args)=>opened.push(args)},favoritesUI:{selection:()=>({kind:'favorites',ids:['selected']})},everythingTrackingUI:{selection:()=>({kind:'tracking',id:'query',token:'snapshot',indices:[1]})},workspaceAPI:{openDrafts:async()=>{}},productivityUI:{openSection:(name,options={})=>{if(window.workflowHub?.canLeave()===false)return false;opened.push(name);document.getElementById('productivity-page').classList.remove('hidden');for(const panel of document.getElementById('productivity-page').querySelectorAll('.productivity-panel'))panel.hidden=panel.id!=='productivity-'+name;const route=window.toolboxModel.get(name);if(route?.workflow)return window.workflowHub.mount(route.workflow,options.source);window.workflowHub?.deactivate();return true;}}};
  let changed=async()=>{};window.workspaceAPI.onChanged=callback=>changed=callback;vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/workflow-hub.js'),'utf8'),{window,document,structuredClone,console,Promise});const hub=()=>document.getElementById('workflow-content'),buttons=(text,root=hub())=>root.querySelectorAll('button').filter(row=>row.textContent===text),click=async(text,root=hub())=>{const button=buttons(text,root)[0];assert.ok(button,'missing button '+text);await button.dispatch('click');await flush();},control=(label,root=hub())=>root.querySelectorAll('label').find(row=>row.children[0]?.textContent===label)?.children[1];return {changed:()=>changed(),document,window,get hub(){return hub();},api,calls,click,control,opened,record,master,set:value=>data={...data,...value}};
 }
@@ -22,4 +22,30 @@ test('editing a parameter prevents leaving the tool if discard is canceled',asyn
  h.window.confirm=()=>false;
  assert.equal(h.window.workflowHub.open('tracking'),false);
  assert.equal(input.value,'尚未儲存');
+});
+
+test('rule conflict view reuses main organizer sources and inspects one result after filtering',async()=>{
+ const h=fixture();
+ const sources={paths:['/tmp/example.txt','/tmp/other.pdf'],indexed:[]};
+ h.window.productivityUI.ruleSources=()=>sources;
+ h.window.organizeConditionEditor={fields:{extension:'副檔名'},operators:{eq:'等於'}};
+ h.api.rulesPreview=async input=>{
+  h.calls.push(['compare',input]);
+  return {token:'analysis',rows:[
+   {index:0,source:sources.paths[0],name:'example.txt',matched:2,conflict:true},
+   {index:1,source:sources.paths[1],name:'other.pdf',matched:0,conflict:false}
+  ]};
+ };
+ h.api.rulesDetail=async(token,index)=>{
+  h.calls.push(['detail',token,index]);
+  return [{name:'文字檔',destination:'/archive/example.txt',explanation:{field:'extension',op:'eq',value:'txt',actual:'txt',matched:true}}];
+ };
+ await h.window.workflowHub.open('rules');
+ await h.click('比對整理頁來源');
+ assert.deepEqual(h.calls.find(call=>call[0]==='compare')[1],sources);
+ const filter=h.control('篩選結果');filter.value='conflict';await filter.dispatch('change');
+ assert.equal(h.hub.querySelectorAll('.organize-conflict-row').length,1);
+ await h.click('查看比對原因');
+ assert.deepEqual(h.calls.find(call=>call[0]==='detail'),['detail','analysis',0]);
+ assert.match(h.hub.textContent,/符合 · 文字檔/);
 });

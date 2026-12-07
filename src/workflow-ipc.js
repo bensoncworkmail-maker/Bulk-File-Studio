@@ -1,4 +1,7 @@
 'use strict';
+const {collectRuleSources,scanRuleConflicts,explainRuleConflicts,CONFLICT_LIMIT}=require('./file-rules');
+const {locationPath}=require('./notes-location-links');
+const {withIntranetPaths}=require('./intranet-path');
 function registerWorkflow(options){
  const {handle,dialog,parent,tracking,favorites,productivity,clipboard}=options;
  const service=new(require('./workflow-service').WorkflowService)(options);
@@ -8,7 +11,7 @@ function registerWorkflow(options){
  handle('workflow-select',async(_,source)=>{
   ensure();if(source?.kind==='tracking')return service.select(tracking.selection(source.id,source.token,source.indices).paths);
   if(source?.kind==='favorites'){if(!Array.isArray(source.ids)||source.ids.length>1000)throw Error('收藏選取無效');return service.select(source.ids.map(id=>favorites.get(id,true).path));}
-  if(!['files','folders','image'].includes(source?.kind))throw Error('來源類型無效');const value=await dialog.showOpenDialog(parent(),{title:source.kind==='image'?'選擇一張圖片':'選擇工具箱來源',properties:source.kind==='image'?['openFile']:[source.kind==='folders'?'openDirectory':'openFile','multiSelections'],...(source.kind==='image'?{filters:[{name:'圖片',extensions:['png','jpg','jpeg','bmp','gif','webp']}]}:{})});return value.canceled?{canceled:true}:service.select(value.filePaths);
+  if(!['files','folders','image'].includes(source?.kind))throw Error('來源類型無效');const value=await dialog.showOpenDialog(parent(),{title:source.kind==='image'?'選擇一張圖片':'選擇來源',properties:source.kind==='image'?['openFile']:[source.kind==='folders'?'openDirectory':'openFile','multiSelections'],...(source.kind==='image'?{filters:[{name:'圖片',extensions:['png','jpg','jpeg','bmp','gif','webp']}]}:{})});return value.canceled?{canceled:true}:service.select(value.filePaths);
  });
  handle('workflow-snippet',(_,id,values,recordId,copy)=>service.snippet(id,values,recordId,copy===true));
  handle('workflow-snippet-paste',async(_,id,values,recordId)=>{ensure();service.snippet(id,values,recordId,true);if(process.platform!=='win32')throw Error('文字已複製；立即貼上需要 Windows');const paste=require('./snippet-paste');await paste.warm();parent().hide();await new Promise(resolve=>setTimeout(resolve,250));const target=await paste.capture();if(!target){parent().show();throw Error('文字已複製，無法確定前一視窗；請切換至目標後手動貼上');}try{return await paste.paste({target:{...target,noActivate:true}});}catch(error){parent().show();throw error;}});
@@ -20,8 +23,25 @@ function registerWorkflow(options){
  });
  handle('workflow-ocr',async(_,token,language)=>{ensure();const paths=service.selection(token);if(paths.length!==1)throw Error('OCR 請只選取一張圖片');return require('./windows-ocr').recognize(paths[0],{language});});
  handle('workflow-preview-file',(_,token,index)=>{const paths=service.selection(token);if(!Number.isSafeInteger(index)||!paths[index])throw Error('請選取一個來源');return productivity.previewFile(paths[index],'window');});
- handle('workflow-rules-preview',(_,token)=>{const paths=service.selection(token),W=require('./workflow-model'),rules=productivity.store.get().rules;return paths.map(source=>{const info=require('./favorites-store').inspectPath(source),values={name:path.basename(source),date:new Date(info.modifiedMs).toLocaleDateString('sv-SE'),extension:path.extname(source).slice(1).toLowerCase(),size:info.size},matches=rules.map(rule=>({id:rule.id,name:rule.name,destination:path.join(rule.folder||path.dirname(source),rule.prefix+path.basename(source)),explanation:W.evaluate(rule.conditions||W.legacyRule(rule),values)}));const hit=matches.filter(row=>row.explanation.matched);return {source,matches,conflict:hit.length>1&&new Set(hit.map(row=>row.destination)).size>1};});});
- handle('workflow-rule-conditions',(_,id,conditions)=>{ensure();const rule=productivity.store.get().rules.find(row=>row.id===id);if(!rule)throw Error('整理規則已移除');return productivity.store.save('rules',{...rule,conditions:require('./workflow-model').condition(conditions)});});
+ handle('workflow-rules-preview',async(_,input)=>{
+  ensure();
+  const selected=typeof input==='string'?service.selection(input):input?.paths;
+  if(!Array.isArray(selected)||!selected.length||selected.length>CONFLICT_LIMIT)throw Error('請加入 1–1,000 個來源位置');
+  const paths=selected.map(locationPath);
+  const rules=productivity.store.get().rules;
+  if(!rules.length)throw Error('請先儲存至少一條整理規則');
+  const rows=await withIntranetPaths(paths,async()=>{
+   const expanded=await collectRuleSources(paths,typeof input==='string'?[]:input.indexed,CONFLICT_LIMIT);
+   return scanRuleConflicts(expanded,rules);
+  });
+  const token=service.token({kind:'rule-analysis',rules,rows});
+  return {token,rows:rows.map(({facts,...row},index)=>({...row,index}))};
+ });
+ handle('workflow-rules-detail',(_,token,index)=>{
+  const {rows,rules}=service.take(token,'rule-analysis');
+  if(!Number.isSafeInteger(index)||!rows[index])throw Error('請選取一筆比對結果');
+  return explainRuleConflicts(rows[index],rules);
+ });
  return service;
 }
 module.exports={registerWorkflow};

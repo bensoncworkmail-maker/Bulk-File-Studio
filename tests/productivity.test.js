@@ -61,3 +61,50 @@ test('organizing accepts more than 1,000 first-layer files, de-duplicates source
  assert.deepEqual(indexed,[folder]);
  assert.equal((await rules.preview(rule.id,indexed)).rows[0].matched,false);
 });
+
+test('organizing and conflict analysis agree on new file conditions and distinct destination paths',async t=>{
+ const h=setup(t),{scanRuleConflicts,explainRuleConflicts}=require('../src/file-rules');
+ const pdf=file(h.root,'inbox/report.PDF','test file'),archive=file(h.root,'inbox/archive.zip'),old=file(h.root,'inbox/old.pdf');
+ fs.utimesSync(old,new Date(2000,0,1),new Date(2000,0,1));
+ const future=file(h.root,'inbox/future.pdf');
+ fs.utimesSync(future,new Date(2099,0,1),new Date(2099,0,1));
+ const conditions={mode:'all',rules:[
+  {mode:'any',rules:[{field:'stem',op:'starts',value:'report'},{field:'extension',op:'eq',value:'pdf'}]},
+  {field:'folder',op:'eq',value:path.dirname(pdf)},
+  {field:'path',op:'notContains',value:'draft'},
+  {field:'size',op:'gte',value:1},
+  {field:'ageDays',op:'lt',value:7}
+ ]};
+ h.productivity.save('rules',{name:'新規則',conditions,prefix:'A_'});
+ h.productivity.save('rules',{name:'舊規則',extensions:'pdf',prefix:'A_'});
+ let rules=h.productivity.get().rules;
+ const matches=await new FileRules({store:h.productivity,favorites:h.favorites}).preview(rules[0].id,[pdf,archive,old,future]);
+ assert.deepEqual(matches.rows.map(row=>row.matched),[true,false,false,false]);
+ let analysis=await scanRuleConflicts([pdf,archive,old,future],rules);
+ assert.deepEqual(analysis.map(row=>row.matched),[2,0,1,1]);
+ assert.equal(analysis[0].conflict,false);
+ h.productivity.save('rules',{...rules[1],prefix:'B_'});
+ rules=h.productivity.get().rules;
+ analysis=await scanRuleConflicts([pdf,archive],rules);
+ assert.equal(analysis[0].conflict,true);
+ assert.equal(analysis[1].conflict,false);
+ assert.deepEqual(explainRuleConflicts(analysis[0],rules).map(row=>[path.basename(row.destination),row.explanation.matched]),[['A_report.PDF',true],['B_report.PDF',true]]);
+ assert.equal(fs.existsSync(pdf),true);
+});
+
+test('conflict preview reuses organizing sources, returns light summaries and loads details on demand',async t=>{
+ const h=setup(t),{registerWorkflow}=require('../src/workflow-ipc'),handlers=new Map();
+ const pdf=file(h.root,'inbox/a.pdf'),nested=file(h.root,'inbox/child/b.pdf');
+ h.productivity.save('rules',{name:'PDF',extensions:'pdf',prefix:'A_'});
+ h.productivity.save('rules',{name:'全部',prefix:'B_'});
+ registerWorkflow({handle:(channel,handler)=>handlers.set(channel,handler),root:h.root,productivity:{store:h.productivity},blocked:()=>false});
+ const {token,rows}=await handlers.get('workflow-rules-preview')(null,{paths:[path.dirname(pdf)],indexed:[]});
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].source,pdf);assert.equal(rows[0].matched,2);assert.equal(rows[0].conflict,true);
+ assert.equal('facts' in rows[0],false);
+ assert.ok(!rows.some(row=>row.source===nested));
+ const inspect=handlers.get('workflow-rules-detail');
+ assert.equal(inspect(null,token,rows[0].index).length,2);
+ assert.throws(()=>inspect(null,token,-1),/選取/);
+ await assert.rejects(handlers.get('workflow-rules-preview')(null,{paths:Array(1001).fill(pdf)}),/1,000/);
+});

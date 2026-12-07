@@ -5,11 +5,11 @@ const {assertLocalPath}=require('./offline-policy');
 const {locationPath,inspectIntranetLocation}=require('./notes-location-links');
 const {isUNC}=require('./intranet-path');
 const W=require('./workflow-model');
-const RULE_LIMIT=5000;
+const RULE_LIMIT=5000,CONFLICT_LIMIT=1000;
 const modifiedDate=new Intl.DateTimeFormat('sv-SE');
 
-async function collectRuleSources(inputs,fileOnly=[]){
- if(!Array.isArray(inputs)||!inputs.length||inputs.length>RULE_LIMIT)throw Error('請加入 1–5,000 個來源位置');
+async function collectRuleSources(inputs,fileOnly=[],limit=RULE_LIMIT){
+ if(!Array.isArray(inputs)||!inputs.length||inputs.length>limit)throw Error('請加入 1–'+limit.toLocaleString('en-US')+' 個來源位置');
  if(!Array.isArray(fileOnly)||fileOnly.length>inputs.length)throw Error('搜尋來源無效');
  const paths=new Set(inputs.map(locationPath)),indexed=new Set(fileOnly.map(locationPath));
  if([...indexed].some(filepath=>!paths.has(filepath)))throw Error('搜尋來源無效');
@@ -17,7 +17,7 @@ async function collectRuleSources(inputs,fileOnly=[]){
  const add=filepath=>{
   const key=process.platform==='win32'?filepath.toLowerCase():filepath;
   if(!expanded.has(key))expanded.set(key,filepath);
-  if(expanded.size>RULE_LIMIT)throw Error('來源包含超過 5,000 個不同檔案。請縮小搜尋條件或分批加入檔案後再預覽。');
+  if(expanded.size>limit)throw Error('來源包含超過 '+limit.toLocaleString('en-US')+' 個不同檔案。請縮小範圍或分批加入檔案。');
  };
  for(const filepath of paths){
   if(indexed.has(filepath)){add(filepath);continue;}
@@ -35,6 +35,40 @@ async function collectRuleSources(inputs,fileOnly=[]){
  }
  return [...expanded.values()];
 }
+const pathKey=filepath=>process.platform==='win32'?filepath.toLowerCase():filepath;
+const calendarDay=date=>Date.parse(date+'T00:00:00Z')/86400000;
+const todayIndex=(now=Date.now())=>calendarDay(modifiedDate.format(now));
+const destinationFor=(rule,source)=>path.join(rule.folder||path.dirname(source),rule.prefix+path.basename(source));
+function fileFacts(source,file,today){
+ const date=modifiedDate.format(file.modifiedMs),extension=path.extname(source),folder=path.dirname(source);
+ const ageDays=today-calendarDay(date);
+ return {name:path.basename(source),stem:path.basename(source,extension),extension:extension.slice(1).toLowerCase(),
+  date,ageDays:ageDays>=0?ageDays:'',size:file.size,folder,path:source};
+}
+const prepareRule=rule=>W.prepare(rule.conditions||W.legacyRule(rule));
+
+async function scanRuleConflicts(paths,rules){
+ const prepared=rules.map(rule=>({rule,match:prepareRule(rule)})),today=todayIndex(),rows=[];
+ for(const [index,source] of paths.entries()){
+  if(index&&index%50===0)await new Promise(setImmediate);
+  const row={source,name:path.basename(source),matched:0,conflict:false};
+  try{
+   const file=inspectPath(source);
+   if(file.type!=='file')throw Error('只比對一般檔案');
+   const facts=fileFacts(source,file,today),destinations=new Set();
+   for(const {rule,match} of prepared)if(match(facts,false)){
+    destinations.add(pathKey(destinationFor(rule,source)));row.matched++;
+   }
+   rows.push({...row,conflict:destinations.size>1,facts});
+  }catch(error){rows.push({...row,error:error.message});}
+ }
+ return rows;
+}
+function explainRuleConflicts(row,rules){
+ if(!row?.facts)throw Error('這個來源沒有可比對的檔案資料');
+ return rules.map(rule=>({name:rule.name,destination:destinationFor(rule,row.source),explanation:prepareRule(rule)(row.facts)}));
+}
+
 class FileRules{
  constructor({store,favorites,now=Date.now}){Object.assign(this,{store,favorites,now});this.pending=null;this.revision=0;}
  async preview(ruleId,paths){
@@ -43,7 +77,7 @@ class FileRules{
   const rule=this.store.get().rules.find(value=>value.id===ruleId);
   if(!rule)throw Error('整理規則已移除');
   if(!Array.isArray(paths)||paths.length>RULE_LIMIT||new Set(paths).size!==paths.length)throw Error('請選擇 1–5,000 個檔案');
-  const conditions=rule.conditions||W.legacyRule(rule);
+  const matches=prepareRule(rule),today=todayIndex(this.now());
   const rows=[];
   for(const [index,source] of paths.entries()){
    if(index&&index%50===0){
@@ -54,10 +88,8 @@ class FileRules{
    try{
     const file=inspectPath(source);
     if(file.type!=='file')throw Error('整理規則只處理一般檔案');
-    const date=modifiedDate.format(file.modifiedMs);
-    const explanation=W.evaluate(conditions,{name:row.name,date,size:file.size,extension:path.extname(row.name).slice(1).toLowerCase()});
-    if(!explanation.matched){rows.push({...row,matched:false});continue;}
-    const destination=path.join(rule.folder||path.dirname(source),rule.prefix+row.name);
+    if(!matches(fileFacts(source,file,today),false)){rows.push({...row,matched:false});continue;}
+    const destination=destinationFor(rule,source);
     assertLocalPath(destination);
     rows.push({...row,matched:true,destination,tags:rule.tags,expected:file});
    }catch(error){rows.push({...row,matched:false,error:error.message});}
@@ -81,10 +113,9 @@ class FileRules{
  tag(token,paths){
   const {rule,rows}=this.selected(token,paths);
   if(!rule.tags.length)throw Error('此規則沒有標籤');
-  const key=filepath=>process.platform==='win32'?filepath.toLowerCase():filepath;
-  const items=new Map(this.favorites.read().items.map(item=>[key(item.path),item]));
+  const items=new Map(this.favorites.read().items.map(item=>[pathKey(item.path),item]));
   for(const row of rows){
-   const item=items.get(key(row.source));
+   const item=items.get(pathKey(row.source));
    if(!item)continue;
    if(!sameIdentity(item.identity,row.expected.identity)||item.type!=='file')throw Error('現有收藏位置已被替換，請先重新連結');
    cleanTags([...item.tags,...rule.tags]);
@@ -94,4 +125,4 @@ class FileRules{
   return result;
  }
 }
-module.exports={FileRules,collectRuleSources,RULE_LIMIT};
+module.exports={FileRules,collectRuleSources,scanRuleConflicts,explainRuleConflicts,RULE_LIMIT,CONFLICT_LIMIT};
