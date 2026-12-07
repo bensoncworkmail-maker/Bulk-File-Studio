@@ -490,10 +490,22 @@
                   <form id="rule-form">
                     <input id="rule-id" type="hidden">
                     <label class="field"><span>規則名稱</span><input id="rule-name" required maxlength="100" placeholder="例如 每月收據"></label>
-                    <div id="rule-advanced-notice" class="notes-hint" hidden>目前以條件樹篩選。
-                      <button id="rule-open-conditions" type="button" class="btn btn-ghost">編輯條件樹</button>
-                      <button id="rule-use-basic" type="button" class="btn btn-ghost">改用基本條件</button>
+                    <div class="organize-condition-mode">
+                      <strong>比對條件</strong>
+                      <button id="rule-open-conditions" type="button" class="btn btn-secondary" aria-controls="rule-advanced-conditions">啟用進階條件</button>
+                      <button id="rule-use-basic" type="button" class="btn btn-ghost" hidden>改用基本條件</button>
                     </div>
+                    <fieldset class="organize-condition-presets">
+                      <legend>快速加入條件</legend>
+                      <div class="organize-toolbar">
+                        <button type="button" class="btn btn-ghost" data-organize-preset="pdf">PDF</button>
+                        <button type="button" class="btn btn-ghost" data-organize-preset="images">常見圖片</button>
+                        <button type="button" class="btn btn-ghost" data-organize-preset="archives">壓縮檔</button>
+                        <button type="button" class="btn btn-ghost" data-organize-preset="recent">最近 7 天修改</button>
+                        <button type="button" class="btn btn-ghost" data-organize-preset="large">至少 100 MiB</button>
+                      </div>
+                      <small>快速條件會加入現有條件，兩者皆須符合。</small>
+                    </fieldset>
                     <fieldset id="rule-basic-conditions">
                       <legend>符合哪些檔案</legend>
                       <div class="productivity-fields">
@@ -504,6 +516,7 @@
                       </div>
                       <small>留空的欄位不限。多個副檔名以逗號分隔。</small>
                     </fieldset>
+                    <section id="rule-advanced-conditions" hidden aria-label="進階比對條件"></section>
                     <fieldset>
                       <legend>整理建議</legend>
                       <div class="productivity-fields">
@@ -3240,7 +3253,7 @@
     <script src="menu-dismiss.js" defer></script><script src="workspace-images-ui.js"></script>
     <script src="notes.js" defer></script>
     <script src="app-search.js" defer></script>
-    <script src="workflow-model.js" defer></script><script src="productivity-model.js" defer></script><script src="tool-views-ui.js" defer></script><script src="snippet-picker-model.js" defer></script><script src="snippet-picker-settings.js" defer></script><script src="calendar-scope.js" defer></script><script src="calendar-scope-settings.js" defer></script><script src="log-view-settings.js" defer></script><script src="dialog-sizes.js" defer></script><script src="planning-view.js" defer></script><script src="productivity.js" defer></script>
+    <script src="workflow-model.js" defer></script><script src="organize-condition-editor.js" defer></script><script src="productivity-model.js" defer></script><script src="tool-views-ui.js" defer></script><script src="snippet-picker-model.js" defer></script><script src="snippet-picker-settings.js" defer></script><script src="calendar-scope.js" defer></script><script src="calendar-scope-settings.js" defer></script><script src="log-view-settings.js" defer></script><script src="dialog-sizes.js" defer></script><script src="planning-view.js" defer></script><script src="productivity.js" defer></script>
     <script src="layout-editor.js" defer></script><script src="function-directory.js" defer></script><script src="home.js" defer></script><script src="user-guide-model.js" defer></script><script src="user-guide-ui.js" defer></script><script src="app-help.js" defer></script>
     <script src="search-table-presets-settings.js" defer></script><script src="floating-date-settings.js" defer></script><script src="search-criteria-settings.js" defer></script><script src="sticker-settings.js" defer></script><script src="renderer.js" defer></script>
   <dialog id="operation-dialog" class="operation-dialog" aria-labelledby="operation-title" aria-describedby="operation-detail"><span class="operation-spinner" aria-hidden="true"></span><h2 id="operation-title">正在處理…</h2><p id="operation-detail" role="status" aria-live="polite"></p><ul id="operation-list" hidden></ul><button id="operation-cancel-move" hidden type="button" class="btn btn-ghost">取消尚未套用的搬移</button><small>開始套用路徑後會完成整批；取消會在安全檢查點生效。</small></dialog>

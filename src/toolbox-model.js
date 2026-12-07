@@ -11,7 +11,7 @@
  ].map(Object.freeze));
  const pages=Object.freeze(Object.fromEntries(primary.filter(item=>item.id!=='worksets').map(item=>[item.id,item.title])));
  const secondary=Object.freeze([
-  {id:'conditions',title:'條件與衝突',workflow:'rules',parent:'rules'}
+  {id:'conditions',title:'規則比對與衝突',workflow:'rules',parent:'rules'}
  ].map(Object.freeze));
  const routes=Object.freeze(Object.fromEntries([...primary,...secondary].map(item=>[item.id,item])));
  const workflowRoutes=Object.freeze({snippets:'parameters',ocr:'ocr',backup:'backup',rules:'conditions'});

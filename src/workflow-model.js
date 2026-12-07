@@ -7,15 +7,27 @@
   if(--budget.left<0)throw Error('每組最多 100 個條件節點');
   if(depth>4||!input||typeof input!=='object')throw Error('條件最多四層');
   if(input.rules){if(!['all','any'].includes(input.mode)||!Array.isArray(input.rules)||input.rules.length>20)throw Error('每組最多 20 個條件');return {mode:input.mode,rules:input.rules.map(value=>condition(value,depth+1,budget))};}
-  const field=text(input.field,80),op=input.op;if(!field||!['eq','ne','contains','starts','ends','gt','gte','lt','lte','empty','notEmpty','in'].includes(op))throw Error('條件欄位／比較方式無效');
+  const field=text(input.field,80),op=input.op;if(!field||!['eq','ne','contains','notContains','starts','ends','gt','gte','lt','lte','empty','notEmpty','in'].includes(op))throw Error('條件欄位／比較方式無效');
   if(!['string','number','boolean'].includes(typeof input.value)&&input.value!==null&&input.value!==undefined)throw Error('條件比較值無效');if(typeof input.value==='number'&&!Number.isFinite(input.value))throw Error('條件數字無效');return {field,op,value:input.value??''};
  }
- function evaluate(input,values){
-  const value=condition(input);
-  if(value.rules){const children=value.rules.map(rule=>evaluate(rule,values)),matched=value.mode==='all'?children.every(item=>item.matched):children.some(item=>item.matched);return {matched,mode:value.mode,children};}
+ function prepare(input){
+  const conditionTree=condition(input);
+  return (values,explain=true)=>evaluateNode(conditionTree,values,explain);
+ }
+ function evaluate(input,values){return prepare(input)(values);}
+ function evaluateNode(value,values,explain){
+  if(value.rules){
+   if(!explain){
+    const matches=rule=>evaluateNode(rule,values,false);
+    return value.mode==='all'?value.rules.every(matches):value.rules.some(matches);
+   }
+   const children=value.rules.map(rule=>evaluateNode(rule,values,true));
+   const matched=value.mode==='all'?children.every(item=>item.matched):children.some(item=>item.matched);
+   return {matched,mode:value.mode,children};
+  }
   const actual=values[value.field]??'',left=String(actual).toLocaleLowerCase(),right=String(value.value).toLocaleLowerCase();let matched=false;
-  switch(value.op){case'eq':matched=left===right;break;case'ne':matched=left!==right;break;case'contains':matched=left.includes(right);break;case'starts':matched=left.startsWith(right);break;case'ends':matched=left.endsWith(right);break;case'empty':matched=actual===''||Array.isArray(actual)&&actual.length===0;break;case'notEmpty':matched=actual!==''&&(!Array.isArray(actual)||actual.length>0);break;case'in':matched=right.split(/[;,，]/).map(item=>item.trim()).includes(left);break;default:{const numeric=typeof actual==='number'||typeof value.value==='number';if(numeric&&(actual===''||value.value===''))break;const a=numeric?Number(actual):left,b=numeric?Number(value.value):right;matched=value.op==='gt'?a>b:value.op==='gte'?a>=b:value.op==='lt'?a<b:a<=b;}}
-  return {...value,actual,matched};
+  switch(value.op){case'eq':matched=left===right;break;case'ne':matched=left!==right;break;case'contains':matched=left.includes(right);break;case'notContains':matched=!left.includes(right);break;case'starts':matched=left.startsWith(right);break;case'ends':matched=left.endsWith(right);break;case'empty':matched=actual===''||Array.isArray(actual)&&actual.length===0;break;case'notEmpty':matched=actual!==''&&(!Array.isArray(actual)||actual.length>0);break;case'in':matched=right.split(/[;,，]/).map(item=>item.trim()).includes(left);break;default:{const numeric=typeof actual==='number'||typeof value.value==='number';if(numeric&&(actual===''||value.value===''))break;const a=numeric?Number(actual):left,b=numeric?Number(value.value):right;matched=value.op==='gt'?a>b:value.op==='gte'?a>=b:value.op==='lt'?a<b:a<=b;}}
+  return explain?{...value,actual,matched}:matched;
  }
  function legacyRule(rule){return {mode:'all',rules:[...(rule.extensions?[{field:'extension',op:'in',value:rule.extensions}]:[]),...(rule.contains?[{field:'name',op:'contains',value:rule.contains}]:[]),...(rule.after?[{field:'date',op:'gte',value:rule.after}]:[]),...(rule.before?[{field:'date',op:'lte',value:rule.before}]:[])]};}
  function parameters(body){text(body,20000);return [...new Set([...body.matchAll(/\{\{([a-zA-Z][\w.-]{0,49})\}\}/g)].map(match=>match[1]))];}
@@ -33,5 +45,5 @@
  }
  function values(record){return {title:record.title,notes:record.notes,...record.values};}
 
- const api={ID,text,id,condition,evaluate,legacyRule,parameters,expand,definition,values};if(typeof module!=='undefined'&&module.exports)module.exports=api;else window.workflowModel=Object.freeze(api);
+ const api={ID,text,id,condition,evaluate,prepare,legacyRule,parameters,expand,definition,values};if(typeof module!=='undefined'&&module.exports)module.exports=api;else window.workflowModel=Object.freeze(api);
 })();

@@ -18,7 +18,7 @@
   {group:'快捷與工具',title:'常用文字片段',description:'右鍵儲存選取文字、分類、匯入、複製與立即貼上',page:'snippets'},
   {group:'快捷與工具',title:'參數化文字範本',description:'範本參數、紀錄、剪貼簿、預覽與貼上',workflow:'snippets'},
   {group:'快捷與工具',title:'Windows 離線 OCR',description:'本機圖片文字辨識、校正後儲存草稿',workflow:'ocr'},
-  {group:'快捷與工具',title:'整理條件與衝突',description:'巢狀 AND OR、逐條解釋、目的地衝突總覽',workflow:'rules'},
+  {group:'快捷與工具',title:'整理規則比對與衝突',description:'比對多條整理規則、查看判定原因、檢查不同目的地',workflow:'rules'},
   {group:'快捷與工具',title:'工作集',description:'集中開啟檔案／資料夾及連結紀錄、外部選單',tool:'worksets'},
   {group:'快捷與工具',title:'批次修復路徑',description:'前綴替換、磁碟／UNC、收藏、紀錄連結與路徑欄位、修復預覽',tool:'repair'},
   {group:'快捷與工具',title:'檔案整理規則',description:'依條件分類、整理預覽、檔案搬移',tool:'rules'},
