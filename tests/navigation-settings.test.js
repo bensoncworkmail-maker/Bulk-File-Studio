@@ -45,3 +45,17 @@ test('existing custom navigation retains placement and puts newly added tools in
   assert.equal(document.getElementById('tab-'+page).parentElement,document.querySelector('.app-nav-menu'));
  }
 });
+
+test('workspaces with custom layouts keep their ordering and migrate Toolbox startup shortcuts',()=>{
+ const order=['tracking','productivity',...M.ORDER.filter(key=>key!=='tracking')];
+ const migrated=S.normalize({navigation:{order,collapsed:['productivity','notes','backup']},startPage:'productivity'});
+ assert.deepEqual(migrated.navigation.order,order.filter(key=>key!=='productivity'));
+ assert.deepEqual(migrated.navigation.collapsed,['notes','backup']);
+ assert.equal(migrated.startPage,'more');
+ assert.equal(M.PAGES.more,undefined);
+ const quick=require('../src/quick-actions-model'),launch=require('../src/launch-navigation');
+ const action={id:'10000000-0000-4000-8000-000000000000',label:'舊工具箱',type:'open-page',page:'productivity'};
+ assert.equal(quick.normalize([action],true)[0].page,'more');
+ assert.deepEqual(launch.launchTarget(['--open-page','productivity']),{page:'more'});
+ assert.deepEqual(launch.launchTarget(['--open-page','more']),{page:'more'});
+});

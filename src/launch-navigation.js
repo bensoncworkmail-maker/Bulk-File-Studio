@@ -1,5 +1,6 @@
 'use strict';
 const {PAGES,ID}=require('./quick-actions-model');
+const {normalizeTarget}=require('./navigation-model');
 const {MAX_QUERY,normalizeQuery}=require('./everything-query');
 const {cleanTags}=require('./favorites-store');
 
@@ -25,7 +26,10 @@ function launchTarget(args){
  if(args===null||args===undefined)return null;
  if(Array.isArray(args)){
   const [command,kind,id]=args;
-  if(args.length===2&&command===PAGE&&typeof kind==='string'&&Object.hasOwn(PAGES,kind))return {page:kind};
+  if(args.length===2&&command===PAGE&&typeof kind==='string'){
+   const page=normalizeTarget(kind);
+   if(Object.hasOwn(PAGES,page))return {page};
+  }
   if(args.length===3&&command===ITEM&&kinds.has(kind)&&typeof id==='string'&&ID.test(id))return {kind,id};
   if(args.length===2&&command===TRACKING_TAG){
    try{

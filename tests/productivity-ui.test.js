@@ -8,7 +8,6 @@ function harness(){
  let state={worksetPins:[],data:{version:1,rules:[],worksets:[],snippets:[]},workspace:{revision:1,document:doc},favorites:[{id:crypto.randomUUID(),path:'/data/a.txt',type:'file',status:'ready',label:'附件',reason:''}],reminders:{items:[]},backups:[]},failure=null,reloaded=0,restoreUI=null;const calls=[],storage=new Map(),listeners={},$=id=>document.getElementById(id);
  const api={onToolOpen:fn=>listeners.toolOpen=fn,get:async()=>structuredClone(state),save:async(kind,input)=>{const entry=P.entry(kind,{...input,id:input.id||crypto.randomUUID()});state.data[kind]=[...state.data[kind].filter(value=>value.id!==entry.id),entry];return state.data;},remove:async(kind,id)=>{state.data[kind]=state.data[kind].filter(value=>value.id!==id);},folder:async()=>'/new',repairPreview:async(from,to)=>({token:'repair',rows:[{key:'a',ready:true,label:'文件',source:from+'/a.txt',destination:to+'/a.txt'},{key:'b',ready:false,label:'缺失',source:from+'/b.txt',destination:to+'/b.txt',error:'找不到位置'}]}),repairApply:async(...args)=>{calls.push(['repair',...args]);return {updated:args[1].length};},backupCreate:async()=>{state.backups.push({name:'new.bfsbackup',size:2048});},backupPreview:async()=>({token:'restore',label:'手動備份',createdAt:new Date().toISOString(),counts:{records:[1,2],favorites:[1,3]},warning:'將取代資料'}),backupRestore:async()=>({ui:restoreUI}),backupExport:async()=>({path:'/backup'}),restoredUI:async()=>null,ackRestored:async()=>calls.push(['ack']),rulesChoose:async kind=>kind==='folders'?['/data/folder']:['/data/a.txt'],rulesPreview:async(id,paths)=>({token:'rule',rule:state.data.rules.find(row=>row.id===id),rows:paths.map(source=>({source,name:'a.txt',matched:true,destination:'/new/P_a.txt',tags:['文件']}))}),rulesAction:async(token,paths,action)=>{calls.push([action,token,paths]);return action==='tag'?{added:1,existing:0,issues:[]}:{paths,prefix:'P_',folder:'/new'};},snippetCopy:async(id,customer)=>{calls.push(['copy',id,customer]);},worksetPath:async(...args)=>calls.push(['workset-path',...args]),worksetOpen:async()=>({opened:1,failures:[],recordId:record.id}),previewChoose:async()=>({type:'text',name:'a.txt',path:'/data/a.txt',text:'<img src=x onerror=alert(1)>'}),previewLink:async()=>({type:'image',name:'a.png',path:'/data/a.png',data:'data:image/png;base64,AA=='}),boardMove:async(id,fieldId,value,revision)=>{calls.push(['board',id,fieldId,value,revision]);record.values[fieldId]=value;state.workspace.revision++;}};
  const window={studioFileDrop:{bind:(id,task)=>{listeners[id]=task;}},studioSnippetList:require('../src/snippet-list-model'),toolboxModel:require('../src/toolbox-model'),globalShortcutModel:require('../src/global-shortcuts'),productivityAPI:api,studioProductivity:P,settingsUI:{get:()=>({theme:'dark'})},studioShortcuts:{getBindings:()=>({})},favoritesUI:{show:value=>calls.push(['page',value])},notesUI:{openSearchTarget:async(...args)=>calls.push(['record',...args])},favoritesAPI:{onChanged:fn=>listeners.favorites=fn},workspaceAPI:{onChanged:fn=>listeners.notes=fn},desktopAPI:{get:async()=>({toolSplitWidths:{},calendarEventLimit:2}),configure:async patch=>({settings:patch}),onChanged:fn=>listeners.desktop=fn},remindersAPI:{onChanged:fn=>listeners.reminders=fn},movingUI:{start:async(...args)=>calls.push(['move-ui',...args])},confirm:()=>true,location:{reload:()=>reloaded++}};
- for(const el of $('productivity-nav').querySelectorAll('button'))el.dataset.productivity=el.getAttribute('data-productivity');
  const localStorage={getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)};
  window.stickersAPI={onChanged:fn=>listeners.stickers=fn,get:async()=>({worksetPins:[...state.worksetPins]}),pin:async(source,{id,pinned})=>{
   assert.equal(source,'worksets');
@@ -18,7 +17,7 @@ function harness(){
  window.favoritesUI.show=page=>{
   if(!window.productivityUI.canLeave(page))return false;
   show(page);
-  if(page==='productivity'||Object.hasOwn(window.toolboxModel.pages,page)){
+  if(Object.hasOwn(window.toolboxModel.pages,page)){
    $('productivity-page').classList.remove('hidden');
    void window.productivityUI.activate(page);
   }
@@ -31,19 +30,18 @@ function harness(){
  };
  const context=vm.createContext({window,document,localStorage,console,setTimeout,clearTimeout,setInterval:()=>({unref(){}})});
  for(const file of ['resizable-split.js','shortcut-controls.js','calendar-scope.js','planning-view.js','productivity.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../src',file),'utf8'),context);window.productivityUI.init({configuration:()=>({rules:{},presets:[]}),isBusy:()=>false,showFailure:(_,error)=>failure=error,rename:async(...args)=>calls.push(['rename-ui',...args])});
- return {context,document,$,state,api,window,calls,listeners,storage,localStorage,record,sheet,load:()=>{ $('productivity-page').classList.remove('hidden');return window.productivityUI.activate();},failure:()=>failure,reloaded:()=>reloaded,setRestore:value=>restoreUI=value,click:async id=>{$(id).dispatch('click');await tick();},submit:async id=>{$(id).dispatch('submit');await tick();}};
+ return {context,document,$,state,api,window,calls,listeners,storage,localStorage,record,sheet,load:()=>{ $('productivity-page').classList.remove('hidden');return window.productivityUI.activate('rules');},failure:()=>failure,reloaded:()=>reloaded,setRestore:value=>restoreUI=value,click:async id=>{$(id).dispatch('click');await tick();},submit:async id=>{$(id).dispatch('submit');await tick();}};
 }
-test('toolbox overview and independent pages retain the old shortcuts',async()=>{
+test('tool shortcuts and direct navigation open the same independent pages',async()=>{
  const h=harness();await h.load();
- assert.equal(h.$('productivity-nav').hidden,false);
+ assert.equal(h.$('productivity-nav'),null);
  for(const page of ['repair','backup','rules','preview']){
   assert.ok(h.window.productivityUI.openSection(page));await tick();
   assert.equal(h.calls.at(-1)[1],page);
   assert.equal(h.$('productivity-'+page).hidden,false);
-  assert.equal(h.$('productivity-nav').hidden,true);
+  assert.equal(h.$('productivity-title').textContent,h.window.toolboxModel.pages[page]);
  }
- await h.click('productivity-back');
- assert.equal(h.$('productivity-nav').hidden,false);
+ await h.click('tab-repair');
  assert.equal(h.$('productivity-preview').hidden,true);
  h.window.productivityUI.openSection('worksets');await tick();
  assert.equal(h.$('worksets-page').classList.contains('hidden'),false);
@@ -274,7 +272,15 @@ function attachWorkflow(h,beforeMount=()=>{}){
  h.window.workflowModel=require('../src/workflow-model');h.window.notesModel=M;h.window.workflowGuideModel=require('../src/workflow-guide-model');
  h.window.workflowAPI={state:async()=>({data:{revision:0,contexts:[],formulas:[],automations:[],inbox:[],runs:[],recentFolders:[]},workspace:h.state.workspace,productivity:h.state.data,tools:{views:[]},favorites:[],tracking:{queries:[]},trackingChanges:{snapshots:{},monitors:[]},operations:[],drafts:[],platform:'linux'}),onProgress:()=>{},select:async source=>{h.calls.push(['source',source]);return {token:'selection',rows:[{path:'/tmp/selected.pdf',type:'file'}]};}};
  h.window.notesUI.context=()=>({sheetId:h.sheet.id,recordId:h.record.id});
- h.window.favoritesUI.show=page=>{if(!h.window.productivityUI.canLeave())return false;h.calls.push(['page',page]);for(const view of ['productivity','snippets'])h.$(view+'-page').classList.toggle('hidden',page!==view);if(['productivity','snippets'].includes(page))void h.window.productivityUI.activate(page);return true;};
+  h.window.favoritesUI.show=page=>{
+  if(!h.window.productivityUI.canLeave(page))return false;
+  h.calls.push(['page',page]);
+  const toolPage=Object.hasOwn(h.window.toolboxModel.pages,page);
+  h.$('productivity-page').classList.toggle('hidden',!toolPage);
+  h.$('snippets-page').classList.toggle('hidden',page!=='snippets');
+  if(toolPage||page==='snippets')void h.window.productivityUI.activate(page);
+  return true;
+ };
  beforeMount(h);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/workflow-hub.js'),'utf8'),h.context);
  return h.$('workflow-content');
@@ -283,7 +289,7 @@ test('existing external snippet shortcut opens the independent management page o
  const h=harness();attachWorkflow(h);h.listeners.toolOpen({kind:'snippets'});await tick();
  assert.equal(h.$('snippets-page').classList.contains('hidden'),false);
  assert.equal(h.$('productivity-page').classList.contains('hidden'),true);
- assert.equal(h.$('productivity-nav').querySelector('[data-productivity=snippets]'),null);
+ assert.equal(h.$('tab-productivity'),null);
  assert.deepEqual(h.calls.at(-1),['page','snippets']);
  assert.equal(h.failure(),null);
 });

@@ -47,21 +47,23 @@
           <button id="tab-tracking" class="studio-tab" aria-pressed="false">⌕ Everything 追蹤</button>
           <button id="tab-planning" class="studio-tab" aria-pressed="false">日曆／看板</button>
           <button id="tab-snippets" class="studio-tab" type="button" aria-pressed="false">常用文字片段</button>
-          <details class="app-nav-group" id="nav-files">
-            <summary class="studio-tab" title="更多頁面"><span class="app-nav-label" data-default-label="更多">更多</span> ▾</summary>
-            <div class="app-nav-menu">
-              <button id="tab-worksets" class="studio-tab" type="button" aria-pressed="false">工作集</button>
-              <button id="tab-zip" class="studio-tab" type="button" aria-pressed="false">ZIP 更新助手</button>
-              <button id="tab-rename" class="studio-tab" aria-pressed="false">↗ 檔案工具</button>
-              <button id="tab-search" class="studio-tab" aria-pressed="false" title="全域搜尋（Ctrl+Shift+F）">⌕ 全域搜尋</button>
-              <button id="tab-logs" class="studio-tab" aria-pressed="false">查看紀錄</button>
-              <button id="tab-productivity" class="studio-tab" aria-pressed="false">▧ 工具箱</button>
-              <button id="tab-parameters" class="studio-tab" type="button" aria-pressed="false">參數範本</button>
-              <button id="tab-ocr" class="studio-tab" type="button" aria-pressed="false">離線 OCR</button>
-              <button id="tab-backup" class="studio-tab" type="button" aria-pressed="false">備份</button>
-              <button id="tab-repair" class="studio-tab" type="button" aria-pressed="false">批次修復路徑</button>
-              <button id="tab-rules" class="studio-tab" type="button" aria-pressed="false">檔案整理規則</button>
-              <button id="tab-preview" class="studio-tab" type="button" aria-pressed="false">文件預覽</button>
+          <details id="nav-files" class="app-nav-more">
+            <summary class="studio-tab" aria-controls="app-nav-more-panel">更多</summary>
+            <div id="app-nav-more-panel" class="app-nav-more-panel" aria-labelledby="app-nav-more-title">
+              <h2 id="app-nav-more-title">更多頁面</h2>
+              <div class="app-nav-menu">
+                <button id="tab-worksets" class="studio-tab" type="button" aria-pressed="false">工作集</button>
+                <button id="tab-zip" class="studio-tab" type="button" aria-pressed="false">ZIP 更新助手</button>
+                <button id="tab-rename" class="studio-tab" aria-pressed="false">↗ 檔案工具</button>
+                <button id="tab-search" class="studio-tab" aria-pressed="false" title="全域搜尋（Ctrl+Shift+F）">⌕ 全域搜尋</button>
+                <button id="tab-logs" class="studio-tab" aria-pressed="false">查看紀錄</button>
+                <button id="tab-parameters" class="studio-tab" type="button" aria-pressed="false">參數範本</button>
+                <button id="tab-ocr" class="studio-tab" type="button" aria-pressed="false">離線 OCR</button>
+                <button id="tab-backup" class="studio-tab" type="button" aria-pressed="false">備份</button>
+                <button id="tab-repair" class="studio-tab" type="button" aria-pressed="false">批次修復路徑</button>
+                <button id="tab-rules" class="studio-tab" type="button" aria-pressed="false">檔案整理規則</button>
+                <button id="tab-preview" class="studio-tab" type="button" aria-pressed="false">文件預覽</button>
+              </div>
             </div>
           </details>
         </nav>
@@ -408,25 +410,12 @@
       </section>
       <section id="productivity-page" class="productivity-page hidden" aria-labelledby="productivity-title">
         <header class="productivity-heading toolbox-heading">
-          <h1 id="productivity-title" tabindex="-1">工具箱</h1>
-          <div class="productivity-actions">
-            <button id="productivity-back" type="button" class="btn btn-ghost" hidden>返回工具箱</button>
-            <button id="productivity-refresh" type="button" class="btn btn-ghost" hidden>重新整理</button>
-          </div>
+          <h1 id="productivity-title" tabindex="-1"></h1>
+          <button id="productivity-refresh" type="button" class="btn btn-ghost">重新整理</button>
         </header>
         <p id="productivity-status" class="productivity-status" role="status" aria-live="polite"></p>
-        <div class="toolbox-layout">
-          <nav id="productivity-nav" class="productivity-nav" aria-label="工具箱功能">
-
-            <button type="button" class="btn btn-secondary" data-productivity="worksets"><strong>工作集</strong><small>一次開啟同一工作的資源</small></button>
-            <button type="button" class="btn btn-secondary" data-productivity="parameters"><strong>參數範本</strong><small>填寫、預覽與複製文字</small></button>
-            <button type="button" class="btn btn-secondary" data-productivity="ocr"><strong>離線 OCR</strong><small>圖片文字轉成草稿</small></button>
-
-            <button type="button" class="btn btn-secondary" data-productivity="backup"><strong>備份</strong><small>保存與還原資料</small></button>
-            <button type="button" class="btn btn-secondary" data-productivity="repair"><strong>批次修復路徑</strong><small>預覽並更新失效連結</small></button>
-            <button type="button" class="btn btn-secondary" data-productivity="rules"><strong>檔案整理規則</strong><small>篩選檔案，預覽整理結果</small></button>
-            <button type="button" class="btn btn-secondary" data-productivity="preview"><strong>文件預覽</strong><small>預覽圖片、PDF 與文字</small></button>
-          </nav><div id="toolbox-content" hidden><nav id="toolbox-subnav" class="toolbox-subnav" aria-label="工具內功能" hidden></nav>
+        <div id="toolbox-content">
+          <nav id="toolbox-subnav" class="toolbox-subnav" aria-label="工具內功能" hidden></nav>
 
 <section id="productivity-parameters" class="productivity-panel" hidden></section>
 <section id="productivity-ocr" class="productivity-panel" hidden></section>
@@ -574,7 +563,7 @@
           <section id="productivity-preview" class="productivity-panel" hidden><h2>文件內建預覽</h2><p>本機及內網文件均可預覽。支援圖片、PDF、純文字及 HTML 原始碼。也可以從工作區紀錄的「相關檔案」按「預覽」。文字上限 2 MB，圖片／PDF 上限 25 MB。</p><button id="document-choose" class="btn btn-primary">選擇文件預覽</button></section>
 
 
-        </div></div>
+        </div>
       </section>
       <section id="worksets-page" class="productivity-page worksets-page hidden" aria-labelledby="worksets-title">
         <header class="productivity-heading worksets-heading">
@@ -1781,7 +1770,7 @@
                       <option value="favorites">我的收藏</option><option value="tracking">Everything 追蹤</option>
                       <option value="notes">資料工作區</option>
                       <option value="search">全域搜尋</option>
-                      <option value="productivity">工具箱</option><option value="worksets">工作集</option><option value="planning">日曆／看板</option><option value="logs">查看紀錄</option>
+                      <option value="more">更多頁面</option><option value="worksets">工作集</option><option value="planning">日曆／看板</option><option value="logs">查看紀錄</option>
                     </select>
                   </label>
                   <label class="check-row">

@@ -3,7 +3,7 @@
  const $=id=>document.getElementById(id),api=window.productivityAPI,M=window.studioProductivity,T=window.toolboxModel;
  const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
  const button=(label,task,cls='btn btn-ghost')=>{const el=node('button',label,cls);el.type='button';el.addEventListener('click',()=>{if(!busy)task();});return el;};
- let callbacks,busy=false,dirty=true,loaded=false,section='productivity',state=null,repair=null,restore=null,suggestions=null,workFavorites=new Set(),workRecords=new Set(),editingWorkset=true,refreshRequest=0,planning,pendingSource,pendingWorkset;
+ let callbacks,busy=false,dirty=true,loaded=false,section=null,state=null,repair=null,restore=null,suggestions=null,workFavorites=new Set(),workRecords=new Set(),editingWorkset=true,refreshRequest=0,planning,pendingSource,pendingWorkset;
  let snippetRefreshPending=false,snippetUsageChanged=false,editingSnippetCategory=null;
  const RULE_PAGE_SIZE=50,organizeSources=new Map(),ruleSelection=new Set();
  let sourcePage=0,previewPage=0,ruleRows=[],shownRuleRows=[],ruleMatches=0,ruleErrors=0;
@@ -61,15 +61,11 @@
   return value===section||section!=='rules'||discard('rules');
  }
  function show(value,source){
-  const route=T.get(value),overview=value==='productivity';
-  if(!overview&&!route)return false;
+  const route=T.get(value);
+  if(!route)return false;
   const wasWorkflow=Boolean(T.get(section)?.workflow);
   section=value;
-  $('productivity-title').textContent=overview?'工具箱':route.title;
-  $('productivity-back').hidden=overview;
-  $('productivity-refresh').hidden=overview;
-  $('productivity-nav').hidden=!overview;
-  $('toolbox-content').hidden=overview;
+  $('productivity-title').textContent=route.title;
   for(const panel of $('toolbox-content').querySelectorAll('.productivity-panel'))panel.hidden=panel.id!=='productivity-'+value;
   const sub=$('toolbox-subnav');sub.replaceChildren();
   const ids=T.parent(value)==='rules'?['rules','conditions']:[];
@@ -92,7 +88,7 @@
  }
  function openSection(tool,{source}={}){
   if(tool==='worksets')return openWorksets();
-  if(tool!=='productivity'&&!T.get(tool))return false;
+  if(!T.get(tool))return false;
   const page=T.parent(tool);
   if(!$('productivity-page').classList.contains('hidden')&&T.parent(section)===page){
    return canSwitch(tool)&&show(tool,source);
@@ -102,7 +98,7 @@
   if(!opened)pendingSource=undefined;
   return opened;
  }
- async function activate(view='productivity'){
+ async function activate(view){
   if(view==='planning'||view==='snippets'){
    window.workflowHub?.deactivate?.();
    if(!loaded||dirty)await run(load);
@@ -880,12 +876,7 @@
     return;
    }
   });
-  for(const page of ['productivity',...Object.keys(T.pages)])$('tab-'+page).addEventListener('click',()=>openSection(page));
-  $('productivity-back').addEventListener('click',()=>{if(openSection('productivity'))$('productivity-title').focus();});
-  $('productivity-nav').addEventListener('click',event=>{
-   const target=event.target.closest('[data-productivity]');
-   if(target&&openSection(target.dataset.productivity)&&target.dataset.productivity!=='worksets')$('productivity-title').focus();
-  });
+  for(const page of Object.keys(T.pages))$('tab-'+page).addEventListener('click',()=>window.favoritesUI.show(page));
   $('productivity-refresh').addEventListener('click',()=>{
    if(!canSwitch('__refresh'))return;
    window.workflowHub?.deactivate?.();
@@ -1108,6 +1099,6 @@
  }
  window.productivityUI=Object.freeze({invalidate:()=>{dirty=true;},init,openLogs,snippetPicker,openSnippet,openSection,openWorksets,activateWorksets,currentSection:()=>section,workflowReady:()=>{if(!$('productivity-page').classList.contains('hidden'))show(section);},canLeave:view=>{
   if(busy||window.workflowHub?.canLeave?.()===false)return false;
-  return !view||!['productivity',...Object.keys(T.pages)].includes(view)||T.parent(section)===view||canSwitch(view);
+  return !view||!Object.hasOwn(T.pages,view)||T.parent(section)===view||canSwitch(view);
  },activate,previewLink:async(recordId,index)=>showPreview(await run(()=>api.previewLink(recordId,index)))});
 })();

@@ -16,12 +16,16 @@ function inspect(){
   }
  }
  const document=documents.get('index.html'),nav=require('../src/app-navigation').PAGES,quick=require('../src/quick-actions-model'),directory=require('../src/function-directory'),catalog=require('../src/settings-catalog'),settings=require('../src/settings-model'),desktop=require('../src/desktop-state');
- fail(JSON.stringify(Object.keys(nav).sort())===JSON.stringify(Object.keys(quick.PAGES).sort()),'navigation and quick-action page registries diverge');
+ const navigation=require('../src/navigation-model');
+ fail(JSON.stringify([...Object.keys(nav),navigation.MORE].sort())===JSON.stringify(Object.keys(quick.PAGES).sort()),'navigation and quick-action destinations diverge');
  for(const [name,page] of Object.entries(nav))for(const id of [page.tab,...page.sections])fail(Boolean(document.getElementById(id)),name+': missing page element '+id);
  for(const tool of Object.keys(quick.TOOLS))fail(Boolean(document.getElementById('productivity-'+tool)),'missing toolbox destination '+tool);
- const toolbox=require('../src/toolbox-model'),toolNav=document.getElementById('productivity-nav'),primaryButtons=toolNav.children.filter(el=>el.tagName==='BUTTON');
- fail(JSON.stringify(primaryButtons.map(el=>el.getAttribute('data-productivity')))===JSON.stringify(toolbox.primary.map(item=>item.id)),'toolbox primary navigation differs from its route model');
- fail(!document.getElementById('workflow-open')&&!document.getElementById('toolbox-advanced'),'obsolete toolbox navigation');
+ const toolbox=require('../src/toolbox-model'),more=document.getElementById('nav-files');
+ const cards=more?.querySelector('.app-nav-menu')?.children??[];
+ fail(more?.querySelector('summary')?.getAttribute('aria-controls')==='app-nav-more-panel','missing More disclosure');
+ fail(JSON.stringify(cards.map(el=>el.id).sort())===JSON.stringify(navigation.COLLAPSED.map(key=>nav[key]?.tab).sort()),'More cards differ from default navigation');
+ for(const key of navigation.ORDER)fail(Boolean(navigation.HINTS[key]),'missing navigation hint '+key);
+ for(const id of ['workflow-open','toolbox-advanced','tab-productivity','productivity-nav','productivity-back'])fail(!document.getElementById(id),'obsolete toolbox navigation '+id);
  for(const id of ['rule-source-drop','rule-add-files','rule-add-folders','rule-result-table','rule-select-all']){
   const control=document.getElementById(id);
   fail(control?.closest('#productivity-rules')?.id==='productivity-rules','missing organizing workflow control '+id);
