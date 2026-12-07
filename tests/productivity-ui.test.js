@@ -16,7 +16,12 @@ function harness(){
  }};
  const show=window.favoritesUI.show;
  window.favoritesUI.show=page=>{
+  if(!window.productivityUI.canLeave(page))return false;
   show(page);
+  if(page==='productivity'||Object.hasOwn(window.toolboxModel.pages,page)){
+   $('productivity-page').classList.remove('hidden');
+   void window.productivityUI.activate(page);
+  }
   if(page==='worksets'){
    $('productivity-page').classList.add('hidden');
    $('worksets-page').classList.remove('hidden');
@@ -28,10 +33,28 @@ function harness(){
  for(const file of ['resizable-split.js','shortcut-controls.js','calendar-scope.js','planning-view.js','productivity.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../src',file),'utf8'),context);window.productivityUI.init({configuration:()=>({rules:{},presets:[]}),isBusy:()=>false,showFailure:(_,error)=>failure=error,rename:async(...args)=>calls.push(['rename-ui',...args])});
  return {context,document,$,state,api,window,calls,listeners,storage,localStorage,record,sheet,load:()=>{ $('productivity-page').classList.remove('hidden');return window.productivityUI.activate();},failure:()=>failure,reloaded:()=>reloaded,setRestore:value=>restoreUI=value,click:async id=>{$(id).dispatch('click');await tick();},submit:async id=>{$(id).dispatch('submit');await tick();}};
 }
-test('legacy tools remain available inside the unified toolbox without duplicate primary entries',async()=>{const h=harness();await h.load();for(const name of ['repair','backup','rules','preview']){h.window.productivityUI.openSection(name);await tick();assert.equal(h.$('productivity-'+name).hidden,false);const parent=require('../src/toolbox-model').parent(name),tab=h.$('productivity-nav').querySelector('[data-productivity='+parent+']');assert.equal(tab.getAttribute('aria-pressed'),'true');}assert.equal(h.$('workflow-open'),null);assert.equal(h.failure(),null);h.window.productivityUI.openSection('worksets');await tick();assert.equal(h.$('worksets-page').classList.contains('hidden'),false);assert.equal(h.$('productivity-page').classList.contains('hidden'),true);assert.equal(h.$('workset-records').querySelectorAll('script').length,0);assert.match(h.$('workset-records').textContent,/<script>客戶 A<\/script>/);});
+test('toolbox overview and independent pages retain the old shortcuts',async()=>{
+ const h=harness();await h.load();
+ assert.equal(h.$('productivity-nav').hidden,false);
+ for(const page of ['repair','backup','rules','preview']){
+  assert.ok(h.window.productivityUI.openSection(page));await tick();
+  assert.equal(h.calls.at(-1)[1],page);
+  assert.equal(h.$('productivity-'+page).hidden,false);
+  assert.equal(h.$('productivity-nav').hidden,true);
+ }
+ await h.click('productivity-back');
+ assert.equal(h.$('productivity-nav').hidden,false);
+ assert.equal(h.$('productivity-preview').hidden,true);
+ h.window.productivityUI.openSection('worksets');await tick();
+ assert.equal(h.$('worksets-page').classList.contains('hidden'),false);
+ assert.equal(h.$('productivity-page').classList.contains('hidden'),true);
+ assert.match(h.$('workset-records').textContent,/<script>客戶 A<\/script>/);
+ assert.equal(h.$('workset-records').querySelectorAll('script').length,0);
+ assert.equal(h.failure(),null);
+});
 test('repair UI sends only checked valid rows and invalidates preview when roots change',async()=>{const h=harness();await h.load();h.$('repair-from').value='/old';h.$('repair-to').value='/new';await h.submit('repair-form');const checks=h.$('repair-list').querySelectorAll('input');assert.equal(checks[0].checked,true);assert.equal(checks[1].disabled,true);await h.click('repair-apply');assert.deepEqual(Array.from(h.calls.find(value=>value[0]==='repair')[2]),['a']);await h.submit('repair-form');h.$('repair-to').value='/other';await h.$('repair-to').dispatch('input');assert.equal(h.$('repair-apply').disabled,true);});
 test('backup UI shows restore counts and restores persisted interface settings before reload',async()=>{const h=harness();await h.load();await h.click('backup-create');assert.match(h.$('backup-list').textContent,/new.bfsbackup/);await h.click('backup-import');assert.equal(h.$('backup-preview').hidden,false);assert.match(h.$('backup-counts').textContent,/1 → 3/);h.setRestore({settings:{theme:'light'},shortcuts:{x:'F1'},naming:{presets:[],activeRules:{prefix:'R_'}}});await h.click('backup-restore');assert.equal(JSON.parse(h.storage.get('brs-settings-v1')).theme,'light');assert.equal(JSON.parse(h.storage.get('brs-rules-v1')).prefix,'R_');assert.equal(h.reloaded(),1);assert.equal(h.failure(),null);});
-test('rule editor uses its own prefix field and forwards move target and rename prefix',async()=>{const h=harness();await h.load();h.$('rule-name').value='文件';h.$('rule-extensions').value='txt';h.$('organize-prefix').value='P_';h.$('rule-tags').value='文件';await h.submit('rule-form');assert.equal(h.state.data.rules[0].prefix,'P_');assert.equal(h.$('rule-prefix').value,'');h.$('rule-select').value=h.state.data.rules[0].id;await h.click('rule-add-files');await h.listeners['rule-source-drop'](['/data/folder','/data/a.txt']);await tick();assert.match(h.$('rule-source-count').textContent,/2 個位置/);await h.click('rule-preview');assert.equal(h.$('rule-result-table').hidden,false);await h.click('rule-move');const move=h.calls.find(value=>value[0]==='move-ui');assert.equal(move[2].targetFolder,'/new');await h.click('rule-rename');assert.equal(h.calls.find(value=>value[0]==='rename-ui')[2],'P_');assert.equal(h.failure(),null);});
+test('rule editor uses its own prefix field and forwards move target and rename prefix',async()=>{const h=harness();await h.load();await h.click('tab-rules');h.$('rule-name').value='文件';h.$('rule-extensions').value='txt';h.$('organize-prefix').value='P_';h.$('rule-tags').value='文件';await h.submit('rule-form');assert.equal(h.state.data.rules[0].prefix,'P_');assert.equal(h.$('rule-prefix').value,'');await h.click('rule-add-files');await h.listeners['rule-source-drop'](['/data/folder','/data/a.txt']);await tick();assert.match(h.$('rule-source-count').textContent,/2 個位置/);await h.click('rule-preview');assert.equal(h.$('rule-result-table').hidden,false);await h.click('rule-move');const move=h.calls.find(value=>value[0]==='move-ui');assert.equal(move[2].targetFolder,'/new');await h.click('rule-rename');assert.equal(h.calls.find(value=>value[0]==='rename-ui')[2],'P_');assert.equal(h.failure(),null);});
 test('snippet search combines category and text while preview and copy expand the saved text safely',async()=>{
  const h=harness();attachWorkflow(h);
  h.state.data.snippets=[
@@ -101,7 +124,7 @@ test('snippet sorting and the automatic frequent group preserve original categor
  assert.deepEqual(names(groups()[1]),['Beta','Gamma','Alpha']);
  assert.deepEqual(names(groups()[0]),['Alpha','Gamma']);
  prefs.snippetFrequent=false;
- await h.window.productivityUI.activate();
+ await h.window.productivityUI.activate('snippets');
  assert.equal(groups().length,1);
  assert.equal(h.state.data.snippets.every(item=>item.category==='API'),true);
 });
@@ -251,7 +274,7 @@ function attachWorkflow(h,beforeMount=()=>{}){
  h.window.workflowModel=require('../src/workflow-model');h.window.notesModel=M;h.window.workflowGuideModel=require('../src/workflow-guide-model');
  h.window.workflowAPI={state:async()=>({data:{revision:0,contexts:[],formulas:[],automations:[],inbox:[],runs:[],recentFolders:[]},workspace:h.state.workspace,productivity:h.state.data,tools:{views:[]},favorites:[],tracking:{queries:[]},trackingChanges:{snapshots:{},monitors:[]},operations:[],drafts:[],platform:'linux'}),onProgress:()=>{},select:async source=>{h.calls.push(['source',source]);return {token:'selection',rows:[{path:'/tmp/selected.pdf',type:'file'}]};}};
  h.window.notesUI.context=()=>({sheetId:h.sheet.id,recordId:h.record.id});
- h.window.favoritesUI.show=page=>{if(!h.window.productivityUI.canLeave())return false;h.calls.push(['page',page]);for(const view of ['productivity','snippets'])h.$(view+'-page').classList.toggle('hidden',page!==view);if(['productivity','snippets'].includes(page))void h.window.productivityUI.activate();return true;};
+ h.window.favoritesUI.show=page=>{if(!h.window.productivityUI.canLeave())return false;h.calls.push(['page',page]);for(const view of ['productivity','snippets'])h.$(view+'-page').classList.toggle('hidden',page!==view);if(['productivity','snippets'].includes(page))void h.window.productivityUI.activate(page);return true;};
  beforeMount(h);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/workflow-hub.js'),'utf8'),h.context);
  return h.$('workflow-content');
@@ -263,4 +286,52 @@ test('existing external snippet shortcut opens the independent management page o
  assert.equal(h.$('productivity-nav').querySelector('[data-productivity=snippets]'),null);
  assert.deepEqual(h.calls.at(-1),['page','snippets']);
  assert.equal(h.failure(),null);
+});
+
+test('preview pagination and filtering keep selections keyed by source across pages',async()=>{
+ const h=harness();
+ h.state.data.rules=[P.entry('rules',{id:crypto.randomUUID(),name:'文件',prefix:'P_'})];
+ const paths=Array.from({length:105},(_,i)=>'/data/report-'+i+'.pdf');
+ h.api.rulesChoose=async()=>paths;
+ h.api.rulesPreview=async(id,paths)=>({token:'rule',rule:h.state.data.rules[0],rows:paths.map(source=>({
+  source,name:source.split('/').at(-1),matched:true,destination:'/new/'+source.split('/').at(-1),tags:[]
+ }))});
+ await h.click('tab-rules');await h.click('rule-add-files');await h.click('rule-preview');
+ assert.equal(h.$('rule-results').children.length,50);
+ await h.click('rule-result-next');
+ assert.match(h.$('rule-result-page').textContent,/51–100 \/ 105/);
+ const first=h.$('rule-results').querySelector('input');assert.equal(first.disabled,false);
+ first.checked=false;await first.dispatch('change');
+ assert.match(h.$('rule-result-summary').textContent,/已選 104/);
+ h.$('rule-result-query').value='report-104';await h.$('rule-result-query').dispatch('input');
+ assert.match(h.$('rule-result-summary').textContent,/篩選外 103/);
+ await h.click('rule-select-filtered');await h.click('rule-rename');
+ assert.deepEqual(Array.from(h.calls.find(call=>call[0]==='rename')[2]),[paths.at(-1)]);
+});
+
+test('Everything adds selected files for saved-rule validation and pages the same search',async()=>{
+ const h=harness();
+ h.window.everythingAPI={status:async()=>({supported:true,configured:true,enabled:true})};
+ h.state.data.rules=[P.entry('rules',{id:crypto.randomUUID(),name:'文件'})];
+ const tracked=['/data/first.pdf','/data/second.pdf'];
+ h.api.rulesSearch=async(query,page)=>{
+  h.calls.push(['es',query,page]);
+  return {rows:[{path:tracked[page],name:'檔案.pdf'}],truncated:page===0,skipped:0};
+ };
+ h.api.rulesPreview=async(id,paths,indexed)=>{
+  h.calls.push(['preview',id,[...paths],[...indexed]]);
+  return {token:'rule',rule:h.state.data.rules[0],rows:[]};
+ };
+ await h.click('tab-rules');
+ h.$('rule-search-query').value='ext:pdf dm:last7days';
+ await h.submit('rule-search-form');
+ assert.equal(h.$('rule-search-controls').hidden,false);
+ h.$('rule-search-all').checked=true;await h.$('rule-search-all').dispatch('change');
+ await h.click('rule-search-add');await h.click('rule-search-next');
+ const check=h.$('rule-search-list').querySelector('input');check.checked=true;await check.dispatch('change');
+ await h.click('rule-search-add');await h.click('rule-preview');
+ assert.equal(h.calls.filter(call=>call[0]==='es').map(call=>call[2]).join(','),'0,1');
+ const call=h.calls.find(call=>call[0]==='preview');
+ assert.equal(call[2].join(','),tracked.join(','));
+ assert.equal(call[3].join(','),tracked.join(','));
 });

@@ -10,7 +10,7 @@
     <script src="search-criteria.js"></script><script src="search-date-presets.js"></script><script src="floating-search-state.js"></script><script src="settings-catalog.js"></script>
     <script src="notes-table-state.js"></script><script src="table-selection.js"></script>
     <script src="everything-result-columns.js"></script><script src="everything-view-settings.js"></script><script src="zip-update-view.js"></script>
-    <script src="navigation-model.js"></script><script src="snippet-list-model.js"></script><script src="settings-model.js"></script>
+    <script src="toolbox-model.js"></script><script src="navigation-model.js"></script><script src="snippet-list-model.js"></script><script src="settings-model.js"></script>
     <script src="theme.js"></script>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="themes.css">
@@ -56,6 +56,12 @@
               <button id="tab-search" class="studio-tab" aria-pressed="false" title="全域搜尋（Ctrl+Shift+F）">⌕ 全域搜尋</button>
               <button id="tab-logs" class="studio-tab" aria-pressed="false">查看紀錄</button>
               <button id="tab-productivity" class="studio-tab" aria-pressed="false">▧ 工具箱</button>
+              <button id="tab-parameters" class="studio-tab" type="button" aria-pressed="false">參數範本</button>
+              <button id="tab-ocr" class="studio-tab" type="button" aria-pressed="false">離線 OCR</button>
+              <button id="tab-backup" class="studio-tab" type="button" aria-pressed="false">備份</button>
+              <button id="tab-repair" class="studio-tab" type="button" aria-pressed="false">批次修復路徑</button>
+              <button id="tab-rules" class="studio-tab" type="button" aria-pressed="false">檔案整理規則</button>
+              <button id="tab-preview" class="studio-tab" type="button" aria-pressed="false">文件預覽</button>
             </div>
           </details>
         </nav>
@@ -401,20 +407,26 @@
         </dialog>
       </section>
       <section id="productivity-page" class="productivity-page hidden" aria-labelledby="productivity-title">
-        <div class="productivity-heading"><div><h1 id="productivity-title">工具箱</h1><p>開啟工作集、管理常用文字、使用參數範本或管理檔案與備份。</p></div><button id="productivity-refresh" class="btn btn-ghost">重新整理</button></div>
+        <header class="productivity-heading toolbox-heading">
+          <h1 id="productivity-title" tabindex="-1">工具箱</h1>
+          <div class="productivity-actions">
+            <button id="productivity-back" type="button" class="btn btn-ghost" hidden>返回工具箱</button>
+            <button id="productivity-refresh" type="button" class="btn btn-ghost" hidden>重新整理</button>
+          </div>
+        </header>
         <p id="productivity-status" class="productivity-status" role="status" aria-live="polite"></p>
-        <div class="productivity-layout">
+        <div class="toolbox-layout">
           <nav id="productivity-nav" class="productivity-nav" aria-label="工具箱功能">
 
-            <button type="button" class="btn btn-secondary" data-productivity="worksets" aria-pressed="false"><strong>工作集</strong><small>一次開啟同一工作的資源</small></button>
-            <button type="button" class="btn btn-secondary" data-productivity="parameters" aria-pressed="false"><strong>參數範本</strong><small>填寫、預覽與複製文字</small></button>
-            <button type="button" class="btn btn-secondary" data-productivity="ocr" aria-pressed="false"><strong>離線 OCR</strong><small>圖片文字轉成草稿</small></button>
+            <button type="button" class="btn btn-secondary" data-productivity="worksets"><strong>工作集</strong><small>一次開啟同一工作的資源</small></button>
+            <button type="button" class="btn btn-secondary" data-productivity="parameters"><strong>參數範本</strong><small>填寫、預覽與複製文字</small></button>
+            <button type="button" class="btn btn-secondary" data-productivity="ocr"><strong>離線 OCR</strong><small>圖片文字轉成草稿</small></button>
 
-            <button type="button" class="btn btn-secondary" data-productivity="backup" aria-pressed="false"><strong>備份</strong><small>保存與還原資料</small></button>
-            <button type="button" class="btn btn-secondary" data-productivity="repair" aria-pressed="false"><strong>批次修復路徑</strong><small>預覽並更新失效連結</small></button>
-            <button type="button" class="btn btn-secondary" data-productivity="rules" aria-pressed="false"><strong>檔案整理規則</strong><small>篩選檔案，預覽整理結果</small></button>
-            <button type="button" class="btn btn-secondary" data-productivity="preview" aria-pressed="false"><strong>文件預覽</strong><small>預覽圖片、PDF 與文字</small></button>
-          </nav><div class="productivity-content"><nav id="toolbox-subnav" class="toolbox-subnav" aria-label="工具內功能" hidden></nav>
+            <button type="button" class="btn btn-secondary" data-productivity="backup"><strong>備份</strong><small>保存與還原資料</small></button>
+            <button type="button" class="btn btn-secondary" data-productivity="repair"><strong>批次修復路徑</strong><small>預覽並更新失效連結</small></button>
+            <button type="button" class="btn btn-secondary" data-productivity="rules"><strong>檔案整理規則</strong><small>篩選檔案，預覽整理結果</small></button>
+            <button type="button" class="btn btn-secondary" data-productivity="preview"><strong>文件預覽</strong><small>預覽圖片、PDF 與文字</small></button>
+          </nav><div id="toolbox-content" hidden><nav id="toolbox-subnav" class="toolbox-subnav" aria-label="工具內功能" hidden></nav>
 
 <section id="productivity-parameters" class="productivity-panel" hidden></section>
 <section id="productivity-ocr" class="productivity-panel" hidden></section>
@@ -427,70 +439,133 @@
 <section id="productivity-repair" class="productivity-panel" hidden><h2>批次修復路徑</h2><p>更新收藏／標籤位置、紀錄檔案連結及獨立路徑文字欄位。支援磁碟代號轉內網 UNC；舊位置可已失效，新位置須可存取。只改路徑，不搬移檔案。</p><p class="notes-hint">共享建議：舊根路徑輸入 <code>R:\</code>，新根路徑輸入 <code>\\10.10.2.60\temp\</code>；<code>R:\testing\testingA.txt</code> 會轉為 <code>\\10.10.2.60\temp\testing\testingA.txt</code>。確認修復後，請再發佈共享來源；接收者仍須有共享資料夾存取權。只含一個完整路徑的文字欄位才會列入，不改筆記內文或網址。</p><form id="repair-form"><label class="field"><span>舊根路徑</span><input id="repair-from" required maxlength="4096" placeholder="例如 D:\舊資料"></label><label class="field"><span>新根路徑</span><input id="repair-to" required maxlength="4096" placeholder="例如 E:\資料"></label><div class="productivity-actions"><button id="repair-folder" class="btn btn-secondary" type="button">選擇新位置</button><button class="btn btn-primary" type="submit">預覽修復</button></div></form><div class="productivity-actions"><button id="repair-select" class="btn btn-ghost" disabled>全選可修復項目</button><button id="repair-apply" class="btn btn-primary" disabled>確認修復所選連結</button></div><p id="repair-summary" role="status" class="notes-hint"></p><div id="repair-list" class="productivity-list"></div></section>
           <section id="productivity-backup" class="productivity-panel" hidden><h2>備份與還原</h2><ol class="toolbox-steps"><li>建立備份</li><li>試還原核對</li><li>需要時預覽並還原</li></ol><p>大量匯入或修改前，先建立一份備份。還原會取代目前資料，請先預覽。</p><details class="toolbox-options"><summary>備份會包含什麼？</summary><p>例如：匯入客戶 Excel 前，建立一份完整備份，先試還原核對；之後需要還原時，先預覽資料數量再確認。保存工作區、收藏、提醒、檢視、範本、設定與本頁工具；保留每次備份的歷史版本。草稿檔案自動嘗試封裝，紀錄文件可選封裝；資料夾內容、共享授權、檔案作業歷程與系統登記另行管理。</p></details><details class="toolbox-options"><summary>備份內容（選填設定）</summary><div class="productivity-actions"><label class="check-row"><input id="backup-include-history" type="checkbox" checked> 包含紀錄歷史（草稿一律包含，草稿檔案自動嘗試封裝）</label><label class="check-row"><input id="backup-include-files" type="checkbox"> 另封裝紀錄連結的文件（單檔 8 MB／合計 24 MB；未能封裝項目會列出）</label></div></details><div class="productivity-actions"><button id="backup-create" class="btn btn-primary">建立完整備份</button><button id="backup-import" class="btn btn-secondary">匯入備份，先預覽</button></div><button id="backup-open-folder" class="btn btn-ghost">開啟備份資料夾</button><p id="backup-location" class="notes-hint"></p><details class="toolbox-options"><summary>批次匯出／清理備份</summary><div class="productivity-actions"><label><input id="backup-select-all" type="checkbox"> 選取全部</label><button id="backup-export-selected" class="btn btn-secondary">匯出所選</button><button id="backup-delete-selected" class="btn btn-ghost">刪除所選</button><span id="backup-selection-count" role="status"></span></div></details><div id="backup-list" class="productivity-list"></div><div id="backup-preview" class="productivity-card" hidden><h3>還原預覽</h3><p id="backup-summary"></p><div id="backup-counts"></div><button id="backup-trial-preview" class="btn btn-secondary">試還原並比對</button><button id="backup-restore" class="btn btn-primary">確認還原</button><button id="backup-cancel" class="btn btn-ghost">取消預覽</button></div></section>
           <section id="productivity-rules" class="productivity-panel" hidden>
-            <h2>檔案整理規則</h2>
             <div class="organize-workspace">
-              <form id="rule-form" class="organize-card">
-                <h3>1. 設定規則</h3>
-                <input id="rule-id" type="hidden">
-                <label class="field"><span>規則名稱</span><input id="rule-name" required maxlength="100" placeholder="例如 每月收據"></label>
-                <div id="rule-advanced-notice" class="notes-hint" hidden>目前以條件樹篩選。
-                  <button id="rule-open-conditions" type="button" class="btn btn-ghost">編輯條件樹</button>
-                  <button id="rule-use-basic" type="button" class="btn btn-ghost">改用基本條件</button>
-                </div>
-                <fieldset id="rule-basic-conditions">
-                  <legend>符合哪些檔案</legend>
-                  <div class="productivity-fields">
-                    <label class="field"><span>副檔名</span><input id="rule-extensions" maxlength="200" placeholder="例如 pdf, jpg"></label>
-                    <label class="field"><span>名稱包含</span><input id="rule-contains" maxlength="100" placeholder="例如 收據"></label>
-                    <label class="field"><span>修改日期起</span><input id="rule-after" type="date"></label>
-                    <label class="field"><span>修改日期迄</span><input id="rule-before" type="date"></label>
-                  </div>
-                  <small>留空的欄位不限。多個副檔名以逗號分隔。</small>
-                </fieldset>
-                <fieldset>
-                  <legend>整理建議</legend>
-                  <div class="productivity-fields">
-                    <label class="field"><span>改名前綴</span><input id="organize-prefix" maxlength="100" placeholder="例如 收據_"></label>
-                    <label class="field"><span>收藏標籤</span><input id="rule-tags" maxlength="650" placeholder="例如 家庭, 收據"></label>
-                  </div>
-                  <label class="field"><span>搬移目的地</span><input id="rule-folder" maxlength="4096" placeholder="選擇、拖入或輸入資料夾路徑"></label>
-                  <button id="rule-pick-folder" type="button" class="btn btn-ghost">選擇目的地</button>
-                </fieldset>
-                <div class="productivity-actions">
-                  <button type="submit" class="btn btn-primary">儲存規則</button>
-                  <button id="rule-new" type="button" class="btn btn-ghost">新增規則</button>
-                  <button id="rule-delete" type="button" class="btn btn-ghost" disabled>刪除規則</button>
-                </div>
-              </form>
-              <section class="organize-card" aria-labelledby="rule-source-heading">
-                <h3 id="rule-source-heading">2. 選擇規則與來源</h3>
-                <label class="field"><span>使用已儲存的規則</span><select id="rule-select"></select></label>
+              <section class="organize-card organize-source-card" aria-labelledby="rule-source-heading">
+                <h2 id="rule-source-heading">整理來源</h2>
                 <div id="rule-source-drop" class="organize-drop">
-                  <strong>把檔案或資料夾拖到這裡</strong>
-                  <p>資料夾會檢查第一層的檔案。每次最多預覽 1,000 個檔案。</p>
                   <div class="productivity-actions">
                     <button id="rule-add-files" type="button" class="btn btn-secondary">加入檔案</button>
                     <button id="rule-add-folders" type="button" class="btn btn-secondary">加入資料夾</button>
-                    <button id="rule-clear-sources" type="button" class="btn btn-ghost" disabled>清空來源</button>
                   </div>
+                  <p>也可拖放檔案或資料夾。資料夾只檢查第一層。</p>
                 </div>
-                <p id="rule-source-count" role="status"></p>
-                <ul id="rule-sources" class="organize-sources" hidden></ul>
-                <button id="rule-preview" type="button" class="btn btn-primary" disabled>預覽整理建議</button>
+                <details id="rule-everything" class="organize-disclosure">
+                  <summary>從 Everything 搜尋</summary>
+                  <p id="rule-search-availability" role="status"></p>
+                  <div id="rule-search-controls" hidden>
+                    <form id="rule-search-form">
+                      <label class="field"><span>Everything 搜尋條件</span>
+                        <input id="rule-search-query" type="search" maxlength="4096" required placeholder="例如 ext:pdf dm:last7days">
+                      </label>
+                      <div class="organize-toolbar">
+                        <button class="btn btn-primary" type="submit">搜尋</button>
+                        <button class="btn btn-ghost" type="button" data-rule-search-preset="recent">最近 7 天</button>
+                        <button class="btn btn-ghost" type="button" data-rule-search-preset="pdf">PDF</button>
+                        <button class="btn btn-ghost" type="button" data-rule-search-preset="large">大於 1 GB</button>
+                      </div>
+                    </form>
+                    <p id="rule-search-status" role="status"></p>
+                    <div id="rule-search-results" class="organize-search-results" hidden>
+                      <label class="check-row"><input id="rule-search-all" type="checkbox"> 勾選本頁可加入的檔案</label>
+                      <ul id="rule-search-list" class="organize-sources"></ul>
+                      <div class="organize-toolbar">
+                        <button id="rule-search-add" class="btn btn-secondary" type="button">加入所選檔案</button>
+                        <button id="rule-search-prev" class="btn btn-ghost" type="button">上一頁</button>
+                        <button id="rule-search-next" class="btn btn-ghost" type="button">下一頁</button>
+                      </div>
+                    </div>
+                  </div>
+                  <button id="rule-search-settings" class="btn btn-secondary" type="button" hidden>前往 Everything 設定</button>
+                </details>
+                <div class="organize-toolbar">
+                  <p id="rule-source-count" role="status"></p>
+                  <button id="rule-clear-sources" type="button" class="btn btn-ghost" disabled>清空來源</button>
+                </div>
+                <details id="rule-source-list" class="organize-disclosure" hidden>
+                  <summary>檢視或移除來源</summary>
+                  <ul id="rule-sources" class="organize-sources"></ul>
+                  <div id="rule-source-pages" class="organize-toolbar" hidden>
+                    <button id="rule-source-prev" class="btn btn-ghost" type="button">上一頁</button>
+                    <span id="rule-source-page" role="status"></span>
+                    <button id="rule-source-next" class="btn btn-ghost" type="button">下一頁</button>
+                  </div>
+                </details>
+                <div class="organize-toolbar">
+                  <button id="rule-preview" type="button" class="btn btn-primary" disabled>預覽整理建議</button>
+                  <p id="rule-preview-hint" class="notes-hint"></p>
+                </div>
               </section>
-              <section class="organize-card" aria-labelledby="rule-preview-heading">
-                <h3 id="rule-preview-heading">3. 核對後選擇動作</h3>
-                <p id="rule-result-summary" role="status">加入來源後即可預覽。</p>
-                <div class="organize-table-wrap">
-                  <table id="rule-result-table" class="organize-table" hidden>
-                    <thead><tr><th scope="col"><input id="rule-select-all" type="checkbox" aria-label="勾選所有符合規則的檔案"></th><th scope="col">來源</th><th scope="col">整理建議</th></tr></thead>
-                    <tbody id="rule-results"></tbody>
-                  </table>
+              <section class="organize-card organize-editor">
+                <details id="rule-editor" open>
+                  <summary id="rule-editor-title">規則設定</summary>
+                  <form id="rule-form">
+                    <input id="rule-id" type="hidden">
+                    <label class="field"><span>規則名稱</span><input id="rule-name" required maxlength="100" placeholder="例如 每月收據"></label>
+                    <div id="rule-advanced-notice" class="notes-hint" hidden>目前以條件樹篩選。
+                      <button id="rule-open-conditions" type="button" class="btn btn-ghost">編輯條件樹</button>
+                      <button id="rule-use-basic" type="button" class="btn btn-ghost">改用基本條件</button>
+                    </div>
+                    <fieldset id="rule-basic-conditions">
+                      <legend>符合哪些檔案</legend>
+                      <div class="productivity-fields">
+                        <label class="field"><span>副檔名</span><input id="rule-extensions" maxlength="200" placeholder="例如 pdf, jpg"></label>
+                        <label class="field"><span>名稱包含</span><input id="rule-contains" maxlength="100" placeholder="例如 收據"></label>
+                        <label class="field"><span>修改日期起</span><input id="rule-after" type="date"></label>
+                        <label class="field"><span>修改日期迄</span><input id="rule-before" type="date"></label>
+                      </div>
+                      <small>留空的欄位不限。多個副檔名以逗號分隔。</small>
+                    </fieldset>
+                    <fieldset>
+                      <legend>整理建議</legend>
+                      <div class="productivity-fields">
+                        <label class="field"><span>改名前綴</span><input id="organize-prefix" maxlength="100" placeholder="例如 收據_"></label>
+                        <label class="field"><span>收藏標籤</span><input id="rule-tags" maxlength="650" placeholder="例如 家庭, 收據"></label>
+                      </div>
+                      <label class="field"><span>搬移目的地</span><input id="rule-folder" maxlength="4096" placeholder="選擇、拖入或輸入資料夾路徑"></label>
+                      <button id="rule-pick-folder" type="button" class="btn btn-secondary">選擇目的地</button>
+                    </fieldset>
+                    <div class="productivity-actions">
+                      <button type="submit" class="btn btn-primary">儲存規則</button>
+                      <button id="rule-duplicate" type="button" class="btn btn-secondary" disabled>建立副本</button>
+                      <button id="rule-delete" type="button" class="btn btn-ghost" disabled>刪除規則</button>
+                    </div>
+                  </form>
+                </details>
+                <dl id="rule-overview" class="organize-rule-overview" hidden>
+                  <dt>篩選條件</dt><dd id="rule-overview-criteria"></dd>
+                  <dt>改名前綴</dt><dd id="rule-overview-prefix"></dd>
+                  <dt>搬移目的地</dt><dd id="rule-overview-folder"></dd>
+                  <dt>收藏標籤</dt><dd id="rule-overview-tags"></dd>
+                </dl>
+              </section>
+              <section class="organize-card organize-preview-card" aria-labelledby="rule-preview-heading">
+                <h2 id="rule-preview-heading" tabindex="-1">預覽與整理動作</h2>
+                <p id="rule-result-summary" role="status">選取規則並加入來源後即可預覽。</p>
+                <div id="rule-result-controls" class="organize-toolbar organize-filters" hidden>
+                  <label class="field"><span>搜尋預覽結果</span><input id="rule-result-query" type="search" placeholder="檔名或路徑"></label>
+                  <label class="field"><span>處理狀態</span><select id="rule-result-filter">
+                    <option value="all">全部狀態</option><option value="matched">符合規則</option>
+                    <option value="unmatched">不符合條件</option><option value="error">無法處理</option>
+                  </select></label>
+                  <button id="rule-select-filtered" class="btn btn-secondary" type="button">只選篩選結果</button>
+                  <button id="rule-clear-selection" class="btn btn-ghost" type="button">清除勾選</button>
                 </div>
-                <div class="organize-actions">
+                <div id="rule-result-actions" class="organize-toolbar organize-actions" hidden>
                   <button id="rule-tag" type="button" class="btn btn-secondary" disabled>收藏並套用標籤</button>
                   <button id="rule-rename" type="button" class="btn btn-secondary" disabled>交給改名工具</button>
                   <button id="rule-move" type="button" class="btn btn-secondary" disabled>交給搬移工具</button>
+                </div>
+                <div id="rule-result-pages" class="organize-toolbar organize-pages" hidden>
+                  <button id="rule-result-prev" class="btn btn-ghost" type="button">上一頁</button>
+                  <span id="rule-result-page" role="status"></span>
+                  <button id="rule-result-next" class="btn btn-ghost" type="button">下一頁</button>
+                </div>
+                <p id="rule-result-empty" class="notes-hint" hidden></p>
+                <div class="organize-table-wrap">
+                  <table id="rule-result-table" class="organize-table" aria-labelledby="rule-preview-heading" hidden>
+                    <thead><tr><th scope="col"><input id="rule-select-all" type="checkbox" aria-label="勾選本頁符合規則的檔案"></th><th scope="col">來源檔案</th><th scope="col">整理建議</th></tr></thead>
+                    <tbody id="rule-results"></tbody>
+                  </table>
                 </div>
               </section>
             </div>
@@ -3153,7 +3228,7 @@
     <dialog id="function-finder-dialog" class="modal" aria-labelledby="function-finder-title"><header class="guide-dialog-head"><h2 id="function-finder-title">快速找功能</h2><button id="function-finder-close" type="button" class="btn btn-ghost">關閉</button></header><label class="field"><span>搜尋功能入口</span><input id="function-finder-search" type="search" placeholder="例如：共享、備份、副檔名" aria-describedby="function-finder-count"></label><p id="function-finder-count" role="status"></p><p class="function-finder-hint">輸入關鍵字縮小範圍，按 ↓ 選擇、Enter 開啟；Esc 關閉。</p><div id="function-finder-results" class="function-finder-results"></div></dialog>
     <script src="file-location-groups.js" defer></script>
     <script src="settings-workbench.js" defer></script>
-    <script src="toolbox-model.js" defer></script><script src="floating-tool-layout.js" defer></script><script src="quick-actions-model.js" defer></script>
+    <script src="floating-tool-layout.js" defer></script><script src="quick-actions-model.js" defer></script>
     <script src="quick-actions-settings.js" defer></script>
     <script src="diagnostics-settings.js" defer></script>
     <script src="shortcut-overview.js" defer></script><script src="navigation-settings.js" defer></script><script src="settings.js" defer></script>

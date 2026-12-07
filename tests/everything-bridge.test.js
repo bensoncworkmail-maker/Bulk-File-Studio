@@ -51,3 +51,23 @@ test('custom extensions cannot inject operators and portable expressions preserv
  assert.equal(searchExpression({...input,type:'file'}),'file: <dm:7days | size:>1gb>');
  const h=setup(t);h.bridge.choose(h.file);h.bridge.configure(true,'');await h.bridge.search(input);assert.equal(h.calls.at(-1).args.at(-1),buildQuery(input));assert.ok(h.calls.at(-1).args.includes('/a-d'));
 });
+
+test('organizing offsets skip the lookahead row and preserve interactive Everything selections',async t=>{
+ const h=setup(t);
+ h.bridge.choose(h.file);h.bridge.configure(true,'');
+ const interactive=await h.bridge.search({text:'report',type:'file'});
+ const input={text:'ext:pdf dm:last7days',mode:'syntax',type:'file'};
+ const page=await h.bridge.search(input,{publish:false,offset:100,pageSize:2});
+ const {args}=h.calls.at(-1);
+ assert.equal(args[args.indexOf('-o')+1],'100');
+ assert.equal(args[args.indexOf('-n')+1],'3');
+ assert.deepEqual(page.rows.map(row=>row.name),['report.pdf','Projects']);
+ assert.ok(page.truncated);
+ const lines=['relative','C:\\one.pdf','C:\\next.pdf'].join('\n');
+ const parsed=parseResults(Buffer.from(lines),2);
+ assert.deepEqual(parsed.rows.map(row=>row.name),['one.pdf']);
+ assert.equal(parsed.skipped,1);
+ assert.equal(parsed.truncated,true);
+ assert.deepEqual(h.bridge.selection(interactive.token,[0]),['C:\\文件\\report.pdf']);
+ await assert.rejects(h.bridge.search(input,{publish:false,offset:-1,pageSize:2}),/分頁/);
+});

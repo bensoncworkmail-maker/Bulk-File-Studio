@@ -9,6 +9,7 @@
   {id:'rules',title:'檔案整理規則',hint:'篩選檔案，預覽整理結果',panel:'rules'},
   {id:'preview',title:'文件預覽',hint:'預覽圖片、PDF 與文字',panel:'preview'},
  ].map(Object.freeze));
+ const pages=Object.freeze(Object.fromEntries(primary.filter(item=>item.id!=='worksets').map(item=>[item.id,item.title])));
  const secondary=Object.freeze([
   {id:'conditions',title:'條件與衝突',workflow:'rules',parent:'rules'}
  ].map(Object.freeze));
@@ -16,5 +17,5 @@
  const workflowRoutes=Object.freeze({snippets:'parameters',ocr:'ocr',backup:'backup',rules:'conditions'});
  const tools=Object.freeze(Object.fromEntries(Object.values(routes).map(item=>[item.id,item.title])));
  const get=id=>routes[id]||null,fromWorkflow=id=>workflowRoutes[id]||'parameters',parent=id=>get(id)?.parent||id;
- const api=Object.freeze({primary,secondary,routes,workflowRoutes,tools,get,fromWorkflow,parent});if(typeof module!=='undefined'&&module.exports)module.exports=api;else window.toolboxModel=api;
+ const api=Object.freeze({primary,pages,secondary,routes,workflowRoutes,tools,get,fromWorkflow,parent});if(typeof module!=='undefined'&&module.exports)module.exports=api;else window.toolboxModel=api;
 })();
