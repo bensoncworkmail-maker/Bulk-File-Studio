@@ -1,7 +1,7 @@
 'use strict';
 (() => {
  const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,LIMIT=12;
- const TYPES=Object.freeze({'everything-tracking':'Everything 追蹤','new-record':'新增指定表格紀錄','new-master':'新增主檔（選擇群組）','import-paths':'匯入路徑並套用標籤','open-sheet':'開啟指定表格','open-page':'開啟指定頁面','open-tool':'開啟指定工具','open-floating-tool':'開啟獨立工具視窗','open-share':'開啟共享管理','share-check':'檢查共享更新','share-publish':'發佈共享快照（須確認）','open-tag-menu':'開啟標籤收藏清單（外部選單）','copy-tag-paths':'複製標籤收藏路徑','open-search':'開啟浮動全域搜尋','open-drafts':'開啟草稿筆記','open-reminders':'管理提醒排程','view-logs':'查看紀錄','sticker-controls':'桌面便條控制','open-planning':'日曆／看板','open-worksets':'工作集','paste-snippet':'立即貼上指定文字片段','open-snippets':'常用文字片段'});
+ const TYPES=Object.freeze({'everything-tracking':'Everything 追蹤','new-record':'新增指定表格紀錄','new-master':'新增主檔（選擇群組）','import-paths':'匯入路徑並套用標籤','open-sheet':'開啟指定表格','open-page':'開啟指定頁面','open-tool':'開啟指定工具','open-floating-tool':'開啟獨立工具視窗','open-share':'開啟共享管理','share-check':'檢查共享更新','share-publish':'發佈共享快照（須確認）','open-tag-menu':'開啟標籤收藏清單（外部選單）','copy-tag-paths':'複製標籤收藏路徑','open-search':'開啟浮動全域搜尋','open-drafts':'開啟草稿筆記','open-prompt-builder':'開啟開發提示詞產生器','open-reminders':'管理提醒排程','view-logs':'查看紀錄','sticker-controls':'桌面便條控制','open-planning':'日曆／看板','open-worksets':'工作集','paste-snippet':'立即貼上指定文字片段','open-snippets':'常用文字片段'});
  const ICON_GROUPS=[
   ['導覽與操作',[
    ['＋','新增'],['↥','匯入'],['↗','開啟'],['⧉','複製'],['☰','選單'],['←','返回'],['→','前往'],
@@ -34,7 +34,7 @@
  const TYPE_GROUPS=[
   ['工作區與共享',['new-record','new-master','open-sheet','open-share','share-check','share-publish','open-reminders','view-logs','open-planning','sticker-controls']],
   ['收藏與搜尋',['import-paths','open-tag-menu','copy-tag-paths','open-search','everything-tracking']],
-  ['頁面與工具',['open-page','open-tool','open-floating-tool','paste-snippet','open-worksets','open-snippets','open-drafts']]
+  ['頁面與工具',['open-page','open-tool','open-floating-tool','paste-snippet','open-worksets','open-snippets','open-drafts','open-prompt-builder']]
  ];
  function displayOptions(type){
   if(type==='view-logs')return [['overlay','浮動視窗'],['main','主視窗']];
@@ -71,7 +71,7 @@
     if(input.query!==undefined&&(typeof input.query!=='string'||input.query.length>256))throw new Error('快捷搜尋最多 256 字元');
     result.sheetId=input.sheetId;result.scope=input.scope||'all';result.query=input.query||'';
    }
-  }else if(input.type==='open-page'){const page=navigation.normalizeTarget(input.page);if(!Object.hasOwn(PAGES,page))throw new Error('請選擇有效頁面');result.page=page;}else if(input.type==='open-tool'){if(!Object.hasOwn(TOOLS,input.tool))throw new Error('請選擇有效工具');result.tool=input.tool;}else if(input.type==='open-floating-tool'){if(!Object.hasOwn(FLOATING_TOOLS,input.tool))throw new Error('請選擇有效的獨立工具');result.tool=input.tool;}else if(['share-check','share-publish','open-share','open-reminders','open-drafts','sticker-controls','new-master'].includes(input.type)){}else{
+  }else if(input.type==='open-page'){const page=navigation.normalizeTarget(input.page);if(!Object.hasOwn(PAGES,page))throw new Error('請選擇有效頁面');result.page=page;}else if(input.type==='open-tool'){if(!Object.hasOwn(TOOLS,input.tool))throw new Error('請選擇有效工具');result.tool=input.tool;}else if(input.type==='open-floating-tool'){if(!Object.hasOwn(FLOATING_TOOLS,input.tool))throw new Error('請選擇有效的獨立工具');result.tool=input.tool;}else if(['share-check','share-publish','open-share','open-reminders','open-drafts','open-prompt-builder','sticker-controls','new-master'].includes(input.type)){}else{
    if(!ID.test(input.sheetId))throw new Error('請選擇快捷動作的表格');result.sheetId=input.sheetId;
    if(input.type==='new-record'&&input.form!==undefined)result.form=form(input.form);if(input.type==='new-record'&&input.tags!==undefined){if(!Array.isArray(input.tags)||input.tags.length>20||input.tags.some(tag=>typeof tag!=='string'||!tag.trim()||tag.length>32))throw new Error('預設標籤無效');result.tags=[...new Set(input.tags.map(tag=>tag.trim()))];}if(input.type==='new-record'&&input.masterId){if(!ID.test(input.masterId))throw new Error('預設主紀錄無效');result.masterId=input.masterId;}
   }

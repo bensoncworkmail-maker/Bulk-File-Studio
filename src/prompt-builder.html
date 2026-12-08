@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+ <title>開發提示詞產生器 · Bulk File Studio</title>
+ <link rel="stylesheet" href="prompt-builder.css">
+ <script src="web-link-model.js" defer></script>
+ <script src="prompt-builder-model.js" defer></script>
+ <script src="prompt-builder-ui.js" defer></script>
+</head>
+<body>
+ <header class="topbar">
+  <h1>開發提示詞產生器</h1>
+  <div class="actions">
+   <button id="import" type="button">匯入備份</button>
+   <button id="backup" type="button">匯出備份</button>
+   <button id="theme" type="button">切換主題</button>
+   <button id="reset" type="button">重設表單</button>
+  </div>
+ </header>
+ <main>
+  <section class="panel setup" aria-label="任務設定">
+   <div class="setup-row">
+    <label for="preset">任務範本<select id="preset"></select></label>
+    <button id="apply-preset" type="button">套用</button>
+    <label for="language">輸出語言<select id="language"><option value="en">English</option><option value="zh">繁體中文</option></select></label>
+    <label for="format">輸出格式<select id="format"><option value="structured">Markdown 分段</option><option value="compact">精簡文字</option></select></label>
+   </div>
+   <div class="actions" aria-label="常用任務">
+    <button data-preset="bug" type="button">修正問題</button>
+    <button data-preset="implement" type="button">實作功能</button>
+    <button data-preset="ui" type="button">改善介面</button>
+   </div>
+   <label class="inline"><input id="autosave" type="checkbox">記住草稿</label>
+   <small id="storage-status">草稿記憶已關閉</small>
+  </section>
+  <div class="layout">
+   <section class="stack" aria-label="提示詞欄位">
+    <div class="panel">
+     <label for="objective">任務目標 <span class="required">必填</span></label>
+     <textarea id="objective" autofocus rows="3" placeholder="例如：修正收合浮動工具後，搜尋面板無法開啟的問題。"></textarea>
+     <label for="context">系統背景</label>
+     <textarea id="context" rows="2" placeholder="例如：以附件中的最新原始碼為準。"></textarea>
+     <div id="context-chips" class="actions" aria-label="常用系統背景"></div>
+     <div class="field-header">
+      <label for="req">具體需求</label>
+      <button id="paste" type="button">貼上剪貼簿文字</button>
+     </div>
+     <textarea id="req" rows="5" placeholder="列出要修改的功能、重現步驟或預期行為。"></textarea>
+    </div>
+    <details class="panel">
+     <summary>限制與開發原則</summary>
+     <div id="principles" class="checks"></div>
+     <label for="constraints">自訂限制</label>
+     <textarea id="constraints" rows="2"></textarea>
+    </details>
+    <details class="panel">
+     <summary>分析與驗證 <small id="validation-count"></small></summary>
+     <div id="validation" class="checks"></div>
+     <label for="acceptance">額外驗收標準</label>
+     <textarea id="acceptance" rows="2"></textarea>
+    </details>
+    <details class="panel" open>
+     <summary>交付內容 <small id="deliverables-count"></small></summary>
+     <div class="actions delivery-actions" aria-label="常用交付方式">
+      <button data-delivery="zip" type="button">ZIP 交付</button>
+      <button data-delivery="git" type="button">Git 草稿 PR 交付</button>
+     </div>
+     <div id="deliverables" class="checks"></div>
+     <div id="git-field" hidden>
+      <label for="gitUrl">Git 儲存庫網址（選填）</label>
+      <input id="gitUrl" type="url" placeholder="https://github.com/owner/repository.git" aria-describedby="git-help git-error" spellcheck="false">
+      <small id="git-help">接受 GitHub、GitLab 或自架 Git 的 HTTP／HTTPS 網址。網址會寫入提示詞。</small>
+      <small id="git-error" class="warning" hidden>請輸入完整且不含帳號密碼的 HTTP／HTTPS 網址。</small>
+     </div>
+     <label for="extra">其他指令</label>
+     <textarea id="extra" rows="2" placeholder="例如：用繁體中文說明修改內容。"></textarea>
+    </details>
+    <button id="jump-preview" type="button">前往預覽</button>
+   </section>
+   <aside class="stack" aria-label="預覽與常用範本">
+    <section class="panel">
+     <div class="field-header">
+      <h2><label for="preview">即時預覽</label></h2>
+      <small id="char-count"></small>
+     </div>
+     <textarea id="preview" readonly rows="13"></textarea>
+     <div class="actions">
+      <button id="copy" class="primary" type="button" aria-keyshortcuts="Control+Enter Meta+Enter">複製提示詞</button>
+      <button id="select" type="button">全選</button>
+      <button data-export="txt" type="button">匯出 TXT</button>
+      <button data-export="md" type="button">匯出 Markdown</button>
+     </div>
+     <small id="preview-notice" role="status"></small>
+    </section>
+    <section class="panel">
+     <div class="field-header">
+      <h2>我的常用範本</h2>
+      <small id="saved-count"></small>
+     </div>
+     <form id="template-form" class="actions">
+      <input id="template-name" type="text" aria-label="範本名稱" placeholder="範本名稱" maxlength="80" required>
+      <button id="save-template" type="submit">儲存範本</button>
+     </form>
+     <ul id="template-list" aria-label="已儲存的範本"></ul>
+    </section>
+   </aside>
+  </div>
+ </main>
+ <p id="notice" role="status" hidden></p>
+</body>
+</html>
