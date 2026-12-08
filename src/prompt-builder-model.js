@@ -138,6 +138,18 @@
   return sections.flatMap((body,index)=>body?[state.format==='structured'?'## '+headings[index]+'\n'+body:headings[index]+':\n'+body]:[])
    .join(state.format==='structured'?'\n\n':'\n');
  }
+ const viewGroupDefaults=Object.freeze({
+  full:Object.freeze({setup:true,delivery:false,context:false,validation:false,templates:true}),
+  quick:Object.freeze({setup:false,delivery:false,context:false,validation:false,templates:true})
+ });
+ function normalizeViewGroups(raw){
+  return Object.fromEntries(Object.entries(viewGroupDefaults).map(([mode,defaults])=>[
+   mode,Object.fromEntries(Object.keys(defaults).filter(key=>typeof raw?.[mode]?.[key]==='boolean').map(key=>[key,raw[mode][key]]))
+  ]));
+ }
+ function isGroupOpen(saved,mode,key){
+  return saved?.[mode]?.[key]??viewGroupDefaults[mode][key];
+ }
  function backup(state,library,preferences){
   return {schema:'development-prompt-builder',version:1,state,library,preferences};
  }
@@ -147,7 +159,7 @@
   const theme=['light','dark','graphite'].includes(data.preferences?.theme)?data.preferences.theme:null;
   return {state:normalize(data.state),library:normalizeLibrary(data.library),preferences:{theme,autosave:data.preferences?.autosave===true}};
  }
- const api={fields,options,presets,chips,templateLimit,backupLimit,defaultState,normalize,normalizeLibrary,applyPreset,addDevelopmentChecklist,changeLanguage,gitUrl,generate,backup,readBackup};
+ const api={fields,options,presets,chips,templateLimit,backupLimit,defaultState,normalize,normalizeLibrary,applyPreset,addDevelopmentChecklist,changeLanguage,gitUrl,generate,viewGroupDefaults,normalizeViewGroups,isGroupOpen,backup,readBackup};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else window.promptBuilderModel=Object.freeze(api);
 })();
