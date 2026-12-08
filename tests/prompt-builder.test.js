@@ -74,18 +74,21 @@ test('the prompt shortcut is opt-in, shares validation and honors Focus Mode',()
  assert.deepEqual(quickActions.normalize([supplied],true),[supplied]);
 });
 
-test('the native prompt window is reused and only its own frame can access clipboard and export',async t=>{
+test('the native panel is reused and only the two trusted frames can share builder data',async t=>{
  const {EventEmitter}=require('node:events'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
  const {pathToFileURL}=require('node:url');
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'prompt-builder-test-'));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
- let owner,copied='',selected=path.join(root,'prompt.md');
+ let owner,copied='',selected=path.join(root,'prompt.md'),route;
+ const broadcasts=[];
  class Window extends EventEmitter{
   constructor(options){
    super();
    assert.equal(options.webPreferences.sandbox,true);
    assert.equal(options.webPreferences.nodeIntegration,false);
    this.webContents=new EventEmitter();
+   this.webContents.send=(channel,value)=>broadcasts.push({channel,value,window:this});
+   this.bounds=options;
    owner=this;
   }
   loadFile(filename){this.url=pathToFileURL(filename).href;return Promise.resolve();}
@@ -95,11 +98,21 @@ test('the native prompt window is reused and only its own frame can access clipb
   isVisible(){return this.visible;}
   isDestroyed(){return this.destroyed;}
   isFocused(){return this.focused;}
+  getNormalBounds(){return {x:10,y:10,width:this.bounds.width,height:this.bounds.height};}
+  isMaximized(){return false;}
+  setMinimumSize(){}
+  setBounds(value){this.bounds=value;}
+  close(){this.emit('close');this.destroy();}
   destroy(){this.destroyed=true;this.emit('closed');}
  }
+ const main={isDestroyed:()=>false,webContents:{send:(channel,value)=>broadcasts.push({channel,value,window:main})}};
+ const mainFrame={sender:main.webContents,senderFrame:{url:pathToFileURL(require.resolve('../src/index.html')).href}};
+ const desktopState=new desktop.DesktopState(path.join(root,'desktop.json'));
+ desktopState.update({promptBuilderWindowWidth:730,promptBuilderWindowHeight:560});
  const bindings=new Map(),bind=(name,callback)=>bindings.set(name,callback);
  const prompt=require('../src/prompt-builder').register({handle:bind,ipcMain:{handle:bind},BrowserWindow:Window,
-  screen:{getAllDisplays:()=>[]},secureWindow:()=>{},settings:()=>({theme:'dark'}),
+  screen:{getAllDisplays:()=>[{workArea:{x:0,y:0,width:1250,height:900}}]},secureWindow:()=>{},settings:()=>desktopState.settings,
+  desktop:desktopState,mainWindow:()=>main,showPage:target=>{route=target;},filename:path.join(root,'prompt-builder.json'),
   clipboard:{writeText:text=>copied=text,readText:()=>copied},log:(_,__,task)=>task(),onError:error=>{throw error;},
   dialog:{showSaveDialog:async()=>({filePath:selected}),showOpenDialog:async()=>({filePaths:[selected]})}
  });
@@ -110,7 +123,15 @@ test('the native prompt window is reused and only its own frame can access clipb
  assert.equal(owner,first);
  const frame={sender:owner.webContents,senderFrame:{url:owner.url}};
  const invoke=(action,...args)=>bindings.get('prompt-builder-'+action)(frame,...args);
- assert.equal(invoke('theme'),'dark');
+ assert.equal(invoke('data').theme,'dark');
+ assert.equal(first.bounds.width,730);
+ invoke('page','page');
+ assert.equal(route,'prompt-builder');
+ invoke('update',{type:'draft',value:{objective:'調整提示詞視窗'},id:'popup'});
+ bindings.get('prompt-builder-update')(mainFrame,{type:'draft',value:{req:'驗證快捷面板'},id:'main'});
+ assert.equal(invoke('data').draft.req,'驗證快捷面板');
+ assert.equal(bindings.get('prompt-builder-data')(mainFrame).draft.objective,'調整提示詞視窗');
+ assert.equal(broadcasts.filter(item=>item.channel==='prompt-builder-changed').length,4);
  assert.throws(()=>bindings.get('prompt-builder-copy')({...frame,senderFrame:{url:'file:///index.html'}},'wrong frame'),/不受信任/);
  assert.equal(copied,'');
  invoke('copy','測試內容');
@@ -124,8 +145,61 @@ test('the native prompt window is reused and only its own frame can access clipb
  selected=path.join(root,'backup.json');
  fs.writeFileSync(selected,JSON.stringify(model.backup(model.defaultState(),[],{})));
  assert.equal(model.readBackup(JSON.parse(await invoke('import'))).state.gitUrl,'');
+ first.bounds={width:810,height:700};
  prompt.close();
  assert.throws(()=>invoke('read-clipboard'),/不受信任/);
  prompt.open();
  assert.notEqual(owner,first);
+ assert.equal(owner.bounds.width,810);
+ bindings.get('prompt-builder-reset-size')();
+ assert.equal(owner.bounds.width,730);
+ prompt.close();
+});
+
+test('the development checklist keeps the requested wording and leaves custom text and Git delivery intact',()=>{
+ const state=model.addDevelopmentChecklist({...model.defaultState(),objective:'Improve the panel',req:'Keep focus',deliverables:['git']});
+ const prompt=model.generate(state);
+ for(const phrase of [
+  'Before making any changes, review the latest source code and understand the existing implementation.',
+  'Identify the root cause and affected components.',
+  'Follow the existing architecture, coding conventions, and naming standards.',
+  'Prioritize security, performance, reliability, maintainability, and user experience.',
+  'Preserve unrelated functionality and avoid unnecessary changes or over-engineering.',
+  'Verify the implementation against all requirements and perform available regression tests.',
+  'Clearly disclose assumptions, limitations, incomplete implementations, and any tests that could not be executed.',
+  'Provide a downloadable ZIP containing only new and modified files, preserving their original directory structure. Include a summary of changes and list any files that must be deleted separately.'
+ ])assert.ok(prompt.includes(phrase),phrase);
+ assert.equal(state.req,'Keep focus');
+ assert.deepEqual(state.deliverables,['git','zip']);
+ assert.deepEqual(model.addDevelopmentChecklist(state),state);
+ assert.ok(model.generate(model.applyPreset({...state,language:'zh'},'development')).includes('找出根本原因及受影響的元件。'));
+});
+
+test('builder drafts are shared for the session and persisted only when enabled, with one-time legacy templates migration',t=>{
+ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'prompt-store-test-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const file=path.join(root,'prompt-builder.json'),{create}=require('../src/prompt-builder-store');
+ const store=create(file,()=>{});
+ store.apply({type:'draft',value:{objective:'Only in memory'}});
+ store.flush();
+ assert.equal(fs.existsSync(file),false);
+ store.apply({type:'preferences',value:{autosave:true}});
+ store.apply({type:'draft',value:{req:'Durable'}});
+ store.flush();
+ const restored=create(file,()=>{});
+ assert.equal(restored.get().draft.req,'Durable');
+ const legacy=model.backup({...model.defaultState(),objective:'Old draft'},[
+  {id:'legacy-template',name:'Old template',state:model.defaultState()}
+ ],{autosave:true});
+ restored.apply({type:'legacy',value:legacy});
+ assert.equal(restored.get().draft.objective,'Only in memory');
+ assert.equal(restored.get().library[0].name,'Old template');
+ assert.equal(restored.apply({type:'legacy',value:legacy}),null);
+ restored.apply({type:'preferences',value:{autosave:false}});
+ assert.equal(restored.get().draft.objective,'Only in memory');
+ const reloaded=create(file,()=>{}).get();
+ assert.equal(reloaded.draft.objective,'');
+ assert.equal(reloaded.library[0].id,'legacy-template');
+ assert.equal(reloaded.legacyImported,true);
 });

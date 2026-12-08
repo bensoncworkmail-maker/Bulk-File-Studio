@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="notes-sharing.css">
     <link rel="stylesheet" href="home.css">
     <link rel="stylesheet" href="user-guide.css">
+    <link rel="stylesheet" href="prompt-builder.css">
     <link rel="stylesheet" href="productivity.css">
     <link rel="stylesheet" href="planning-view.css">
     <link rel="stylesheet" href="tool-views.css">
@@ -52,6 +53,7 @@
             <div id="app-nav-more-panel" class="app-nav-more-panel" aria-labelledby="app-nav-more-title">
               <h2 id="app-nav-more-title">更多頁面</h2>
               <div class="app-nav-menu">
+                <button id="tab-prompt-builder" class="studio-tab" type="button" aria-pressed="false">提示詞產生器</button>
                 <button id="tab-worksets" class="studio-tab" type="button" aria-pressed="false">工作集</button>
                 <button id="tab-zip" class="studio-tab" type="button" aria-pressed="false">ZIP 更新助手</button>
                 <button id="tab-rename" class="studio-tab" aria-pressed="false">↗ 檔案工具</button>
@@ -578,6 +580,7 @@
 
         </div>
       </section>
+      <section id="prompt-builder-root" class="pb hidden" data-mode="full" aria-labelledby="pb-title"></section>
       <section id="worksets-page" class="productivity-page worksets-page hidden" aria-labelledby="worksets-title">
         <header class="productivity-heading worksets-heading">
           <h1 id="worksets-title">工作集</h1>
@@ -954,7 +957,7 @@
               <button id="settings-tab-snippets" class="btn btn-ghost" role="tab" aria-controls="settings-panel-snippets" aria-selected="false" tabindex="-1">
                 <span class="settings-category-icon" aria-hidden="true">≡</span><span class="settings-category-copy"><strong>常用文字片段</strong><small>排序與常用清單</small></span>
               </button>
-              <button id="settings-tab-shortcuts" class="btn btn-ghost" role="tab" aria-controls="settings-panel-shortcuts" aria-selected="false" tabindex="-1"><span class="settings-category-icon" aria-hidden="true">⌨</span><span class="settings-category-copy"><strong>快捷鍵</strong><small>總覽與重複檢查</small></span></button><button id="settings-tab-draft" class="btn btn-ghost" type="button" role="tab" aria-controls="settings-panel-draft" aria-selected="false" tabindex="-1"><span class="settings-category-icon" aria-hidden="true">✎</span><span class="settings-category-copy"><strong>草稿筆記</strong><small>編輯、提醒與附件</small></span></button><button id="settings-tab-system" class="btn btn-ghost" role="tab" aria-controls="settings-panel-system" aria-selected="false" tabindex="-1">
+              <button id="settings-tab-shortcuts" class="btn btn-ghost" role="tab" aria-controls="settings-panel-shortcuts" aria-selected="false" tabindex="-1"><span class="settings-category-icon" aria-hidden="true">⌨</span><span class="settings-category-copy"><strong>快捷鍵</strong><small>總覽與重複檢查</small></span></button><button id="settings-tab-prompt-builder" class="btn btn-ghost" type="button" role="tab" aria-controls="settings-panel-prompt-builder" aria-selected="false" tabindex="-1"><span class="settings-category-icon" aria-hidden="true">✎</span><span class="settings-category-copy"><strong>提示詞產生器</strong><small>快捷面板與視窗尺寸</small></span></button><button id="settings-tab-draft" class="btn btn-ghost" type="button" role="tab" aria-controls="settings-panel-draft" aria-selected="false" tabindex="-1"><span class="settings-category-icon" aria-hidden="true">✎</span><span class="settings-category-copy"><strong>草稿筆記</strong><small>編輯、提醒與附件</small></span></button><button id="settings-tab-system" class="btn btn-ghost" role="tab" aria-controls="settings-panel-system" aria-selected="false" tabindex="-1">
                 <span class="settings-category-icon" aria-hidden="true">⚙</span>
                 <span class="settings-category-copy">
                   <strong>啟動與系統</strong>
@@ -1754,21 +1757,39 @@
                       <button type="button" id="btn-draft-shortcut-clear" class="btn btn-ghost">停用</button>
                       <button type="button" id="btn-draft-shortcut-default" class="btn btn-ghost">還原預設</button>
                     </span>
-                  </label><label class="field">
-                    <span>開啟開發提示詞產生器（全域快捷鍵）</span>
-                    <input id="settings-promptBuilder-shortcut" type="text" readonly autocomplete="off" placeholder="點此後按組合鍵">
-                    <span class="shortcut-buttons">
-                      <button id="btn-promptBuilder-shortcut-clear" type="button" class="btn btn-ghost">停用</button>
-                      <button id="btn-promptBuilder-shortcut-default" type="button" class="btn btn-ghost">還原預設（停用）</button>
-                    </span>
-                    <small>程式執行期間可從其他應用程式喚出。預設未設定。</small>
                   </label><label class="field"><span>開啟常用文字分類面板（全域快捷鍵）</span><input id="settings-snippets-shortcut" type="text" readonly><span class="shortcut-buttons"><button type="button" class="btn btn-ghost" id="btn-snippets-shortcut-clear">停用</button><button type="button" class="btn btn-ghost" id="btn-snippets-shortcut-default">還原預設</button></span></label><label class="field"><span>新增常用文字片段（全域快捷鍵）</span><input id="settings-snippetNew-shortcut" type="text" readonly autocomplete="off"><span class="shortcut-buttons"><button type="button" class="btn btn-ghost" id="btn-snippetNew-shortcut-clear">停用</button><button type="button" class="btn btn-ghost" id="btn-snippetNew-shortcut-default">還原預設</button></span><small>預設未設定。在 Bulk File Studio 內選取文字後按快捷鍵，可帶入新增表單。從其他程式開啟時，可按 Ctrl+V 貼上文字。</small></label><label class="field"><span>開啟小月曆（全域快捷鍵）</span><input id="settings-calendar-shortcut" type="text" readonly><span class="shortcut-buttons"><button type="button" class="btn btn-ghost" id="btn-calendar-shortcut-clear">停用</button><button type="button" class="btn btn-ghost" id="btn-calendar-shortcut-default">還原預設</button></span></label><label class="field"><span>啟用／關閉專注模式（全域快捷鍵）</span><input id="settings-focus-shortcut" type="text" readonly autocomplete="off" aria-label="專注模式切換快捷鍵"><span class="shortcut-buttons"><button id="btn-focus-shortcut-clear" type="button" class="btn btn-ghost">停用</button><button id="btn-focus-shortcut-default" type="button" class="btn btn-ghost">還原預設</button></span><small>預設 Ctrl+Alt+Shift+F；專注模式中仍保留此切換鍵。</small></label><p id="shortcut-global-status" role="status"></p></section><section class="settings-card">
                   <h2>收藏快捷鍵</h2>
                   <p>點選欄位後按新組合；Backspace 清除。只在收藏頁生效，輸入文字及開啟對話框時不攔截。</p>
                   <div id="shortcut-settings"></div>
                   <p id="shortcut-status" role="status"></p>
                   <button id="btn-shortcuts-reset" class="btn btn-secondary">還原預設快捷鍵</button>
-                </section></div><div id="settings-panel-draft" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-draft" hidden>                <section class="settings-card">
+                </section></div><div id="settings-panel-prompt-builder" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-prompt-builder" hidden>
+                <section class="settings-card">
+                  <h2>快捷面板的全域快捷鍵</h2>
+                  <label class="field">
+                    <span>開啟快捷面板</span>
+                    <input id="settings-promptBuilder-shortcut" type="text" readonly autocomplete="off" placeholder="點此後按組合鍵">
+                  </label>
+                  <div class="shortcut-buttons">
+                    <button id="btn-promptBuilder-shortcut-clear" type="button" class="btn btn-ghost">停用</button>
+                    <button id="btn-promptBuilder-shortcut-default" type="button" class="btn btn-ghost">還原預設（停用）</button>
+                  </div>
+                  <p class="rule-hint">可使用 Ctrl／Alt 組合或 F1–F24。程式執行期間，也可從其他應用程式叫出。</p>
+                  <p id="settings-prompt-builder-shortcut-status" role="status"></p>
+                </section>
+                <section class="settings-card">
+                  <h2>快捷面板尺寸</h2>
+                  <label class="field"><span>預設寬度（px）</span><input id="settings-prompt-builder-width" type="number" min="420" max="3000" step="1" required></label>
+                  <label class="field"><span>預設高度（px）</span><input id="settings-prompt-builder-height" type="number" min="360" max="3000" step="1" required></label>
+                  <label class="check-row"><input id="settings-prompt-builder-remember" type="checkbox" checked><span>記住拖曳後的大小與位置</span></label>
+                  <p class="rule-hint">可拖曳視窗邊緣調整大小。變更預設值或還原尺寸會使用上方設定。</p>
+                  <div class="shortcut-buttons">
+                    <button id="settings-prompt-builder-reset-size" type="button" class="btn btn-ghost">還原為預設尺寸</button>
+                    <button id="settings-prompt-builder-open" type="button" class="btn btn-secondary">開啟快捷面板</button>
+                  </div>
+                  <p id="settings-prompt-builder-size-status" role="status"></p>
+                </section>
+              </div><div id="settings-panel-draft" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-draft" hidden>                <section class="settings-card">
                   <h2>草稿筆記視窗</h2>
                   <label class="check-row"><input id="settings-draft-remember-window" type="checkbox" checked><span>記住上次開啟位置、寬度與高度</span></label>
                   <label class="field"><span>預設寬度（px）</span><input id="settings-draft-width" type="number" min="460" max="3000" step="1"></label>
@@ -3251,7 +3272,8 @@
     <script src="favorites.js" defer></script>
     <script src="everything.js" defer></script>
     <script src="structured-note-model.js" defer></script><script src="structured-note-ui.js" defer></script>
-    <script src="web-link-model.js"></script><script src="notes-model.js" defer></script><script src="workspace-bookmark-model.js" defer></script>
+    <script src="web-link-model.js"></script>
+    <script src="prompt-builder-model.js" defer></script><script src="prompt-builder-view.js" defer></script><script src="prompt-builder-ui.js" defer></script><script src="notes-model.js" defer></script><script src="workspace-bookmark-model.js" defer></script>
     <script src="workspace-favorite-detail.js" defer></script>
     <aside id="record-reminder-banner" class="notes-share-status-card" hidden><span id="record-reminder-count"></span><button id="record-reminder-review" class="btn btn-secondary">查看提醒</button></aside>
     <dialog id="record-reminders-dialog" class="modal notes-modal" aria-labelledby="record-reminders-title"><h2 id="record-reminders-title">全部提醒排程</h2><p class="notes-hint">列出已設定的提醒；單次提醒完成後會移除，循環提醒會排下一次。程式結束時不通知。</p><div class="notes-tools"><input id="record-reminders-query" type="search" placeholder="搜尋提醒的紀錄或表格…"><select id="record-reminders-filter" aria-label="提醒狀態"><option value="all">全部排程</option><option value="pending">尚未到期</option><option value="fired">待處理</option><option value="unavailable">紀錄已回收／不存在</option></select><button id="record-reminders-add" class="btn btn-primary" type="button">＋ 新增提醒</button></div><p id="record-reminders-summary" class="notes-hint" role="status"></p><div id="record-reminders-list"></div><details id="record-reminder-editor"><summary>新增／編輯提醒</summary><form id="record-reminder-form"><input id="record-reminder-search" type="search" placeholder="搜尋紀錄與表格…"><label class="field"><span>紀錄</span><select id="record-reminder-record" required></select></label><label class="field"><span>提醒時間（本機時間）</span><input id="record-reminder-at" type="datetime-local" required></label><label class="field"><span>重複</span><select id="record-reminder-repeat"><option value="none">一次</option><option value="daily">每天（完成後排下一次）</option><option value="weekly">每週（完成後排下一次）</option></select></label><label class="field"><span>提醒方式</span><select id="record-reminder-delivery"><option value="default">依設定頁</option><option value="notification">系統通知</option><option value="overlay">程式內彈窗</option><option value="both">通知與彈窗</option><option value="attention">強提醒（獨立置頂視窗＋提示音）</option></select></label><label class="field"><span>自訂提醒訊息（選填）</span><textarea id="record-reminder-message" maxlength="1000" rows="3" placeholder="例如：請聯絡客戶確認交付日期"></textarea></label><label class="check-row"><input id="record-reminder-include-notes" type="checkbox"><span>包含紀錄筆記</span></label><details><summary>選擇要顯示的表格欄位（例如備註）</summary><div id="record-reminder-fields"></div></details><p class="notes-hint">最多選 20 個欄位。筆記與欄位使用當時最新內容，也會顯示在 Windows 通知。</p><details><summary>訊息預覽</summary><p id="record-reminder-message-preview" class="reminder-message"></p></details><button class="btn btn-primary" type="submit">儲存提醒</button><button id="record-reminder-new" class="btn btn-ghost" type="button">新增另一個</button></form><p id="record-reminder-status" role="status"></p></details><div class="modal-buttons"><button id="record-reminders-close" class="btn btn-secondary">關閉</button></div></dialog>

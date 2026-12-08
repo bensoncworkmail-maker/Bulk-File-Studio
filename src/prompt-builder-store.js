@@ -1,0 +1,109 @@
+'use strict';
+const {randomUUID}=require('node:crypto');
+const {readStableBytes}=require('./bounded-file-read');
+const {writeWorkspaceFile}=require('./notes-files');
+const M=require('./prompt-builder-model');
+
+function create(filename,notify){
+ let state=M.defaultState(),library=[],preferences={autosave:false,theme:null},legacyImported=false;
+ let revision=0,hasProfile=false,readError=false,issue='',timer;
+ const stateKeys=Object.keys(state);
+ const hydrate=raw=>M.readBackup(raw);
+ try{
+  const raw=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(readStableBytes(filename,{maxBytes:M.backupLimit,label:'提示詞資料'})));
+  const saved=hydrate(raw);
+  ({library,preferences}=saved);
+  if(preferences.autosave)state=saved.state;
+  legacyImported=raw.legacyImported===true;
+  hasProfile=true;
+ }catch(error){
+  if(error.code!=='ENOENT'){
+   readError=true;
+   issue='無法讀取原有提示詞資料。可以匯出目前內容。';
+  }
+ }
+
+ function persist(nextState=state,nextLibrary=library,nextPreferences=preferences,nextLegacy=legacyImported){
+  if(readError)throw Error(issue);
+  const saved={...M.backup(nextPreferences.autosave?nextState:M.defaultState(),nextLibrary,nextPreferences),legacyImported:nextLegacy};
+  const text=JSON.stringify(saved);
+  if(Buffer.byteLength(text)>M.backupLimit)throw Error('提示詞資料超過 10 MB。可匯出或刪除部分範本。');
+  writeWorkspaceFile(filename,text);
+  hasProfile=true;
+ }
+ function publish(change){
+  const data={...change,revision:++revision,issue};
+  notify(data);
+  return data;
+ }
+ function flush(){
+  if(!timer)return;
+  clearTimeout(timer);
+  timer=null;
+  const previous=issue;
+  try{persist();issue='';}
+  catch(error){issue=readError?issue:'草稿未能儲存。可匯出備份保留目前內容。';}
+  if(issue!==previous)publish({});
+ }
+ function saveDraft(){
+  clearTimeout(timer);
+  timer=setTimeout(flush,350);
+  timer.unref?.();
+ }
+ function replace(next,{migrated=legacyImported}={}){
+  persist(next.state,next.library,next.preferences,migrated);
+  clearTimeout(timer);
+  timer=null;
+  ({state,library,preferences}=next);
+  legacyImported=migrated;
+  issue='';
+ }
+ function apply(command){
+  if(!command||typeof command!=='object'||Array.isArray(command))throw Error('提示詞操作無效');
+  const {type,value,id}=command;
+  if(type==='draft'){
+   if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(key=>!stateKeys.includes(key)))throw Error('提示詞欄位無效');
+   const next=M.normalize({...state,...value});
+   const draft=Object.fromEntries(Object.keys(value).map(key=>[key,next[key]]));
+   state=next;
+   if(preferences.autosave)saveDraft();
+   return publish({draft,id});
+  }
+  if(type==='preferences'){
+   if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(key=>!['autosave','theme'].includes(key)))throw Error('提示詞設定無效');
+   const next={...preferences,...value};
+   if(typeof next.autosave!=='boolean'||![null,'light','dark','graphite'].includes(next.theme))throw Error('提示詞設定無效');
+   replace({state,library,preferences:next});
+   return publish({preferences,id});
+  }
+  if(type==='save-template'){
+   const name=typeof value==='string'?value.trim():'';
+   if(!name||name.length>80||!state.objective.trim()||M.gitUrl(state)===null)throw Error('請先填寫範本名稱及有效的任務目標');
+   const existing=library.find(item=>item.name===name);
+   if(!existing&&library.length>=M.templateLimit)throw Error('已達範本數量上限');
+   const item={id:existing?.id||randomUUID(),name,date:new Date().toISOString(),state};
+   replace({state,preferences,library:[item,...library.filter(entry=>entry.id!==item.id)]});
+   return publish({library,id});
+  }
+  if(type==='delete-template'){
+   replace({state,preferences,library:library.filter(item=>item.id!==value)});
+   return publish({library,id});
+  }
+  if(type==='import'){
+   replace(hydrate(value),{migrated:legacyImported});
+   return publish({draft:state,library,preferences,id});
+  }
+  if(type==='legacy'){
+   if(legacyImported)return null;
+   const old=hydrate(value);
+   const takeLegacyDraft=!hasProfile&&revision===0;
+   const hasPresetIds=new Set(library.map(item=>item.id));
+   replace({state:takeLegacyDraft?old.state:state,preferences:takeLegacyDraft?old.preferences:preferences,
+    library:[...library,...old.library.filter(item=>!hasPresetIds.has(item.id))].slice(0,M.templateLimit)},{migrated:true});
+   return publish({draft:state,library,preferences,id});
+  }
+  throw Error('提示詞操作無效');
+ }
+ return {get:()=>({draft:state,library,preferences,revision,issue,legacyImported}),apply,flush};
+}
+module.exports={create};

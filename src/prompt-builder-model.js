@@ -5,25 +5,25 @@
  const templateLimit=200,backupLimit=10*1024*1024;
  const options={
   principles:[
-   ['source','使用最新原始碼','先閱讀實際程式碼與相關流程。','Review the latest source code and understand the existing implementation before making changes.','修改前先閱讀最新原始碼並理解現有實作。'],
+   ['source','使用最新原始碼','先閱讀實際程式碼與相關流程。','Before making any changes, review the latest source code and understand the existing implementation.','修改前先閱讀最新原始碼並理解現有實作。'],
    ['architecture','遵循既有架構','維持命名、架構與程式規範。','Follow the existing architecture, coding conventions, and naming standards.','遵循現有架構、程式規範及命名標準。'],
-   ['preserve','保留其他功能','避免無關修改及過度設計。','Preserve unrelated functionality; avoid unnecessary changes and over-engineering.','保留無關功能，避免不必要的修改及過度設計。'],
+   ['preserve','保留其他功能','避免無關修改及過度設計。','Preserve unrelated functionality and avoid unnecessary changes or over-engineering.','保留無關功能，避免不必要的修改及過度設計。'],
    ['compat','維持向下相容','API、資料結構及版本。','Preserve backward compatibility of API contracts, data structures, and existing workflows unless explicitly required.','除非明確要求，否則維持 API 合約、資料結構及現有流程的向下相容性。'],
-   ['priority','平衡安全與效能','兼顧正確性、可維護性。','Prioritize security, correctness, performance, reliability, maintainability, and usability according to the task.','依任務需求兼顧安全、正確性、效能、可靠性、可維護性及易用性。'],
+   ['priority','平衡安全與效能','兼顧正確性、可維護性。','Prioritize security, performance, reliability, maintainability, and user experience.','優先考量安全性、效能、可靠性、可維護性及使用者體驗。'],
    ['minimal','只分析，不修改','僅提出建議，暫不實作。','Do not modify source files. Provide findings and recommendations only.','暫不修改原始碼，只提供分析結果及改善建議。']
   ],
   validation:[
-   ['root','找出根本原因','避免只修正表面問題。','Investigate the root cause and trace the relevant execution flows; avoid temporary workarounds where possible.','追查根本原因及相關執行流程，避免只修正表面問題。'],
+   ['root','找出根本原因','避免只修正表面問題。','Identify the root cause and affected components.','找出根本原因及受影響的元件。'],
    ['impact','影響範圍分析','檢查相依性與相容性。','Analyze the impact on related modules, dependencies, and existing workflows.','分析對相關模組、相依性及既有流程的影響。'],
-   ['test','測試及回歸驗證','執行可用 Build、Test、Lint。','Run available builds, static analysis, and relevant tests; check for regressions.','執行可用的建置、靜態分析及相關測試，並檢查回歸問題。'],
-   ['honesty','交代驗證限制','區分已驗證、未驗證及失敗。','Clearly distinguish confirmed findings, assumptions, incomplete work, failed tests, and tests that could not be executed.','明確區分已確認結果、假設、未完成事項、失敗測試及無法執行的測試。'],
+   ['test','測試及回歸驗證','執行可用 Build、Test、Lint。','Verify the implementation against all requirements and perform available regression tests.','逐項驗證實作是否符合需求，並執行可用的回歸測試。'],
+   ['honesty','交代驗證限制','區分已驗證、未驗證及失敗。','Clearly disclose assumptions, limitations, incomplete implementations, and any tests that could not be executed.','清楚說明假設、限制、未完成的實作，以及無法執行的測試。'],
    ['research','搜尋官方技術資料','引用來源，核對現行版本。','Research relevant official documentation, cross-check its applicability to the current versions, and cite sources.','搜尋相關官方文件，核對是否適用目前版本，並提供來源引用。'],
    ['security','安全性審查','認證、授權及敏感資料。','Review security risks, input validation, access controls, and sensitive data handling where applicable.','在適用範圍內檢查安全風險、輸入驗證、存取控制及敏感資料處理。'],
    ['performance','效能檢查','避免不必要的 DB/API 呼叫。','Evaluate performance bottlenecks and resource usage; distinguish measurements from estimates.','評估效能瓶頸與資源用量，區分實測結果及推估。'],
    ['edge','邊界及異常情境','包括錯誤、空值、並行。','Check relevant edge cases, error handling, null values, and concurrent execution.','檢查相關邊界條件、錯誤處理、空值及並行執行。']
   ],
   deliverables:[
-   ['zip','只包含修改檔案的 ZIP','保留目錄；另列刪除檔案。','Provide a downloadable ZIP containing only new and modified files, preserving their original directory structure. List files that must be deleted separately.','提供只包含新增及修改檔案的可下載 ZIP，保留原有目錄結構，並另列需要刪除的檔案。'],
+   ['zip','只包含修改檔案的 ZIP','保留目錄；另列刪除檔案。','Provide a downloadable ZIP containing only new and modified files, preserving their original directory structure. Include a summary of changes and list any files that must be deleted separately.','提供只包含新增及修改檔案的可下載 ZIP，保留原有目錄結構。附上變更摘要，並另外列出需要刪除的檔案。'],
    ['git','Git 分支與草稿 PR','推送新分支，並回傳分支及草稿 PR 連結。','Push the changes to a new branch, open a draft pull request, and provide links to the branch and pull request.','將變更推送到新分支，建立草稿 PR，並提供分支及 PR 連結。'],
    ['summary','修改與測試摘要','列出受影響檔案及結果。','Provide a summary of changes, affected files, and actual verification results.','提供修改摘要、受影響的檔案及實際驗證結果。'],
    ['html','HTML 說明文件','單一檔案、方便日後閱讀。','Provide a standalone, offline-friendly HTML document explaining the design, implementation, and usage.','提供單一、可離線閱讀的 HTML 文件，說明設計、實作及使用方式。'],
@@ -36,10 +36,17 @@
  };
  const common=['source','architecture','preserve'];
  const basic=['impact','test','honesty'];
+ const developmentChecklist={
+  principles:['source','architecture','priority','preserve'],
+  validation:['root','test','honesty'],
+  deliverables:['zip']
+ };
  const presets=[
    ['custom','自訂任務','', '',common,basic,['zip','summary']
   ],
-   ['bug','Bug Fix · 問題修正','Investigate the reported issue, identify its root cause, and implement a permanent fix.','調查已回報的問題，找出根本原因並實作長期修正。',common,['root',...basic,'edge'],['zip','summary']
+   ['development','標準開發與 ZIP 交付','Implement the changes described below.','實作以下指定的變更。',
+   developmentChecklist.principles,developmentChecklist.validation,developmentChecklist.deliverables],
+  ['bug','Bug Fix · 問題修正','Investigate the reported issue, identify its root cause, and implement a permanent fix.','調查已回報的問題，找出根本原因並實作長期修正。',common,['root',...basic,'edge'],['zip','summary']
   ],
    ['review','Code Review · 程式碼審查','Thoroughly review the current implementation and provide prioritized findings and actionable recommendations.','深入審查現有實作，提出依優先級排列的問題及可執行建議。',['source','minimal'],['impact','honesty','security','performance','edge'],['summary']
   ],
@@ -101,6 +108,13 @@
   return {...state,preset:id,objective:(state.language==='zh'?chinese:english)||state.objective,
    principles:[...principles],validation:[...validation],deliverables:[...deliverables]};
  }
+ function addDevelopmentChecklist(state){
+  const updated={...state};
+  for(const [group,items] of Object.entries(developmentChecklist)){
+   updated[group]=[...new Set([...state[group],...items])];
+  }
+  return updated;
+ }
  function changeLanguage(state,language){
   const preset=presets.find(item=>item[0]===state.preset);
   const objective=preset&&state.objective===preset[state.language==='zh'?3:2]?preset[language==='zh'?3:2]:state.objective;
@@ -133,7 +147,7 @@
   const theme=['light','dark','graphite'].includes(data.preferences?.theme)?data.preferences.theme:null;
   return {state:normalize(data.state),library:normalizeLibrary(data.library),preferences:{theme,autosave:data.preferences?.autosave===true}};
  }
- const api={fields,options,presets,chips,templateLimit,backupLimit,defaultState,normalize,normalizeLibrary,applyPreset,changeLanguage,gitUrl,generate,backup,readBackup};
+ const api={fields,options,presets,chips,templateLimit,backupLimit,defaultState,normalize,normalizeLibrary,applyPreset,addDevelopmentChecklist,changeLanguage,gitUrl,generate,backup,readBackup};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else window.promptBuilderModel=Object.freeze(api);
 })();

@@ -125,7 +125,7 @@
     });syncControls();$('settings-home-customize').addEventListener('click',()=>window.homeUI.openCustomize());$('settings-notes-card-config').addEventListener('click',()=>window.notesUI.openCardSettings());window.studioShortcuts.init();window.shortcutOverviewUI?.init();
     let nativeValues={},availableTags=[],editingWidth=false;
     $('settings-floating-collapsed-width').addEventListener('input',()=>{editingWidth=true;});
-    const saveNative=async patch=>{nativeValues={...nativeValues,...patch};try{const result=await window.desktopAPI.configure(patch);syncNative(result.settings);$('desktop-settings-status').textContent=result.warning||'設定已儲存';}catch(e){$('desktop-settings-status').textContent=String(e.message||e);window.desktopAPI.get().then(syncNative).catch(()=>{});}};
+    const saveNative=async patch=>{nativeValues={...nativeValues,...patch};try{const result=await window.desktopAPI.configure(patch);syncNative(result.settings);if(key.startsWith('promptBuilder'))$('settings-prompt-builder-size-status').textContent=result.warning||'設定已儲存';$('desktop-settings-status').textContent=result.warning||'設定已儲存';}catch(e){$('desktop-settings-status').textContent=String(e.message||e);window.desktopAPI.get().then(syncNative).catch(()=>{});}};
     for(const [id,patch] of [['layout-main-compact',{density:'compact',notesCompact:true,notesPanelWidth:190,notesDetailWidth:320,notesRowHeight:30,notesCardHeight:140,homeColumns:3}],['layout-main-standard',{density:'comfortable',notesCompact:false,notesPanelWidth:240,notesDetailWidth:400,notesRowHeight:38,notesCardHeight:0,homeColumns:2}],['layout-main-readable',{fontSize:'17',density:'comfortable',notesCompact:false,notesPanelWidth:280,notesDetailWidth:440,notesRowHeight:44,homeColumns:1}]])$(id).addEventListener('click',()=>update(patch));
     $('settings-layout-reset').addEventListener('click',()=>update({layoutEditing:false,filePanelSide:'source-left',homeWidgetHeights:{},homeWidgetSpans:{},homeWidgets:[...window.studioSettingsModel.HOME_WIDGETS]}));
     $('settings-main-size-apply').addEventListener('click',async()=>{try{const value=await window.desktopAPI.resizeMain(Number($('settings-main-width').value),Number($('settings-main-height').value));$('settings-main-size-status').textContent='已調整為 '+value.width+' × '+value.height+'；是否記住依視窗記憶設定。';}catch(error){callbacks.showFailure('無法調整視窗',error);}});
@@ -145,6 +145,10 @@
     window.desktopAPI.onChanged(result=>{if(result.settings)syncNative(result.settings);$('desktop-settings-status').textContent=result.error||result.warning||'視窗與浮動工具設定已儲存';$('desktop-shell-status').textContent=result.error||result.warning||'設定已儲存';});
     window.desktopAPI.configure(Object.fromEntries(sharedNativeKeys.map(key=>[key,settings[key]]))).catch(e=>{$('desktop-settings-status').textContent=String(e.message||e);});
     for(const [key,id] of Object.entries(nativeControls).filter(([key])=>!window.globalShortcutModel.KEYS.includes(key)))$(id).addEventListener('change',async event=>{try{const el=event.target;
+      if(['promptBuilderWindowWidth','promptBuilderWindowHeight'].includes(key)&&!el.checkValidity()){
+        syncNative(nativeValues);
+        throw Error('請輸入 '+el.min+'–'+el.max+' px 的整數尺寸');
+      }
       if(key==='floatingCollapsedWidth'){
         editingWidth=false;
         if(!el.value||!el.checkValidity()){
@@ -152,16 +156,22 @@
           throw new Error('請輸入 80–800 px 的整數寬度');
         }
       }
-      const result=await window.desktopAPI.configure({[key]:el.type==='checkbox'?el.checked:numericKeys.includes(key)?Number(el.value):el.value});syncNative(result.settings);$('desktop-settings-status').textContent=result.warning||'設定已儲存';$('desktop-shell-status').textContent=result.warning||'設定已儲存';}catch(e){$('desktop-settings-status').textContent=String(e.message||e);$('desktop-shell-status').textContent=String(e.message||e);window.desktopAPI.get().then(syncNative).catch(()=>{});}});
+      const result=await window.desktopAPI.configure({[key]:el.type==='checkbox'?el.checked:numericKeys.includes(key)?Number(el.value):el.value});syncNative(result.settings);$('desktop-settings-status').textContent=result.warning||'設定已儲存';$('desktop-shell-status').textContent=result.warning||'設定已儲存';}catch(e){if(key.startsWith('promptBuilder'))$('settings-prompt-builder-size-status').textContent=String(e.message||e);$('desktop-settings-status').textContent=String(e.message||e);$('desktop-shell-status').textContent=String(e.message||e);window.desktopAPI.get().then(syncNative).catch(()=>{});}});
     for(const id of ['btn-floating','btn-settings-floating'])$(id).addEventListener('click',()=>window.desktopAPI.showFloating().catch(e=>callbacks.showFailure('無法開啟浮動工具',e)));
     for(const kind of ['main','floating','collapse','search','draft','promptBuilder','snippets','snippetNew','calendar','focus']){
       const key=kind+'Shortcut',input=$('settings-'+kind+'-shortcut');window.shortcutControls?.capture(input);let saving=false;
-      const status=message=>{if($('shortcut-global-status'))$('shortcut-global-status').textContent=message;$('desktop-settings-status').textContent=message;$('desktop-shell-status').textContent=message;};
+      const status=message=>{if(kind==='promptBuilder')$('settings-prompt-builder-shortcut-status').textContent=message;if($('shortcut-global-status'))$('shortcut-global-status').textContent=message;$('desktop-settings-status').textContent=message;$('desktop-shell-status').textContent=message;};
       const save=async value=>{if(saving)return;saving=true;input.disabled=true;try{const result=await window.desktopAPI.configure({[key]:value});syncNative(result.settings);status(result.warning||'全域快捷鍵已儲存');}catch(e){status(String(e.message||e));try{syncNative(await window.desktopAPI.get());}catch{}}finally{saving=false;input.disabled=false;}};
       input.addEventListener('keydown',event=>{if(event.key==='Tab')return;event.preventDefault();event.stopPropagation();if(event.key==='Escape'){input.blur();return;}if(event.key==='Backspace'&&!event.ctrlKey&&!event.altKey&&!event.shiftKey){save('');return;}const value=window.globalShortcutModel.fromEvent(event);if(value===null){if(!['Control','Alt','Shift','Meta'].includes(event.key))status('請用 Ctrl／Alt 組合或 F1–F24；不接受 Alt+F4、Ctrl+Alt+Delete');return;}save(value);});
       $('btn-'+kind+'-shortcut-clear').addEventListener('click',()=>save(''));
       $('btn-'+kind+'-shortcut-default').addEventListener('click',()=>save(kind==='main'?'CommandOrControl+Alt+S':kind==='floating'?'CommandOrControl+Alt+B':kind==='draft'?'CommandOrControl+Alt+D':kind==='focus'?'CommandOrControl+Alt+Shift+F':''));
     }
+    $('settings-prompt-builder-open').addEventListener('click',()=>window.desktopAPI.openPromptBuilder().catch(error=>callbacks.showFailure('無法開啟快捷面板',error)));
+    $('settings-prompt-builder-reset-size').addEventListener('click',async()=>{
+      const status=$('settings-prompt-builder-size-status');
+      try{await window.promptBuilderAPI.resetSize();status.textContent='已還原為目前的預設尺寸';}
+      catch(error){status.textContent=String(error.message||error);}
+    });
     $('settings-floating-opacity').addEventListener('input',event=>{$('settings-floating-opacity-value').textContent=event.target.value+'%';});
     let loginBusy=false,loginState=null;
     const loginMessage=error=>String(error.message||error).replace(/^Error invoking remote method '[^']+': (?:Error: )?/i,'');

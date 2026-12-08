@@ -16,6 +16,7 @@
   logs:{tab:'tab-logs',sections:['logs-page']},
   snippets:{tab:'tab-snippets',sections:['snippets-page']},
   worksets:{tab:'tab-worksets',sections:['worksets-page']},
+  'prompt-builder':{tab:'tab-prompt-builder',sections:['prompt-builder-root']},
   settings:{tab:'tab-settings',sections:['settings-page']},
   info:{tab:'tab-settings',sections:['info-page']},
   ...Object.fromEntries(Object.keys(toolPages).map(key=>[key,{tab:'tab-'+key,sections:['productivity-page']}]))

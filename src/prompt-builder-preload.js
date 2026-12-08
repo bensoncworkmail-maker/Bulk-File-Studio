@@ -1,9 +1,11 @@
 'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
+const invoke=(channel,...args)=>ipcRenderer.invoke('prompt-builder-'+channel,...args);
 contextBridge.exposeInMainWorld('promptBuilderAPI',Object.freeze({
- theme:()=>ipcRenderer.invoke('prompt-builder-theme'),
- copy:text=>ipcRenderer.invoke('prompt-builder-copy',text),
- readClipboard:()=>ipcRenderer.invoke('prompt-builder-read-clipboard'),
- importFile:()=>ipcRenderer.invoke('prompt-builder-import'),
- exportFile:(extension,text)=>ipcRenderer.invoke('prompt-builder-export',extension,text)
+ get:()=>invoke('data'),update:command=>invoke('update',command),
+ onChanged:callback=>ipcRenderer.on('prompt-builder-changed',(_,value)=>callback(value)),
+ onTheme:callback=>ipcRenderer.on('prompt-builder-theme-changed',(_,value)=>callback(value)),
+ openOther:()=>invoke('page','page'),openSettings:()=>invoke('page','settings'),
+ copy:text=>invoke('copy',text),readClipboard:()=>invoke('read-clipboard'),
+ importFile:()=>invoke('import'),exportFile:(extension,text)=>invoke('export',extension,text)
 }));

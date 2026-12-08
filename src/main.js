@@ -459,8 +459,13 @@ app.whenReady().then(() => {
       menu.popup({window:win,callback:()=>setImmediate(()=>resolve(null))});
     })});
   promptBuilder=require('./prompt-builder').register({
-   handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipboard,settings:()=>desktop.settings,
-   log:loggedInvocation,onError:error=>diagnostics.record('main','prompt-builder',error)
+   handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipboard,settings:()=>desktop.settings,desktop,mainWindow:()=>win,
+   showPage:target=>{
+    focusMain();
+    const owner=win,open=()=>send(owner,'open-app-page',target);
+    if(owner.webContents.isLoadingMainFrame())owner.webContents.once('did-finish-load',open);else open();
+   },
+   filename:path.join(app.getPath('userData'),'prompt-builder.json'),log:loggedInvocation,onError:error=>diagnostics.record('main','prompt-builder',error)
   });
   const openPromptBuilder=()=>{closeFloatingMenu();return promptBuilder.open();};
   pasteTargetSession=new(require('./paste-target-session').PasteTargetSession)({capture:()=>require('./snippet-paste').capture(),onError:error=>diagnostics.record('floating','paste-target',error)});
@@ -1027,7 +1032,7 @@ app.whenReady().then(() => {
     const warning=[shortcutWarning,shellWarning].filter(Boolean).join('\n');
     if(floating&&!floating.isDestroyed()){floating.pinController?.sync();floatingWindow.apply();}
     if(Object.hasOwn(patch,'desktopStickers')||Object.hasOwn(patch,'draftBodyLimit'))logStickers?.refresh();
-    drafts?.updateSettings();floatingSearch?.updateSettings();toolOverlay?.updateSettings(previous);recordAttention?.sync();const result={settings,warning};send(win,'desktop-settings-changed',result);send(floating,'desktop-settings-changed',result);return result;
+    drafts?.updateSettings();promptBuilder?.updateSettings(previous);floatingSearch?.updateSettings();toolOverlay?.updateSettings(previous);recordAttention?.sync();const result={settings,warning};send(win,'desktop-settings-changed',result);send(floating,'desktop-settings-changed',result);return result;
   };
   function saveToolLayout(kind,patch){const layout=require('./floating-tool-layout').normalize({...desktop.settings.floatingToolLayout,[kind]:{...desktop.settings.floatingToolLayout[kind],...patch}},true),settings=desktop.update({floatingToolLayout:layout});send(win,'desktop-settings-changed',{settings});send(floating,'desktop-settings-changed',{settings});return settings;}
   handle('desktop-settings-set',(_,patch)=>configureDesktop(patch));
@@ -1481,7 +1486,7 @@ app.whenReady().then(() => {
   Promise.resolve().then(()=>{return notesShare.tick();}).catch(error=>diagnostics.record('main','share-startup',error));
   app.on('activate',focusMain);
 });
-app.on('before-quit',event=>{if(fileOperationBusy||trashing){event?.preventDefault();send(win,'desktop-settings-changed',{error:'檔案操作仍在執行，請完成後再結束程式'});return;}if(drafts?.requestClose(true)){event?.preventDefault();return;}recordReminders?.close();recordAttention?.close();logStickers?.persist();logStickers?.close();if(desktopShell)desktopShell.quitting=true;});
+app.on('before-quit',event=>{if(fileOperationBusy||trashing){event?.preventDefault();send(win,'desktop-settings-changed',{error:'檔案操作仍在執行，請完成後再結束程式'});return;}if(drafts?.requestClose(true)){event?.preventDefault();return;}promptBuilder?.flush();recordReminders?.close();recordAttention?.close();logStickers?.persist();logStickers?.close();if(desktopShell)desktopShell.quitting=true;});
 app.on('will-quit',()=>{require('node:timers').clearInterval(shortcutRecoveryTimer);powerMonitor?.removeListener('resume',refreshSnippetShortcuts);powerMonitor?.removeListener('unlock-screen',refreshSnippetShortcuts);clearTimeout(shellRecoveryTimer);clearTimeout(shellFollowUpTimer);displayRecovery?.close();pasteTargetSession?.close();nativeFileIcons?.close();closeSnippetPicker();require('./snippet-paste').close();toolOverlay?.close();logStickers?.close();productivity?.close();recordReminders?.close();recordAttention?.close();recordNotification?.close?.();process.removeListener('uncaughtExceptionMonitor',monitorException);sharedNotification?.close();for(const reply of shareIdleRequests.values())reply(false);capture?.destroy();drafts?.destroy();floatingSearch?.destroy();everything?.cancel();notesShare?.close();notes?.close();desktopShell?.destroy();});
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 } else {
