@@ -4,13 +4,13 @@
   <header class="pb-header">
    <div class="pb-heading">
     <h1 id="pb-title">提示詞產生器</h1>
-    <button id="pb-close-panel" class="pb-quiet" type="button" aria-label="關閉快捷面板" aria-keyshortcuts="Escape" title="關閉快捷面板（Esc）" hidden>關閉</button>
+    <button id="pb-close-panel" type="button" aria-label="關閉快捷面板" aria-keyshortcuts="Escape" title="關閉快捷面板（Esc）" hidden>關閉</button>
    </div>
    <div class="pb-switch" role="group" aria-label="快捷面板檢視">
     <button type="button" data-pane="edit" aria-pressed="true" aria-controls="pb-editor">編輯</button>
     <button type="button" data-pane="preview" aria-pressed="false" aria-controls="pb-preview-pane">預覽</button>
    </div>
-   <div class="pb-actions pb-header-actions">
+   <div class="pb-actions pb-header-actions" role="group" aria-label="提示詞工具列">
     <button type="button" id="pb-other-view"></button>
     <details class="pb-toolbar-menu">
      <summary>更多</summary>
@@ -64,7 +64,7 @@
        </div>
        <textarea id="pb-req" data-pb-size="req" data-size-label="具體需求" aria-keyshortcuts="Control+Alt+2 Meta+Alt+2" rows="4" placeholder="列出要修改的功能、重現步驟或預期行為。"></textarea>
       </div>
-      <div class="pb-actions pb-task-actions" aria-label="常用任務">
+      <div class="pb-actions pb-task-actions" role="group" aria-label="常用任務">
        <button data-preset="bug" type="button">修正問題</button>
        <button data-preset="implement" type="button">實作功能</button>
        <button data-preset="ui" type="button">改善介面</button>
@@ -76,18 +76,24 @@
     <section class="pb-card pb-stack" aria-labelledby="pb-delivery-title">
      <div class="pb-field-header"><h2 id="pb-delivery-title">交付內容</h2><small id="pb-deliverables-count"></small></div>
      <div id="pb-delivery-size" class="pb-stack" data-pb-size="delivery" data-size-label="交付內容">
-      <div class="pb-actions" aria-label="常用交付方式">
+      <div class="pb-actions" role="group" aria-label="常用交付方式">
        <button data-delivery="zip" aria-pressed="false" type="button">修改檔案 ZIP</button>
        <button data-delivery="git" aria-pressed="false" type="button">Git 草稿 PR</button>
        <button data-delivery="git-merge" aria-pressed="false" type="button">Git PR＋合併</button>
       </div>
-      <div id="pb-git-field" class="pb-stack" hidden>
-       <div>
+      <div id="pb-git-field" class="pb-stack pb-git-fields" hidden>
+       <div class="pb-field">
         <label for="pb-gitUrl">Git 儲存庫網址（選填）</label>
-        <input id="pb-gitUrl" type="url" placeholder="https://github.com/owner/repository.git" aria-describedby="pb-git-error" spellcheck="false">
+        <input id="pb-gitUrl" type="url" placeholder="https://github.com/owner/repository.git" aria-describedby="pb-git-error pb-git-memory-status" spellcheck="false">
         <small id="pb-git-error" class="pb-warning" hidden>請輸入完整且不含帳號密碼的 HTTP／HTTPS 網址。</small>
+        <div class="pb-actions pb-git-memory-actions" role="group" aria-label="記住 Git 儲存庫網址">
+         <button id="pb-remember-git" type="button">記住網址</button>
+         <button id="pb-use-remembered-git" type="button" hidden>帶入已記住的網址</button>
+         <button id="pb-forget-git" type="button" hidden>清除記住的網址</button>
+        </div>
+        <small id="pb-git-memory-status" role="status"></small>
        </div>
-       <div>
+       <div class="pb-field">
         <label for="pb-gitBase">PR 目標分支</label>
         <input id="pb-gitBase" type="text" placeholder="main" aria-describedby="pb-git-base-error" spellcheck="false">
         <small id="pb-git-base-error" class="pb-warning" hidden>請輸入有效的目標分支，例如 main 或 release/v2。</small>
@@ -139,7 +145,10 @@
      <summary>我的常用範本 <small id="pb-saved-count"></small></summary>
      <div class="pb-group-body pb-stack" id="pb-templates-size" data-pb-size="templates" data-size-label="我的常用範本">
       <form id="pb-template-form" class="pb-actions">
-       <input id="pb-template-name" type="text" aria-label="範本名稱" placeholder="範本名稱" maxlength="80" required>
+       <div class="pb-field">
+        <label for="pb-template-name">範本名稱</label>
+        <input id="pb-template-name" type="text" maxlength="80" required>
+       </div>
        <button id="pb-save-template" type="submit">儲存範本</button>
       </form>
       <ul id="pb-template-list" aria-label="已儲存的範本"></ul>

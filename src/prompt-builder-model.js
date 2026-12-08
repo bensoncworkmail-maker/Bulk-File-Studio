@@ -121,10 +121,17 @@
   const objective=preset&&state.objective===preset[state.language==='zh'?3:2]?preset[language==='zh'?3:2]:state.objective;
   return {...state,language,objective};
  }
- function gitUrl(state){
-  const value=state.gitUrl.trim();
-  if(!state.deliverables.includes('git')||!value)return '';
+ function normalizeGitUrl(input){
+  const value=typeof input==='string'?input.trim():'';
   return /^https?:\/\//i.test(value)&&webLinks.valid(value)?value:null;
+ }
+ function gitUrl(state){
+  if(!state.deliverables.includes('git')||!state.gitUrl.trim())return '';
+  return normalizeGitUrl(state.gitUrl);
+ }
+ function rememberableGitUrl(input){
+  const url=normalizeGitUrl(input);
+  return url&&!/[?#]/.test(url)?url:null;
  }
  function gitBase(state){
   if(!state.deliverables.includes('git'))return '';
@@ -199,7 +206,7 @@
   const theme=['light','dark','graphite'].includes(data.preferences?.theme)?data.preferences.theme:null;
   return {state:normalize(data.state),library:normalizeLibrary(data.library),preferences:{theme,autosave:data.preferences?.autosave===true}};
  }
- const api={fields,options,presets,chips,templateLimit,backupLimit,defaultState,normalize,normalizeLibrary,applyPreset,addDevelopmentChecklist,changeLanguage,gitUrl,gitBase,generate,viewGroupDefaults,normalizeViewGroups,isGroupOpen,viewSizes,viewSize,validBackground,normalizeAppearance,backup,readBackup};
+ const api={fields,options,presets,chips,templateLimit,backupLimit,defaultState,normalize,normalizeLibrary,applyPreset,addDevelopmentChecklist,changeLanguage,gitUrl,rememberableGitUrl,gitBase,generate,viewGroupDefaults,normalizeViewGroups,isGroupOpen,viewSizes,viewSize,validBackground,normalizeAppearance,backup,readBackup};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else window.promptBuilderModel=Object.freeze(api);
 })();
