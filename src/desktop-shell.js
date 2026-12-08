@@ -23,6 +23,7 @@ class DesktopShell {
   this.tray.setContextMenu(this.Menu.buildFromTemplate([
    {label:'開啟 Bulk File Studio',click:()=>this.showMain()},
    {label:'顯示浮動工具',click:()=>this.showFloating()},
+   ...(this.showPromptBuilder?[{label:'開發提示詞產生器',click:()=>this.showPromptBuilder()}]:[]),
    ...(stickers.length?[{label:'桌面便條',submenu:stickers}]:[]),
    {label:'隱藏至系統匣',click:()=>this.hideToTray()},
    ...(this.toggleFocusMode?[{label:'切換專注模式',click:()=>this.toggleFocusMode()}]:[]),
@@ -51,7 +52,7 @@ class DesktopShell {
   const localKeys=new Set(shortcutInventory.rows(settings,[],settings.favoriteShortcuts||favoriteShortcutDefaults)
    .filter(row=>row.scope!=='global'&&row.enabled&&row.shortcut)
    .map(row=>shortcutInventory.canonical(row.shortcut)));
-  for(const [key,label,callback,actionId=key,recover=false] of [['mainShortcut','主視窗',()=>this.showMain()],['floatingShortcut','浮動工具',()=>this.showFloating(true)],['collapseShortcut','浮動工具替代快捷鍵',()=>this.showFloating(true)],['searchShortcut','浮動搜尋面板',()=>this.showSearch?.()],['draftShortcut','草稿筆記',()=>this.showDrafts?.()],['snippetsShortcut','常用文字片段',()=>this.showSnippets?.()],['snippetNewShortcut','新增常用文字片段',()=>this.newSnippet?.()],['calendarShortcut','小月曆',()=>this.showCalendar?.()],['focusShortcut','專注模式切換',()=>this.toggleFocusMode?.()],...(this.extraShortcuts?.(settings)||[]) ]){
+  for(const [key,label,callback,actionId=key,recover=false] of [['mainShortcut','主視窗',()=>this.showMain()],['floatingShortcut','浮動工具',()=>this.showFloating(true)],['collapseShortcut','浮動工具替代快捷鍵',()=>this.showFloating(true)],['searchShortcut','浮動搜尋面板',()=>this.showSearch?.()],['draftShortcut','草稿筆記',()=>this.showDrafts?.()],['promptBuilderShortcut','開發提示詞產生器',()=>this.showPromptBuilder?.()],['snippetsShortcut','常用文字片段',()=>this.showSnippets?.()],['snippetNewShortcut','新增常用文字片段',()=>this.newSnippet?.()],['calendarShortcut','小月曆',()=>this.showCalendar?.()],['focusShortcut','專注模式切換',()=>this.toggleFocusMode?.()],...(this.extraShortcuts?.(settings)||[]) ]){
    const accelerator=key.startsWith('accelerator:')?key.slice(12):settings[key];if(!accelerator)continue;
    if(key!=='focusShortcut'&&settings.focusMode===true&&!settings.focusShortcutIds?.includes(actionId)){
     if(recover)this.onShortcutStatus?.(accelerator,'focus-mode');

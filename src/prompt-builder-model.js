@@ -1,0 +1,139 @@
+'use strict';
+(() => {
+ const webLinks=typeof module!=='undefined'&&module.exports?require('./web-link-model'):window.webLinkModel;
+ const fields={objective:200000,context:200000,req:200000,constraints:200000,acceptance:200000,gitUrl:2000,extra:200000};
+ const templateLimit=200,backupLimit=10*1024*1024;
+ const options={
+  principles:[
+   ['source','使用最新原始碼','先閱讀實際程式碼與相關流程。','Review the latest source code and understand the existing implementation before making changes.','修改前先閱讀最新原始碼並理解現有實作。'],
+   ['architecture','遵循既有架構','維持命名、架構與程式規範。','Follow the existing architecture, coding conventions, and naming standards.','遵循現有架構、程式規範及命名標準。'],
+   ['preserve','保留其他功能','避免無關修改及過度設計。','Preserve unrelated functionality; avoid unnecessary changes and over-engineering.','保留無關功能，避免不必要的修改及過度設計。'],
+   ['compat','維持向下相容','API、資料結構及版本。','Preserve backward compatibility of API contracts, data structures, and existing workflows unless explicitly required.','除非明確要求，否則維持 API 合約、資料結構及現有流程的向下相容性。'],
+   ['priority','平衡安全與效能','兼顧正確性、可維護性。','Prioritize security, correctness, performance, reliability, maintainability, and usability according to the task.','依任務需求兼顧安全、正確性、效能、可靠性、可維護性及易用性。'],
+   ['minimal','只分析，不修改','僅提出建議，暫不實作。','Do not modify source files. Provide findings and recommendations only.','暫不修改原始碼，只提供分析結果及改善建議。']
+  ],
+  validation:[
+   ['root','找出根本原因','避免只修正表面問題。','Investigate the root cause and trace the relevant execution flows; avoid temporary workarounds where possible.','追查根本原因及相關執行流程，避免只修正表面問題。'],
+   ['impact','影響範圍分析','檢查相依性與相容性。','Analyze the impact on related modules, dependencies, and existing workflows.','分析對相關模組、相依性及既有流程的影響。'],
+   ['test','測試及回歸驗證','執行可用 Build、Test、Lint。','Run available builds, static analysis, and relevant tests; check for regressions.','執行可用的建置、靜態分析及相關測試，並檢查回歸問題。'],
+   ['honesty','交代驗證限制','區分已驗證、未驗證及失敗。','Clearly distinguish confirmed findings, assumptions, incomplete work, failed tests, and tests that could not be executed.','明確區分已確認結果、假設、未完成事項、失敗測試及無法執行的測試。'],
+   ['research','搜尋官方技術資料','引用來源，核對現行版本。','Research relevant official documentation, cross-check its applicability to the current versions, and cite sources.','搜尋相關官方文件，核對是否適用目前版本，並提供來源引用。'],
+   ['security','安全性審查','認證、授權及敏感資料。','Review security risks, input validation, access controls, and sensitive data handling where applicable.','在適用範圍內檢查安全風險、輸入驗證、存取控制及敏感資料處理。'],
+   ['performance','效能檢查','避免不必要的 DB/API 呼叫。','Evaluate performance bottlenecks and resource usage; distinguish measurements from estimates.','評估效能瓶頸與資源用量，區分實測結果及推估。'],
+   ['edge','邊界及異常情境','包括錯誤、空值、並行。','Check relevant edge cases, error handling, null values, and concurrent execution.','檢查相關邊界條件、錯誤處理、空值及並行執行。']
+  ],
+  deliverables:[
+   ['zip','只包含修改檔案的 ZIP','保留目錄；另列刪除檔案。','Provide a downloadable ZIP containing only new and modified files, preserving their original directory structure. List files that must be deleted separately.','提供只包含新增及修改檔案的可下載 ZIP，保留原有目錄結構，並另列需要刪除的檔案。'],
+   ['git','Git 分支與草稿 PR','推送新分支，並回傳分支及草稿 PR 連結。','Push the changes to a new branch, open a draft pull request, and provide links to the branch and pull request.','將變更推送到新分支，建立草稿 PR，並提供分支及 PR 連結。'],
+   ['summary','修改與測試摘要','列出受影響檔案及結果。','Provide a summary of changes, affected files, and actual verification results.','提供修改摘要、受影響的檔案及實際驗證結果。'],
+   ['html','HTML 說明文件','單一檔案、方便日後閱讀。','Provide a standalone, offline-friendly HTML document explaining the design, implementation, and usage.','提供單一、可離線閱讀的 HTML 文件，說明設計、實作及使用方式。'],
+   ['version','更新 Version / History','依既有版本規則。','Update the application version and change history using the existing versioning convention.','依現有版本規則更新應用程式版本及變更歷史。'],
+   ['sql','Oracle SQL 及測試資料','表名為檔名，索引放同檔。','Provide Oracle SQL scripts named after their tables, with indexes in the respective table scripts and sample test records.','提供以資料表名稱命名的 Oracle SQL 檔案，索引放在各自建表檔案內，並提供測試資料。'],
+   ['plan','分階段升級計劃','目標、依賴、驗收與回滾。','Provide a phased implementation plan with objectives, affected components, dependencies, risks, acceptance criteria, tests, and rollback steps.','提供分階段實作計劃，包含目標、影響元件、依賴、風險、驗收標準、測試及回滾步驟。'],
+   ['diff','差異及遷移說明','清楚列出必要操作。','Explain important code differences, configuration changes, and required migration or deployment steps.','說明重要程式差異、設定變動及必要的遷移或部署步驟。'],
+   ['examples','實際例子','提供使用或測試情境。','Provide practical usage examples or representative test scenarios.','提供實際使用例子或具代表性的測試情境。']
+  ]
+ };
+ const common=['source','architecture','preserve'];
+ const basic=['impact','test','honesty'];
+ const presets=[
+   ['custom','自訂任務','', '',common,basic,['zip','summary']
+  ],
+   ['bug','Bug Fix · 問題修正','Investigate the reported issue, identify its root cause, and implement a permanent fix.','調查已回報的問題，找出根本原因並實作長期修正。',common,['root',...basic,'edge'],['zip','summary']
+  ],
+   ['review','Code Review · 程式碼審查','Thoroughly review the current implementation and provide prioritized findings and actionable recommendations.','深入審查現有實作，提出依優先級排列的問題及可執行建議。',['source','minimal'],['impact','honesty','security','performance','edge'],['summary']
+  ],
+   ['implement','Implementation · 功能實作','Implement the requested functionality based on the latest source code.','根據最新原始碼實作指定功能。',[...common,'compat'],basic,['zip','summary']
+  ],
+   ['upgrade','Upgrade Plan · 系統升級計劃','Evaluate the current architecture and create a practical phased upgrade plan. Compare alternatives and explain their trade-offs.','評估目前架構並制定可行的分階段升級計劃，比較替代方案及其取捨。',['source','minimal','priority'],['impact','honesty','research','security','performance'],['plan','html','summary']
+  ],
+   ['phase','Next Phase · 繼續下一階段','Verify the previous phase against the latest source code and implement the next planned phase. Resolve blockers and avoid unrelated later-phase changes.','對照最新原始碼驗證上一階段，再實作下一階段，處理阻礙並避免加入無關的後續變更。',[...common,'compat'],basic,['zip','summary','diff']
+  ],
+   ['ui','UI/UX · 介面與操作體驗','Improve the existing UI/UX, information hierarchy, component layout, readability, accessibility, responsive behavior, and common workflows.','改善現有 UI/UX、資訊層級、元件版面、可讀性、無障礙、響應式行為及常用操作流程。',common,[...basic,'edge'],['zip','summary']
+  ],
+   ['security','Security · 安全審查','Perform a security review of authentication, authorization, session management, token handling, input validation, and sensitive data protection as applicable.','依適用範圍審查認證、授權、Session 管理、Token 處理、輸入驗證及敏感資料保護。',['source','minimal'],['impact','honesty','security','research'],['summary','examples']
+  ],
+   ['performance','Performance · 效能優化','Identify performance bottlenecks and recommend measurable optimizations without compromising security or correctness.','找出效能瓶頸並建議可衡量的優化方式，不犧牲安全性或正確性。',['source','minimal','priority'],['impact','honesty','performance','research'],['summary']
+  ],
+   ['sql','Oracle SQL · 資料庫設計','Design Oracle-compatible SQL scripts based on the supplied data model and requirements, including constraints and relevant indexes.','根據提供的資料模型及需求設計 Oracle 相容 SQL，包含約束及適當索引。',['compat','priority'],['impact','honesty','edge'],['sql','summary','examples']
+  ],
+   ['docs','Documentation · 技術文件','Consolidate the relevant information into a clear technical reference with architecture, execution flows, configuration, practical examples, and limitations.','整合相關資訊為清楚的技術參考文件，包含架構、執行流程、設定、實例及限制。',[],['honesty'],['html','examples']
+  ],
+   ['research','Web Research · 網上研究','Research the specified topic using authoritative sources, compare alternatives, and provide practical recommendations with citations.','使用可靠來源研究指定主題，比較不同方案並提供具來源引用的實用建議。',[],['research','honesty'],['summary']
+  ],
+   ['verify','Verification · 完成度驗證','Verify the actual implementation against all original requirements and identify missing work, regressions, and unverified behavior.','對照所有原始需求驗證實際實作，找出遺漏、回歸問題及未驗證行為。',['source','minimal'],[...basic,'edge'],['summary']
+  ],
+  ['release','Release · 版本及歷史','Update the application version and change history to reflect the actual implemented changes. Verify version references remain consistent.','根據實際修改更新應用程式版本及變更歷史，驗證所有版本資訊一致。',common,basic,['version','zip','summary']]
+ ];
+ const chips=[['Bulk File Studio','Bulk File Studio (Electron desktop app)','Bulk File Studio（Electron 桌面應用程式）'],['Flutter Web','Flutter Web','Flutter Web'],['.NET 8 API','ASP.NET Core Web API (.NET 8)','ASP.NET Core Web API (.NET 8)'],['Oracle 19c','Oracle Database 19c','Oracle Database 19c'],['AWS Lambda','AWS Lambda + API Gateway','AWS Lambda + API Gateway'],['Electron','Electron desktop application','Electron 桌面應用程式'],['最新 ZIP','Use the latest uploaded ZIP as the source of truth.','以上傳的最新 ZIP 為準。']];
+
+ function defaultState(){
+  return {...Object.fromEntries(Object.keys(fields).map(key=>[key,''])),
+   language:'en',format:'structured',preset:'custom',principles:[...common],validation:[...basic],deliverables:['zip','summary']};
+ }
+ function normalize(raw){
+  const state=defaultState();
+  for(const [key,limit] of Object.entries(fields))if(typeof raw?.[key]==='string')state[key]=raw[key].slice(0,limit);
+  if(raw?.language==='zh')state.language='zh';
+  if(raw?.format==='compact')state.format='compact';
+  if(presets.some(preset=>preset[0]===raw?.preset))state.preset=raw.preset;
+  for(const [key,choices] of Object.entries(options)){
+   if(Array.isArray(raw?.[key]))state[key]=choices.map(choice=>choice[0]).filter(id=>raw[key].includes(id));
+  }
+  return state;
+ }
+ function normalizeLibrary(raw){
+  if(!Array.isArray(raw))return [];
+  const seen=new Set(),library=[];
+  for(const [index,item] of raw.slice(0,templateLimit).entries()){
+   if(typeof item?.name!=='string'||!item.name.trim()||!item.state||typeof item.state!=='object')continue;
+   const id=typeof item.id==='string'&&item.id.trim()?item.id.slice(0,100):'import-'+index;
+   if(seen.has(id))continue;
+   seen.add(id);
+   library.push({id,name:item.name.trim().slice(0,80),date:typeof item.date==='string'?item.date.slice(0,40):'',state:normalize(item.state)});
+  }
+  return library;
+ }
+ function applyPreset(state,id){
+  const preset=presets.find(item=>item[0]===id);
+  if(!preset)return state;
+  const [,,english,chinese,principles,validation,deliverables]=preset;
+  return {...state,preset:id,objective:(state.language==='zh'?chinese:english)||state.objective,
+   principles:[...principles],validation:[...validation],deliverables:[...deliverables]};
+ }
+ function changeLanguage(state,language){
+  const preset=presets.find(item=>item[0]===state.preset);
+  const objective=preset&&state.objective===preset[state.language==='zh'?3:2]?preset[language==='zh'?3:2]:state.objective;
+  return {...state,language,objective};
+ }
+ function gitUrl(state){
+  const value=state.gitUrl.trim();
+  if(!state.deliverables.includes('git')||!value)return '';
+  return /^https?:\/\//i.test(value)&&webLinks.valid(value)?value:null;
+ }
+ function generate(state){
+  const en=state.language==='en',index=en?3:4;
+  const headings=en?['Objective','Context','Requirements','Constraints','Validation','Acceptance Criteria','Deliverables','Additional Instructions']:
+   ['任務目標','系統背景','具體需求','限制與開發原則','分析與驗證','驗收標準','交付內容','其他指令'];
+  const selected=key=>options[key].filter(option=>state[key].includes(option[0])).map(option=>option[index]);
+  const bullets=items=>items.filter(Boolean).map(item=>'- '+item.replaceAll('\n','\n  ')).join('\n');
+  const url=gitUrl(state),deliverables=selected('deliverables');
+  if(url)deliverables.push((en?'Git repository: ':'Git 儲存庫：')+url);
+  const sections=[state.objective.trim(),state.context.trim(),state.req.trim(),bullets([state.constraints.trim(),...selected('principles')]),
+   bullets(selected('validation')),state.acceptance.trim(),bullets(deliverables),state.extra.trim()];
+  return sections.flatMap((body,index)=>body?[state.format==='structured'?'## '+headings[index]+'\n'+body:headings[index]+':\n'+body]:[])
+   .join(state.format==='structured'?'\n\n':'\n');
+ }
+ function backup(state,library,preferences){
+  return {schema:'development-prompt-builder',version:1,state,library,preferences};
+ }
+ function readBackup(data){
+  if(data?.schema!=='development-prompt-builder'||data.version!==1||!data.state||typeof data.state!=='object'||Array.isArray(data.state)||!Array.isArray(data.library))
+   throw new Error('不支援此提示詞產生器備份格式');
+  const theme=['light','dark','graphite'].includes(data.preferences?.theme)?data.preferences.theme:null;
+  return {state:normalize(data.state),library:normalizeLibrary(data.library),preferences:{theme,autosave:data.preferences?.autosave===true}};
+ }
+ const api={fields,options,presets,chips,templateLimit,backupLimit,defaultState,normalize,normalizeLibrary,applyPreset,changeLanguage,gitUrl,generate,backup,readBackup};
+ if(typeof module!=='undefined'&&module.exports)module.exports=api;
+ else window.promptBuilderModel=Object.freeze(api);
+})();

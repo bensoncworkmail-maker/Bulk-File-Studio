@@ -35,7 +35,7 @@ function inspect(){
  for(const id of ['tracking','contexts','inbox','automations','formulas','duplicates','compare','operations']){fail(!toolbox.get(id),'removed tool route '+id);fail(!document.getElementById('productivity-'+id),'removed tool panel '+id);}
  const groups=new Set(catalog.groups.map(group=>group.id));
  for(const item of directory.entries){
-  fail(['page','tool','settings','tracking','draft','reminders','workflow'].filter(key=>Boolean(item[key])).length===1,'ambiguous directory destination '+item.title);
+  fail(['page','tool','settings','tracking','draft','promptBuilder','reminders','workflow'].filter(key=>Boolean(item[key])).length===1,'ambiguous directory destination '+item.title);
   if(item.workflow)fail(Object.hasOwn(toolbox.workflowRoutes,item.workflow),'unknown workflow destination '+item.workflow);if(item.page)fail(Object.hasOwn(nav,item.page),'unknown directory page '+item.page);if(item.tool)fail(Object.hasOwn(quick.TOOLS,item.tool),'unknown directory tool '+item.tool);if(item.settings)fail(groups.has(item.settings),'unknown settings destination '+item.settings);
  }
  for(const [store,bindings,defaults] of [['renderer',catalog.controls,settings.DEFAULTS],['native',catalog.nativeControls,desktop.DEFAULTS]]){

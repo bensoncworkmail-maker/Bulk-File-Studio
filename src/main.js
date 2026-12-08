@@ -292,7 +292,7 @@ function openDrafts(){
  closeFloatingMenu();
  return draftNotes().open();
 }
-let workspaceImageService;
+let promptBuilder,workspaceImageService;
 function workspaceImages(){
  const {WorkspaceImages,workspaceFilesRoot}=require('./workspace-images');
  return workspaceImageService??=new WorkspaceImages(workspaceFilesRoot(app.getPath('userData')),nativeImage);
@@ -348,7 +348,7 @@ function createWindow(hidden=false) {
   if(!hidden&&desktop.settings.rememberWindow&&desktop.data.windows.main?.maximized)win.maximize();
   for(const event of ['blur','hide','minimize'])win.on(event,endShortcutRecording);
   contents.on('render-process-gone',endShortcutRecording);
-  win.on('close',event=>{if(desktopShell.onClose(event))return;if(fileOperationBusy||trashing){event.preventDefault();send(win,'desktop-settings-changed',{error:'檔案操作仍在執行，請完成後再關閉'});return;}if(drafts?.requestClose(true)){event.preventDefault();return;}logStickers?.persist();logStickers?.close();toolOverlay?.closeLogs();capture?.destroy();drafts?.destroy();floatingSearch?.destroy();recordAttention?.destroyWindow();if(floating&&!floating.isDestroyed()){try{floatingWindow.record();}catch{/* Keep closing available if preferences cannot be saved. */}floating.destroy();}});
+  win.on('close',event=>{if(desktopShell.onClose(event))return;if(fileOperationBusy||trashing){event.preventDefault();send(win,'desktop-settings-changed',{error:'檔案操作仍在執行，請完成後再關閉'});return;}if(drafts?.requestClose(true)){event.preventDefault();return;}logStickers?.persist();logStickers?.close();toolOverlay?.closeLogs();capture?.destroy();drafts?.destroy();floatingSearch?.destroy();recordAttention?.destroyWindow();promptBuilder?.close();if(floating&&!floating.isDestroyed()){try{floatingWindow.record();}catch{/* Keep closing available if preferences cannot be saved. */}floating.destroy();}});
   win.on('closed',()=>{win=null;endShortcutRecording();});
   win.loadFile(path.join(__dirname, 'index.html'));
 }
@@ -458,8 +458,13 @@ app.whenReady().then(() => {
       const menu=Menu.buildFromTemplate(items.map(({id,...item})=>({...item,click:()=>resolve(id)})));
       menu.popup({window:win,callback:()=>setImmediate(()=>resolve(null))});
     })});
+  promptBuilder=require('./prompt-builder').register({
+   handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipboard,settings:()=>desktop.settings,
+   log:loggedInvocation,onError:error=>diagnostics.record('main','prompt-builder',error)
+  });
+  const openPromptBuilder=()=>{closeFloatingMenu();return promptBuilder.open();};
   pasteTargetSession=new(require('./paste-target-session').PasteTargetSession)({capture:()=>require('./snippet-paste').capture(),onError:error=>diagnostics.record('floating','paste-target',error)});
-  desktopShell=new DesktopShell({readLoginRegistration:process.platform==='win32'?require('./startup-registration').readRegistration:undefined,app,Tray,Menu,nativeImage,globalShortcut,platform:process.platform,packaged:app.isPackaged,portable:Boolean(process.env.PORTABLE_EXECUTABLE_FILE),executable:process.execPath,getSettings:()=>desktop.settings,showMain:focusMain,showFloating,isMainVisible:()=>Boolean(win&&!win.isDestroyed()&&win.isVisible()),stickerMenu:()=>stickerMenuItems(),openTaskbarSettings:()=>shell.openExternal('ms-settings:taskbar'),showDrafts:floatingAction(openDrafts),showSnippets:floatingAction(()=>openToolOverlay('snippets')),newSnippet:floatingAction(()=>snippetCapture.openFromShortcut()),showCalendar:floatingAction(()=>openToolOverlay('planning')),toggleFocusMode:floatingAction(()=>configureDesktop({focusMode:!desktop.settings.focusMode})),extraShortcuts:settings=>{
+  desktopShell=new DesktopShell({readLoginRegistration:process.platform==='win32'?require('./startup-registration').readRegistration:undefined,app,Tray,Menu,nativeImage,globalShortcut,platform:process.platform,packaged:app.isPackaged,portable:Boolean(process.env.PORTABLE_EXECUTABLE_FILE),executable:process.execPath,getSettings:()=>desktop.settings,showMain:focusMain,showFloating,isMainVisible:()=>Boolean(win&&!win.isDestroyed()&&win.isVisible()),stickerMenu:()=>stickerMenuItems(),openTaskbarSettings:()=>shell.openExternal('ms-settings:taskbar'),showDrafts:floatingAction(openDrafts),showPromptBuilder:floatingAction(openPromptBuilder),showSnippets:floatingAction(()=>openToolOverlay('snippets')),newSnippet:floatingAction(()=>snippetCapture.openFromShortcut()),showCalendar:floatingAction(()=>openToolOverlay('planning')),toggleFocusMode:floatingAction(()=>configureDesktop({focusMode:!desktop.settings.focusMode})),extraShortcuts:settings=>{
    const actions=settings.floatingQuickActions.filter(item=>item.shortcut);
    const snippets=(productivity?.store.get().snippets||[]).filter(item=>item.shortcut);
    const actionBinding=item=>['accelerator:'+item.shortcut,item.label,floatingAction(()=>runShortcutQuickAction(item.id)),'action:'+item.id,isSnippetMenu(item)];
@@ -710,6 +715,7 @@ app.whenReady().then(() => {
       popupFloatingMenu(rows.length?rows.map(item=>({label:menuLabel(item.name),click:floatingAction(async()=>{const result=await productivity.openWorkset(item.id,floating);if(result.recordId)navigateWorkspace(result.recordId);})})):[{label:'尚未建立工作集',enabled:false}],{});return {menu:true};
     }
     if(action.type==='open-drafts')return openDrafts();
+    if(action.type==='open-prompt-builder')return openPromptBuilder();
     if(action.type==='open-floating-tool')return openToolOverlay(action.tool);
     if(action.type==='new-master')return newWorkspaceMaster(anchor);
     if(action.type==='open-search')return {...openQuickSearch(event,action.query,anchor),popup:true};

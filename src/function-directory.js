@@ -15,6 +15,7 @@
   {group:'搜尋與規劃',title:'查看紀錄',description:'指定表格、按主紀錄分組、日期與狀態篩選、浮動視窗、桌面便條',page:'logs'},
   {group:'搜尋與規劃',title:'提醒排程',description:'紀錄提醒、到期通知、延後、提醒清單',reminders:true},
   {group:'快捷與工具',title:'草稿筆記',description:'隨手記錄、自動儲存、附件、PNG 預覽、轉工作區紀錄',draft:true},
+  {group:'快捷與工具',title:'開發提示詞產生器',description:'Prompt、任務範本、即時預覽、Git 草稿 PR 連結、ZIP 交付',promptBuilder:true},
   {group:'快捷與工具',title:'常用文字片段',description:'右鍵儲存選取文字、分類、匯入、複製與立即貼上',page:'snippets'},
   {group:'快捷與工具',title:'參數化文字範本',description:'範本參數、紀錄、剪貼簿、預覽與貼上',workflow:'snippets'},
   {group:'快捷與工具',title:'Windows 離線 OCR',description:'本機圖片文字辨識、校正後儲存草稿',workflow:'ocr'},
