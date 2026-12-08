@@ -44,6 +44,7 @@
       </div>
       <label for="pb-language">輸出語言<select id="pb-language"><option value="en">English</option><option value="zh">繁體中文</option></select></label>
       <label for="pb-format">輸出格式<select id="pb-format"><option value="structured">Markdown 分段</option><option value="compact">精簡文字</option></select></label>
+      <small class="pb-setup-help">會記住這三項選擇。按「套用」即可載入任務範本內容。</small>
      </div>
     </details>
     <section class="pb-card pb-stack pb-accent-card" aria-labelledby="pb-task-title">
@@ -143,13 +144,18 @@
     <details class="pb-card pb-group" data-view-group="templates">
      <summary>我的常用範本 <small id="pb-saved-count"></small></summary>
      <div class="pb-group-body pb-stack" id="pb-templates-size" data-pb-size="templates" data-size-label="我的常用範本">
-      <form id="pb-template-form" class="pb-actions">
-       <div class="pb-field">
-        <label for="pb-template-name">範本名稱</label>
-        <input id="pb-template-name" type="text" maxlength="80" required>
+      <form id="pb-template-form" class="pb-stack">
+       <div class="pb-actions pb-template-fields">
+        <div class="pb-field">
+         <label for="pb-template-name">範本名稱</label>
+         <input id="pb-template-name" type="text" maxlength="80" required>
+        </div>
+        <button class="btn btn-secondary" id="pb-save-template" type="submit">儲存範本</button>
        </div>
-       <button class="btn btn-secondary" id="pb-save-template" type="submit">儲存範本</button>
+       <label class="pb-template-option"><input id="pb-include-task" type="checkbox" aria-describedby="pb-template-help">一併儲存任務目標與具體需求</label>
+       <small id="pb-template-help">預設只儲存設定，套用時會保留目前的任務目標與具體需求。</small>
       </form>
+      <small id="pb-template-empty">尚無常用範本。</small>
       <ul id="pb-template-list" aria-label="已儲存的範本"></ul>
      </div>
     </details>

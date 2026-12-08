@@ -223,6 +223,86 @@ test('builder drafts are shared for the session and persisted only when enabled,
  assert.equal(reloaded.legacyImported,true);
 });
 
+test('task preset selection, language and format survive a restart without saving task text',t=>{
+ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'prompt-setup-test-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const file=path.join(root,'prompt-builder.json'),{create}=require('../src/prompt-builder-store');
+ const store=create(file,()=>{});
+ const draft=value=>store.apply({type:'draft',value});
+ draft({objective:'Private objective',req:'Private requirement',context:'Current context'});
+ draft({presetChoice:'review',language:'zh',format:'compact'});
+ const disk=fs.readFileSync(file,'utf8');
+ assert.doesNotMatch(disk,/Private objective|Private requirement|Current context/);
+ const saved=create(file,()=>{}).get().draft;
+ assert.equal(saved.preset,'custom');
+ assert.equal(saved.presetChoice,'review');
+ assert.equal(saved.language,'zh');
+ assert.equal(saved.format,'compact');
+ assert.equal(saved.objective,'');
+ assert.equal(saved.req,'');
+ assert.equal(store.get().draft.objective,'Private objective');
+ assert.equal(draft({preset:'review'}).draft.presetChoice,null);
+ assert.equal(create(file,()=>{}).get().draft.preset,'review');
+ assert.equal(create(file,()=>{}).get().draft.presetChoice,null);
+ store.apply({type:'preferences',value:{autosave:true}});
+ draft({presetChoice:'bug'});
+ assert.equal(create(file,()=>{}).get().draft.req,'Private requirement');
+ store.apply({type:'preferences',value:{autosave:false}});
+ assert.equal(create(file,()=>{}).get().draft.presetChoice,'bug');
+ assert.equal(create(file,()=>{}).get().draft.req,'');
+});
+
+test('settings-only templates omit task text and do not replace the active task',t=>{
+ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'prompt-templates-test-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const file=path.join(root,'prompt-builder.json'),{create}=require('../src/prompt-builder-store');
+ const store=create(file,()=>{});
+ const save=(name,includeTask,replaceId=null)=>store.apply({type:'save-template',value:{name,includeTask,replaceId}});
+ assert.throws(()=>save('含任務文字',true),/填寫任務目標/);
+ assert.equal(save('只有設定',false).library[0].includeTask,false);
+ store.apply({type:'draft',value:{objective:'Task A',req:'Request A',context:'Electron',language:'zh',presetChoice:'bug'}});
+ const settings=save('平日設定',false).library[0];
+ assert.equal(settings.state.objective,'');
+ assert.equal(settings.state.req,'');
+ assert.equal(settings.state.context,'Electron');
+ assert.equal(settings.state.presetChoice,'bug');
+ assert.equal(settings.state.language,'zh');
+ const current={...model.defaultState(),objective:'Task B',req:'Request B'};
+ assert.deepEqual(model.applyTemplate(current,settings),{...settings.state,objective:'Task B',req:'Request B'});
+ const full=save('含任務文字',true).library[0];
+ assert.equal(model.applyTemplate(current,full).objective,'Task A');
+ assert.equal(model.applyTemplate(current,full).req,'Request A');
+ assert.throws(()=>save('平日設定',true),/範本已變更/);
+ assert.throws(()=>save('平日設定',true,full.id),/範本已變更/);
+ assert.equal(save('平日設定',false,settings.id).library[0].id,settings.id);
+ const legacy={id:'old',name:'舊版範本',state:full.state};
+ const data=model.backup(current,[legacy,{...settings,state:full.state}],{});
+ const restored=model.readBackup(data).library;
+ assert.equal(restored[0].includeTask,true);
+ assert.equal(restored[0].state.req,'Request A');
+ assert.equal(restored[1].includeTask,false);
+ assert.equal(restored[1].state.req,'');
+ assert.equal(create(file,()=>{}).get().library[0].state.objective,'');
+});
+
+test('a failed setup write does not publish an unsaved preference',t=>{
+ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'prompt-setup-write-test-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const file=path.join(root,'prompt-builder.json'),{create}=require('../src/prompt-builder-store');
+ const changes=[],store=create(file,change=>changes.push(change));
+ fs.mkdirSync(file);
+ const command={type:'draft',value:{language:'zh'}};
+ assert.throws(()=>store.apply(command));
+ assert.equal(store.get().draft.language,'en');
+ assert.equal(changes.length,0);
+ fs.rmdirSync(file);
+ assert.equal(store.apply(command).draft.language,'zh');
+ assert.equal(create(file,()=>{}).get().draft.language,'zh');
+});
+
 test('builder group layout is saved per view without enabling draft persistence or blocking legacy migration',t=>{
  const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'prompt-groups-test-'));

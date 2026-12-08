@@ -21,7 +21,7 @@
   let viewGroups=model.normalizeViewGroups();
   let state=model.defaultState(),draft=state,library=[],preferences={autosave:false,theme:null};
   let appTheme='light',revision=-1,issue='',migrating=false,noticeTimer,ready=false,closing=false;
-  let presetChoice=null,fixField=null,rememberedGitUrl=null,savingGitUrl=false;
+  let fixField=null,rememberedGitUrl=null,savingGitUrl=false,savingTemplate=false;
   root.inert=true;
   const layout=window.promptBuilderLayout.mount(root,{
    notice,save:async(type,value)=>{
@@ -54,7 +54,13 @@
    $('git-base-error').hidden=validBase;
    $('gitBase').setAttribute('aria-invalid',String(!validBase));
    refreshGitMemory();
-   for(const control of [$('copy'),$('save-template'),...actions])control.disabled=!hasObjective||!valid;
+   for(const control of [$('copy'),...actions])control.disabled=!hasObjective||!valid;
+   const includeTask=$('include-task').checked;
+   $('save-template').disabled=savingTemplate||!valid||(includeTask&&!hasObjective);
+   const help=$('template-help'),helpText=!valid?'請先修正 Git 儲存庫網址或 PR 目標分支。':
+    includeTask?(hasObjective?'會一併儲存目前的任務目標與具體需求。':'請先填寫任務目標，以便一併儲存任務文字。'):
+    '預設只儲存設定，套用時會保留目前的任務目標與具體需求。';
+   if(help.textContent!==helpText)help.textContent=helpText;
    const conflict=state.principles.includes('minimal')&&state.deliverables.some(item=>['zip','git','version'].includes(item));
    const status=$('preview-notice'),action=$('fix-field');
    fixField=!hasObjective?'objective':!validUrl?'gitUrl':!validBase?'gitBase':null;
@@ -96,7 +102,7 @@
   }
   function sync(){
    for(const field of [...Object.keys(model.fields),'language','format','preset']){
-    const value=field==='preset'?presetChoice??state.preset:state[field];
+    const value=field==='preset'?state.presetChoice??state.preset:state[field];
     if($(field).value!==value)$(field).value=value;
    }
    for(const checkbox of root.querySelectorAll('[data-group]'))checkbox.checked=state[checkbox.dataset.group].includes(checkbox.value);
@@ -167,17 +173,21 @@
     syncGroups();
    }
   }
-  function edit(next){
+  async function edit(next){
    const patch=Object.fromEntries(Object.keys(state).filter(key=>next[key]!==state[key]).map(key=>[key,next[key]]));
-   if(!Object.keys(patch).length)return;
+   if(!Object.keys(patch).length)return true;
    const id=crypto.randomUUID();
    pending.set(id,patch);
    renderDraft();
-   api.update({type:'draft',value:patch,id}).catch(error=>{
+   try{
+    await api.update({type:'draft',value:patch,id});
+    return true;
+   }catch(error){
     pending.delete(id);
     renderDraft();
     notice(String(error.message||error));
-   });
+    return false;
+   }
   }
   function appendField(id,value){
    const next=[state[id],value].filter(Boolean).join('\n');
@@ -190,13 +200,9 @@
   }
   function usePreset(id){
    const next=model.applyPreset(state,id);
-   presetChoice=null;
    const replacesText=state.objective.trim()&&state.objective!==next.objective;
    const replacesGit=state.deliverables.includes('git')&&!next.deliverables.includes('git');
-   if((replacesText||replacesGit)&&!confirm('套用範本會更新目標與勾選項目。要繼續嗎？')){
-    $('preset').value=state.preset;
-    return;
-   }
+   if((replacesText||replacesGit)&&!confirm('套用範本會更新目標與勾選項目。要繼續嗎？'))return;
    editDelivery(next);
    $('objective').focus();
   }
@@ -254,17 +260,21 @@
    const list=$('template-list');
    list.replaceChildren();
    $('saved-count').textContent=library.length+' 筆';
+   $('template-empty').hidden=library.length>0;
    for(const item of library){
-    const row=document.createElement('li'),name=document.createElement('strong');
+    const row=document.createElement('li'),name=document.createElement('strong'),kind=document.createElement('small');
     name.className='pb-template-name';
-    name.textContent=item.name;
-    const apply=button('套用',()=>{
-     if(!confirm('套用此範本會取代目前表單。要繼續嗎？'))return;
-     presetChoice=null;
-     edit(model.normalize(item.state));
-     sync();
-     pane('edit');
-     notice('已套用範本');
+    kind.textContent=item.includeTask?'含任務文字':'僅設定';
+    name.append(item.name,kind);
+    const apply=button('套用',async()=>{
+     const next=model.applyTemplate(state,item);
+     const replacesText=['objective','req','context','constraints','acceptance','extra'].some(key=>state[key].trim()&&state[key]!==next[key]);
+     if(replacesText&&!confirm(item.includeTask?'套用會取代目前的表單文字。要繼續嗎？':
+      '套用會更新背景、限制或其他設定內容，並保留目前的任務目標和具體需求。要繼續嗎？'))return;
+     if(await edit(next)){
+      focusEditor('objective');
+      notice('已套用範本');
+     }
     });
     const remove=button('刪除',()=>run(async()=>{
      if(!confirm('刪除「'+item.name+'」？'))return;
@@ -299,7 +309,7 @@
    $(id).maxLength=limit;
    $(id).addEventListener('input',()=>edit({...state,[id]:$(id).value}));
   }
-  $('preset').addEventListener('change',()=>{presetChoice=$('preset').value;});
+  $('preset').addEventListener('change',()=>edit({...state,presetChoice:$('preset').value===state.preset?null:$('preset').value}));
   $('apply-preset').addEventListener('click',()=>usePreset($('preset').value));
   for(const control of root.querySelectorAll('[data-preset]'))control.addEventListener('click',()=>usePreset(control.dataset.preset));
   for(const control of root.querySelectorAll('[data-delivery]'))control.addEventListener('click',()=>chooseDelivery(control.dataset.delivery));
@@ -347,10 +357,8 @@
   }));
   $('theme').addEventListener('click',()=>run(()=>api.update({type:'preferences',value:{theme:root.dataset.theme==='light'?'dark':'light'}})));
   $('reset').addEventListener('click',()=>{
-   if(!confirm('重設目前表單？已儲存的常用範本會保留。'))return;
-   presetChoice=null;
-   edit(model.defaultState());
-   sync();
+   if(!confirm('重設目前表單？會保留範本選擇、語言、格式及常用範本。'))return;
+   edit(model.setupOnly(state));
    pane('edit');
    $('objective').focus();
   });
@@ -380,22 +388,31 @@
     model.readBackup(backup);
     if(!confirm('匯入會取代目前表單、設定與常用範本。要繼續嗎？'))return;
     const updated=await api.update({type:'import',value:backup});
-    presetChoice=null;
     if(updated)received(updated);
     sync();
     notice('已匯入備份');
    }finally{migrating=false;}
   }));
+  $('include-task').addEventListener('change',refresh);
   $('template-form').addEventListener('submit',event=>{
    event.preventDefault();
    if($('save-template').disabled)return;
    const field=$('template-name'),name=field.value.trim();
    if(!name){field.focus();notice('請輸入範本名稱。');return;}
-   if(library.some(item=>item.name===name)&&!confirm('更新同名範本「'+name+'」？'))return;
+   const existing=library.find(item=>item.name===name),includeTask=$('include-task').checked;
+   if(existing&&!confirm('更新同名範本「'+name+'」？'))return;
+   savingTemplate=true;
+   refresh();
    run(async()=>{
-    await api.update({type:'save-template',value:name});
-    field.value='';
-    notice('已儲存範本');
+    try{
+     await api.update({type:'save-template',value:{name,includeTask,replaceId:existing?.id??null}});
+     if(field.value.trim()===name)field.value='';
+     if($('include-task').checked===includeTask)$('include-task').checked=false;
+     notice('已儲存範本');
+    }finally{
+     savingTemplate=false;
+     refresh();
+    }
    });
   });
   const menu=root.querySelector('.pb-toolbar-menu'),menuSummary=menu.querySelector('summary');
@@ -496,12 +513,15 @@
    received(initial);
    earlyChanges.forEach(received);
    earlyChanges.length=0;
-   root.inert=false;
-   if(!initial.legacyImported){
-    const backup=legacyBackup();
-    if(backup)await api.update({type:'legacy',value:backup});
+   try{
+    if(!initial.legacyImported){
+     const backup=legacyBackup();
+     if(backup)await api.update({type:'legacy',value:backup});
+    }
+   }finally{
+    root.inert=false;
+    if(quick)$('objective').focus();
    }
-   if(quick)$('objective').focus();
   });
  }
  if(quick)mount();

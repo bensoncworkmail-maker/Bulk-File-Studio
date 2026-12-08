@@ -14,7 +14,7 @@ function create(filename,notify){
   const raw=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(readStableBytes(filename,{maxBytes:M.backupLimit,label:'提示詞資料'})));
   const saved=hydrate(raw);
   ({library,preferences}=saved);
-  if(preferences.autosave)state=saved.state;
+  state=preferences.autosave?saved.state:M.setupOnly(saved.state);
   legacyImported=raw.legacyImported===true;
   viewGroups=M.normalizeViewGroups(raw.viewGroups);
   viewAppearance=M.normalizeAppearance(raw.viewAppearance);
@@ -32,7 +32,7 @@ function create(filename,notify){
   migrated=legacyImported,groups=viewGroups,appearance=viewAppearance,gitUrl=rememberedGitUrl,promptProfile=true
  }={}){
   if(readError)throw Error(issue);
-  const saved={...M.backup(nextPreferences.autosave?nextState:M.defaultState(),nextLibrary,nextPreferences),
+  const saved={...M.backup(nextPreferences.autosave?nextState:M.setupOnly(nextState),nextLibrary,nextPreferences),
    legacyImported:migrated,viewGroups:groups,viewAppearance:appearance,rememberedGitUrl:gitUrl,...(promptProfile?{}:{layoutOnly:true})};
   const text=JSON.stringify(saved);
   if(Buffer.byteLength(text)>M.backupLimit)throw Error('提示詞資料超過 10 MB。可匯出或刪除部分範本。');
@@ -90,9 +90,18 @@ function create(filename,notify){
    if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(key=>!stateKeys.includes(key)))throw Error('提示詞欄位無效');
    const next=M.normalize({...state,...value});
    const draft=Object.fromEntries(Object.keys(value).map(key=>[key,next[key]]));
+   const setupChanged=M.setupFields.some(key=>next[key]!==state[key]);
+   if(setupChanged){
+    persist({draft:next});
+    clearTimeout(timer);
+    timer=null;
+    issue='';
+    // Changing the applied preset can also normalize the pending selection.
+    draft.presetChoice=next.presetChoice;
+   }
    state=next;
    editedDraft=true;
-   if(preferences.autosave)saveDraft();
+   if(!setupChanged&&preferences.autosave)saveDraft();
    return publish({draft,id});
   }
   if(type==='view-group'){
@@ -131,11 +140,15 @@ function create(filename,notify){
    return publish({preferences,id});
   }
   if(type==='save-template'){
-   const name=typeof value==='string'?value.trim():'';
-   if(!name||name.length>80||!state.objective.trim()||(M.gitUrl(state)===null||M.gitBase(state)===null))throw Error('請先填寫範本名稱及有效的任務目標');
+   const {name:input,includeTask,replaceId}=value??{};
+   const name=typeof input==='string'?input.trim():'';
+   if(!name||name.length>80||typeof includeTask!=='boolean')throw Error('請輸入有效的範本名稱及儲存方式');
+   if(includeTask&&!state.objective.trim())throw Error('請填寫任務目標，再儲存含任務文字的範本');
+   if(M.gitUrl(state)===null||M.gitBase(state)===null)throw Error('請修正 Git 儲存庫網址或 PR 目標分支');
    const existing=library.find(item=>item.name===name);
+   if((existing?.id??null)!==replaceId)throw Error('同名範本已變更。請確認後再儲存。');
    if(!existing&&library.length>=M.templateLimit)throw Error('已達範本數量上限');
-   const item={id:existing?.id||randomUUID(),name,date:new Date().toISOString(),state};
+   const item={id:existing?.id||randomUUID(),name,date:new Date().toISOString(),includeTask,state:M.templateState(state,includeTask)};
    replace({state,preferences,library:[item,...library.filter(entry=>entry.id!==item.id)]});
    return publish({library,id});
   }

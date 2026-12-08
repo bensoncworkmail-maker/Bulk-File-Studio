@@ -2,6 +2,7 @@
 (() => {
  const webLinks=typeof module!=='undefined'&&module.exports?require('./web-link-model'):window.webLinkModel;
  const fields={objective:200000,context:200000,req:200000,constraints:200000,acceptance:200000,gitUrl:2000,gitBase:255,extra:200000};
+ const setupFields=Object.freeze(['preset','presetChoice','language','format']);
  const templateLimit=200,backupLimit=10*1024*1024;
  const options={
   principles:[
@@ -76,7 +77,7 @@
 
  function defaultState(){
   return {...Object.fromEntries(Object.keys(fields).map(key=>[key,''])),
-   gitBase:'main',gitMerge:false,language:'en',format:'structured',preset:'custom',principles:[...common],validation:[...basic],deliverables:['zip','summary']};
+   gitBase:'main',gitMerge:false,language:'en',format:'structured',preset:'custom',presetChoice:null,principles:[...common],validation:[...basic],deliverables:['zip','summary']};
  }
  function normalize(raw){
   const state=defaultState();
@@ -85,10 +86,21 @@
   if(raw?.language==='zh')state.language='zh';
   if(raw?.format==='compact')state.format='compact';
   if(presets.some(preset=>preset[0]===raw?.preset))state.preset=raw.preset;
+  if(raw?.presetChoice!==state.preset&&presets.some(preset=>preset[0]===raw?.presetChoice))state.presetChoice=raw.presetChoice;
   for(const [key,choices] of Object.entries(options)){
    if(Array.isArray(raw?.[key]))state[key]=choices.map(choice=>choice[0]).filter(id=>raw[key].includes(id));
   }
   return state;
+ }
+ function setupOnly(state){
+  return {...defaultState(),...Object.fromEntries(setupFields.map(key=>[key,state[key]]))};
+ }
+ function templateState(raw,includeTask){
+  const state=normalize(raw);
+  return includeTask?state:{...state,objective:'',req:''};
+ }
+ function applyTemplate(state,item){
+  return item.includeTask?item.state:{...item.state,objective:state.objective,req:state.req};
  }
  function normalizeLibrary(raw){
   if(!Array.isArray(raw))return [];
@@ -98,7 +110,9 @@
    const id=typeof item.id==='string'&&item.id.trim()?item.id.slice(0,100):'import-'+index;
    if(seen.has(id))continue;
    seen.add(id);
-   library.push({id,name:item.name.trim().slice(0,80),date:typeof item.date==='string'?item.date.slice(0,40):'',state:normalize(item.state)});
+   const includeTask=item.includeTask!==false;
+   library.push({id,name:item.name.trim().slice(0,80),date:typeof item.date==='string'?item.date.slice(0,40):'',
+    includeTask,state:templateState(item.state,includeTask)});
   }
   return library;
  }
@@ -106,7 +120,7 @@
   const preset=presets.find(item=>item[0]===id);
   if(!preset)return state;
   const [,,english,chinese,principles,validation,deliverables]=preset;
-  return {...state,preset:id,objective:(state.language==='zh'?chinese:english)||state.objective,
+  return {...state,preset:id,presetChoice:null,objective:(state.language==='zh'?chinese:english)||state.objective,
    principles:[...principles],validation:[...validation],deliverables:[...deliverables]};
  }
  function addDevelopmentChecklist(state){
@@ -206,7 +220,7 @@
   const theme=['light','dark','graphite'].includes(data.preferences?.theme)?data.preferences.theme:null;
   return {state:normalize(data.state),library:normalizeLibrary(data.library),preferences:{theme,autosave:data.preferences?.autosave===true}};
  }
- const api={fields,options,presets,chips,templateLimit,backupLimit,defaultState,normalize,normalizeLibrary,applyPreset,addDevelopmentChecklist,changeLanguage,gitUrl,rememberableGitUrl,gitBase,generate,viewGroupDefaults,normalizeViewGroups,isGroupOpen,viewSizes,viewSize,validBackground,normalizeAppearance,backup,readBackup};
+ const api={fields,setupFields,options,presets,chips,templateLimit,backupLimit,defaultState,normalize,setupOnly,templateState,applyTemplate,normalizeLibrary,applyPreset,addDevelopmentChecklist,changeLanguage,gitUrl,rememberableGitUrl,gitBase,generate,viewGroupDefaults,normalizeViewGroups,isGroupOpen,viewSizes,viewSize,validBackground,normalizeAppearance,backup,readBackup};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else window.promptBuilderModel=Object.freeze(api);
 })();
