@@ -244,6 +244,7 @@
   }
   function button(text,action){
    const control=document.createElement('button');
+   control.className='btn btn-ghost';
    control.type='button';
    control.textContent=text;
    control.addEventListener('click',action);
