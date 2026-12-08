@@ -93,6 +93,13 @@
    handle.addEventListener('pointerup',event=>finish(event,true));
    for(const type of ['pointercancel','lostpointercapture'])handle.addEventListener(type,event=>finish(event,false));
    handle.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&drag){
+     event.preventDefault();
+     const {pointerId}=drag;
+     finish({pointerId},false);
+     if(handle.hasPointerCapture(pointerId))handle.releasePointerCapture(pointerId);
+     return;
+    }
     if(![increase,decrease,'Home','End','Enter'].includes(event.key)||event.ctrlKey||event.altKey||event.metaKey||event.shiftKey)return;
     event.preventDefault();
     const step=(event.key===increase?1:-1)*(split?2:16);

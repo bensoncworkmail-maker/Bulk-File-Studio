@@ -57,6 +57,10 @@ function register({handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipb
   owner.loadFile(html).catch(error=>{onError(error);if(!owner.isDestroyed())owner.destroy();});
   return {opened:true,popup:true};
  }
+ function close(){
+  store?.flush();
+  if(window&&!window.isDestroyed())window.close();
+ }
  function checkText(text){
   if(typeof text!=='string'||Buffer.byteLength(text,'utf8')>backupLimit)throw Error('匯出內容必須在 10 MB 以內');
  }
@@ -112,13 +116,17 @@ function register({handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipb
    throw Error('不受信任的操作來源');
   }));
  }
+ ipcMain.handle('prompt-builder-close',event=>log('prompt-builder','prompt-builder-close',()=>{
+  if(!matches(event,window,popupUrl))throw Error('不受信任的操作來源');
+  close();
+ }));
  ipcMain.handle('prompt-builder-page',(event,target)=>log('prompt-builder','prompt-builder-page',()=>{
   if(!matches(event,window,popupUrl))throw Error('不受信任的操作來源');
   if(!['page','settings'].includes(target))throw Error('提示詞入口無效');
   return showPage(target==='settings'?{settingsTab:'prompt-builder'}:'prompt-builder');
  }));
  return {
-  open,close:()=>{store?.flush();if(window&&!window.isDestroyed())window.close();},flush:()=>store?.flush(),
+  open,close,flush:()=>store?.flush(),
   updateSettings:previous=>{
    const next=settings();
    try{

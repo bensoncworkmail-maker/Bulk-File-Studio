@@ -2,12 +2,15 @@
 (() => {
  const template=`
   <header class="pb-header">
-   <h1 id="pb-title">提示詞產生器</h1>
+   <div class="pb-heading">
+    <h1 id="pb-title">提示詞產生器</h1>
+    <button id="pb-close-panel" class="pb-quiet" type="button" aria-label="關閉快捷面板" aria-keyshortcuts="Escape" title="關閉快捷面板（Esc）" hidden>關閉</button>
+   </div>
    <div class="pb-switch" role="group" aria-label="快捷面板檢視">
     <button type="button" data-pane="edit" aria-pressed="true" aria-controls="pb-editor">編輯</button>
     <button type="button" data-pane="preview" aria-pressed="false" aria-controls="pb-preview-pane">預覽</button>
    </div>
-   <div class="pb-actions">
+   <div class="pb-actions pb-header-actions">
     <button type="button" id="pb-other-view"></button>
     <details class="pb-toolbar-menu">
      <summary>更多</summary>
@@ -45,16 +48,11 @@
      </div>
     </details>
     <section class="pb-card pb-stack pb-accent-card" aria-labelledby="pb-task-title">
-     <h2 id="pb-task-title">任務與需求</h2>
+     <div class="pb-field-header">
+      <h2 id="pb-task-title">任務與需求</h2>
+      <button data-checklist type="button">加上開發檢查清單</button>
+     </div>
      <div id="pb-task-size" class="pb-stack" data-pb-size="task" data-size-label="任務與需求">
-      <div class="pb-actions" aria-label="常用任務">
-       <button data-checklist type="button">加上開發檢查清單</button>
-       <button data-preset="bug" type="button">修正問題</button>
-       <button data-preset="implement" type="button">實作功能</button>
-       <button data-preset="ui" type="button">改善介面</button>
-       <button data-preset="verify" type="button">回歸驗證</button>
-       <button data-preset="review" type="button">程式碼審查</button>
-      </div>
       <div>
        <label for="pb-objective">任務目標 <small class="pb-warning">必填</small></label>
        <textarea id="pb-objective" data-pb-size="objective" data-size-label="任務目標" aria-keyshortcuts="Control+Alt+1 Meta+Alt+1" rows="2" placeholder="例如：修正收合浮動工具後，搜尋面板無法開啟的問題。"></textarea>
@@ -65,6 +63,13 @@
         <button id="pb-paste" type="button" aria-keyshortcuts="Control+Alt+V Meta+Alt+V">貼上需求</button>
        </div>
        <textarea id="pb-req" data-pb-size="req" data-size-label="具體需求" aria-keyshortcuts="Control+Alt+2 Meta+Alt+2" rows="4" placeholder="列出要修改的功能、重現步驟或預期行為。"></textarea>
+      </div>
+      <div class="pb-actions pb-task-actions" aria-label="常用任務">
+       <button data-preset="bug" type="button">修正問題</button>
+       <button data-preset="implement" type="button">實作功能</button>
+       <button data-preset="ui" type="button">改善介面</button>
+       <button data-preset="verify" type="button">回歸驗證</button>
+       <button data-preset="review" type="button">程式碼審查</button>
       </div>
      </div>
     </section>
@@ -143,9 +148,12 @@
    </aside>
   </div>
   <footer class="pb-footer">
-   <p id="pb-preview-notice" role="status"></p>
+   <div class="pb-actions pb-readiness">
+    <p id="pb-preview-notice" role="status"></p>
+    <button id="pb-fix-field" class="pb-quiet" type="button" hidden></button>
+   </div>
    <div class="pb-actions pb-draft">
-    <label><input id="pb-autosave" type="checkbox">記住草稿</label>
+    <label><input id="pb-autosave" type="checkbox" aria-describedby="pb-storage-status">記住草稿</label>
     <small id="pb-storage-status"></small>
    </div>
   </footer>

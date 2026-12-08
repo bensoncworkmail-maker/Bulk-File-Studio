@@ -5,7 +5,7 @@ contextBridge.exposeInMainWorld('promptBuilderAPI',Object.freeze({
  get:()=>invoke('data'),update:command=>invoke('update',command),
  onChanged:callback=>ipcRenderer.on('prompt-builder-changed',(_,value)=>callback(value)),
  onTheme:callback=>ipcRenderer.on('prompt-builder-theme-changed',(_,value)=>callback(value)),
- openOther:()=>invoke('page','page'),openSettings:()=>invoke('page','settings'),
+ close:()=>invoke('close'),openOther:()=>invoke('page','page'),openSettings:()=>invoke('page','settings'),
  copy:text=>invoke('copy',text),readClipboard:()=>invoke('read-clipboard'),
  importFile:()=>invoke('import'),exportFile:(extension,text)=>invoke('export',extension,text)
 }));
