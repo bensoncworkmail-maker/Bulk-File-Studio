@@ -6,7 +6,8 @@ const M=require('./prompt-builder-model');
 
 function create(filename,notify){
  let state=M.defaultState(),library=[],preferences={autosave:false,theme:null},legacyImported=false;
- let revision=0,hasProfile=false,readError=false,issue='',timer;
+ let revision=0,hasProfile=false,editedDraft=false,readError=false,issue='',timer;
+ let viewGroups=M.normalizeViewGroups();
  const stateKeys=Object.keys(state);
  const hydrate=raw=>M.readBackup(raw);
  try{
@@ -15,7 +16,8 @@ function create(filename,notify){
   ({library,preferences}=saved);
   if(preferences.autosave)state=saved.state;
   legacyImported=raw.legacyImported===true;
-  hasProfile=true;
+  viewGroups=M.normalizeViewGroups(raw.viewGroups);
+  hasProfile=raw.layoutOnly!==true;
  }catch(error){
   if(error.code!=='ENOENT'){
    readError=true;
@@ -23,13 +25,17 @@ function create(filename,notify){
   }
  }
 
- function persist(nextState=state,nextLibrary=library,nextPreferences=preferences,nextLegacy=legacyImported){
+ function persist({
+  draft:nextState=state,library:nextLibrary=library,preferences:nextPreferences=preferences,
+  migrated=legacyImported,groups=viewGroups,promptProfile=true
+ }={}){
   if(readError)throw Error(issue);
-  const saved={...M.backup(nextPreferences.autosave?nextState:M.defaultState(),nextLibrary,nextPreferences),legacyImported:nextLegacy};
+  const saved={...M.backup(nextPreferences.autosave?nextState:M.defaultState(),nextLibrary,nextPreferences),
+   legacyImported:migrated,viewGroups:groups,...(promptProfile?{}:{layoutOnly:true})};
   const text=JSON.stringify(saved);
   if(Buffer.byteLength(text)>M.backupLimit)throw Error('提示詞資料超過 10 MB。可匯出或刪除部分範本。');
   writeWorkspaceFile(filename,text);
-  hasProfile=true;
+  hasProfile=promptProfile;
  }
  function publish(change){
   const data={...change,revision:++revision,issue};
@@ -51,7 +57,7 @@ function create(filename,notify){
   timer.unref?.();
  }
  function replace(next,{migrated=legacyImported}={}){
-  persist(next.state,next.library,next.preferences,migrated);
+  persist({draft:next.state,library:next.library,preferences:next.preferences,migrated});
   clearTimeout(timer);
   timer=null;
   ({state,library,preferences}=next);
@@ -66,8 +72,23 @@ function create(filename,notify){
    const next=M.normalize({...state,...value});
    const draft=Object.fromEntries(Object.keys(value).map(key=>[key,next[key]]));
    state=next;
+   editedDraft=true;
    if(preferences.autosave)saveDraft();
    return publish({draft,id});
+  }
+  if(type==='view-group'){
+   const {mode,key,open}=value??{};
+   if(!Object.hasOwn(M.viewGroupDefaults,mode)||!Object.hasOwn(M.viewGroupDefaults[mode],key)||typeof open!=='boolean')
+    throw Error('提示詞分組設定無效');
+   if(M.isGroupOpen(viewGroups,mode,key)===open)return null;
+   const groups={...viewGroups,[mode]:{...viewGroups[mode],[key]:open}};
+   // A layout-only save must still allow migration of the old draft.
+   persist({groups,promptProfile:hasProfile});
+   clearTimeout(timer);
+   timer=null;
+   viewGroups=groups;
+   issue='';
+   return publish({viewGroups,id});
   }
   if(type==='preferences'){
    if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(key=>!['autosave','theme'].includes(key)))throw Error('提示詞設定無效');
@@ -96,7 +117,7 @@ function create(filename,notify){
   if(type==='legacy'){
    if(legacyImported)return null;
    const old=hydrate(value);
-   const takeLegacyDraft=!hasProfile&&revision===0;
+   const takeLegacyDraft=!hasProfile&&!editedDraft;
    const hasPresetIds=new Set(library.map(item=>item.id));
    replace({state:takeLegacyDraft?old.state:state,preferences:takeLegacyDraft?old.preferences:preferences,
     library:[...library,...old.library.filter(item=>!hasPresetIds.has(item.id))].slice(0,M.templateLimit)},{migrated:true});
@@ -104,6 +125,6 @@ function create(filename,notify){
   }
   throw Error('提示詞操作無效');
  }
- return {get:()=>({draft:state,library,preferences,revision,issue,legacyImported}),apply,flush};
+ return {get:()=>({draft:state,library,preferences,viewGroups,revision,issue,legacyImported}),apply,flush};
 }
 module.exports={create};

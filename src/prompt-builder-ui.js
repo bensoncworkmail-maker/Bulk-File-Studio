@@ -2,7 +2,7 @@
 (() => {
  const root=document.getElementById('prompt-builder-root'),model=window.promptBuilderModel,api=window.promptBuilderAPI;
  if(!root||!api)return;
- const quick=root.dataset.mode==='quick';
+ const mode=root.dataset.mode,quick=mode==='quick';
  let mounted=false;
  function mount(){
   if(mounted)return;
@@ -11,7 +11,9 @@
   const $=id=>root.querySelector('#pb-'+id);
   const platformCopy=navigator.platform.startsWith('Mac')?'⌘+Enter':'Ctrl+Enter';
   const actions=Array.from(root.querySelectorAll('[data-export]'));
-  const pending=new Map(),earlyChanges=[];
+  const groups=root.querySelectorAll('[data-view-group]');
+  const pending=new Map(),pendingGroups=new Map(),earlyChanges=[];
+  let viewGroups=model.normalizeViewGroups();
   let state=model.defaultState(),draft=state,library=[],preferences={autosave:false,theme:null};
   let appTheme='light',revision=-1,issue='',migrating=false,noticeTimer,ready=false;
   root.inert=true;
@@ -28,6 +30,8 @@
    const text=model.generate(state);
    if($('preview').value!==text)$('preview').value=text;
    $('char-count').textContent=text.length.toLocaleString()+' 字元';
+   $('output-summary').textContent=(state.language==='zh'?'繁體中文':'English')+' · '+
+    (state.format==='structured'?'Markdown 分段':'精簡文字');
    $('validation-count').textContent=state.validation.length+' 項';
    $('deliverables-count').textContent=state.deliverables.length+' 項';
    $('git-field').hidden=!state.deliverables.includes('git');
@@ -67,14 +71,41 @@
     renderLibrary();
    }
    if(change.preferences)preferences=change.preferences;
+   if(change.viewGroups){
+    viewGroups=change.viewGroups;
+    syncGroups();
+   }
    if(change.draft)draft={...draft,...change.draft};
    renderDraft();
   }
   function pane(name){
    if(!quick)return;
-   $('editor').hidden=name!=='edit';
-   $('preview-pane').hidden=name!=='preview';
+   if(root.dataset.pane===name)return;
+   root.dataset.pane=name;
+   root.querySelector('.pb-layout').scrollTop=0;
    for(const control of root.querySelectorAll('[data-pane]'))control.setAttribute('aria-pressed',String(control.dataset.pane===name));
+  }
+  function syncGroups(){
+   for(const group of groups){
+    const key=group.dataset.viewGroup;
+    const change=pendingGroups.get(key);
+    group.open=change?.open??model.isGroupOpen(viewGroups,mode,key);
+   }
+  }
+  async function toggleGroup(group){
+   const key=group.dataset.viewGroup,open=!group.open;
+   const change={open};
+   pendingGroups.set(key,change);
+   group.open=open;
+   try{
+    const updated=await api.update({type:'view-group',value:{mode,key,open}});
+    if(updated)received(updated);
+   }catch(error){
+    notice(String(error.message||error));
+   }finally{
+    if(pendingGroups.get(key)===change)pendingGroups.delete(key);
+    syncGroups();
+   }
   }
   function edit(next){
    const patch=Object.fromEntries(Object.keys(state).filter(key=>next[key]!==state[key]).map(key=>[key,next[key]]));
@@ -197,6 +228,10 @@
   for(const control of root.querySelectorAll('[data-preset]'))control.addEventListener('click',()=>usePreset(control.dataset.preset));
   for(const control of root.querySelectorAll('[data-delivery]'))control.addEventListener('click',()=>chooseDelivery(control.dataset.delivery));
   for(const control of root.querySelectorAll('[data-pane]'))control.addEventListener('click',()=>pane(control.dataset.pane));
+  for(const group of groups)group.querySelector('summary').addEventListener('click',event=>{
+   event.preventDefault();
+   void toggleGroup(group);
+  });
   root.querySelector('[data-checklist]').addEventListener('click',()=>{
    edit(model.addDevelopmentChecklist(state));
    notice('已加入開發原則、回歸驗證及 ZIP 交付');
@@ -277,6 +312,7 @@
    });
   }
   renderOptions();
+  syncGroups();
   pane('edit');
   api.onChanged(received);
   api.onTheme(theme=>{appTheme=theme;sync();});

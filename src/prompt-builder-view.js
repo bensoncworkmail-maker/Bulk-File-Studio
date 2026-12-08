@@ -23,8 +23,20 @@
    </div>
   </header>
   <div class="pb-layout">
-   <section id="pb-editor" class="pb-stack" aria-label="提示詞欄位">
-    <section class="pb-card pb-stack" aria-label="任務">
+   <section id="pb-editor" class="pb-column" aria-label="提示詞編輯" tabindex="0">
+    <details class="pb-card pb-group" data-view-group="setup">
+     <summary>範本、語言與格式 <small id="pb-output-summary"></small></summary>
+     <div class="pb-group-body pb-setup">
+      <div class="pb-preset-field">
+       <label for="pb-preset">任務範本<select id="pb-preset"></select></label>
+       <button id="pb-apply-preset" type="button">套用</button>
+      </div>
+      <label for="pb-language">輸出語言<select id="pb-language"><option value="en">English</option><option value="zh">繁體中文</option></select></label>
+      <label for="pb-format">輸出格式<select id="pb-format"><option value="structured">Markdown 分段</option><option value="compact">精簡文字</option></select></label>
+     </div>
+    </details>
+    <section class="pb-card pb-stack pb-accent-card" aria-labelledby="pb-task-title">
+     <h2 id="pb-task-title">任務與需求</h2>
      <div class="pb-actions" aria-label="常用任務">
       <button data-checklist type="button">加上開發檢查清單</button>
       <button data-preset="bug" type="button">修正問題</button>
@@ -56,44 +68,37 @@
       <input id="pb-gitUrl" type="url" placeholder="https://github.com/owner/repository.git" aria-describedby="pb-git-error" spellcheck="false">
       <small id="pb-git-error" class="pb-warning" hidden>請輸入完整且不含帳號密碼的 HTTP／HTTPS 網址。</small>
      </div>
-     <details>
+     <details class="pb-group pb-inline-group" data-view-group="delivery">
       <summary>更多交付項目與其他指令</summary>
-      <div id="pb-deliverables" class="pb-checks"></div>
-      <label for="pb-extra">其他指令</label>
-      <textarea id="pb-extra" rows="2" placeholder="例如：用繁體中文說明修改內容。"></textarea>
+      <div class="pb-group-body">
+       <div id="pb-deliverables" class="pb-checks"></div>
+       <label for="pb-extra">其他指令</label>
+       <textarea id="pb-extra" rows="2" placeholder="例如：用繁體中文說明修改內容。"></textarea>
+      </div>
      </details>
     </section>
-    <details class="pb-card">
-     <summary>範本、語言與格式</summary>
-     <div class="pb-setup">
-      <label for="pb-preset">任務範本<select id="pb-preset"></select></label>
-      <button id="pb-apply-preset" type="button">套用</button>
-      <label for="pb-language">輸出語言<select id="pb-language"><option value="en">English</option><option value="zh">繁體中文</option></select></label>
-      <label for="pb-format">輸出格式<select id="pb-format"><option value="structured">Markdown 分段</option><option value="compact">精簡文字</option></select></label>
+    <details class="pb-card pb-group" data-view-group="context">
+     <summary>系統背景與開發原則</summary>
+     <div class="pb-group-body">
+      <label for="pb-context">系統背景</label>
+      <textarea id="pb-context" rows="2" placeholder="例如：以附件中的最新原始碼為準。"></textarea>
+      <div id="pb-context-chips" class="pb-actions" aria-label="常用系統背景"></div>
+      <div id="pb-principles" class="pb-checks"></div>
+      <label for="pb-constraints">自訂限制</label>
+      <textarea id="pb-constraints" rows="2"></textarea>
      </div>
     </details>
-    <details class="pb-card">
-     <summary>系統背景與開發原則</summary>
-     <label for="pb-context">系統背景</label>
-     <textarea id="pb-context" rows="2" placeholder="例如：以附件中的最新原始碼為準。"></textarea>
-     <div id="pb-context-chips" class="pb-actions" aria-label="常用系統背景"></div>
-     <div id="pb-principles" class="pb-checks"></div>
-     <label for="pb-constraints">自訂限制</label>
-     <textarea id="pb-constraints" rows="2"></textarea>
-    </details>
-    <details class="pb-card">
+    <details class="pb-card pb-group" data-view-group="validation">
      <summary>分析與驗證 <small id="pb-validation-count"></small></summary>
-     <div id="pb-validation" class="pb-checks"></div>
-     <label for="pb-acceptance">額外驗收標準</label>
-     <textarea id="pb-acceptance" rows="2"></textarea>
+     <div class="pb-group-body">
+      <div id="pb-validation" class="pb-checks"></div>
+      <label for="pb-acceptance">額外驗收標準</label>
+      <textarea id="pb-acceptance" rows="2"></textarea>
+     </div>
     </details>
-    <div class="pb-actions pb-draft">
-     <label><input id="pb-autosave" type="checkbox">記住草稿</label>
-     <small id="pb-storage-status"></small>
-    </div>
    </section>
-   <aside id="pb-preview-pane" class="pb-stack" aria-label="預覽與常用範本">
-    <section class="pb-card pb-stack">
+   <aside id="pb-preview-pane" class="pb-column" aria-label="預覽與常用範本" tabindex="0">
+    <section class="pb-card pb-stack pb-accent-card">
      <div class="pb-field-header"><h2><label for="pb-preview">即時預覽</label></h2><small id="pb-char-count"></small></div>
      <textarea id="pb-preview" readonly rows="13" spellcheck="false"></textarea>
      <div class="pb-actions">
@@ -102,17 +107,25 @@
       <button data-export="md" type="button">匯出 Markdown</button>
      </div>
     </section>
-    <section class="pb-card pb-stack">
-     <div class="pb-field-header"><h2>我的常用範本</h2><small id="pb-saved-count"></small></div>
-     <form id="pb-template-form" class="pb-actions">
-      <input id="pb-template-name" type="text" aria-label="範本名稱" placeholder="範本名稱" maxlength="80" required>
-      <button id="pb-save-template" type="submit">儲存範本</button>
-     </form>
-     <ul id="pb-template-list" aria-label="已儲存的範本"></ul>
-    </section>
+    <details class="pb-card pb-group" data-view-group="templates">
+     <summary>我的常用範本 <small id="pb-saved-count"></small></summary>
+     <div class="pb-group-body pb-stack">
+      <form id="pb-template-form" class="pb-actions">
+       <input id="pb-template-name" type="text" aria-label="範本名稱" placeholder="範本名稱" maxlength="80" required>
+       <button id="pb-save-template" type="submit">儲存範本</button>
+      </form>
+      <ul id="pb-template-list" aria-label="已儲存的範本"></ul>
+     </div>
+    </details>
    </aside>
   </div>
-  <p id="pb-preview-notice" role="status"></p>
+  <footer class="pb-footer">
+   <p id="pb-preview-notice" role="status"></p>
+   <div class="pb-actions pb-draft">
+    <label><input id="pb-autosave" type="checkbox">記住草稿</label>
+    <small id="pb-storage-status"></small>
+   </div>
+  </footer>
   <p id="pb-notice" role="status" hidden></p>
  `;
  window.promptBuilderView=Object.freeze({render(root){root.innerHTML=template;}});

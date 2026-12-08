@@ -203,3 +203,49 @@ test('builder drafts are shared for the session and persisted only when enabled,
  assert.equal(reloaded.library[0].id,'legacy-template');
  assert.equal(reloaded.legacyImported,true);
 });
+
+test('builder group layout is saved per view without enabling draft persistence or blocking legacy migration',t=>{
+ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'prompt-groups-test-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const file=path.join(root,'prompt-builder.json'),{create}=require('../src/prompt-builder-store');
+ const changes=[],store=create(file,change=>changes.push(change));
+ const set=(target,mode,key,open)=>target.apply({type:'view-group',value:{mode,key,open}});
+ assert.equal(model.isGroupOpen(store.get().viewGroups,'full','setup'),true);
+ assert.equal(model.isGroupOpen(store.get().viewGroups,'quick','setup'),false);
+ assert.equal(set(store,'quick','setup',false),null);
+ assert.equal(fs.existsSync(file),false);
+ set(store,'full','setup',false);
+ set(store,'full','validation',true);
+ set(store,'quick','context',true);
+ set(store,'quick','templates',false);
+ assert.equal(changes.length,4);
+ assert.equal(store.get().preferences.autosave,false);
+ assert.throws(()=>set(store,'popup','setup',true),/分組設定無效/);
+ assert.throws(()=>set(store,'full','menu',true),/分組設定無效/);
+ assert.throws(()=>set(store,'full','setup','false'),/分組設定無效/);
+
+ const reopened=create(file,()=>{});
+ assert.deepEqual(reopened.get().viewGroups,{full:{setup:false,validation:true},quick:{context:true,templates:false}});
+ assert.equal(model.isGroupOpen(reopened.get().viewGroups,'quick','validation'),false);
+ const old=model.backup({...model.defaultState(),objective:'舊版草稿'},[],{autosave:true});
+ reopened.apply({type:'legacy',value:old});
+ assert.equal(reopened.get().draft.objective,'舊版草稿');
+ assert.equal(create(file,()=>{}).get().draft.objective,'舊版草稿');
+ reopened.apply({type:'import',value:model.backup(model.defaultState(),[],{autosave:false})});
+ assert.deepEqual(create(file,()=>{}).get().viewGroups,reopened.get().viewGroups);
+});
+
+test('a persisted disclosure preference does not save a volatile draft',t=>{
+ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'prompt-volatile-test-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const file=path.join(root,'prompt-builder.json'),{create}=require('../src/prompt-builder-store');
+ const store=create(file,()=>{});
+ store.apply({type:'draft',value:{objective:'Keep in memory'}});
+ store.apply({type:'view-group',value:{mode:'full',key:'context',open:true}});
+ assert.equal(store.get().draft.objective,'Keep in memory');
+ const restored=create(file,()=>{}).get();
+ assert.equal(restored.draft.objective,'');
+ assert.equal(restored.viewGroups.full.context,true);
+});
