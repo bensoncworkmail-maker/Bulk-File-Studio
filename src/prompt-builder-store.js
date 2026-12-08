@@ -7,7 +7,7 @@ const M=require('./prompt-builder-model');
 function create(filename,notify){
  let state=M.defaultState(),library=[],preferences={autosave:false,theme:null},legacyImported=false;
  let revision=0,hasProfile=false,editedDraft=false,readError=false,issue='',timer;
- let viewGroups=M.normalizeViewGroups();
+ let viewGroups=M.normalizeViewGroups(),viewAppearance=M.normalizeAppearance();
  const stateKeys=Object.keys(state);
  const hydrate=raw=>M.readBackup(raw);
  try{
@@ -17,6 +17,7 @@ function create(filename,notify){
   if(preferences.autosave)state=saved.state;
   legacyImported=raw.legacyImported===true;
   viewGroups=M.normalizeViewGroups(raw.viewGroups);
+  viewAppearance=M.normalizeAppearance(raw.viewAppearance);
   hasProfile=raw.layoutOnly!==true;
  }catch(error){
   if(error.code!=='ENOENT'){
@@ -27,11 +28,11 @@ function create(filename,notify){
 
  function persist({
   draft:nextState=state,library:nextLibrary=library,preferences:nextPreferences=preferences,
-  migrated=legacyImported,groups=viewGroups,promptProfile=true
+  migrated=legacyImported,groups=viewGroups,appearance=viewAppearance,promptProfile=true
  }={}){
   if(readError)throw Error(issue);
   const saved={...M.backup(nextPreferences.autosave?nextState:M.defaultState(),nextLibrary,nextPreferences),
-   legacyImported:migrated,viewGroups:groups,...(promptProfile?{}:{layoutOnly:true})};
+   legacyImported:migrated,viewGroups:groups,viewAppearance:appearance,...(promptProfile?{}:{layoutOnly:true})};
   const text=JSON.stringify(saved);
   if(Buffer.byteLength(text)>M.backupLimit)throw Error('提示詞資料超過 10 MB。可匯出或刪除部分範本。');
   writeWorkspaceFile(filename,text);
@@ -64,6 +65,16 @@ function create(filename,notify){
   legacyImported=migrated;
   issue='';
  }
+ function saveView(change,id){
+  // A layout-only save must still allow migration of the old draft.
+  persist({groups:change.viewGroups,appearance:change.viewAppearance,promptProfile:hasProfile});
+  clearTimeout(timer);
+  timer=null;
+  viewGroups=change.viewGroups??viewGroups;
+  viewAppearance=change.viewAppearance??viewAppearance;
+  issue='';
+  return publish({...change,id});
+ }
  function apply(command){
   if(!command||typeof command!=='object'||Array.isArray(command))throw Error('提示詞操作無效');
   const {type,value,id}=command;
@@ -82,13 +93,27 @@ function create(filename,notify){
     throw Error('提示詞分組設定無效');
    if(M.isGroupOpen(viewGroups,mode,key)===open)return null;
    const groups={...viewGroups,[mode]:{...viewGroups[mode],[key]:open}};
-   // A layout-only save must still allow migration of the old draft.
-   persist({groups,promptProfile:hasProfile});
-   clearTimeout(timer);
-   timer=null;
-   viewGroups=groups;
-   issue='';
-   return publish({viewGroups,id});
+   return saveView({viewGroups:groups},id);
+  }
+  if(['view-size','view-background','view-reset-sizes'].includes(type)){
+   const {mode,key,size,background}=value??{};
+   if(!Object.hasOwn(viewAppearance,mode))throw Error('提示詞版面模式無效');
+   const current=viewAppearance[mode];
+   let next;
+   if(type==='view-size'){
+    if(!Object.hasOwn(M.viewSizes,key)||!(size===null||Number.isFinite(size)))throw Error('提示詞區塊尺寸無效');
+    const sizes={...current.sizes};
+    if(size===null)delete sizes[key];else sizes[key]=M.viewSize(key,size);
+    next={...current,sizes};
+   }else if(type==='view-background'){
+    if(background!==null&&!M.validBackground(background))throw Error('請輸入有效的六位十六進位色碼');
+    next={...current,background:background?.toLowerCase()??null};
+   }else{
+    next={...current,sizes:{}};
+   }
+   if(JSON.stringify(current)===JSON.stringify(next))return null;
+   const appearance={...viewAppearance,[mode]:next};
+   return saveView({viewAppearance:appearance},id);
   }
   if(type==='preferences'){
    if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(key=>!['autosave','theme'].includes(key)))throw Error('提示詞設定無效');
@@ -99,7 +124,7 @@ function create(filename,notify){
   }
   if(type==='save-template'){
    const name=typeof value==='string'?value.trim():'';
-   if(!name||name.length>80||!state.objective.trim()||M.gitUrl(state)===null)throw Error('請先填寫範本名稱及有效的任務目標');
+   if(!name||name.length>80||!state.objective.trim()||(M.gitUrl(state)===null||M.gitBase(state)===null))throw Error('請先填寫範本名稱及有效的任務目標');
    const existing=library.find(item=>item.name===name);
    if(!existing&&library.length>=M.templateLimit)throw Error('已達範本數量上限');
    const item={id:existing?.id||randomUUID(),name,date:new Date().toISOString(),state};
@@ -125,6 +150,6 @@ function create(filename,notify){
   }
   throw Error('提示詞操作無效');
  }
- return {get:()=>({draft:state,library,preferences,viewGroups,revision,issue,legacyImported}),apply,flush};
+ return {get:()=>({draft:state,library,preferences,viewGroups,viewAppearance,revision,issue,legacyImported}),apply,flush};
 }
 module.exports={create};
