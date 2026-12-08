@@ -153,3 +153,12 @@ contextBridge.exposeInMainWorld('zipUpdateAPI',Object.freeze({
  addDropped:files=>invoke('zip-update','batch-add-paths',files.map(file=>webUtils.getPathForFile(file))),
  onProgress:callback=>{const listener=(_,value)=>callback(value);ipcRenderer.on('zip-update-progress',listener);return ()=>ipcRenderer.removeListener('zip-update-progress',listener);}
 }));
+
+contextBridge.exposeInMainWorld('promptBuilderAPI',Object.freeze({
+ get:()=>invoke('prompt-builder-data'),update:command=>invoke('prompt-builder-update',command),
+ onChanged:callback=>ipcRenderer.on('prompt-builder-changed',(_,value)=>callback(value)),
+ onTheme:callback=>ipcRenderer.on('prompt-builder-theme-changed',(_,value)=>callback(value)),
+ openOther:()=>invoke('prompt-builder-open'),resetSize:()=>invoke('prompt-builder-reset-size'),
+ copy:text=>invoke('prompt-builder-copy',text),readClipboard:()=>invoke('prompt-builder-read-clipboard'),
+ importFile:()=>invoke('prompt-builder-import'),exportFile:(extension,text)=>invoke('prompt-builder-export',extension,text)
+}));
