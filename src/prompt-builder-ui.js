@@ -21,7 +21,7 @@
   let viewGroups=model.normalizeViewGroups();
   let state=model.defaultState(),draft=state,library=[],preferences={autosave:false,theme:null};
   let appTheme='light',revision=-1,issue='',migrating=false,noticeTimer,ready=false,closing=false;
-  let presetChoice=null,fixField=null;
+  let presetChoice=null,fixField=null,rememberedGitUrl=null,savingGitUrl=false;
   root.inert=true;
   const layout=window.promptBuilderLayout.mount(root,{
    notice,save:async(type,value)=>{
@@ -53,6 +53,7 @@
    $('gitUrl').setAttribute('aria-invalid',String(!validUrl));
    $('git-base-error').hidden=validBase;
    $('gitBase').setAttribute('aria-invalid',String(!validBase));
+   refreshGitMemory();
    for(const control of [$('copy'),$('save-template'),...actions])control.disabled=!hasObjective||!valid;
    const conflict=state.principles.includes('minimal')&&state.deliverables.some(item=>['zip','git','version'].includes(item));
    const status=$('preview-notice'),action=$('fix-field');
@@ -65,6 +66,34 @@
    if(feedback&&action.textContent!==feedback[1])action.textContent=feedback[1];
   }
 
+  function refreshGitMemory(){
+   const matches=rememberedGitUrl!==null&&state.gitUrl.trim()===rememberedGitUrl;
+   const remember=$('remember-git'),use=$('use-remembered-git'),forget=$('forget-git');
+   if((document.activeElement===use&&matches)||
+      (rememberedGitUrl===null&&[use,forget].includes(document.activeElement)))$('gitUrl').focus();
+   remember.textContent=rememberedGitUrl&&!matches?'更新記住的網址':'記住網址';
+   remember.setAttribute('aria-disabled',String(matches||savingGitUrl));
+   forget.setAttribute('aria-disabled',String(savingGitUrl));
+   use.hidden=!rememberedGitUrl||matches;
+   forget.hidden=!rememberedGitUrl;
+   const message=matches?'已在這部裝置記住此網址。':
+    rememberedGitUrl?'已有記住的網址，可直接帶入。':'可在這部裝置記住一個常用網址。';
+   const status=$('git-memory-status');
+   if(status.textContent!==message)status.textContent=message;
+  }
+  async function saveGitMemory(value){
+   if(savingGitUrl)return;
+   savingGitUrl=true;
+   refreshGitMemory();
+   try{
+    await api.update({type:'remember-git-url',value});
+   }catch(error){
+    notice(String(error.message||error));
+   }finally{
+    savingGitUrl=false;
+    refreshGitMemory();
+   }
+  }
   function sync(){
    for(const field of [...Object.keys(model.fields),'language','format','preset']){
     const value=field==='preset'?presetChoice??state.preset:state[field];
@@ -100,6 +129,7 @@
     renderLibrary();
    }
    if(change.preferences)preferences=change.preferences;
+   if(Object.hasOwn(change,'rememberedGitUrl'))rememberedGitUrl=change.rememberedGitUrl;
    if(change.viewAppearance)layout.set(change.viewAppearance[mode]);
    if(change.viewGroups){
     viewGroups=change.viewGroups;
@@ -167,13 +197,19 @@
     $('preset').value=state.preset;
     return;
    }
-   edit(next);
+   editDelivery(next);
    $('objective').focus();
+  }
+  function editDelivery(next){
+   if(!state.deliverables.includes('git')&&next.deliverables.includes('git')&&!next.gitUrl.trim()&&rememberedGitUrl){
+    next={...next,gitUrl:rememberedGitUrl};
+   }
+   edit(next);
   }
   function chooseDelivery(id){
    const delivery=id==='zip'?'zip':'git';
    const retained=state.deliverables.filter(item=>!['zip','git'].includes(item));
-   edit({...state,gitMerge:id==='git-merge',deliverables:[...new Set([...retained,delivery,'summary'])]});
+   editDelivery({...state,gitMerge:id==='git-merge',deliverables:[...new Set([...retained,delivery,'summary'])]});
   }
   function renderOptions(){
    for(const [id,label] of model.presets)$('preset').add(new Option(label,id));
@@ -191,7 +227,11 @@
      check.addEventListener('change',()=>{
       const selected=new Set(state[group]);
       if(check.checked)selected.add(id);else selected.delete(id);
-      edit({...state,[group]:[...selected],...(group==='deliverables'&&id==='git'?{gitMerge:false}:{})});
+      const next={...state,[group]:[...selected]};
+      if(group==='deliverables'){
+       if(id==='git')next.gitMerge=false;
+       editDelivery(next);
+      }else edit(next);
      });
     }
    }
@@ -262,6 +302,22 @@
   $('apply-preset').addEventListener('click',()=>usePreset($('preset').value));
   for(const control of root.querySelectorAll('[data-preset]'))control.addEventListener('click',()=>usePreset(control.dataset.preset));
   for(const control of root.querySelectorAll('[data-delivery]'))control.addEventListener('click',()=>chooseDelivery(control.dataset.delivery));
+  $('remember-git').addEventListener('click',()=>{
+   if($('remember-git').getAttribute('aria-disabled')==='true')return;
+   const value=model.rememberableGitUrl(state.gitUrl);
+   if(!value){
+    $('gitUrl').focus();
+    notice(state.gitUrl.trim()?'請使用完整的 HTTP／HTTPS 網址，並移除帳密、查詢參數及片段。':'請先輸入 Git 儲存庫網址。');
+    return;
+   }
+   void saveGitMemory(value);
+  });
+  $('use-remembered-git').addEventListener('click',()=>{
+   if(!rememberedGitUrl)return;
+   $('gitUrl').focus();
+   edit({...state,gitUrl:rememberedGitUrl});
+  });
+  $('forget-git').addEventListener('click',()=>{if(rememberedGitUrl)void saveGitMemory(null);});
   for(const control of root.querySelectorAll('[data-pane]')){
    const editPane=control.dataset.pane==='edit';
    if(!quick){

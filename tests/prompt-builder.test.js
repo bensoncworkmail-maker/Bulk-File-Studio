@@ -132,6 +132,15 @@ test('the native panel is reused and only the two trusted frames can share build
  assert.equal(invoke('data').draft.req,'驗證快捷面板');
  assert.equal(bindings.get('prompt-builder-data')(mainFrame).draft.objective,'調整提示詞視窗');
  assert.equal(broadcasts.filter(item=>item.channel==='prompt-builder-changed').length,4);
+ const remember={type:'remember-git-url',value:'https://example.com/team/repo.git'};
+ const update=bindings.get('prompt-builder-update');
+ assert.throws(()=>update({...frame,senderFrame:{url:'file:///index.html'}},remember),/不受信任/);
+ update(mainFrame,remember);
+ assert.equal(invoke('data').rememberedGitUrl,remember.value);
+ invoke('update',{...remember,value:null});
+ assert.deepEqual(broadcasts.slice(-4).map(({value,window})=>[value.rememberedGitUrl,window===main]),[
+  [remember.value,true],[remember.value,false],[null,true],[null,false]
+ ]);
  assert.throws(()=>bindings.get('prompt-builder-copy')({...frame,senderFrame:{url:'file:///index.html'}},'wrong frame'),/不受信任/);
  assert.equal(copied,'');
  invoke('copy','測試內容');
@@ -258,6 +267,65 @@ test('a persisted disclosure preference does not save a volatile draft',t=>{
  const restored=create(file,()=>{}).get();
  assert.equal(restored.draft.objective,'');
  assert.equal(restored.viewGroups.full.context,true);
+});
+
+test('remembered Git URL survives restart independently of drafts, backups, and legacy migration',t=>{
+ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'prompt-git-test-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const file=path.join(root,'prompt-builder.json'),{create}=require('../src/prompt-builder-store');
+ const changes=[],store=create(file,change=>changes.push(change));
+ const remember=(target,value)=>target.apply({type:'remember-git-url',value});
+ const first='https://example.com/team/first.git',second='http://git.example.com/team/second.git';
+ assert.equal(store.get().rememberedGitUrl,null);
+ assert.equal(remember(store,null),null);
+ for(const invalid of ['',false,undefined,{},'git@example.com:repo.git','https://name:pass@example.com/repo',
+  'https://example.com/repo?token=secret','https://example.com/repo#secret','https://example.com/'+ 'x'.repeat(2000)]){
+  assert.throws(()=>remember(store,invalid),/HTTP／HTTPS/);
+ }
+ assert.equal(fs.existsSync(file),false);
+ assert.equal(remember(store,'  '+first+'  ').rememberedGitUrl,first);
+ assert.equal(remember(store,first),null);
+ store.apply({type:'draft',value:{gitUrl:'https://example.com/current',objective:'Current draft'}});
+ remember(store,second);
+ assert.deepEqual(changes.filter(change=>Object.hasOwn(change,'rememberedGitUrl')).map(change=>change.rememberedGitUrl),[first,second]);
+ assert.equal(store.get().draft.gitUrl,'https://example.com/current');
+ const reopened=create(file,()=>{});
+ assert.equal(reopened.get().draft.objective,'');
+ assert.equal(reopened.get().draft.gitUrl,'');
+ assert.equal(reopened.get().rememberedGitUrl,second);
+
+ const legacy=model.backup({...model.defaultState(),objective:'Legacy draft'},[],{autosave:true});
+ reopened.apply({type:'legacy',value:legacy});
+ assert.equal(reopened.get().draft.objective,'Legacy draft');
+ reopened.apply({type:'draft',value:{req:'Pending draft write'}});
+ remember(reopened,first);
+ assert.equal(create(file,()=>{}).get().draft.req,'Pending draft write');
+ const backup=model.backup(model.defaultState(),[],{});
+ assert.equal(Object.hasOwn(backup,'rememberedGitUrl'),false);
+ reopened.apply({type:'import',value:{...backup,rememberedGitUrl:second}});
+ assert.equal(reopened.get().rememberedGitUrl,first);
+ remember(reopened,null);
+ assert.equal(create(file,()=>{}).get().rememberedGitUrl,null);
+});
+
+test('a failed Git URL write preserves the last confirmed value and can be retried',t=>{
+ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'prompt-git-write-test-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const file=path.join(root,'prompt-builder.json'),{create}=require('../src/prompt-builder-store');
+ const changes=[],store=create(file,change=>changes.push(change));
+ const value='https://example.com/team/repo.git';
+ store.apply({type:'remember-git-url',value});
+ fs.renameSync(file,file+'.saved');
+ fs.mkdirSync(file);
+ assert.throws(()=>store.apply({type:'remember-git-url',value:null}));
+ assert.equal(store.get().rememberedGitUrl,value);
+ assert.equal(changes.length,1);
+ fs.rmdirSync(file);
+ fs.renameSync(file+'.saved',file);
+ store.apply({type:'remember-git-url',value:null});
+ assert.equal(create(file,()=>{}).get().rememberedGitUrl,null);
 });
 
 test('Git merge instructions respect the selected base branch and stay opt-in',()=>{

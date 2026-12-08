@@ -7,7 +7,7 @@ const M=require('./prompt-builder-model');
 function create(filename,notify){
  let state=M.defaultState(),library=[],preferences={autosave:false,theme:null},legacyImported=false;
  let revision=0,hasProfile=false,editedDraft=false,readError=false,issue='',timer;
- let viewGroups=M.normalizeViewGroups(),viewAppearance=M.normalizeAppearance();
+ let viewGroups=M.normalizeViewGroups(),viewAppearance=M.normalizeAppearance(),rememberedGitUrl=null;
  const stateKeys=Object.keys(state);
  const hydrate=raw=>M.readBackup(raw);
  try{
@@ -18,6 +18,7 @@ function create(filename,notify){
   legacyImported=raw.legacyImported===true;
   viewGroups=M.normalizeViewGroups(raw.viewGroups);
   viewAppearance=M.normalizeAppearance(raw.viewAppearance);
+  rememberedGitUrl=M.rememberableGitUrl(raw.rememberedGitUrl);
   hasProfile=raw.layoutOnly!==true;
  }catch(error){
   if(error.code!=='ENOENT'){
@@ -28,11 +29,11 @@ function create(filename,notify){
 
  function persist({
   draft:nextState=state,library:nextLibrary=library,preferences:nextPreferences=preferences,
-  migrated=legacyImported,groups=viewGroups,appearance=viewAppearance,promptProfile=true
+  migrated=legacyImported,groups=viewGroups,appearance=viewAppearance,gitUrl=rememberedGitUrl,promptProfile=true
  }={}){
   if(readError)throw Error(issue);
   const saved={...M.backup(nextPreferences.autosave?nextState:M.defaultState(),nextLibrary,nextPreferences),
-   legacyImported:migrated,viewGroups:groups,viewAppearance:appearance,...(promptProfile?{}:{layoutOnly:true})};
+   legacyImported:migrated,viewGroups:groups,viewAppearance:appearance,rememberedGitUrl:gitUrl,...(promptProfile?{}:{layoutOnly:true})};
   const text=JSON.stringify(saved);
   if(Buffer.byteLength(text)>M.backupLimit)throw Error('提示詞資料超過 10 MB。可匯出或刪除部分範本。');
   writeWorkspaceFile(filename,text);
@@ -65,19 +66,26 @@ function create(filename,notify){
   legacyImported=migrated;
   issue='';
  }
- function saveView(change,id){
-  // A layout-only save must still allow migration of the old draft.
-  persist({groups:change.viewGroups,appearance:change.viewAppearance,promptProfile:hasProfile});
+ function saveLocal(change,id){
+  // Saving local preferences must still allow migration of the old draft.
+  persist({groups:change.viewGroups,appearance:change.viewAppearance,gitUrl:change.rememberedGitUrl,promptProfile:hasProfile});
   clearTimeout(timer);
   timer=null;
   viewGroups=change.viewGroups??viewGroups;
   viewAppearance=change.viewAppearance??viewAppearance;
+  if(Object.hasOwn(change,'rememberedGitUrl'))rememberedGitUrl=change.rememberedGitUrl;
   issue='';
   return publish({...change,id});
  }
  function apply(command){
   if(!command||typeof command!=='object'||Array.isArray(command))throw Error('提示詞操作無效');
   const {type,value,id}=command;
+  if(type==='remember-git-url'){
+   const url=M.rememberableGitUrl(value);
+   if(value!==null&&url===null)throw Error('請使用完整的 HTTP／HTTPS 網址，並移除帳密、查詢參數及片段。');
+   if(rememberedGitUrl===url)return null;
+   return saveLocal({rememberedGitUrl:url},id);
+  }
   if(type==='draft'){
    if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(key=>!stateKeys.includes(key)))throw Error('提示詞欄位無效');
    const next=M.normalize({...state,...value});
@@ -93,7 +101,7 @@ function create(filename,notify){
     throw Error('提示詞分組設定無效');
    if(M.isGroupOpen(viewGroups,mode,key)===open)return null;
    const groups={...viewGroups,[mode]:{...viewGroups[mode],[key]:open}};
-   return saveView({viewGroups:groups},id);
+   return saveLocal({viewGroups:groups},id);
   }
   if(['view-size','view-background','view-reset-sizes'].includes(type)){
    const {mode,key,size,background}=value??{};
@@ -113,7 +121,7 @@ function create(filename,notify){
    }
    if(JSON.stringify(current)===JSON.stringify(next))return null;
    const appearance={...viewAppearance,[mode]:next};
-   return saveView({viewAppearance:appearance},id);
+   return saveLocal({viewAppearance:appearance},id);
   }
   if(type==='preferences'){
    if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(key=>!['autosave','theme'].includes(key)))throw Error('提示詞設定無效');
@@ -150,6 +158,6 @@ function create(filename,notify){
   }
   throw Error('提示詞操作無效');
  }
- return {get:()=>({draft:state,library,preferences,viewGroups,viewAppearance,revision,issue,legacyImported}),apply,flush};
+ return {get:()=>({draft:state,library,preferences,viewGroups,viewAppearance,rememberedGitUrl,revision,issue,legacyImported}),apply,flush};
 }
 module.exports={create};
