@@ -1,7 +1,7 @@
 'use strict';
 (() => {
  const webLinks=typeof module!=='undefined'&&module.exports?require('./web-link-model'):window.webLinkModel;
- const fields={objective:200000,context:200000,req:200000,constraints:200000,acceptance:200000,gitUrl:2000,extra:200000};
+ const fields={objective:200000,context:200000,req:200000,constraints:200000,acceptance:200000,gitUrl:2000,gitBase:255,extra:200000};
  const templateLimit=200,backupLimit=10*1024*1024;
  const options={
   principles:[
@@ -76,11 +76,12 @@
 
  function defaultState(){
   return {...Object.fromEntries(Object.keys(fields).map(key=>[key,''])),
-   language:'en',format:'structured',preset:'custom',principles:[...common],validation:[...basic],deliverables:['zip','summary']};
+   gitBase:'main',gitMerge:false,language:'en',format:'structured',preset:'custom',principles:[...common],validation:[...basic],deliverables:['zip','summary']};
  }
  function normalize(raw){
   const state=defaultState();
   for(const [key,limit] of Object.entries(fields))if(typeof raw?.[key]==='string')state[key]=raw[key].slice(0,limit);
+  state.gitMerge=raw?.gitMerge===true;
   if(raw?.language==='zh')state.language='zh';
   if(raw?.format==='compact')state.format='compact';
   if(presets.some(preset=>preset[0]===raw?.preset))state.preset=raw.preset;
@@ -125,6 +126,15 @@
   if(!state.deliverables.includes('git')||!value)return '';
   return /^https?:\/\//i.test(value)&&webLinks.valid(value)?value:null;
  }
+ function gitBase(state){
+  if(!state.deliverables.includes('git'))return '';
+  const name=(state.gitBase||'').trim()||'main';
+  if(name==='@'||name==='HEAD'||name.startsWith('-')||name.endsWith('.')||
+     /[\x00-\x20\x7F~^:?*\[\\]|\.\.|@\{/.test(name)||
+     name.split('/').some(part=>!part||part.startsWith('.')||part.endsWith('.lock')))
+   return null;
+  return name;
+ }
  function generate(state){
   const en=state.language==='en',index=en?3:4;
   const headings=en?['Objective','Context','Requirements','Constraints','Validation','Acceptance Criteria','Deliverables','Additional Instructions']:
@@ -133,6 +143,13 @@
   const bullets=items=>items.filter(Boolean).map(item=>'- '+item.replaceAll('\n','\n  ')).join('\n');
   const url=gitUrl(state),deliverables=selected('deliverables');
   if(url)deliverables.push((en?'Git repository: ':'Git 儲存庫：')+url);
+  const base=gitBase(state);
+  if(base){
+   deliverables.push((en?'Pull request base branch: ':'PR 目標分支：')+base);
+   if(state.gitMerge)deliverables.push(en?
+    'When the pull request is ready, mark it as ready for review. After required reviews and checks pass, merge it into the specified base branch. Follow repository protections, report any blockers, and include the merge commit on success.':
+    '確認 PR 準備就緒後轉為可審查，待必要審查與檢查通過，再合併到指定目標分支。遵守分支保護規則，有阻礙時說明原因，合併成功後附上合併提交。');
+  }
   const sections=[state.objective.trim(),state.context.trim(),state.req.trim(),bullets([state.constraints.trim(),...selected('principles')]),
    bullets(selected('validation')),state.acceptance.trim(),bullets(deliverables),state.extra.trim()];
   return sections.flatMap((body,index)=>body?[state.format==='structured'?'## '+headings[index]+'\n'+body:headings[index]+':\n'+body]:[])
@@ -150,6 +167,29 @@
  function isGroupOpen(saved,mode,key){
   return saved?.[mode]?.[key]??viewGroupDefaults[mode][key];
  }
+ const viewSizes=Object.freeze({
+  split:{min:36,max:66,initial:54},setup:{min:64,max:420,initial:90},
+  task:{min:120,max:850,initial:310},delivery:{min:90,max:750,initial:220},
+  contextGroup:{min:100,max:850,initial:320},validation:{min:100,max:750,initial:245},
+  preview:{min:160,max:1000,initial:290},templates:{min:68,max:600,initial:180},
+  objective:{min:48,max:500,initial:55},req:{min:48,max:650,initial:95},
+  context:{min:48,max:500,initial:55},constraints:{min:48,max:500,initial:55},
+  acceptance:{min:48,max:500,initial:55},extra:{min:48,max:500,initial:55}
+ });
+ function viewSize(key,value){
+  const {min,max}=viewSizes[key];
+  return Math.round(Math.max(min,Math.min(max,value)));
+ }
+ function validBackground(value){
+  return typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+ }
+ function normalizeAppearance(raw){
+  return Object.fromEntries(Object.keys(viewGroupDefaults).map(mode=>{
+   const saved=raw?.[mode];
+   const sizes=Object.fromEntries(Object.keys(viewSizes).filter(key=>Number.isFinite(saved?.sizes?.[key])).map(key=>[key,viewSize(key,saved.sizes[key])]));
+   return [mode,{sizes,background:validBackground(saved?.background)?saved.background.toLowerCase():null}];
+  }));
+ }
  function backup(state,library,preferences){
   return {schema:'development-prompt-builder',version:1,state,library,preferences};
  }
@@ -159,7 +199,7 @@
   const theme=['light','dark','graphite'].includes(data.preferences?.theme)?data.preferences.theme:null;
   return {state:normalize(data.state),library:normalizeLibrary(data.library),preferences:{theme,autosave:data.preferences?.autosave===true}};
  }
- const api={fields,options,presets,chips,templateLimit,backupLimit,defaultState,normalize,normalizeLibrary,applyPreset,addDevelopmentChecklist,changeLanguage,gitUrl,generate,viewGroupDefaults,normalizeViewGroups,isGroupOpen,backup,readBackup};
+ const api={fields,options,presets,chips,templateLimit,backupLimit,defaultState,normalize,normalizeLibrary,applyPreset,addDevelopmentChecklist,changeLanguage,gitUrl,gitBase,generate,viewGroupDefaults,normalizeViewGroups,isGroupOpen,viewSizes,viewSize,validBackground,normalizeAppearance,backup,readBackup};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else window.promptBuilderModel=Object.freeze(api);
 })();

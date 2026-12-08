@@ -249,3 +249,57 @@ test('a persisted disclosure preference does not save a volatile draft',t=>{
  assert.equal(restored.draft.objective,'');
  assert.equal(restored.viewGroups.full.context,true);
 });
+
+test('Git merge instructions respect the selected base branch and stay opt-in',()=>{
+ const draft={...model.defaultState(),objective:'Update the prompt builder',deliverables:['git']};
+ const legacy=model.normalize({objective:draft.objective,deliverables:draft.deliverables});
+ assert.equal(legacy.gitBase,'main');
+ assert.match(model.generate(draft),/open a draft pull request/);
+ assert.match(model.generate(draft),/Pull request base branch: main/);
+ assert.doesNotMatch(model.generate(draft),/merge it into/);
+ const selected={...draft,gitBase:'release/v2',gitMerge:true};
+ assert.match(model.generate(selected),/Pull request base branch: release\/v2/);
+ assert.match(model.generate(selected),/mark it as ready for review/);
+ assert.match(model.generate(selected),/After required reviews and checks pass, merge it into the specified base branch/);
+ assert.match(model.generate({...selected,language:'zh'}),/PR 目標分支：release\/v2[\s\S]*合併到指定目標分支/);
+ assert.doesNotMatch(model.generate({...selected,deliverables:['zip']}),/release\/v2|merge it into/);
+ for(const gitBase of ['feature..test','-main','HEAD','/main','foo//bar','@{1}','a/.b','a/b.lock','feature branch','feature\\invalid'])
+  assert.equal(model.gitBase({...selected,gitBase}),null,gitBase);
+ assert.equal(model.gitBase({...selected,gitBase:'  '}),'main');
+ assert.equal(model.gitBase({...selected,gitBase:'發布/第二版'}),'發布/第二版');
+ const restored=model.readBackup(model.backup(selected,[],{})).state;
+ assert.equal(restored.gitBase,'release/v2');
+ assert.equal(restored.gitMerge,true);
+});
+
+test('pane sizes and background are validated, bounded, resettable and saved per view',t=>{
+ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'prompt-appearance-test-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const file=path.join(root,'prompt-builder.json'),{create}=require('../src/prompt-builder-store');
+ const storage=create(file,()=>{});
+ const apply=(type,value)=>storage.apply({type,value});
+ apply('view-size',{mode:'full',key:'split',size:90});
+ apply('view-size',{mode:'full',key:'templates',size:330});
+ apply('view-size',{mode:'quick',key:'objective',size:129.6});
+ apply('view-background',{mode:'full',background:'#3E496F'});
+ apply('view-background',{mode:'quick',background:'#86DB01'});
+ assert.deepEqual(create(file,()=>{}).get().viewAppearance,{
+  full:{sizes:{split:66,templates:330},background:'#3e496f'},
+  quick:{sizes:{objective:130},background:'#86db01'}
+ });
+ assert.throws(()=>apply('view-size',{mode:'quick',key:'preview',size:'999px'}),/尺寸無效/);
+ assert.throws(()=>apply('view-size',{mode:'full',key:'unknown',size:150}),/尺寸無效/);
+ assert.throws(()=>apply('view-background',{mode:'quick',background:'url(https://example.com/bg.png)'}),/色碼/);
+ assert.throws(()=>apply('view-reset-sizes',{mode:'unknown'}),/模式無效/);
+ apply('view-size',{mode:'full',key:'templates',size:null});
+ apply('view-reset-sizes',{mode:'quick'});
+ apply('view-background',{mode:'quick',background:null});
+ assert.deepEqual(create(file,()=>{}).get().viewAppearance,{
+  full:{sizes:{split:66},background:'#3e496f'},quick:{sizes:{},background:null}
+ });
+ const old=model.backup({...model.defaultState(),objective:'Restore my draft'},[],{autosave:true});
+ storage.apply({type:'legacy',value:old});
+ assert.equal(storage.get().draft.objective,'Restore my draft');
+ assert.equal(storage.get().viewAppearance.full.sizes.split,66);
+});

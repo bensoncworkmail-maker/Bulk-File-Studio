@@ -9,7 +9,7 @@
   mounted=true;
   window.promptBuilderView.render(root);
   const $=id=>root.querySelector('#pb-'+id);
-  const platformCopy=navigator.platform.startsWith('Mac')?'⌘+Enter':'Ctrl+Enter';
+  const commandKey=navigator.platform.startsWith('Mac')?'⌘':'Ctrl';
   const actions=Array.from(root.querySelectorAll('[data-export]'));
   const groups=root.querySelectorAll('[data-view-group]');
   const pending=new Map(),pendingGroups=new Map(),earlyChanges=[];
@@ -17,6 +17,12 @@
   let state=model.defaultState(),draft=state,library=[],preferences={autosave:false,theme:null};
   let appTheme='light',revision=-1,issue='',migrating=false,noticeTimer,ready=false;
   root.inert=true;
+  const layout=window.promptBuilderLayout.mount(root,{
+   notice,save:async(type,value)=>{
+    const updated=await api.update({type,value:{mode,...value}});
+    if(updated)received(updated);
+   }
+  });
 
   function notice(message){
    const status=$('notice');
@@ -26,7 +32,8 @@
    noticeTimer=setTimeout(()=>status.hidden=true,3500);
   }
   function refresh(){
-   const hasObjective=Boolean(state.objective.trim()),valid=model.gitUrl(state)!==null;
+   const hasObjective=Boolean(state.objective.trim());
+   const validUrl=model.gitUrl(state)!==null,validBase=model.gitBase(state)!==null,valid=validUrl&&validBase;
    const text=model.generate(state);
    if($('preview').value!==text)$('preview').value=text;
    $('char-count').textContent=text.length.toLocaleString()+' 字元';
@@ -35,13 +42,16 @@
    $('validation-count').textContent=state.validation.length+' 項';
    $('deliverables-count').textContent=state.deliverables.length+' 項';
    $('git-field').hidden=!state.deliverables.includes('git');
-   $('git-error').hidden=valid;
-   $('gitUrl').setAttribute('aria-invalid',String(!valid));
+   $('git-merge-hint').hidden=!state.gitMerge;
+   $('git-error').hidden=validUrl;
+   $('gitUrl').setAttribute('aria-invalid',String(!validUrl));
+   $('git-base-error').hidden=validBase;
+   $('gitBase').setAttribute('aria-invalid',String(!validBase));
    for(const control of [$('copy'),$('save-template'),...actions])control.disabled=!hasObjective||!valid;
    const conflict=state.principles.includes('minimal')&&state.deliverables.some(item=>['zip','git','version'].includes(item));
    $('preview-notice').classList.toggle('pb-warning',conflict||!valid);
-   $('preview-notice').textContent=!hasObjective?'填寫任務目標後即可複製或匯出。':!valid?'請先修正「交付內容」中的 Git 儲存庫網址。':
-    conflict?'「只分析，不修改」與目前選取的交付項目可能衝突。':'可按 '+platformCopy+' 複製提示詞。';
+   $('preview-notice').textContent=!hasObjective?'填寫任務目標後即可複製或匯出。':!validUrl?'請先修正「交付內容」中的 Git 儲存庫網址。':!validBase?'請先修正 PR 目標分支。':
+    conflict?'「只分析，不修改」與目前選取的交付項目可能衝突。':'可按 '+commandKey+'+Enter 複製提示詞。';
   }
 
   function sync(){
@@ -49,7 +59,11 @@
     if($(field).value!==state[field])$(field).value=state[field];
    }
    for(const checkbox of root.querySelectorAll('[data-group]'))checkbox.checked=state[checkbox.dataset.group].includes(checkbox.value);
-   for(const control of root.querySelectorAll('[data-delivery]'))control.setAttribute('aria-pressed',String(state.deliverables.includes(control.dataset.delivery)));
+   for(const control of root.querySelectorAll('[data-delivery]')){
+    const id=control.dataset.delivery;
+    const active=id==='zip'?state.deliverables.includes('zip'):state.deliverables.includes('git')&&state.gitMerge===(id==='git-merge');
+    control.setAttribute('aria-pressed',String(active));
+   }
    $('autosave').checked=preferences.autosave;
    root.dataset.theme=preferences.theme||appTheme;
    $('theme').textContent=root.dataset.theme==='light'?'使用深色主題':'使用淺色主題';
@@ -71,6 +85,7 @@
     renderLibrary();
    }
    if(change.preferences)preferences=change.preferences;
+   if(change.viewAppearance)layout.set(change.viewAppearance[mode]);
    if(change.viewGroups){
     viewGroups=change.viewGroups;
     syncGroups();
@@ -140,8 +155,10 @@
    $('objective').focus();
   }
   function chooseDelivery(id){
-   edit({...state,deliverables:[...new Set([...state.deliverables.filter(item=>!['zip','git'].includes(item)),id,'summary'])]});
-   if(id==='git')$('gitUrl').focus();
+   const delivery=id==='zip'?'zip':'git';
+   const retained=state.deliverables.filter(item=>!['zip','git'].includes(item));
+   edit({...state,gitMerge:id==='git-merge',deliverables:[...new Set([...retained,delivery,'summary'])]});
+   if(delivery==='git')$(id==='git-merge'?'gitBase':'gitUrl').focus();
   }
   function renderOptions(){
    for(const [id,label] of model.presets)$('preset').add(new Option(label,id));
@@ -159,7 +176,7 @@
      check.addEventListener('change',()=>{
       const selected=new Set(state[group]);
       if(check.checked)selected.add(id);else selected.delete(id);
-      edit({...state,[group]:[...selected]});
+      edit({...state,[group]:[...selected],...(group==='deliverables'&&id==='git'?{gitMerge:false}:{})});
      });
     }
    }
@@ -249,11 +266,18 @@
    pane('edit');
    $('objective').focus();
   });
-  $('paste').addEventListener('click',()=>run(async()=>{
-   const text=(await api.readClipboard()).trim();
-   if(!text){notice('剪貼簿沒有可貼上的文字。');return;}
-   if(appendField('req',text)){$('req').focus();notice('已加到具體需求');}
-  }));
+  function focusEditor(field){
+   pane('edit');
+   $(field).focus();
+  }
+  function pasteRequirements(){
+   return run(async()=>{
+    const text=(await api.readClipboard()).trim();
+    if(!text){notice('剪貼簿沒有可貼上的文字。');return;}
+    if(appendField('req',text)){focusEditor('req');notice('已加到具體需求');}
+   });
+  }
+  $('paste').addEventListener('click',pasteRequirements);
   $('copy').addEventListener('click',copy);
   $('select').addEventListener('click',()=>{$('preview').focus();$('preview').select();});
   for(const control of actions)control.addEventListener('click',()=>chooseFile(control.dataset.export,$('preview').value));
@@ -294,12 +318,36 @@
   $('other-view').textContent=quick?'完整頁面':'快捷面板';
   $('other-view').addEventListener('click',()=>run(()=>api.openOther()));
   $('settings').addEventListener('click',()=>run(()=>quick?api.openSettings():window.settingsUI.openCategory('prompt-builder')));
+  function switchEditorPreview(){
+   const fromPreview=$('preview-pane').contains(document.activeElement)||!$('editor').getClientRects().length;
+   if(fromPreview)focusEditor('objective');
+   else{pane('preview');$('preview').focus();}
+  }
+  const shortcuts=[
+   {key:'Enter',action:copy,label:'複製提示詞',display:'Enter'},
+   {key:'Enter',shift:true,action:switchEditorPreview,label:'切換編輯與預覽焦點',display:'Shift+Enter'},
+   {code:'Digit1',alt:true,action:()=>focusEditor('objective'),label:'前往任務目標',display:'Alt+1'},
+   {code:'Digit2',alt:true,action:()=>focusEditor('req'),label:'前往具體需求',display:'Alt+2'},
+   {code:'KeyV',alt:true,action:pasteRequirements,label:'貼上文字至具體需求',display:'Alt+V'}
+  ];
+  const shortcutList=$('shortcut-list'),help=$('shortcut-help');
+  for(const shortcut of shortcuts){
+   const term=document.createElement('dt'),definition=document.createElement('dd');
+   term.textContent=commandKey+'+'+shortcut.display;
+   definition.textContent=shortcut.label;
+   shortcutList.append(term,definition);
+  }
+  $('shortcuts').addEventListener('click',()=>help.showModal());
+  $('close-shortcut-help').addEventListener('click',()=>help.close());
+  help.addEventListener('close',()=>menu.querySelector('summary').focus());
   document.addEventListener('keydown',event=>{
-   if(!root.getClientRects().length||event.defaultPrevented||document.querySelector('dialog[open]'))return;
-   if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&!event.isComposing&&!event.repeat){
-    event.preventDefault();
-    copy();
-   }
+   if(!ready||!root.getClientRects().length||event.defaultPrevented||document.querySelector('dialog[open]')||
+      !(event.ctrlKey||event.metaKey)||event.isComposing||event.repeat||event.getModifierState('AltGraph'))return;
+   const shortcut=shortcuts.find(item=>(item.key?item.key===event.key:item.code===event.code)&&
+    Boolean(item.alt)===event.altKey&&Boolean(item.shift)===event.shiftKey);
+   if(!shortcut)return;
+   event.preventDefault();
+   shortcut.action();
   });
 
   function legacyBackup(){
