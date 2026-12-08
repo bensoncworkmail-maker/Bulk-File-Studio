@@ -4,35 +4,34 @@
   <header class="pb-header">
    <div class="pb-heading">
     <h1 id="pb-title">提示詞產生器</h1>
-    <button id="pb-close-panel" type="button" aria-label="關閉快捷面板" aria-keyshortcuts="Escape" title="關閉快捷面板（Esc）" hidden>關閉</button>
+    <button class="btn btn-ghost" id="pb-close-panel" type="button" aria-label="關閉快捷面板" aria-keyshortcuts="Escape" title="關閉快捷面板（Esc）" hidden>關閉</button>
    </div>
    <div class="pb-switch" role="group" aria-label="快捷面板檢視">
-    <button type="button" data-pane="edit" aria-pressed="true" aria-controls="pb-editor">編輯</button>
-    <button type="button" data-pane="preview" aria-pressed="false" aria-controls="pb-preview-pane">預覽</button>
+    <button class="btn btn-secondary" type="button" data-pane="edit" aria-pressed="true" aria-controls="pb-editor">編輯</button>
+    <button class="btn btn-secondary" type="button" data-pane="preview" aria-pressed="false" aria-controls="pb-preview-pane">預覽</button>
    </div>
    <div class="pb-actions pb-header-actions" role="group" aria-label="提示詞工具列">
-    <button type="button" id="pb-other-view"></button>
+    <button class="btn btn-secondary" type="button" id="pb-other-view"></button>
     <details class="pb-toolbar-menu">
-     <summary>更多</summary>
+     <summary class="btn btn-ghost">更多</summary>
      <div class="pb-menu-items">
-      <button id="pb-import" type="button">匯入備份</button>
-      <button id="pb-backup" type="button">匯出備份</button>
-      <button id="pb-layout-edit" type="button" aria-controls="pb-layout-controls" aria-expanded="false">調整版面與底色</button>
-      <button id="pb-shortcuts" type="button">快捷鍵</button>
-      <button id="pb-theme" type="button">切換主題</button>
-      <button id="pb-settings" type="button">設定</button>
-      <button id="pb-reset" type="button">重設表單</button>
+      <button class="btn btn-ghost" id="pb-import" type="button">匯入備份</button>
+      <button class="btn btn-ghost" id="pb-backup" type="button">匯出備份</button>
+      <button class="btn btn-ghost" id="pb-layout-edit" type="button" aria-controls="pb-layout-controls" aria-expanded="false">調整版面與底色</button>
+      <button class="btn btn-ghost" id="pb-shortcuts" type="button">快捷鍵</button>
+      <button class="btn btn-ghost" id="pb-theme" type="button">切換主題</button>
+      <button class="btn btn-ghost" id="pb-settings" type="button">設定</button>
+      <button class="btn btn-ghost" id="pb-reset" type="button">重設表單</button>
      </div>
     </details>
-    <button id="pb-copy" class="pb-primary" type="button" aria-keyshortcuts="Control+Enter Meta+Enter">複製提示詞</button>
    </div>
   </header>
   <div class="pb-layout-controls pb-actions" id="pb-layout-controls" role="group" aria-label="調整版面與底色" hidden>
    <label for="pb-background">工作區底色 <input id="pb-background" type="color" value="#6486d8"></label>
-   <button id="pb-reset-background" type="button">使用主題底色</button>
-   <button id="pb-reset-sizes" type="button">還原區塊尺寸</button>
+   <button class="btn btn-ghost" id="pb-reset-background" type="button">使用主題底色</button>
+   <button class="btn btn-ghost" id="pb-reset-sizes" type="button">還原區塊尺寸</button>
    <small>拖曳分隔線或用方向鍵調整，雙擊還原單區。</small>
-   <button id="pb-done-sizing" type="button">完成</button>
+   <button class="btn btn-secondary" id="pb-done-sizing" type="button">完成</button>
   </div>
   <div class="pb-layout">
    <section id="pb-editor" class="pb-column" aria-label="提示詞編輯" tabindex="0">
@@ -41,7 +40,7 @@
      <div id="pb-setup-size" class="pb-group-body pb-setup" data-pb-size="setup" data-size-label="範本、語言與格式">
       <div class="pb-preset-field">
        <label for="pb-preset">任務範本<select id="pb-preset"></select></label>
-       <button id="pb-apply-preset" type="button">套用</button>
+       <button class="btn btn-secondary" id="pb-apply-preset" type="button">套用</button>
       </div>
       <label for="pb-language">輸出語言<select id="pb-language"><option value="en">English</option><option value="zh">繁體中文</option></select></label>
       <label for="pb-format">輸出格式<select id="pb-format"><option value="structured">Markdown 分段</option><option value="compact">精簡文字</option></select></label>
@@ -50,7 +49,7 @@
     <section class="pb-card pb-stack pb-accent-card" aria-labelledby="pb-task-title">
      <div class="pb-field-header">
       <h2 id="pb-task-title">任務與需求</h2>
-      <button data-checklist type="button">加上開發檢查清單</button>
+      <button class="btn btn-ghost" data-checklist type="button">加上開發檢查清單</button>
      </div>
      <div id="pb-task-size" class="pb-stack" data-pb-size="task" data-size-label="任務與需求">
       <div>
@@ -60,16 +59,16 @@
       <div>
        <div class="pb-field-header">
         <label for="pb-req">具體需求</label>
-        <button id="pb-paste" type="button" aria-keyshortcuts="Control+Alt+V Meta+Alt+V">貼上需求</button>
+        <button class="btn btn-ghost" id="pb-paste" type="button" aria-keyshortcuts="Control+Alt+V Meta+Alt+V">貼上需求</button>
        </div>
        <textarea id="pb-req" data-pb-size="req" data-size-label="具體需求" aria-keyshortcuts="Control+Alt+2 Meta+Alt+2" rows="4" placeholder="列出要修改的功能、重現步驟或預期行為。"></textarea>
       </div>
       <div class="pb-actions pb-task-actions" role="group" aria-label="常用任務">
-       <button data-preset="bug" type="button">修正問題</button>
-       <button data-preset="implement" type="button">實作功能</button>
-       <button data-preset="ui" type="button">改善介面</button>
-       <button data-preset="verify" type="button">回歸驗證</button>
-       <button data-preset="review" type="button">程式碼審查</button>
+       <button class="btn btn-ghost" data-preset="bug" type="button">修正問題</button>
+       <button class="btn btn-ghost" data-preset="implement" type="button">實作功能</button>
+       <button class="btn btn-ghost" data-preset="ui" type="button">改善介面</button>
+       <button class="btn btn-ghost" data-preset="verify" type="button">回歸驗證</button>
+       <button class="btn btn-ghost" data-preset="review" type="button">程式碼審查</button>
       </div>
      </div>
     </section>
@@ -77,9 +76,9 @@
      <div class="pb-field-header"><h2 id="pb-delivery-title">交付內容</h2><small id="pb-deliverables-count"></small></div>
      <div id="pb-delivery-size" class="pb-stack" data-pb-size="delivery" data-size-label="交付內容">
       <div class="pb-actions" role="group" aria-label="常用交付方式">
-       <button data-delivery="zip" aria-pressed="false" type="button">修改檔案 ZIP</button>
-       <button data-delivery="git" aria-pressed="false" type="button">Git 草稿 PR</button>
-       <button data-delivery="git-merge" aria-pressed="false" type="button">Git PR＋合併</button>
+       <button class="btn btn-secondary" data-delivery="zip" aria-pressed="false" type="button">修改檔案 ZIP</button>
+       <button class="btn btn-secondary" data-delivery="git" aria-pressed="false" type="button">Git 草稿 PR</button>
+       <button class="btn btn-secondary" data-delivery="git-merge" aria-pressed="false" type="button">Git PR＋合併</button>
       </div>
       <div id="pb-git-field" class="pb-stack pb-git-fields" hidden>
        <div class="pb-field">
@@ -87,9 +86,9 @@
         <input id="pb-gitUrl" type="url" placeholder="https://github.com/owner/repository.git" aria-describedby="pb-git-error pb-git-memory-status" spellcheck="false">
         <small id="pb-git-error" class="pb-warning" hidden>請輸入完整且不含帳號密碼的 HTTP／HTTPS 網址。</small>
         <div class="pb-actions pb-git-memory-actions" role="group" aria-label="記住 Git 儲存庫網址">
-         <button id="pb-remember-git" type="button">記住網址</button>
-         <button id="pb-use-remembered-git" type="button" hidden>帶入已記住的網址</button>
-         <button id="pb-forget-git" type="button" hidden>清除記住的網址</button>
+         <button class="btn btn-secondary" id="pb-remember-git" type="button">記住網址</button>
+         <button class="btn btn-ghost" id="pb-use-remembered-git" type="button" hidden>帶入已記住的網址</button>
+         <button class="btn btn-ghost" id="pb-forget-git" type="button" hidden>清除記住的網址</button>
         </div>
         <small id="pb-git-memory-status" role="status"></small>
        </div>
@@ -132,13 +131,13 @@
    </section>
    <div id="pb-split"></div>
    <aside id="pb-preview-pane" class="pb-column" aria-label="預覽與常用範本" tabindex="0">
-    <section class="pb-card pb-stack pb-accent-card">
-     <div class="pb-field-header"><h2><label for="pb-preview">即時預覽</label></h2><small id="pb-char-count"></small></div>
+    <section class="pb-card pb-stack pb-preview-card" aria-labelledby="pb-preview-title">
+     <div class="pb-field-header"><h2 id="pb-preview-title"><label for="pb-preview">即時預覽</label></h2><small id="pb-char-count"></small></div>
      <textarea id="pb-preview" data-pb-size="preview" data-size-label="即時預覽" readonly rows="13" spellcheck="false"></textarea>
      <div class="pb-actions">
-      <button id="pb-select" type="button">全選</button>
-      <button data-export="txt" type="button">匯出 TXT</button>
-      <button data-export="md" type="button">匯出 Markdown</button>
+      <button class="btn btn-ghost" id="pb-select" type="button">全選</button>
+      <button class="btn btn-ghost" data-export="txt" type="button">匯出 TXT</button>
+      <button class="btn btn-ghost" data-export="md" type="button">匯出 Markdown</button>
      </div>
     </section>
     <details class="pb-card pb-group" data-view-group="templates">
@@ -149,7 +148,7 @@
         <label for="pb-template-name">範本名稱</label>
         <input id="pb-template-name" type="text" maxlength="80" required>
        </div>
-       <button id="pb-save-template" type="submit">儲存範本</button>
+       <button class="btn btn-secondary" id="pb-save-template" type="submit">儲存範本</button>
       </form>
       <ul id="pb-template-list" aria-label="已儲存的範本"></ul>
      </div>
@@ -159,17 +158,20 @@
   <footer class="pb-footer">
    <div class="pb-actions pb-readiness">
     <p id="pb-preview-notice" role="status"></p>
-    <button id="pb-fix-field" class="pb-quiet" type="button" hidden></button>
+    <button class="btn btn-ghost" id="pb-fix-field" type="button" hidden></button>
    </div>
-   <div class="pb-actions pb-draft">
-    <label><input id="pb-autosave" type="checkbox" aria-describedby="pb-storage-status">記住草稿</label>
-    <small id="pb-storage-status"></small>
+   <div class="pb-actions pb-footer-actions">
+    <div class="pb-actions pb-draft">
+     <label><input id="pb-autosave" type="checkbox" aria-describedby="pb-storage-status">記住草稿</label>
+     <small id="pb-storage-status"></small>
+    </div>
+    <button class="btn btn-primary" id="pb-copy" type="button" aria-keyshortcuts="Control+Enter Meta+Enter">複製提示詞</button>
    </div>
   </footer>
   <dialog id="pb-shortcut-help" aria-labelledby="pb-shortcut-title">
    <h2 id="pb-shortcut-title">提示詞產生器快捷鍵</h2>
    <dl id="pb-shortcut-list"></dl>
-   <button id="pb-close-shortcut-help" type="button">關閉</button>
+   <button class="btn btn-ghost" id="pb-close-shortcut-help" type="button">關閉</button>
   </dialog>
   <p id="pb-notice" role="status" hidden></p>
  `;
