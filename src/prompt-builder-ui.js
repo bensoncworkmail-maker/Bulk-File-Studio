@@ -12,10 +12,16 @@
   const commandKey=navigator.platform.startsWith('Mac')?'⌘':'Ctrl';
   const actions=Array.from(root.querySelectorAll('[data-export]'));
   const groups=root.querySelectorAll('[data-view-group]');
+  const fieldFeedback={
+   objective:['填寫任務目標後即可複製或匯出。','前往目標'],
+   gitUrl:['請先修正 Git 儲存庫網址。','前往網址'],
+   gitBase:['請先修正 PR 目標分支。','前往分支']
+  };
   const pending=new Map(),pendingGroups=new Map(),earlyChanges=[];
   let viewGroups=model.normalizeViewGroups();
   let state=model.defaultState(),draft=state,library=[],preferences={autosave:false,theme:null};
-  let appTheme='light',revision=-1,issue='',migrating=false,noticeTimer,ready=false;
+  let appTheme='light',revision=-1,issue='',migrating=false,noticeTimer,ready=false,closing=false;
+  let presetChoice=null,fixField=null;
   root.inert=true;
   const layout=window.promptBuilderLayout.mount(root,{
    notice,save:async(type,value)=>{
@@ -49,14 +55,20 @@
    $('gitBase').setAttribute('aria-invalid',String(!validBase));
    for(const control of [$('copy'),$('save-template'),...actions])control.disabled=!hasObjective||!valid;
    const conflict=state.principles.includes('minimal')&&state.deliverables.some(item=>['zip','git','version'].includes(item));
-   $('preview-notice').classList.toggle('pb-warning',conflict||!valid);
-   $('preview-notice').textContent=!hasObjective?'填寫任務目標後即可複製或匯出。':!validUrl?'請先修正「交付內容」中的 Git 儲存庫網址。':!validBase?'請先修正 PR 目標分支。':
-    conflict?'「只分析，不修改」與目前選取的交付項目可能衝突。':'可按 '+commandKey+'+Enter 複製提示詞。';
+   const status=$('preview-notice'),action=$('fix-field');
+   fixField=!hasObjective?'objective':!validUrl?'gitUrl':!validBase?'gitBase':null;
+   const feedback=fieldFeedback[fixField];
+   const statusText=feedback?.[0]??(conflict?'「只分析，不修改」與目前選取的交付項目可能衝突。':'可按 '+commandKey+'+Enter 複製提示詞。');
+   status.classList.toggle('pb-warning',fixField==='gitUrl'||fixField==='gitBase'||(!fixField&&conflict));
+   if(status.textContent!==statusText)status.textContent=statusText;
+   action.hidden=!fixField;
+   if(feedback&&action.textContent!==feedback[1])action.textContent=feedback[1];
   }
 
   function sync(){
    for(const field of [...Object.keys(model.fields),'language','format','preset']){
-    if($(field).value!==state[field])$(field).value=state[field];
+    const value=field==='preset'?presetChoice??state.preset:state[field];
+    if($(field).value!==value)$(field).value=value;
    }
    for(const checkbox of root.querySelectorAll('[data-group]'))checkbox.checked=state[checkbox.dataset.group].includes(checkbox.value);
    for(const control of root.querySelectorAll('[data-delivery]')){
@@ -67,7 +79,10 @@
    $('autosave').checked=preferences.autosave;
    root.dataset.theme=preferences.theme||appTheme;
    $('theme').textContent=root.dataset.theme==='light'?'使用深色主題':'使用淺色主題';
-   $('storage-status').textContent=issue||(preferences.autosave?'草稿會儲存在這部裝置。':'草稿在結束程式時清除。');
+   const storage=$('storage-status'),storageMessage=issue||(preferences.autosave?'草稿會儲存在這部裝置。':'草稿在結束程式時清除。');
+   storage.textContent=storageMessage;
+   storage.toggleAttribute('data-issue',Boolean(issue));
+   $('autosave').parentElement.title=storageMessage;
    refresh();
   }
   function renderDraft(){
@@ -145,6 +160,7 @@
   }
   function usePreset(id){
    const next=model.applyPreset(state,id);
+   presetChoice=null;
    const replacesText=state.objective.trim()&&state.objective!==next.objective;
    const replacesGit=state.deliverables.includes('git')&&!next.deliverables.includes('git');
    if((replacesText||replacesGit)&&!confirm('套用範本會更新目標與勾選項目。要繼續嗎？')){
@@ -158,7 +174,6 @@
    const delivery=id==='zip'?'zip':'git';
    const retained=state.deliverables.filter(item=>!['zip','git'].includes(item));
    edit({...state,gitMerge:id==='git-merge',deliverables:[...new Set([...retained,delivery,'summary'])]});
-   if(delivery==='git')$(id==='git-merge'?'gitBase':'gitUrl').focus();
   }
   function renderOptions(){
    for(const [id,label] of model.presets)$('preset').add(new Option(label,id));
@@ -204,7 +219,9 @@
     name.textContent=item.name;
     const apply=button('套用',()=>{
      if(!confirm('套用此範本會取代目前表單。要繼續嗎？'))return;
+     presetChoice=null;
      edit(model.normalize(item.state));
+     sync();
      pane('edit');
      notice('已套用範本');
     });
@@ -241,10 +258,22 @@
    $(id).maxLength=limit;
    $(id).addEventListener('input',()=>edit({...state,[id]:$(id).value}));
   }
+  $('preset').addEventListener('change',()=>{presetChoice=$('preset').value;});
   $('apply-preset').addEventListener('click',()=>usePreset($('preset').value));
   for(const control of root.querySelectorAll('[data-preset]'))control.addEventListener('click',()=>usePreset(control.dataset.preset));
   for(const control of root.querySelectorAll('[data-delivery]'))control.addEventListener('click',()=>chooseDelivery(control.dataset.delivery));
-  for(const control of root.querySelectorAll('[data-pane]'))control.addEventListener('click',()=>pane(control.dataset.pane));
+  for(const control of root.querySelectorAll('[data-pane]')){
+   const editPane=control.dataset.pane==='edit';
+   if(!quick){
+    control.removeAttribute('aria-pressed');
+    control.textContent=editPane?'前往編輯':'前往預覽';
+   }
+   control.addEventListener('click',()=>{
+    if(quick)pane(control.dataset.pane);
+    else $(editPane?'objective':'preview').focus();
+   });
+  }
+  $('fix-field').addEventListener('click',()=>{if(fixField)focusEditor(fixField);});
   for(const group of groups)group.querySelector('summary').addEventListener('click',event=>{
    event.preventDefault();
    void toggleGroup(group);
@@ -262,7 +291,9 @@
   $('theme').addEventListener('click',()=>run(()=>api.update({type:'preferences',value:{theme:root.dataset.theme==='light'?'dark':'light'}})));
   $('reset').addEventListener('click',()=>{
    if(!confirm('重設目前表單？已儲存的常用範本會保留。'))return;
+   presetChoice=null;
    edit(model.defaultState());
+   sync();
    pane('edit');
    $('objective').focus();
   });
@@ -291,7 +322,10 @@
     const backup=JSON.parse(text);
     model.readBackup(backup);
     if(!confirm('匯入會取代目前表單、設定與常用範本。要繼續嗎？'))return;
-    await api.update({type:'import',value:backup});
+    const updated=await api.update({type:'import',value:backup});
+    presetChoice=null;
+    if(updated)received(updated);
+    sync();
     notice('已匯入備份');
    }finally{migrating=false;}
   }));
@@ -307,14 +341,28 @@
     notice('已儲存範本');
    });
   });
-  const menu=root.querySelector('.pb-toolbar-menu');
-  menu.addEventListener('keydown',event=>{
-   if(event.key==='Escape'&&menu.open){menu.open=false;menu.querySelector('summary').focus();}
-  });
+  const menu=root.querySelector('.pb-toolbar-menu'),menuSummary=menu.querySelector('summary');
   menu.addEventListener('focusout',event=>{
    if(event.relatedTarget&&!menu.contains(event.relatedTarget))menu.open=false;
   });
-  menu.addEventListener('click',event=>{if(event.target.closest('button'))menu.open=false;});
+  menu.addEventListener('click',event=>{
+   if(!event.target.closest('button')||!menu.open)return;
+   const restore=menu.contains(document.activeElement);
+   menu.open=false;
+   if(restore)menuSummary.focus();
+  });
+  document.addEventListener('pointerdown',event=>{
+   if(menu.open&&!menu.contains(event.target))menu.open=false;
+  });
+  async function closePanel(){
+   if(!quick||closing)return;
+   closing=true;
+   try{await api.close();}
+   catch(error){notice(String(error.message||error));}
+   finally{closing=false;}
+  }
+  $('close-panel').hidden=!quick;
+  $('close-panel').addEventListener('click',closePanel);
   $('other-view').textContent=quick?'完整頁面':'快捷面板';
   $('other-view').addEventListener('click',()=>run(()=>api.openOther()));
   $('settings').addEventListener('click',()=>run(()=>quick?api.openSettings():window.settingsUI.openCategory('prompt-builder')));
@@ -337,12 +385,32 @@
    definition.textContent=shortcut.label;
    shortcutList.append(term,definition);
   }
+  if(quick){
+   const term=document.createElement('dt'),definition=document.createElement('dd');
+   term.textContent='Esc';
+   definition.textContent='關閉目前選單、對話框或快捷面板';
+   shortcutList.append(term,definition);
+  }
   $('shortcuts').addEventListener('click',()=>help.showModal());
   $('close-shortcut-help').addEventListener('click',()=>help.close());
-  help.addEventListener('close',()=>menu.querySelector('summary').focus());
+  help.addEventListener('close',()=>menuSummary.focus());
   document.addEventListener('keydown',event=>{
-   if(!ready||!root.getClientRects().length||event.defaultPrevented||document.querySelector('dialog[open]')||
-      !(event.ctrlKey||event.metaKey)||event.isComposing||event.repeat||event.getModifierState('AltGraph'))return;
+   if(!root.getClientRects().length||event.defaultPrevented||document.querySelector('dialog[open]')||
+      event.isComposing||event.keyCode===229||event.repeat)return;
+   if(event.key==='Escape'&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey){
+    const target=document.activeElement;
+    if(CSS.supports('selector(:open)')&&target?.matches(':is(select,input[type=color]):open'))return;
+    if(menu.open){
+     event.preventDefault();
+     menu.open=false;
+     menuSummary.focus();
+    }else if(quick){
+     event.preventDefault();
+     void closePanel();
+    }
+    return;
+   }
+   if(!ready||!(event.ctrlKey||event.metaKey)||event.getModifierState('AltGraph'))return;
    const shortcut=shortcuts.find(item=>(item.key?item.key===event.key:item.code===event.code)&&
     Boolean(item.alt)===event.altKey&&Boolean(item.shift)===event.shiftKey);
    if(!shortcut)return;
