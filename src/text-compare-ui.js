@@ -7,10 +7,11 @@
  const sides=['left','right'];
  const files=[null,null],modes=['file','file'];
  let result=null,busy=false,activeChange=-1,returnToZip=null;
- let changedLines=[],onlyChanges=false,ignoreEol=false;
+ let changedLines=[],ignoreEol=false;
+ const expandedGaps=new Set();
  let prefs=view.normalize(window.settingsUI?.get()?.textCompareView),wrap=prefs.wrap;
  const viewport=$('results'),rowBody=$('rows');
- const scrolling=window.textCompareScroll.create({viewport,body:rowBody,createRow:resultRow});
+ const scrolling=window.textCompareScroll.create({viewport,body:rowBody,createRow:resultRow,createFold:foldRow});
  const field=(name,index)=>$(name+'-'+sides[index]);
  const location=index=>field('location',index);
  const paste=index=>field('text',index);
@@ -64,8 +65,9 @@
   $('last').disabled=busy||activeChange>=last;
   $('differences').hidden=last<0;
   $('unit').disabled=busy;
-  $('only-changes').disabled=busy||!result?.rows.length;
-  $('only-changes').setAttribute('aria-pressed',String(onlyChanges));
+  const position=$('position'),positionText=positionLabel();
+  if(position.textContent!==positionText)position.textContent=positionText;
+  $('display').disabled=busy||!result?.rows.length;
   $('ignore-eol').disabled=busy;
   $('ignore-eol').setAttribute('aria-pressed',String(ignoreEol));
   $('wrap').disabled=busy;
@@ -75,9 +77,8 @@
  function positionLabel() {
   const total=targets().length;
   if(!total)return '';
-  const type=byBlock()?'差異區塊':'差異行';
-  if(activeChange<0)return '共 '+total+' 個'+type;
-  return '第 '+(activeChange+1)+'／'+total+' 個'+type+(activeChange+1===total?' · 已到最後一個':'');
+  const unit=byBlock()?'處':'行';
+  return activeChange<0?'共 '+total+' '+unit:'第 '+(activeChange+1)+'／'+total+' '+unit;
  }
 
  function status() {
@@ -86,14 +87,15 @@
    const count=result.differences.length;
    const summary=count?'共 '+count+' 處差異，'+changedLines.length+' 個差異行。':'兩側的文字內容相同。';
    const encodings=result.encodings.map(encoding=>encoding?encoding.toUpperCase():'貼上文字');
-   return summary+(activeChange>=0?positionLabel()+'。':'')+' 左側 '+encodings[0]+'，右側 '+encodings[1]+'。';
+   return summary+' 左側 '+encodings[0]+'，右側 '+encodings[1]+'。';
   }
   if(files.some((_,index)=>pendingPath(index)))return '請按「使用路徑」載入輸入的位置。';
   return ready()?'來源已就緒。請按「比較」。':'請設定左右來源後比較。';
  }
 
  function update() {
-  $('status').textContent=status();
+  const summary=$('status'),message=status();
+  if(summary.textContent!==message)summary.textContent=message;
   renderControls();
  }
 
@@ -126,7 +128,9 @@
  function markActive(row,index) {
   const selected=targets()[activeChange];
   const block=byBlock()?result?.rows[selected]?.[4]:null;
-  row.classList.toggle('text-compare-current',block?result.rows[index][4]===block:index===selected);
+  const current=block?result.rows[index][4]===block:index===selected;
+  row.classList.toggle('text-compare-current',current);
+  row.setAttribute('aria-current',String(current));
  }
 
  function highlight() {
@@ -139,6 +143,7 @@
   const row=element('tr');
   row.id='text-compare-row-'+index;
   row.dataset.index=String(index);
+  row.dataset.changed=String(Boolean(change));
   const showEnding=Boolean(change&&leftNumber&&rightNumber&&ending(left)!==ending(right)&&stripEnding(left)===stripEnding(right));
   appendLine(row,leftNumber,left,change,false,showEnding);
   appendLine(row,rightNumber,right,change,true,showEnding);
@@ -146,9 +151,32 @@
   return row;
  }
 
- function renderResults() {
+ function foldRow(gap) {
+  const row=element('tr'),cell=element('td'),count=gap.end-gap.start;
+  row.className='text-compare-fold';
+  cell.colSpan=4;
+  const button=element('button',(gap.expanded?'收合':'展開')+' '+count.toLocaleString()+' 行相同內容');
+  button.id='text-compare-fold-'+gap.start;
+  button.type='button';
+  button.className='btn btn-ghost';
+  button.setAttribute('aria-expanded',String(gap.expanded));
+  button.setAttribute('aria-label',button.textContent+'（左側第 '+result.rows[gap.start][0]+' 至 '+result.rows[gap.end-1][0]+' 行）');
+  button.addEventListener('click',()=>{
+   if(busy)return;
+   if(gap.expanded)expandedGaps.delete(gap.start);
+   else expandedGaps.add(gap.start);
+   renderResults(gap);
+  });
+  cell.append(button);
+  row.append(cell);
+  return row;
+ }
+
+ function renderResults(anchor) {
   const rows=result?.rows||[];
-  const indices=onlyChanges?changedLines:rows.map((_,index)=>index);
+  const mode=$('display').value;
+  const indices=mode==='context'?view.contextRows(rows.length,changedLines,expandedGaps):
+   mode==='changes'?changedLines:rows.map((_,index)=>index);
   for(const [index,side] of sides.entries()){
    const column=$(side+'-column');
    column.textContent=(index===0?'左側':'右側')+' · '+label(index);
@@ -159,12 +187,13 @@
   $('empty').textContent=!result?'比較後會在這裡顯示左右行號與差異。':rows.length?'目前沒有可顯示的差異。':'兩側都是空白內容。';
   viewport.hidden=!indices.length;
   $('result-resize').hidden=viewport.hidden||$('sources').hidden;
-  scrolling.set(rows,indices,{...prefs,wrap});
+  scrolling.set(rows,indices,{...prefs,wrap},anchor);
  }
 
  function resetResult() {
   result=null;
   changedLines=[];
+  expandedGaps.clear();
   activeChange=-1;
   renderResults();
  }
@@ -310,9 +339,11 @@
   update();
  }
  $('unit').addEventListener('change',()=>{
-  activeChange=-1;
-  highlight();
-  update();
+  const previous=byBlock()?changedLines:result?.differences;
+  const row=previous?.[activeChange];
+  if(row===undefined){update();return;}
+  const position=byBlock()?result.rows[row][4]-1:changedLines.indexOf(row);
+  selectDifference(position);
  });
  for(const [button,position] of [
   ['first',()=>0],['prev',()=>activeChange-1],['next',()=>activeChange+1],['last',()=>targets().length-1]
@@ -320,10 +351,8 @@
   selectDifference(position());
   if($(button).disabled)viewport.focus({preventScroll:true});
  });
- $('only-changes').addEventListener('click',()=>{
-  onlyChanges=!onlyChanges;
-  renderResults();
-  if(activeChange>=0)scrolling.jump(targets()[activeChange]);
+ $('display').addEventListener('change',()=>{
+  renderResults(targets()[activeChange]);
   update();
  });
  $('ignore-eol').addEventListener('click',()=>{

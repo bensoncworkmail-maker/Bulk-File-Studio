@@ -180,10 +180,15 @@
                 <button id="text-compare-first" type="button" class="btn btn-ghost" aria-label="第一個差異" title="第一個差異">首處</button>
                 <button id="text-compare-prev" type="button" class="btn btn-secondary">上一差異行</button>
                 <button id="text-compare-next" type="button" class="btn btn-secondary">下一差異行</button>
+                <span id="text-compare-position" class="text-compare-position" role="status" aria-live="polite" aria-atomic="true"></span>
                 <button id="text-compare-last" type="button" class="btn btn-ghost" aria-label="最後一個差異" title="最後一個差異">末處</button>
               </div>
               <div class="zip-update-actions text-compare-filters" role="group" aria-label="差異顯示">
-                <button id="text-compare-only-changes" type="button" class="btn btn-secondary" aria-pressed="false" disabled>只看差異</button>
+                <select id="text-compare-display" aria-label="結果顯示範圍" disabled>
+                  <option value="all">全部行</option>
+                  <option value="context">差異＋上下文</option>
+                  <option value="changes">只看差異</option>
+                </select>
                 <button id="text-compare-ignore-eol" type="button" class="btn btn-secondary" aria-pressed="false">忽略換行格式</button>
                 <button id="text-compare-wrap" type="button" class="btn btn-secondary" aria-pressed="true">自動換行</button>
               </div>

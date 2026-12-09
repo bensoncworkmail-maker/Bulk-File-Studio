@@ -222,13 +222,14 @@ test('the page uses a file path with pasted text and jumps by line or block thro
  assert.equal($('next').disabled,false);
  await $('next').dispatch('click');
  assert.equal($('next').disabled,true);
- assert.match($('status').textContent,/第 4／4 個差異行 · 已到最後一個/);
+ assert.match($('position').textContent,/第 4／4 行/);
  await $('prev').dispatch('click');
  assert.equal($('next').disabled,false);
  $('unit').value='block';
  await $('unit').dispatch('change');
- await $('next').dispatch('click');
- assert.match($('status').textContent,/第 1／2 個差異區塊/);
+ assert.equal($('position').textContent,'第 1／2 處');
+ assert.equal($('row-198').getAttribute('aria-current'),'true');
+ assert.equal($('row-200').getAttribute('aria-current'),'true');
  assert.equal($('next').disabled,false);
  await $('next').dispatch('click');
  assert.equal($('next').disabled,true);
@@ -295,7 +296,28 @@ test('layout preferences, quick filters, and difference jumps retain a bounded r
  await $('first').dispatch('click');
  assert.ok($('results').scrollTop<1000);
  assert.equal($('row-14').className,'text-compare-current');
- await $('only-changes').dispatch('click');
+ $('display').value='context';
+ await $('display').dispatch('change');
+ assert.equal($('table').getAttribute('aria-rowcount'),'15');
+ assert.equal($('row-11').getAttribute('aria-current'),'false');
+ assert.equal($('row-14').getAttribute('aria-current'),'true');
+ assert.equal($('row-17').getAttribute('aria-current'),'false');
+ assert.equal($('row-18'),null);
+ assert.equal($('fold-18').getAttribute('aria-expanded'),'false');
+ $('fold-18').focus();
+ await $('fold-18').dispatch('click');
+ assert.equal($('table').getAttribute('aria-rowcount'),'49992');
+ assert.ok($('rows').children.length<70);
+ assert.equal($('row-18').getAttribute('aria-current'),'false');
+ assert.equal($('fold-18').getAttribute('aria-expanded'),'true');
+ assert.equal(document.activeElement,$('fold-18'));
+ await $('fold-18').dispatch('click');
+ assert.equal($('table').getAttribute('aria-rowcount'),'15');
+ assert.equal($('fold-18').getAttribute('aria-expanded'),'false');
+ await $('last').dispatch('click');
+ assert.equal($('row-49998').getAttribute('aria-current'),'true');
+ $('display').value='changes';
+ await $('display').dispatch('change');
  assert.equal($('table').getAttribute('aria-rowcount'),'3');
  assert.equal($('rows').children.filter(row=>row.dataset.index!==undefined).length,2);
  await $('ignore-eol').dispatch('click');
@@ -340,4 +362,18 @@ test('left clipboard and clear actions preserve right-side input and handle miss
  assert.equal($('file-left').hidden,false);
  copy('檔'.repeat(Math.ceil(textCompare.maxBytes/3)));
  assert.throws(()=>invoke('text-compare-read-clipboard'),/8 MiB/);
+});
+
+
+test('context merges nearby differences, respects file boundaries, and keeps identical files readable',()=>{
+ assert.deepEqual(view.contextRows(4,[],new Set()),[0,1,2,3]);
+ assert.deepEqual(view.contextRows(19,[0,5,18],new Set()),[
+  0,1,2,3,4,5,6,7,8,{start:9,end:15,expanded:false},15,16,17,18
+ ]);
+ assert.deepEqual(view.contextRows(19,[0,5,18],new Set([9])),[
+  0,1,2,3,4,5,6,7,8,{start:9,end:15,expanded:true},9,10,11,12,13,14,15,16,17,18
+ ]);
+ assert.deepEqual(view.contextRows(20,[10],new Set()),[
+  {start:0,end:7,expanded:false},7,8,9,10,11,12,13,{start:14,end:20,expanded:false}
+ ]);
 });

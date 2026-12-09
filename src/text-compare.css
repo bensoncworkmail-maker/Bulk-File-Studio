@@ -77,7 +77,19 @@
 #text-compare-page .text-compare-toolbar { flex: 0 0 auto; gap: 4px 10px; margin: 6px 0 4px; }
 #text-compare-page .text-compare-toolbar .zip-update-actions { gap: 4px; }
 #text-compare-page .text-compare-toolbar :is(.btn,select) { min-height: 30px; height: 30px; padding-inline: 8px; }
-#text-compare-unit { width: auto; }
+#text-compare-unit, #text-compare-display { width: auto; }
+.text-compare-position {
+  min-width: 8ch;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
 .text-compare-feedback {
   display: flex;
   flex-wrap: wrap;
@@ -146,6 +158,13 @@
   tab-size: 4;
   unicode-bidi: isolate;
 }
+#text-compare-page[data-wrap=true] .text-compare-table code {
+  --tc-continuation: color-mix(in srgb,var(--muted),transparent 25%);
+  text-indent: 2.5ch hanging;
+  background:
+    linear-gradient(var(--tc-continuation),var(--tc-continuation)) .55ch 1.12lh / 1px .38lh no-repeat,
+    linear-gradient(var(--tc-continuation),var(--tc-continuation)) .55ch 1.5lh / 1.15ch 1px no-repeat;
+}
 #text-compare-page[data-wrap=false] .text-compare-table code {
   display: inline-block;
   max-width: 100%;
@@ -159,8 +178,29 @@
 .text-compare-table td:has(+ :is(.text-compare-delete,.text-compare-insert)) { font-weight: 650; }
 .text-compare-table td:nth-child(odd) { background: var(--surface-2); }
 .text-compare-gap { background: var(--surface); }
-.text-compare-current td { box-shadow: inset 0 -2px var(--accent); }
-.text-compare-current td:nth-child(odd) { color: var(--accent); font-weight: 700; }
+.text-compare-table tr[data-changed=false] td {
+  border-bottom-color: color-mix(in srgb,var(--panel),var(--line) 62%);
+}
+.text-compare-current td { box-shadow: inset 0 -1px var(--accent); }
+.text-compare-table .text-compare-current td:nth-child(odd) {
+  background: color-mix(in srgb,var(--surface-2),var(--accent) 19%);
+  box-shadow: inset 4px 0 var(--accent), inset 0 -1px var(--accent);
+  color: var(--text);
+  font-weight: 750;
+}
+.text-compare-table .text-compare-fold td {
+  background: var(--surface-2);
+  border-block-end: 1px dashed var(--line);
+  padding: 2px 8px;
+  text-align: center;
+}
+#text-compare-page .text-compare-fold button {
+  min-height: 30px;
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  padding: 2px 10px;
+}
 .text-compare-table .text-compare-spacer td { border: 0; padding: 0; }
 .text-compare-eol {
   display: inline-block;
