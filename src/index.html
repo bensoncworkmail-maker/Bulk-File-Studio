@@ -28,7 +28,7 @@
     <link rel="stylesheet" href="tool-views.css">
     <link rel="stylesheet" href="operation-ui.css"><link rel="stylesheet" href="workflow-hub.css">
     <script src="operation-ui.js" defer></script>
-  <link rel="stylesheet" href="graphite-theme.css"><link rel="stylesheet" href="prompt-builder.css"><link rel="stylesheet" href="record-browser.css"><link rel="stylesheet" href="floating-workspace.css"></head>
+  <link rel="stylesheet" href="graphite-theme.css"><link rel="stylesheet" href="text-compare.css"><link rel="stylesheet" href="prompt-builder.css"><link rel="stylesheet" href="record-browser.css"><link rel="stylesheet" href="floating-workspace.css"></head>
   <body>
     <div class="app-shell">
       <header class="app-header">
@@ -55,6 +55,7 @@
                 <button id="tab-prompt-builder" class="studio-tab" type="button" aria-pressed="false">提示詞產生器</button>
                 <button id="tab-worksets" class="studio-tab" type="button" aria-pressed="false">工作集</button>
                 <button id="tab-zip" class="studio-tab" type="button" aria-pressed="false">ZIP 更新助手</button>
+                <button id="tab-text-compare" class="studio-tab" type="button" aria-pressed="false">文字比較</button>
                 <button id="tab-rename" class="studio-tab" aria-pressed="false">↗ 檔案工具</button>
                 <button id="tab-search" class="studio-tab" aria-pressed="false" title="全域搜尋（Ctrl+Shift+F）">⌕ 全域搜尋</button>
                 <button id="tab-logs" class="studio-tab" aria-pressed="false">查看紀錄</button>
@@ -96,6 +97,55 @@
         </form>
         <div class="home-focus-bar"><div><strong id="home-today">今日工作</strong><span>隨手記下內容，再整理到工作區</span></div><div class="home-focus-actions"><button id="home-new-draft" class="btn btn-primary">✎ 新草稿</button><button id="home-calendar" class="btn btn-secondary">▦ 日曆</button><button id="home-reminders" class="btn btn-ghost">提醒排程</button><button id="home-snippets" class="btn btn-ghost">常用文字</button></div></div><div class="home-workflows" aria-label="常用工作流程"><button id="home-workspace" type="button" class="home-workflow"><strong>▤ 管理工作資料</strong><span>主表、明細、欄位與匯入</span></button><button id="home-everything" type="button" class="home-workflow"><strong>⌕ Everything 追蹤 <small id="home-tracking-count"></small></strong><span>以日期、大小及副檔名整理本機檔案</span></button><button id="home-quick-settings" type="button" class="home-workflow"><strong>↗ 自訂浮動快捷</strong><span>指定追蹤、表格、文字片段與快捷鍵</span></button></div><details id="home-function-directory" class="home-function-directory"><summary>功能導覽 · 找到適合的入口</summary><input id="home-function-search" type="search" placeholder="搜尋功能，例如匯入、共享、追蹤、備份" aria-label="搜尋應用程式功能"><p id="home-function-count" role="status"></p><div id="home-function-results" class="home-function-results"></div></details><p id="home-status" class="notes-hint" role="status"></p>
         <div id="home-widgets" class="home-widgets"></div>
+      </section>
+      <section id="text-compare-page" class="text-compare-page hidden" aria-labelledby="text-compare-title">
+        <header class="text-compare-heading">
+          <h2 id="text-compare-title" tabindex="-1">文字比較</h2>
+          <button id="text-compare-back" type="button" class="btn btn-secondary" hidden>返回 ZIP 更新助手</button>
+        </header>
+        <div class="text-compare-sources">
+          <section class="text-compare-source" aria-labelledby="text-compare-left-title" data-text-compare-side="0">
+            <div class="text-compare-source-heading">
+              <h3 id="text-compare-left-title">左側</h3>
+              <button id="text-compare-pick-left" type="button" class="btn btn-secondary">選擇左側檔案</button>
+            </div>
+            <p id="text-compare-left-name">拖放檔案至此</p>
+            <p id="text-compare-left-path" class="text-compare-path" dir="ltr" hidden></p>
+          </section>
+          <section class="text-compare-source" aria-labelledby="text-compare-right-title" data-text-compare-side="1">
+            <div class="text-compare-source-heading">
+              <h3 id="text-compare-right-title">右側</h3>
+              <button id="text-compare-pick-right" type="button" class="btn btn-secondary">選擇右側檔案</button>
+            </div>
+            <p id="text-compare-right-name">拖放檔案至此</p>
+            <p id="text-compare-right-path" class="text-compare-path" dir="ltr" hidden></p>
+          </section>
+        </div>
+        <div class="text-compare-tools">
+          <div class="text-compare-actions" role="group" aria-label="比較操作">
+            <button id="text-compare-run" type="button" class="btn btn-primary" disabled>比較</button>
+            <button id="text-compare-swap" type="button" class="btn btn-secondary" disabled>交換左右</button>
+            <button id="text-compare-clear" type="button" class="btn btn-ghost" disabled>清除選擇</button>
+          </div>
+          <div id="text-compare-differences" class="text-compare-actions" role="group" aria-label="差異導覽" hidden>
+            <button id="text-compare-prev" type="button" class="btn btn-secondary">上一處差異</button>
+            <button id="text-compare-next" type="button" class="btn btn-secondary">下一處差異</button>
+          </div>
+        </div>
+        <p id="text-compare-status" class="text-compare-status" role="status" aria-live="polite">選擇兩份本機文字檔開始比對。每份最多 2 MB。</p>
+        <p id="text-compare-error" class="text-compare-error" role="alert" hidden></p>
+        <div id="text-compare-results" class="text-compare-results" tabindex="0" role="region" aria-label="逐行比較結果" hidden>
+          <table class="text-compare-table" aria-label="左右文字差異">
+            <colgroup><col class="text-compare-gutter"><col><col class="text-compare-gutter"><col></colgroup>
+            <thead><tr><th scope="col">行</th><th scope="col" id="text-compare-left-column">左側文字</th><th scope="col">行</th><th scope="col" id="text-compare-right-column">右側文字</th></tr></thead>
+            <tbody id="text-compare-rows"></tbody>
+          </table>
+        </div>
+        <nav id="text-compare-pagination" class="text-compare-pagination" aria-label="文字比較結果分頁" hidden>
+          <button id="text-compare-page-prev" type="button" class="btn btn-ghost">上一頁</button>
+          <span id="text-compare-page-status" aria-live="polite"></span>
+          <button id="text-compare-page-next" type="button" class="btn btn-ghost">下一頁</button>
+        </nav>
       </section>
     <section id="zip-update-page" class="zip-update-page hidden" aria-labelledby="zip-update-title">
       <header class="zip-update-heading"><div><h2 id="zip-update-title">ZIP 更新助手</h2></div><div class="zip-update-actions" role="group" aria-label="ZIP 助手模式">
@@ -3250,7 +3300,7 @@
       </div>
     </dialog>
 <dialog id="document-preview-dialog" class="modal productivity-preview" aria-labelledby="document-preview-title"><h2 id="document-preview-title">文件預覽</h2><p id="document-preview-path" class="notes-hint"></p><div id="document-preview-content"></div><div class="modal-buttons"><button id="document-preview-close" class="btn btn-secondary">關閉</button></div></dialog>
-    <link rel="stylesheet" href="zip-update.css"><script src="zip-update-tree.js" defer></script><script src="zip-batch-ui.js" defer></script><script src="zip-create-ui.js" defer></script><script src="zip-update-ui.js" defer></script>
+    <link rel="stylesheet" href="zip-update.css"><script src="zip-update-tree.js" defer></script><script src="zip-batch-ui.js" defer></script><script src="zip-create-ui.js" defer></script><script src="zip-update-ui.js" defer></script><script src="text-compare-ui.js" defer></script>
     <div id="toast-container" aria-live="polite"></div>
     <script src="presets.js" defer></script>
     <script src="list-pagination.js" defer></script>

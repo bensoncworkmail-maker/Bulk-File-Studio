@@ -1,0 +1,140 @@
+'use strict';
+
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const vm=require('node:vm');
+const JSZip=require('jszip');
+const {compare}=require('../src/text-compare-engine');
+const textCompare=require('../src/text-compare-ipc');
+const {register:registerZip}=require('../src/zip-update-ipc');
+const {documentFromHTML}=require('./helpers/dom');
+
+test('line comparison preserves blanks, endings, alignment, and text encoding',()=>{
+ const left=Buffer.from('相同\r\n\r\n最後');
+ const right=Buffer.concat([Buffer.from([0xff,0xfe]),Buffer.from('相同\r\n\r\n加入\n最後\n','utf16le')]);
+ assert.deepEqual(compare(left,right),{
+  encodings:['utf-8','utf-16le'],
+  differences:[2],
+  rows:[
+   [1,'相同\r\n',1,'相同\r\n',0],
+   [2,'\r\n',2,'\r\n',0],
+   [3,'最後',3,'加入\n',1],
+   [0,'',4,'最後\n',1]
+  ]
+ });
+ assert.deepEqual(compare(Buffer.alloc(0),Buffer.from('\n')).rows,[[0,'',1,'\n',1]]);
+ assert.deepEqual(compare(Buffer.from([0xef,0xbb,0xbf,0x61]),Buffer.from('a')).differences,[]);
+ assert.deepEqual(compare(Buffer.from([0xfe,0xff,0,0x61]),Buffer.from('a')).differences,[]);
+ assert.throws(()=>compare(Buffer.from([0,1]),Buffer.alloc(0)),/左側.*二進位/);
+ assert.throws(()=>compare(Buffer.alloc(0),Buffer.from([0xff])),/右側.*文字編碼/);
+ assert.throws(()=>compare(Buffer.from('\n'.repeat(20001)),Buffer.alloc(0)),/20,000/);
+ assert.throws(()=>compare(Buffer.from('a'.repeat(65537)),Buffer.alloc(0)),/65,536/);
+});
+
+function fixture(t) {
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-text-compare-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const handlers=new Map(),handle=(channel,fn)=>handlers.set(channel,fn);
+ const invoke=(channel,...args)=>handlers.get(channel)(null,...args);
+ let picked=null;
+ const dialog={showOpenDialog:async()=>picked?{filePaths:[picked]}:{canceled:true}};
+ const service=textCompare.register({handle,dialog,parent:()=>null});
+ return {root,invoke,handle,dialog,service,pick:value=>{picked=value;}};
+}
+
+test('native selection and dropped files are reusable, read-only worker inputs',async t=>{
+ const {root,invoke,pick}=fixture(t),left=path.join(root,'本機 A.sql'),right=path.join(root,'local B.sql');
+ fs.writeFileSync(left,'a\r\n');
+ fs.writeFileSync(right,'a\n');
+ pick(left);
+ assert.equal((await invoke('text-compare-pick','local-1')).location,left);
+ assert.equal((await invoke('text-compare-drop',['local-2'],[right]))[0].location,right);
+ const first=await invoke('text-compare-run',['local-1','local-2']);
+ assert.deepEqual(first.rows,[[1,'a\r\n',1,'a\n',1]]);
+ assert.deepEqual((await invoke('text-compare-run',['local-2','local-1'])).rows,[[1,'a\n',1,'a\r\n',1]]);
+ pick(null);
+ assert.equal(await invoke('text-compare-pick','local-1'),null);
+ assert.deepEqual((await invoke('text-compare-run',['local-1','local-2'])).rows,first.rows);
+ await assert.rejects(invoke('text-compare-drop',['local-1'],[root]),/一般文字檔案/);
+ await assert.rejects(invoke('text-compare-drop',['local-1'],['relative.txt']),/本機完整路徑/);
+ await assert.rejects(invoke('text-compare-run',['bad','local-2']),/來源已失效/);
+ fs.truncateSync(left,textCompare.maxBytes+1);
+ await assert.rejects(invoke('text-compare-run',['local-1','local-2']),/2 MB/);
+ assert.equal(fs.readFileSync(right,'utf8'),'a\n');
+});
+
+test('ZIP rows compare the staged file and checked target while preserving the update plan',async t=>{
+ const {root,invoke,handle,dialog,service,pick}=fixture(t);
+ const target=path.join(root,'target'),archive=path.join(root,'changes.zip'),filename=path.join(target,'readme.md');
+ fs.mkdirSync(target);
+ fs.writeFileSync(filename,'before\n');
+ const zip=new JSZip();
+ zip.file('wrapper/readme.md','after\n');
+ zip.file('wrapper/new.md','new\n');
+ fs.writeFileSync(archive,await zip.generateAsync({type:'nodebuffer'}));
+ registerZip({handle,root:path.join(root,'profile'),parent:()=>null,dialog,textCompare:service});
+ const command=(action,value)=>invoke('zip-update',action,value);
+ await command('drop-zip',archive);
+ pick(target);
+ await command('choose-target');
+ const plan=await command('preview','wrapper');
+ const id=plan.rows.find(row=>row.relative==='readme.md').id;
+ await assert.rejects(command('text-compare',{token:'false',id}),/預覽已失效/);
+ await assert.rejects(command('text-compare',{token:plan.token,id:plan.rows.find(row=>row.status==='added').id}),/內容差異/);
+ const sources=await command('text-compare',{token:plan.token,id});
+ assert.equal(sources[0].location,archive+' → wrapper/readme.md');
+ assert.equal(sources[1].location,filename);
+ assert.equal(Object.hasOwn(sources[0],'stage'),false);
+ const ids=sources.map(source=>source.id);
+ assert.deepEqual((await invoke('text-compare-run',ids)).rows,[[1,'after\n',1,'before\n',1]]);
+ assert.equal(fs.readFileSync(filename,'utf8'),'before\n');
+ fs.writeFileSync(filename,'edited\n');
+ await assert.rejects(invoke('text-compare-run',ids),/內容已變更/);
+ await command('preview','wrapper');
+ await assert.rejects(invoke('text-compare-run',ids),/預覽已失效/);
+});
+
+test('the standalone page selects and drops files, pages to a difference, and reuses the same view for ZIP',async()=>{
+ const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
+ const $=name=>document.getElementById('text-compare-'+name),open=[];
+ const content=Buffer.from('common\n'.repeat(210)),changed=Buffer.concat([content,Buffer.from('<example>\r\n')]);
+ const input=new Map();
+ let selected=0,returned=false;
+ const window={
+  favoritesUI:{show:view=>{open.push(view);return true;}},
+  textCompareAPI:{
+   pick:async slot=>{const name='local-'+(++selected)+'.txt';input.set(slot,selected===1?content:changed);return {id:slot,name,location:name};},
+   drop:async(ids,files)=>ids.map((id,i)=>{input.set(id,files[i].bytes);return {id,name:files[i].name,location:files[i].name};}),
+   compare:async([left,right])=>compare(input.get(left),input.get(right))
+  }
+ };
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/text-compare-ui.js'),'utf8'),{document,window});
+ await document.getElementById('tab-text-compare').dispatch('click');
+ assert.deepEqual(open,['text-compare']);
+ await $('pick-left').dispatch('click');
+ await $('pick-right').dispatch('click');
+ assert.match($('status').textContent,/共 1 處/);
+ assert.equal($('rows').children.length,200);
+ await $('next').dispatch('click');
+ assert.match($('page-status').textContent,/2／2/);
+ assert.match($('rows').children.at(-1).textContent,/<example>/);
+ assert.equal($('rows').children.at(-1).className,'text-compare-current');
+ await $('swap').dispatch('click');
+ assert.equal($('left-name').textContent,'local-2.txt');
+ await $('clear').dispatch('click');
+ assert.equal($('results').hidden,true);
+ await $('page').dispatch('drop',{dataTransfer:{types:['Files'],files:[{name:'甲',bytes:content},{name:'乙',bytes:changed}]}});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal($('right-name').textContent,'乙');
+ const pair=[{id:'local-2',name:'archive.txt',location:'patch.zip → archive.txt'},{id:'local-1',name:'current.txt',location:'C:/current.txt'}];
+ assert.equal(window.textCompareUI.openZip(pair,()=>{returned=true;return true;}),true);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal($('left-path').textContent,'patch.zip → archive.txt');
+ assert.equal($('back').hidden,false);
+ await $('back').dispatch('click');
+ assert.equal(returned,true);
+ assert.equal($('back').hidden,true);
+});

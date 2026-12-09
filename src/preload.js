@@ -147,6 +147,12 @@ contextBridge.exposeInMainWorld('workflowAPI',Object.freeze({
 }));
 
 
+contextBridge.exposeInMainWorld('textCompareAPI',Object.freeze({
+ pick:slot=>invoke('text-compare-pick',slot),
+ drop:(slots,files)=>invoke('text-compare-drop',slots,files.map(file=>webUtils.getPathForFile(file))),
+ compare:ids=>invoke('text-compare-run',ids)
+}));
+
 contextBridge.exposeInMainWorld('zipUpdateAPI',Object.freeze({
  command:(action,value)=>invoke('zip-update',action,value),
  drop:file=>invoke('zip-update','drop-zip',webUtils.getPathForFile(file)),

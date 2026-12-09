@@ -4,7 +4,7 @@
  const labels={added:'新增',changed:'內容不同',same:'內容相同',blocked:'無法處理',source:'待比較',completed:'已完成',partial:'部分完成',canceled:'已停止',running:'未完成，可檢查／還原',restored:'已還原','partial-undo':'部分還原'};
  const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
  let data={files:[],sourceFolders:[],targetFolders:[],savedTargets:[],roots:[],runs:[],selected:{},browsers:{}},plan=null,selected=new Set(),page=0,busy=false,lastResult=null,expanded=new Set(),tree,treeKey='';
- let mode='compare',configuredMode,compareAnchor=null;
+ let mode='compare',configuredMode,compareAnchor=null,returningFromTextCompare=false;
  const tableSelection=window.tableSelection;
  const browserSelection=Object.fromEntries(['source','target'].map(kind=>[kind,tableSelection?.create({isBusy:()=>busy})]));
  const batch=window.zipBatchUI?.create({api,runTask,status:(...args)=>status(...args)});
@@ -167,6 +167,36 @@
   }
   controls();
  }
+ function textCompareAction(row){
+  const button=node('button','查看文字差異','btn btn-ghost zip-text-compare-action');
+  button.type='button';
+  button.setAttribute('aria-label','查看 '+row.name+' 的文字差異');
+  button.addEventListener('click',async event=>{
+   event.stopPropagation();
+   if(busy||!plan)return;
+   const token=plan.token;
+   button.disabled=true;
+   try{
+    const pair=await api.command('text-compare',{token,id:row.id});
+    if(busy||plan?.token!==token||root.classList.contains('hidden'))return;
+    const scrollPositions=[root.querySelector('.zip-update-scroll'),button.closest('.zip-update-table-wrap')]
+     .filter(Boolean).map(node=>[node,node.scrollTop,node.scrollLeft]);
+    window.textCompareUI.openZip(pair,()=>{
+     returningFromTextCompare=plan?.token===token;
+     try{
+      const shown=window.favoritesUI.show('zip');
+      if(shown&&returningFromTextCompare){
+       for(const [node,top,left] of scrollPositions){node.scrollTop=top;node.scrollLeft=left;}
+       if(button.isConnected)button.focus({preventScroll:true});
+      }
+      return shown;
+     }finally{returningFromTextCompare=false;}
+    });
+   }catch(error){status(error.message||String(error),true);}
+   finally{button.disabled=busy;}
+  });
+  return button;
+ }
  function renderResults(){makeTree();const p=tree.page(expanded,page);page=p.index;$('rows').replaceChildren();
   for(const entry of p.rows){const tr=node('tr'),checkCell=node('td'),check=node('input'),name=node('td'),label=node(entry.kind==='folder'?'button':'span',(entry.kind==='folder'?(expanded.has(entry.path)?'▾ 📁 ':'▸ 📁 '):'')+entry.name+(entry.context?'（續）':''),'zip-tree-label');check.type='checkbox';
    let checkEvent={};
@@ -190,7 +220,7 @@
      destination=member.destination.slice(0,-remainingLength);
     }
     tr.append(checkCell,name,node('td',summary||entry.members.length+' 個檔案'),node('td',size(entry.members.reduce((n,r)=>n+r.size,0))),node('td',destination,'zip-update-path'));
-   }else{const row=entry.row;check.dataset.id=row.id;check.setAttribute('aria-label','更新 '+row.name);name.append(label);tr.append(checkCell,name,node('td',labels[row.status]||row.status,'zip-update-state-'+row.status),node('td',size(row.size)),node('td',(row.destination||'')+(row.error?'\n'+row.error:''),'zip-update-path'));}checkCell.append(check);$('rows').append(tr);
+   }else{const row=entry.row;check.dataset.id=row.id;check.setAttribute('aria-label','更新 '+row.name);name.append(label);if(plan&&row.status==='changed'&&window.textCompareUI)name.append(textCompareAction(row));tr.append(checkCell,name,node('td',labels[row.status]||row.status,'zip-update-state-'+row.status),node('td',size(row.size)),node('td',(row.destination||'')+(row.error?'\n'+row.error:''),'zip-update-path'));}checkCell.append(check);$('rows').append(tr);
   }
   if(!p.rows.length){const tr=node('tr'),cell=node('td',data.files.length?'沒有符合條件的檔案。':'尚未選擇 ZIP。');cell.colSpan=5;tr.append(cell);$('rows').append(tr);}$('pagination').textContent=p.total?`第 ${page+1}／${p.last+1} 頁 · ${currentRows().length} 個檔案`:'';
  }
@@ -326,7 +356,7 @@
  api.onProgress?.(value=>{if(busy)status(({extract:'讀取 ZIP','batch-preview':'讀取 ZIP 目錄',batch:'批次解壓',create:'建立 ZIP',compare:'比較內容',apply:'套用更新',undo:'還原更新'}[value.phase]||'處理中')+` ${value.current}／${value.total}：${value.name}`);});
  window.zipUpdateUI={
   activate:()=>{
-   if(busy)return;
+   if(busy||returningFromTextCompare)return;
    const settings=window.settingsUI?.get();
    prefs=view.normalize(settings?.zipUpdateView||prefs);
    resizeHandles.forEach(renderPanelSize);hideDrop();treeKey='';

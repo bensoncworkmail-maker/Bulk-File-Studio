@@ -347,3 +347,38 @@ test('normal mode remembers its own column order and independently resized panel
  await reopened.batch('add').dispatch('click');await flush();
  assert.match(reopened.batch('sources').textContent,/z\.zip.*a\.zip/);
 });
+
+test('opening text comparison from a ZIP result preserves filtering, scrolling and checked rows on return',async()=>{
+ const h=fixture();
+ const pair=[{id:'zip',name:'picker.dart'},{id:'target',name:'picker.dart'}];
+ let back,opened;
+ h.window.textCompareUI={openZip:(sources,onBack)=>{opened=sources;back=onBack;h.$('page').classList.add('hidden');return true;}};
+ const command=h.window.zipUpdateAPI.command;
+ h.window.zipUpdateAPI.command=(action,value)=>{
+  if(action==='text-compare'){h.calls.push([action,value]);return Promise.resolve(pair);}
+  return command(action,value);
+ };
+ h.window.zipUpdateUI.open();
+ await flush();
+ await h.compare();
+ h.finish();
+ await flush();
+ h.$('query').value='picker.dart';
+ await h.$('query').dispatch('input');
+ await h.click('select-none');
+ const scroll=h.$('page').querySelector('.zip-update-scroll');
+ scroll.scrollTop=180;
+ const button=h.$('rows').querySelector('.zip-text-compare-action');
+ await button.dispatch('click');
+ assert.equal(opened,pair);
+ assert.equal(h.calls.at(-1)[0],'text-compare');
+ assert.equal(h.calls.at(-1)[1].id,'nested');
+ const requests=h.calls.length;
+ scroll.scrollTop=0;
+ assert.equal(back(),true);
+ assert.equal(h.calls.length,requests);
+ assert.equal(h.$('query').value,'picker.dart');
+ assert.equal(scroll.scrollTop,180);
+ assert.equal(h.check('nested').checked,false);
+ assert.equal(h.$('apply').disabled,true);
+});
