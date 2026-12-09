@@ -1,0 +1,43 @@
+'use strict';
+
+(()=>{
+ const dimensions=Object.freeze({
+  sourceSplit:[25,75,50],
+  leftSourceHeight:[0,800,0],rightSourceHeight:[0,800,0],
+  leftEditorHeight:[80,620,122],rightEditorHeight:[80,620,122],
+  resultHeight:[200,1500,540],resultSplit:[25,75,50],fontSize:[11,24,14]
+ });
+ function dimension(key,value) {
+  const [min,max,initial]=dimensions[key];
+  return Number.isFinite(value)?Math.min(max,Math.max(min,Math.round(value))):initial;
+ }
+ function normalize(input) {
+  return {
+   layout:Object.fromEntries(Object.keys(dimensions).map(key=>[key,dimension(key,input?.layout?.[key])])),
+   wrap:input?.wrap!==false
+  };
+ }
+ function offsetsFor(indices,height) {
+  const offsets=new Float64Array(indices.length+1);
+  for(let index=0;index<indices.length;index++)offsets[index+1]=offsets[index]+height(indices[index]);
+  return offsets;
+ }
+ function rowAt(offsets,top) {
+  let lower=0,upper=offsets.length-1;
+  while(lower<upper){
+   const middle=Math.ceil((lower+upper)/2);
+   if(offsets[middle]<=top)lower=middle;
+   else upper=middle-1;
+  }
+  return Math.max(0,Math.min(lower,offsets.length-2));
+ }
+ function visibleRange(offsets,top,height) {
+  const overscan=220;
+  const start=rowAt(offsets,Math.max(0,top-overscan));
+  const end=Math.min(offsets.length-1,rowAt(offsets,top+height+overscan)+1);
+  return [start,end];
+ }
+ const exports={dimensions,dimension,normalize,offsetsFor,rowAt,visibleRange};
+ if(typeof module!=='undefined'&&module.exports)module.exports=exports;
+ else globalThis.textCompareView=Object.freeze(exports);
+})();

@@ -151,7 +151,7 @@ contextBridge.exposeInMainWorld('textCompareAPI',Object.freeze({
  pick:(slot,location)=>invoke('text-compare-pick',slot,location),
  usePath:(slot,location)=>invoke('text-compare-path',slot,location),
  drop:(slots,files)=>invoke('text-compare-drop',slots,files.map(file=>webUtils.getPathForFile(file))),
- compare:sources=>invoke('text-compare-run',sources)
+ compare:(sources,ignoreEol)=>invoke('text-compare-run',sources,ignoreEol)
 }));
 
 contextBridge.exposeInMainWorld('zipUpdateAPI',Object.freeze({
