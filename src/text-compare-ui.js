@@ -8,12 +8,13 @@
  const files=[null,null],modes=['file','file'];
  let result=null,busy=false,activeChange=-1,returnToZip=null;
  let changedLines=[],onlyChanges=false,ignoreEol=false;
- let prefs=view.normalize(window.settingsUI?.get()?.textCompareView);
+ let prefs=view.normalize(window.settingsUI?.get()?.textCompareView),wrap=prefs.wrap;
  const viewport=$('results'),rowBody=$('rows');
  const scrolling=window.textCompareScroll.create({viewport,body:rowBody,createRow:resultRow});
  const field=(name,index)=>$(name+'-'+sides[index]);
  const location=index=>field('location',index);
  const paste=index=>field('text',index);
+ const hasSource=index=>Boolean(files[index]||modes[index]==='paste'||location(index).value||paste(index).value);
  const label=index=>modes[index]==='paste'?'貼上文字':files[index]?.name||'文字';
  const slot=index=>files[1-index]?.id==='local-1'?'local-2':'local-1';
  const selectedPath=index=>files[index]?.id.startsWith('local-')?files[index].location:'';
@@ -44,12 +45,16 @@
    for(const control of ['file-mode','paste-mode','location','text','pick'])field(control,index).disabled=busy;
    field('use',index).disabled=busy||!location(index).value.trim();
   });
+  $('clipboard-left').disabled=busy;
+  $('clear-left').disabled=busy||!hasSource(0);
+  $('settings').disabled=busy;
+  $('limits').hidden=Boolean(result);
   $('back').hidden=!returnToZip;
   $('back').disabled=busy;
   $('run').disabled=busy||!ready();
   $('run').textContent=result?'重新比較':'比較';
   $('swap').disabled=busy||!ready();
-  $('clear').disabled=busy||!files.some((file,index)=>file||modes[index]==='paste'||location(index).value||paste(index).value);
+  $('clear').disabled=busy||!sides.some((_,index)=>hasSource(index));
   const last=targets().length-1,label=byBlock()?'處差異':'差異行';
   $('prev').textContent='上一'+label;
   $('next').textContent='下一'+label;
@@ -59,12 +64,12 @@
   $('last').disabled=busy||activeChange>=last;
   $('differences').hidden=last<0;
   $('unit').disabled=busy;
-  $('position').textContent=positionLabel();
   $('only-changes').disabled=busy||!result?.rows.length;
   $('only-changes').setAttribute('aria-pressed',String(onlyChanges));
   $('ignore-eol').disabled=busy;
   $('ignore-eol').setAttribute('aria-pressed',String(ignoreEol));
-  $('wrap').setAttribute('aria-pressed',String(prefs.wrap));
+  $('wrap').disabled=busy;
+  $('wrap').setAttribute('aria-pressed',String(wrap));
  }
 
  function positionLabel() {
@@ -106,7 +111,7 @@
   if(changed)cell.className=number?(right?'text-compare-insert':'text-compare-delete'):'text-compare-gap';
   if(number){
    const content=stripEnding(line);
-   const code=element('code',!prefs.wrap&&content.length>4096?content.slice(0,4096)+'…':content);
+   const code=element('code',!wrap&&content.length>4096?content.slice(0,4096)+'…':content);
    code.dir='ltr';
    cell.append(code);
    if(showEnding){
@@ -147,14 +152,14 @@
   for(const [index,side] of sides.entries()){
    const column=$(side+'-column');
    column.textContent=(index===0?'左側':'右側')+' · '+label(index);
-   column.title=modes[index]==='file'?files[index]?.location||'':'';
+   column.title=(modes[index]==='file'&&files[index]?.location)||column.textContent;
   }
   $('table').setAttribute('aria-rowcount',String(indices.length+1));
   $('empty').hidden=indices.length>0;
   $('empty').textContent=!result?'比較後會在這裡顯示左右行號與差異。':rows.length?'目前沒有可顯示的差異。':'兩側都是空白內容。';
   viewport.hidden=!indices.length;
-  $('result-resize').hidden=viewport.hidden;
-  scrolling.set(rows,indices,prefs);
+  $('result-resize').hidden=viewport.hidden||$('sources').hidden;
+  scrolling.set(rows,indices,{...prefs,wrap});
  }
 
  function resetResult() {
@@ -166,10 +171,17 @@
 
  async function compare() {
   resetResult();
-  result=await api.compare(files.map((file,index)=>modes[index]==='paste'?{text:paste(index).value}:file.id),ignoreEol);
+  try{
+   result=await api.compare(files.map((file,index)=>modes[index]==='paste'?{text:paste(index).value}:file.id),ignoreEol);
+  }catch(error){
+   showSources(true);
+   throw error;
+  }
   result.rows.forEach((row,index)=>{if(row[4])changedLines.push(index);});
+  if(prefs.autoFocusResults)showSources(false);
   renderResults();
   $('comparison').scrollIntoView({block:'nearest'});
+  if(prefs.autoFocusResults&&document.activeElement===document.body)$('comparison-title').focus({preventScroll:true});
  }
 
  async function run(task) {
@@ -186,6 +198,11 @@
   files[index]=source;
   modes[index]='file';
   location(index).value=selectedPath(index);
+ }
+
+ function clearSide(index) {
+  setFile(index,null);
+  paste(index).value='';
  }
 
  function onFilesSelected() {
@@ -222,6 +239,28 @@
   });
   for(const input of [location(index),paste(index)])input.addEventListener('input',editInputs);
  }
+ $('clipboard-left').addEventListener('click',async()=>{
+  let pasted=false;
+  await run(async()=>{
+   const text=await api.readClipboard();
+   if(!text)throw Error('剪貼簿沒有可貼上的文字。');
+   const input=paste(0),start=input.selectionStart??input.value.length,end=input.selectionEnd??start;
+   if(modes[0]==='paste'){
+    input.value=input.value.slice(0,start)+text+input.value.slice(end);
+    input.setSelectionRange?.(start+text.length,start+text.length);
+   }else input.value=text;
+   modes[0]='paste';
+   resetResult();
+   pasted=true;
+  });
+  if(pasted)paste(0).focus();
+ });
+ $('clear-left').addEventListener('click',()=>{
+  if(busy)return;
+  clearSide(0);
+  editInputs();
+  location(0).focus();
+ });
  $('run').addEventListener('click',()=>{if(ready())return run(compare);});
  $('swap').addEventListener('click',()=>run(()=>{
   files.reverse();
@@ -234,10 +273,8 @@
   return compare();
  }));
  $('clear').addEventListener('click',()=>run(()=>{
-  sides.forEach((_,index)=>{
-   setFile(index,null);
-   paste(index).value='';
-  });
+  sides.forEach((_,index)=>clearSide(index));
+  showSources(true);
   resetResult();
  }));
  $('back').addEventListener('click',()=>{
@@ -248,26 +285,21 @@
  });
  function showSources(visible) {
   $('sources').hidden=!visible;
+  root.dataset.sources=visible?'visible':'collapsed';
+  $('result-resize').hidden=!visible||viewport.hidden;
   const button=$('toggle-sources');
   button.setAttribute('aria-expanded',String(visible));
-  button.textContent=visible?'收合來源':'展開來源';
+  button.textContent=visible?'隱藏來源':'顯示來源';
  }
  $('toggle-sources').addEventListener('click',()=>showSources($('sources').hidden));
- $('go-sources').addEventListener('click',()=>{
-  showSources(true);
-  $('sources').scrollIntoView({block:'start'});
-  (modes[0]==='file'?location(0):paste(0)).focus({preventScroll:true});
- });
- $('go-results').addEventListener('click',()=>{
-  $('comparison').scrollIntoView({block:'start'});
-  $('comparison-title').focus({preventScroll:true});
- });
- document.getElementById('tab-text-compare').addEventListener('click',()=>{
-  if(window.favoritesUI.show('text-compare')){
-   syncLayout();
-   $('title').focus();
-  }
- });
+ $('settings').addEventListener('click',()=>window.settingsUI?.openCategory('text-compare'));
+ function open() {
+  if(!window.favoritesUI.show('text-compare'))return false;
+  syncSettings();
+  $('title').focus();
+  return true;
+ }
+ document.getElementById('tab-text-compare').addEventListener('click',open);
 
  function selectDifference(index) {
   const target=targets()[index];
@@ -300,9 +332,8 @@
   update();
  });
  $('wrap').addEventListener('click',()=>{
-  prefs.wrap=!prefs.wrap;
+  wrap=!wrap;
   applyLayout();
-  saveLayout();
   update();
  });
  viewport.addEventListener('keydown',event=>{
@@ -316,23 +347,21 @@
   leftEditorHeight:'--tc-left-editor',rightEditorHeight:'--tc-right-editor',
   resultHeight:'--tc-result-height',fontSize:'--tc-font'
  };
- const settingsField=key=>$('layout-'+key);
  const grips={sourceSplit:$('source-resize'),resultHeight:$('result-resize')};
  function applyLayout() {
   for(const [key,variable] of Object.entries(cssSizes))root.style.setProperty(variable,prefs.layout[key]+'px');
   root.style.setProperty('--tc-source-left',prefs.layout.sourceSplit+'fr');
   root.style.setProperty('--tc-source-right',(100-prefs.layout.sourceSplit)+'fr');
   root.style.setProperty('--tc-result-split',String(prefs.layout.resultSplit/100));
-  root.dataset.wrap=String(prefs.wrap);
-  for(const [key,value] of Object.entries(prefs.layout)){
-   settingsField(key).value=String(value);
-   grips[key]?.setAttribute('aria-valuenow',String(value));
-  }
-  scrolling.configure(prefs);
+  root.dataset.wrap=String(wrap);
+  for(const [key,grip] of Object.entries(grips))grip.setAttribute('aria-valuenow',String(prefs.layout[key]));
+  scrolling.configure({...prefs,wrap});
  }
- function syncLayout() {
+ function syncSettings() {
   if(window.settingsUI?.get){
-   prefs=view.normalize(window.settingsUI.get()?.textCompareView);
+   const next=view.normalize(window.settingsUI.get().textCompareView);
+   if(next.wrap!==prefs.wrap)wrap=next.wrap;
+   prefs=next;
    applyLayout();
    update();
   }
@@ -343,15 +372,6 @@
  function resize(key,value) {
   prefs.layout[key]=view.dimension(key,value);
   applyLayout();
- }
- for(const [key,[min,max]] of Object.entries(view.dimensions)){
-  const input=settingsField(key);
-  input.setAttribute('min',String(min));
-  input.setAttribute('max',String(max));
-  input.addEventListener('change',()=>{
-   resize(key,input.value.trim()?Number(input.value):NaN);
-   saveLayout();
-  });
  }
  for(const [key,grip] of Object.entries(grips)){
   const isSplit=key==='sourceSplit',[min,max,initial]=view.dimensions[key];
@@ -385,12 +405,6 @@
   });
   grip.addEventListener('dblclick',()=>{resize(key,initial);saveLayout();});
  }
- $('reset-layout').addEventListener('click',()=>{
-  prefs.layout=view.normalize().layout;
-  applyLayout();
-  saveLayout();
- });
-
  function targetSide(event) {
   const card=event.target.closest('[data-text-compare-side]');
   return card?Number(card.getAttribute('data-text-compare-side')):files[0]&&!files[1]?1:0;
@@ -421,11 +435,10 @@
  });
 
  window.textCompareUI={
+  open,syncSettings,
   openZip(pair,back){
-   if(busy||!window.favoritesUI.show('text-compare'))return false;
+   if(busy||!open())return false;
    returnToZip=back;
-   syncLayout();
-   $('title').focus();
    void run(()=>{
     pair.forEach((source,index)=>{
      setFile(index,source);

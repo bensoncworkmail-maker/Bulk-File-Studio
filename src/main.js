@@ -450,7 +450,7 @@ app.whenReady().then(() => {
   handle('desktop-copy-launch-item',(_,kind,id)=>copyLaunchItem(kind,id));
   if(fs.existsSync(path.join(app.getPath('userData'),'profile-transaction.json')))require('./profile-service').recoverProfile(app.getPath('userData'),notesStore());
   desktop=new DesktopState(path.join(app.getPath('userData'),'desktop-state.json'));
-  const textCompare=require('./text-compare-ipc').register({handle,dialog,parent:()=>win});
+  const textCompare=require('./text-compare-ipc').register({handle,dialog,clipboard,parent:()=>win});
   require('./zip-update-ipc').register({handle,textCompare,root:app.getPath('userData'),downloads:app.getPath('downloads'),dialog,parent:()=>win,fileOperation,
     progress:value=>send(win,'zip-update-progress',value),tracking:()=>everythingTracking,trash:filepath=>nativeShell.trashItem(filepath),
     onTrashed:paths=>{everythingTracking.removePaths(paths);notifyFavorites({trashedPaths:paths});trackingChanged();},

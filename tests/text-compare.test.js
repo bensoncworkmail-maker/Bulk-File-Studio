@@ -47,11 +47,11 @@ function fixture(t) {
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const handlers=new Map(),handle=(channel,fn)=>handlers.set(channel,fn);
  const invoke=(channel,...args)=>handlers.get(channel)(null,...args);
- let picked=null;
+ let picked=null,clipboardText='';
  const dialogs=[];
  const dialog={showOpenDialog:async(_,options)=>{dialogs.push(options);return picked?{filePaths:[picked]}:{canceled:true};}};
- const service=textCompare.register({handle,dialog,parent:()=>null});
- return {root,invoke,handle,dialog,dialogs,service,pick:value=>{picked=value;}};
+ const service=textCompare.register({handle,dialog,clipboard:{readText:()=>clipboardText},parent:()=>null});
+ return {root,invoke,handle,dialog,dialogs,service,pick:value=>{picked=value;},copy:value=>{clipboardText=value;}};
 }
 
 test('native selection and dropped files are reusable, read-only worker inputs',async t=>{
@@ -277,16 +277,13 @@ test('layout preferences, quick filters, and difference jumps retain a bounded r
   settingsUI:{get:()=>preferences,update:patch=>Object.assign(preferences,patch)}
  };
  mount(document,window);
- assert.equal($('layout-sourceSplit').value,'35');
+ assert.equal($('source-resize').getAttribute('aria-valuenow'),'35');
  await $('source-resize').dispatch('keydown',{key:'ArrowRight'});
  assert.equal(preferences.textCompareView.layout.sourceSplit,37);
- $('layout-rightEditorHeight').value='260';
- await $('layout-rightEditorHeight').dispatch('change');
- assert.equal(preferences.textCompareView.layout.rightEditorHeight,260);
  await $('wrap').dispatch('click');
- assert.equal(preferences.textCompareView.wrap,false);
- await $('reset-layout').dispatch('click');
- assert.equal(preferences.textCompareView.layout.rightEditorHeight,122);
+ assert.equal(preferences.textCompareView.wrap,true);
+ preferences.textCompareView.layout.rightEditorHeight=260;
+ window.textCompareUI.syncSettings();
  assert.equal($('page').dataset.wrap,'false');
  for(const side of ['left','right'])await $('paste-mode-'+side).dispatch('click');
  await $('run').dispatch('click');
@@ -303,8 +300,44 @@ test('layout preferences, quick filters, and difference jumps retain a bounded r
  assert.equal($('rows').children.filter(row=>row.dataset.index!==undefined).length,2);
  await $('ignore-eol').dispatch('click');
  assert.deepEqual(compareOptions,[false,true]);
- await $('toggle-sources').dispatch('click');
  assert.equal($('sources').hidden,true);
- await $('go-sources').dispatch('click');
+ assert.equal($('result-resize').hidden,true);
+ await $('toggle-sources').dispatch('click');
  assert.equal($('sources').hidden,false);
+ assert.equal($('result-resize').hidden,false);
+ await $('result-resize').dispatch('keydown',{key:'ArrowDown'});
+ assert.equal(preferences.textCompareView.layout.resultHeight,564);
+ preferences.textCompareView.autoFocusResults=false;
+ window.textCompareUI.syncSettings();
+ await $('run').dispatch('click');
+ assert.equal($('sources').hidden,false);
+});
+
+
+test('left clipboard and clear actions preserve right-side input and handle missing clipboard text',async t=>{
+ const {copy,invoke}=fixture(t);
+ const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
+ const $=name=>document.getElementById('text-compare-'+name);
+ const window={textCompareAPI:{readClipboard:()=>invoke('text-compare-read-clipboard')}};
+ mount(document,window);
+ await $('paste-mode-right').dispatch('click');
+ $('text-right').value='右側原文';
+ await $('clipboard-left').dispatch('click');
+ assert.match($('error').textContent,/剪貼簿沒有/);
+ assert.equal($('file-left').hidden,false);
+ copy('檔案內容\n');
+ await $('clipboard-left').dispatch('click');
+ assert.equal($('text-left').value,'檔案內容\n');
+ assert.equal(document.activeElement,$('text-left'));
+ copy('更新');
+ $('text-left').selectionStart=0;
+ $('text-left').selectionEnd=2;
+ await $('clipboard-left').dispatch('click');
+ assert.equal($('text-left').value,'更新內容\n');
+ await $('clear-left').dispatch('click');
+ assert.equal($('text-left').value,'');
+ assert.equal($('text-right').value,'右側原文');
+ assert.equal($('file-left').hidden,false);
+ copy('檔'.repeat(Math.ceil(textCompare.maxBytes/3)));
+ assert.throws(()=>invoke('text-compare-read-clipboard'),/8 MiB/);
 });

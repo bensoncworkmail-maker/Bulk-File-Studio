@@ -34,7 +34,7 @@ function compareInWorker(sources) {
  });
 }
 
-function register({handle,dialog,parent}) {
+function register({handle,dialog,clipboard,parent}) {
  const local=new Map();
  let zipped=new Map(),busy=false;
  const slotValid=slot=>slots.includes(slot);
@@ -77,6 +77,11 @@ function register({handle,dialog,parent}) {
  handle('text-compare-pick',(_,slot,location='')=>pick(slot,location));
  handle('text-compare-path',(_,slot,location)=>pick(slot,location,true));
  handle('text-compare-drop',(_,ids,paths)=>remember(ids,paths));
+ function checkedText(text) {
+  if(Buffer.byteLength(text,'utf8')>maxBytes)throw Error('每側貼上的文字最多 '+maxMiB+' MiB（UTF-8）。');
+  return text;
+ }
+ handle('text-compare-read-clipboard',()=>checkedText(clipboard.readText()));
  handle('text-compare-run',async(_,sources,ignoreEol=false)=>{
   if(typeof ignoreEol!=='boolean')throw Error('換行比較選項無效。');
   if(!Array.isArray(sources)||sources.length!==2)throw Error('請指定左右兩側的比較內容。');
@@ -84,8 +89,8 @@ function register({handle,dialog,parent}) {
   const input=sources.map(source=>{
    if(typeof source==='string')return local.get(source)||zipped.get(source);
    if(typeof source?.text!=='string')throw Error('比較來源無效。');
-   if(Buffer.byteLength(source.text,'utf8')>maxBytes)throw Error('每側貼上的文字最多 '+maxMiB+' MiB（UTF-8）。');
-   return {source:{name:'貼上文字'},read:()=>source.text};
+   const text=checkedText(source.text);
+   return {source:{name:'貼上文字'},read:()=>text};
   });
   if(input.some(item=>!item))throw Error('比較來源已失效，請重新選取。');
   busy=true;
