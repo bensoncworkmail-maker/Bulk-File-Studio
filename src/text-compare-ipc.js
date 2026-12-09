@@ -7,7 +7,7 @@ const {assertLocalPath}=require('./offline-policy');
 const {openFileInput}=require('./open-file-input');
 const {readStableBytesAsync}=require('./bounded-file-read');
 
-const maxBytes=2*1024*1024;
+const maxMiB=8,maxBytes=maxMiB*1024*1024;
 const slots=['local-1','local-2'];
 
 async function readBytes(filename) {
@@ -17,10 +17,10 @@ async function readBytes(filename) {
  return bytes;
 }
 
-function compareInWorker(bytes) {
+function compareInWorker(sources) {
  const filename=path.join(__dirname,'text-compare-engine.js').replace(/([\\/])([^\\/]+\.asar)([\\/])/,'$1$2.unpacked$3');
  return new Promise((resolve,reject)=>{
-  const worker=new Worker(filename,{workerData:bytes});
+  const worker=new Worker(filename,{workerData:sources});
   const timer=setTimeout(()=>{
    reject(Error('文字比較逾時，請縮小比較範圍。'));
    void worker.terminate();
@@ -44,7 +44,8 @@ function register({handle,dialog,parent}) {
   const inputs=await Promise.all(paths.map(async(file,index)=>{
    const filename=path.resolve(assertLocalPath(file));
    const stat=await fs.lstat(filename);
-   if(!stat.isFile()||stat.size>maxBytes)throw Error('請選擇 2 MB 內的一般文字檔案：'+path.basename(filename));
+   if(!stat.isFile())throw Error('請選擇一般文字檔案：'+path.basename(filename));
+   if(stat.size>maxBytes)throw Error('比較檔案超過 '+maxMiB+' MiB：'+path.basename(filename));
    const source={id:ids[index],name:path.basename(filename),location:filename};
    return {source,read:()=>readBytes(filename)};
   }));
@@ -52,24 +53,43 @@ function register({handle,dialog,parent}) {
   return inputs.map(entry=>entry.source);
  }
 
- handle('text-compare-pick',async(_,slot)=>{
+ async function pick(slot,location,usePath=false) {
   if(!slotValid(slot))throw Error('無法識別比較欄位。');
-  const picked=await openFileInput(dialog,parent(),{title:'選擇文字比較檔案',properties:['openFile']});
+  if(typeof location!=='string')throw Error('檔案路徑無效。');
+  const entry=location.trim().replace(/^"(.*)"$/,'$1');
+  let defaultPath;
+  if(entry){
+   defaultPath=path.resolve(assertLocalPath(entry));
+   const stat=await fs.lstat(defaultPath).catch(error=>{
+    if(error.code==='ENOENT'||error.code==='ENOTDIR')throw Error('找不到指定的檔案或資料夾。');
+    throw error;
+   });
+   if(!stat.isFile()&&!stat.isDirectory())throw Error('請輸入檔案或資料夾的完整路徑。');
+   if(usePath&&stat.isFile())return (await remember([slot],[defaultPath]))[0];
+  }else if(usePath)throw Error('請輸入檔案或資料夾的完整路徑。');
+  const picked=await openFileInput(dialog,parent(),{title:'選擇文字比較檔案',properties:['openFile'],defaultPath});
   return picked?(await remember([slot],[picked]))[0]:null;
- });
+ }
+ handle('text-compare-pick',(_,slot,location='')=>pick(slot,location));
+ handle('text-compare-path',(_,slot,location)=>pick(slot,location,true));
  handle('text-compare-drop',(_,ids,paths)=>remember(ids,paths));
- handle('text-compare-run',async(_,ids)=>{
-  if(!Array.isArray(ids)||ids.length!==2||ids.some(id=>typeof id!=='string'))throw Error('請先選擇兩份文字檔。');
+ handle('text-compare-run',async(_,sources)=>{
+  if(!Array.isArray(sources)||sources.length!==2)throw Error('請指定左右兩側的比較內容。');
   if(busy)throw Error('文字比較仍在執行。');
-  const input=ids.map(id=>local.get(id)||zipped.get(id));
+  const input=sources.map(source=>{
+   if(typeof source==='string')return local.get(source)||zipped.get(source);
+   if(typeof source?.text!=='string')throw Error('比較來源無效。');
+   if(Buffer.byteLength(source.text,'utf8')>maxBytes)throw Error('每側貼上的文字最多 '+maxMiB+' MiB（UTF-8）。');
+   return {source:{name:'貼上文字'},read:()=>source.text};
+  });
   if(input.some(item=>!item))throw Error('比較來源已失效，請重新選取。');
   busy=true;
   try{
-   const bytes=await Promise.all(input.map(async item=>{
+   const content=await Promise.all(input.map(async item=>{
     try{return await item.read();}
     catch(error){throw Error(item.source.name+'：'+(error.code==='ENOENT'?'找不到原本選取的檔案。':error.message));}
    }));
-   return await compareInWorker(bytes);
+   return await compareInWorker(content);
   }finally{busy=false;}
  });
 

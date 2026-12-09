@@ -30,7 +30,7 @@ test('line comparison preserves blanks, endings, alignment, and text encoding',(
  assert.deepEqual(compare(Buffer.from([0xfe,0xff,0,0x61]),Buffer.from('a')).differences,[]);
  assert.throws(()=>compare(Buffer.from([0,1]),Buffer.alloc(0)),/左側.*二進位/);
  assert.throws(()=>compare(Buffer.alloc(0),Buffer.from([0xff])),/右側.*文字編碼/);
- assert.throws(()=>compare(Buffer.from('\n'.repeat(20001)),Buffer.alloc(0)),/20,000/);
+ assert.throws(()=>compare(Buffer.from('\n'.repeat(50001)),Buffer.alloc(0)),/50,000/);
  assert.throws(()=>compare(Buffer.from('a'.repeat(65537)),Buffer.alloc(0)),/65,536/);
 });
 
@@ -40,9 +40,10 @@ function fixture(t) {
  const handlers=new Map(),handle=(channel,fn)=>handlers.set(channel,fn);
  const invoke=(channel,...args)=>handlers.get(channel)(null,...args);
  let picked=null;
- const dialog={showOpenDialog:async()=>picked?{filePaths:[picked]}:{canceled:true}};
+ const dialogs=[];
+ const dialog={showOpenDialog:async(_,options)=>{dialogs.push(options);return picked?{filePaths:[picked]}:{canceled:true};}};
  const service=textCompare.register({handle,dialog,parent:()=>null});
- return {root,invoke,handle,dialog,service,pick:value=>{picked=value;}};
+ return {root,invoke,handle,dialog,dialogs,service,pick:value=>{picked=value;}};
 }
 
 test('native selection and dropped files are reusable, read-only worker inputs',async t=>{
@@ -62,7 +63,7 @@ test('native selection and dropped files are reusable, read-only worker inputs',
  await assert.rejects(invoke('text-compare-drop',['local-1'],['relative.txt']),/本機完整路徑/);
  await assert.rejects(invoke('text-compare-run',['bad','local-2']),/來源已失效/);
  fs.truncateSync(left,textCompare.maxBytes+1);
- await assert.rejects(invoke('text-compare-run',['local-1','local-2']),/2 MB/);
+ await assert.rejects(invoke('text-compare-run',['local-1','local-2']),/8 MB/);
  assert.equal(fs.readFileSync(right,'utf8'),'a\n');
 });
 
@@ -137,4 +138,97 @@ test('the standalone page selects and drops files, pages to a difference, and re
  await $('back').dispatch('click');
  assert.equal(returned,true);
  assert.equal($('back').hidden,true);
+});
+
+test('file and directory paths, pasted Unicode, and the larger read-only limit',async t=>{
+ const {root,invoke,pick,dialogs}=fixture(t);
+ const directory=path.join(root,'project root'),filename=path.join(directory,'內容.txt');
+ fs.mkdirSync(directory);
+ fs.writeFileSync(filename,'原稿\n');
+ const source=await invoke('text-compare-path','local-1','"'+filename+'"');
+ assert.equal(source.location,filename);
+ assert.equal(dialogs.length,0);
+ pick(null);
+ assert.equal(await invoke('text-compare-path','local-2',directory),null);
+ assert.equal(dialogs.at(-1).defaultPath,directory);
+ assert.ok(dialogs.at(-1).properties.includes('openFile'));
+ pick(filename);
+ assert.equal((await invoke('text-compare-pick','local-2',directory)).location,filename);
+ assert.equal(dialogs.at(-1).defaultPath,directory);
+ await assert.rejects(invoke('text-compare-path','local-2','relative.txt'),/本機完整路徑/);
+ await assert.rejects(invoke('text-compare-path','local-2',path.join(root,'missing.txt')),/找不到指定/);
+ assert.deepEqual(await invoke('text-compare-run',[source.id,{text:'修訂\n'}]),{
+  rows:[[1,'原稿\n',1,'修訂\n',1]],differences:[0],encodings:['utf-8',null]
+ });
+ assert.deepEqual((await invoke('text-compare-run',[{text:''},{text:''}])).rows,[]);
+
+ const large=('a'.repeat(1023)+'\n').repeat(8192);
+ assert.equal(Buffer.byteLength(large),8*1024*1024);
+ fs.writeFileSync(filename,large);
+ const result=await invoke('text-compare-run',[source.id,{text:large}]);
+ assert.equal(result.rows.length,8192);
+ assert.equal(result.differences.length,0);
+ await assert.rejects(invoke('text-compare-run',[source.id,{text:'測'.repeat(Math.ceil(textCompare.maxBytes/3))}]),/8 MiB/);
+ fs.appendFileSync(filename,'x');
+ await assert.rejects(invoke('text-compare-path','local-1',filename),/8 MiB/);
+});
+
+test('the page uses a file path with pasted text and jumps by line or block across result pages',async()=>{
+ const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
+ const $=name=>document.getElementById('text-compare-'+name);
+ const common='同\n'.repeat(198);
+ const left=Buffer.from(common+'我一\n我二\n我三\n共通\n我五\n');
+ const right=common+'你一\n你二\n你三\n共通\n你五\n';
+ let pickedLocation;
+ const window={
+  textCompareAPI:{
+   usePath:async(id,location)=>{
+    pickedLocation=location;
+    return {id,name:'原稿.txt',location};
+   },
+   compare:async inputs=>compare(...inputs.map(value=>typeof value==='string'?left:value.text))
+  }
+ };
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/text-compare-ui.js'),'utf8'),{document,window});
+ $('location-left').value='C:\\專案\\原稿.txt';
+ await $('location-left').dispatch('input');
+ assert.match($('status').textContent,/使用路徑/);
+ await $('location-form-left').dispatch('submit');
+ assert.equal(pickedLocation,'C:\\專案\\原稿.txt');
+ assert.equal($('left-name').textContent,'原稿.txt');
+ await $('paste-mode-right').dispatch('click');
+ assert.equal($('file-right').hidden,true);
+ assert.equal(document.activeElement,$('text-right'));
+ $('text-right').value=right;
+ await $('text-right').dispatch('input');
+ await $('run').dispatch('click');
+ assert.match($('status').textContent,/共 2 處差異，4 個差異行/);
+ await $('next').dispatch('click');
+ assert.equal($('next').disabled,false);
+ const sameRow=$('rows').children[0];
+ await $('next').dispatch('click');
+ assert.equal($('rows').children[0],sameRow);
+ await $('next').dispatch('click');
+ assert.match($('page-status').textContent,/2／2/);
+ assert.equal($('next').disabled,false);
+ await $('next').dispatch('click');
+ assert.equal($('next').disabled,true);
+ assert.match($('status').textContent,/第 4／4 個差異行。已到最後一個/);
+ await $('prev').dispatch('click');
+ assert.equal($('next').disabled,false);
+ $('unit').value='block';
+ await $('unit').dispatch('change');
+ await $('next').dispatch('click');
+ assert.match($('status').textContent,/第 1／2 個差異區塊/);
+ assert.equal($('next').disabled,false);
+ await $('next').dispatch('click');
+ assert.equal($('next').disabled,true);
+ await $('swap').dispatch('click');
+ assert.equal($('text-left').value,right);
+ assert.equal($('location-right').value,pickedLocation);
+ assert.equal($('paste-left').hidden,false);
+ await $('clear').dispatch('click');
+ assert.equal($('text-left').value,'');
+ assert.equal($('location-right').value,'');
+ assert.equal($('results').hidden,true);
 });
