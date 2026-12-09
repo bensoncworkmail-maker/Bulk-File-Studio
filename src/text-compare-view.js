@@ -18,6 +18,28 @@
    autoFocusResults:input?.autoFocusResults!==false
   };
  }
+ function contextRows(total,changes,expanded) {
+  if(!changes.length)return Array.from({length:total},(_,index)=>index);
+  const rows=[];
+  const context=3;
+  function addGap(start,end) {
+   const isExpanded=expanded.has(start);
+   rows.push({start,end,expanded:isExpanded});
+   if(isExpanded)for(let index=start;index<end;index++)rows.push(index);
+  }
+
+  let end=0;
+  for(const change of changes){
+   const start=Math.max(0,change-context);
+   if(start>end)addGap(end,start);
+   const next=Math.min(total,change+context+1);
+   for(let index=Math.max(start,end);index<next;index++)rows.push(index);
+   end=next;
+  }
+  if(end<total)addGap(end,total);
+  return rows;
+ }
+
  function offsetsFor(indices,height) {
   const offsets=new Float64Array(indices.length+1);
   for(let index=0;index<indices.length;index++)offsets[index+1]=offsets[index]+height(indices[index]);
@@ -38,7 +60,7 @@
   const end=Math.min(offsets.length-1,rowAt(offsets,top+height+overscan)+1);
   return [start,end];
  }
- const exports={dimensions,dimension,normalize,offsetsFor,rowAt,visibleRange};
+ const exports={dimensions,dimension,normalize,contextRows,offsetsFor,rowAt,visibleRange};
  if(typeof module!=='undefined'&&module.exports)module.exports=exports;
  else globalThis.textCompareView=Object.freeze(exports);
 })();
