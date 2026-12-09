@@ -1,17 +1,20 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById('text-compare-'+id);
- const root=$('page'),api=window.textCompareAPI;
+ const root=$('page'),api=window.textCompareAPI,view=window.textCompareView;
  if(!root||!api)return;
 
  const sides=['left','right'];
  const files=[null,null],modes=['file','file'];
- let result=null,busy=false,page=0,activeChange=-1,returnToZip=null;
- let starts=[0],changedLines=[];
+ let result=null,busy=false,activeChange=-1,returnToZip=null;
+ let changedLines=[],onlyChanges=false,ignoreEol=false;
+ let prefs=view.normalize(window.settingsUI?.get()?.textCompareView);
+ const viewport=$('results'),rowBody=$('rows');
+ const scrolling=window.textCompareScroll.create({viewport,body:rowBody,createRow:resultRow});
  const field=(name,index)=>$(name+'-'+sides[index]);
  const location=index=>field('location',index);
  const paste=index=>field('text',index);
- const label=index=>modes[index]==='paste'?'貼上文字':files[index]?.name||(!index?'左側文字':'右側文字');
+ const label=index=>modes[index]==='paste'?'貼上文字':files[index]?.name||'文字';
  const slot=index=>files[1-index]?.id==='local-1'?'local-2':'local-1';
  const selectedPath=index=>files[index]?.id.startsWith('local-')?files[index].location:'';
  const pendingPath=index=>modes[index]==='file'&&Boolean(location(index).value.trim())&&location(index).value!==selectedPath(index);
@@ -50,9 +53,26 @@
   const last=targets().length-1,label=byBlock()?'處差異':'差異行';
   $('prev').textContent='上一'+label;
   $('next').textContent='下一'+label;
+  $('first').disabled=busy||activeChange===0;
   $('prev').disabled=busy||activeChange<1;
   $('next').disabled=busy||activeChange>=last;
+  $('last').disabled=busy||activeChange>=last;
   $('differences').hidden=last<0;
+  $('unit').disabled=busy;
+  $('position').textContent=positionLabel();
+  $('only-changes').disabled=busy||!result?.rows.length;
+  $('only-changes').setAttribute('aria-pressed',String(onlyChanges));
+  $('ignore-eol').disabled=busy;
+  $('ignore-eol').setAttribute('aria-pressed',String(ignoreEol));
+  $('wrap').setAttribute('aria-pressed',String(prefs.wrap));
+ }
+
+ function positionLabel() {
+  const total=targets().length;
+  if(!total)return '';
+  const type=byBlock()?'差異區塊':'差異行';
+  if(activeChange<0)return '共 '+total+' 個'+type;
+  return '第 '+(activeChange+1)+'／'+total+' 個'+type+(activeChange+1===total?' · 已到最後一個':'');
  }
 
  function status() {
@@ -60,10 +80,8 @@
   if(result){
    const count=result.differences.length;
    const summary=count?'共 '+count+' 處差異，'+changedLines.length+' 個差異行。':'兩側的文字內容相同。';
-   const type=byBlock()?'差異區塊':'差異行',total=targets().length;
-   const position=activeChange<0?'':'目前第 '+(activeChange+1)+'／'+total+' 個'+type+'。'+(activeChange+1===total?'已到最後一個。':'');
    const encodings=result.encodings.map(encoding=>encoding?encoding.toUpperCase():'貼上文字');
-   return summary+position+' 左側 '+encodings[0]+'，右側 '+encodings[1]+'。';
+   return summary+(activeChange>=0?positionLabel()+'。':'')+' 左側 '+encodings[0]+'，右側 '+encodings[1]+'。';
   }
   if(files.some((_,index)=>pendingPath(index)))return '請按「使用路徑」載入輸入的位置。';
   return ready()?'來源已就緒。請按「比較」。':'請設定左右來源後比較。';
@@ -79,6 +97,7 @@
   if(text!==undefined)node.textContent=text;
   return node;
  };
+ const stripEnding=line=>line.replace(/[\r\n]+$/,'');
  const ending=line=>line.endsWith('\r\n')?'CRLF':line.endsWith('\n')?'LF':line.endsWith('\r')?'CR':'無換行';
 
  function appendLine(row,number,line,changed,right,showEnding) {
@@ -86,7 +105,8 @@
   const cell=element('td');
   if(changed)cell.className=number?(right?'text-compare-insert':'text-compare-delete'):'text-compare-gap';
   if(number){
-   const code=element('code',line.replace(/[\r\n]+$/,''));
+   const content=stripEnding(line);
+   const code=element('code',!prefs.wrap&&content.length>4096?content.slice(0,4096)+'…':content);
    code.dir='ltr';
    cell.append(code);
    if(showEnding){
@@ -98,67 +118,56 @@
   row.append(gutter,cell);
  }
 
- function highlight() {
+ function markActive(row,index) {
   const selected=targets()[activeChange];
   const block=byBlock()?result?.rows[selected]?.[4]:null;
-  for(const row of $('rows').children){
-   const index=Number(row.dataset.index);
-   row.classList.toggle('text-compare-current',block?result.rows[index][4]===block:index===selected);
+  row.classList.toggle('text-compare-current',block?result.rows[index][4]===block:index===selected);
+ }
+
+ function highlight() {
+  for(const row of rowBody.children){
+   if(row.dataset.index!==undefined)markActive(row,Number(row.dataset.index));
   }
  }
 
- function renderResults() {
-  const total=result?.rows.length||0,last=starts.length-1;
-  const body=$('rows'),display=$('results');
-  $('left-column').textContent=label(0);
-  $('right-column').textContent=label(1);
-  $('pagination').hidden=last===0;
-  $('page-prev').disabled=page===0;
-  $('page-next').disabled=page>=last;
-  $('page-status').textContent=total?'第 '+(page+1)+'／'+(last+1)+' 頁':'';
-  $('empty').hidden=total>0;
-  $('empty').textContent=result?'兩側都是空白內容。':'比較後會在這裡顯示左右行號與差異。';
-  display.hidden=total===0;
-  display.scrollTop=0;
-  body.replaceChildren();
-  if(!total)return;
+ function resultRow([leftNumber,left,rightNumber,right,change],index) {
+  const row=element('tr');
+  row.id='text-compare-row-'+index;
+  row.dataset.index=String(index);
+  const showEnding=Boolean(change&&leftNumber&&rightNumber&&ending(left)!==ending(right)&&stripEnding(left)===stripEnding(right));
+  appendLine(row,leftNumber,left,change,false,showEnding);
+  appendLine(row,rightNumber,right,change,true,showEnding);
+  markActive(row,index);
+  return row;
+ }
 
-  const start=starts[page],rows=result.rows.slice(start,starts[page+1]);
-  rows.forEach(([leftNumber,left,rightNumber,right,change],index)=>{
-   const row=element('tr');
-   row.id='text-compare-row-'+(start+index);
-   row.dataset.index=String(start+index);
-   const showEnding=Boolean(change&&leftNumber&&rightNumber&&ending(left)!==ending(right));
-   appendLine(row,leftNumber,left,change,false,showEnding);
-   appendLine(row,rightNumber,right,change,true,showEnding);
-   body.append(row);
-  });
-  highlight();
+ function renderResults() {
+  const rows=result?.rows||[];
+  const indices=onlyChanges?changedLines:rows.map((_,index)=>index);
+  for(const [index,side] of sides.entries()){
+   const column=$(side+'-column');
+   column.textContent=(index===0?'左側':'右側')+' · '+label(index);
+   column.title=modes[index]==='file'?files[index]?.location||'':'';
+  }
+  $('table').setAttribute('aria-rowcount',String(indices.length+1));
+  $('empty').hidden=indices.length>0;
+  $('empty').textContent=!result?'比較後會在這裡顯示左右行號與差異。':rows.length?'目前沒有可顯示的差異。':'兩側都是空白內容。';
+  viewport.hidden=!indices.length;
+  $('result-resize').hidden=viewport.hidden;
+  scrolling.set(rows,indices,prefs);
  }
 
  function resetResult() {
   result=null;
-  starts=[0];
   changedLines=[];
-  page=0;
   activeChange=-1;
   renderResults();
  }
 
  async function compare() {
   resetResult();
-  result=await api.compare(files.map((file,index)=>modes[index]==='paste'?{text:paste(index).value}:file.id));
-  // Bound the DOM even when a page contains very long lines.
-  let characters=0;
-  result.rows.forEach((row,index)=>{
-   const length=row[1].length+row[3].length;
-   if(index-starts.at(-1)===200||characters+length>256*1024){
-    starts.push(index);
-    characters=0;
-   }
-   characters+=length;
-   if(row[4])changedLines.push(index);
-  });
+  result=await api.compare(files.map((file,index)=>modes[index]==='paste'?{text:paste(index).value}:file.id),ignoreEol);
+  result.rows.forEach((row,index)=>{if(row[4])changedLines.push(index);});
   renderResults();
   $('comparison').scrollIntoView({block:'nearest'});
  }
@@ -237,7 +246,15 @@
    renderControls();
   }
  });
+ function showSources(visible) {
+  $('sources').hidden=!visible;
+  const button=$('toggle-sources');
+  button.setAttribute('aria-expanded',String(visible));
+  button.textContent=visible?'收合來源':'展開來源';
+ }
+ $('toggle-sources').addEventListener('click',()=>showSources($('sources').hidden));
  $('go-sources').addEventListener('click',()=>{
+  showSources(true);
   $('sources').scrollIntoView({block:'start'});
   (modes[0]==='file'?location(0):paste(0)).focus({preventScroll:true});
  });
@@ -246,37 +263,132 @@
   $('comparison-title').focus({preventScroll:true});
  });
  document.getElementById('tab-text-compare').addEventListener('click',()=>{
-  if(window.favoritesUI.show('text-compare'))$('title').focus();
+  if(window.favoritesUI.show('text-compare')){
+   syncLayout();
+   $('title').focus();
+  }
  });
 
  function selectDifference(index) {
   const target=targets()[index];
   if(target===undefined||busy)return;
   activeChange=index;
-  const targetPage=starts.findLastIndex(start=>start<=target);
-  if(targetPage===page)highlight();
-  else{
-   page=targetPage;
-   renderResults();
-  }
+  scrolling.jump(target);
+  highlight();
   update();
-  $('row-'+target)?.scrollIntoView({block:'nearest',inline:'nearest'});
  }
  $('unit').addEventListener('change',()=>{
   activeChange=-1;
   highlight();
   update();
  });
- for(const [button,step] of [['page-prev',-1],['page-next',1]])$(button).addEventListener('click',()=>{
-  const target=page+step;
-  if(target<0||target>=starts.length)return;
-  page=target;
-  renderResults();
-  if($(button).disabled)$('results').focus({preventScroll:true});
+ for(const [button,position] of [
+  ['first',()=>0],['prev',()=>activeChange-1],['next',()=>activeChange+1],['last',()=>targets().length-1]
+ ])$(button).addEventListener('click',()=>{
+  selectDifference(position());
+  if($(button).disabled)viewport.focus({preventScroll:true});
  });
- for(const [button,step] of [['prev',-1],['next',1]])$(button).addEventListener('click',()=>{
-  selectDifference(activeChange+step);
-  if($(button).disabled)$('results').focus({preventScroll:true});
+ $('only-changes').addEventListener('click',()=>{
+  onlyChanges=!onlyChanges;
+  renderResults();
+  if(activeChange>=0)scrolling.jump(targets()[activeChange]);
+  update();
+ });
+ $('ignore-eol').addEventListener('click',()=>{
+  ignoreEol=!ignoreEol;
+  if(result&&ready())return run(compare);
+  update();
+ });
+ $('wrap').addEventListener('click',()=>{
+  prefs.wrap=!prefs.wrap;
+  applyLayout();
+  saveLayout();
+  update();
+ });
+ viewport.addEventListener('keydown',event=>{
+  if(!event.altKey||!['ArrowUp','ArrowDown'].includes(event.key)||!targets().length)return;
+  event.preventDefault();
+  selectDifference(activeChange+(event.key==='ArrowDown'?1:-1));
+ });
+
+ const cssSizes={
+  leftSourceHeight:'--tc-left-source',rightSourceHeight:'--tc-right-source',
+  leftEditorHeight:'--tc-left-editor',rightEditorHeight:'--tc-right-editor',
+  resultHeight:'--tc-result-height',fontSize:'--tc-font'
+ };
+ const settingsField=key=>$('layout-'+key);
+ const grips={sourceSplit:$('source-resize'),resultHeight:$('result-resize')};
+ function applyLayout() {
+  for(const [key,variable] of Object.entries(cssSizes))root.style.setProperty(variable,prefs.layout[key]+'px');
+  root.style.setProperty('--tc-source-left',prefs.layout.sourceSplit+'fr');
+  root.style.setProperty('--tc-source-right',(100-prefs.layout.sourceSplit)+'fr');
+  root.style.setProperty('--tc-result-split',String(prefs.layout.resultSplit/100));
+  root.dataset.wrap=String(prefs.wrap);
+  for(const [key,value] of Object.entries(prefs.layout)){
+   settingsField(key).value=String(value);
+   grips[key]?.setAttribute('aria-valuenow',String(value));
+  }
+  scrolling.configure(prefs);
+ }
+ function syncLayout() {
+  if(window.settingsUI?.get){
+   prefs=view.normalize(window.settingsUI.get()?.textCompareView);
+   applyLayout();
+   update();
+  }
+ }
+ function saveLayout() {
+  window.settingsUI?.update({textCompareView:view.normalize(prefs)});
+ }
+ function resize(key,value) {
+  prefs.layout[key]=view.dimension(key,value);
+  applyLayout();
+ }
+ for(const [key,[min,max]] of Object.entries(view.dimensions)){
+  const input=settingsField(key);
+  input.setAttribute('min',String(min));
+  input.setAttribute('max',String(max));
+  input.addEventListener('change',()=>{
+   resize(key,input.value.trim()?Number(input.value):NaN);
+   saveLayout();
+  });
+ }
+ for(const [key,grip] of Object.entries(grips)){
+  const isSplit=key==='sourceSplit',[min,max,initial]=view.dimensions[key];
+  const previous=isSplit?'ArrowLeft':'ArrowUp',next=isSplit?'ArrowRight':'ArrowDown';
+  const coordinate=event=>isSplit?event.clientX:event.clientY;
+  let drag;
+  grip.setAttribute('aria-valuemin',String(min));
+  grip.setAttribute('aria-valuemax',String(max));
+  grip.addEventListener('pointerdown',event=>{
+   if(event.button!==0||drag)return;
+   event.preventDefault();
+   grip.focus();
+   grip.setPointerCapture(event.pointerId);
+   drag={pointer:event.pointerId,coordinate:coordinate(event),value:prefs.layout[key]};
+  });
+  grip.addEventListener('pointermove',event=>{
+   if(drag?.pointer!==event.pointerId)return;
+   const delta=coordinate(event)-drag.coordinate;
+   resize(key,drag.value+delta*(isSplit?100/Math.max(100,$('sources').clientWidth-12):1));
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])grip.addEventListener(type,event=>{
+   if(drag?.pointer!==event.pointerId)return;
+   drag=null;
+   saveLayout();
+  });
+  grip.addEventListener('keydown',event=>{
+   if(![previous,next,'Home','End'].includes(event.key))return;
+   event.preventDefault();
+   resize(key,event.key==='Home'?min:event.key==='End'?max:prefs.layout[key]+(event.key===next?1:-1)*(isSplit?2:24));
+   saveLayout();
+  });
+  grip.addEventListener('dblclick',()=>{resize(key,initial);saveLayout();});
+ }
+ $('reset-layout').addEventListener('click',()=>{
+  prefs.layout=view.normalize().layout;
+  applyLayout();
+  saveLayout();
  });
 
  function targetSide(event) {
@@ -312,6 +424,7 @@
   openZip(pair,back){
    if(busy||!window.favoritesUI.show('text-compare'))return false;
    returnToZip=back;
+   syncLayout();
    $('title').focus();
    void run(()=>{
     pair.forEach((source,index)=>{
@@ -323,5 +436,6 @@
    return true;
   }
  };
+ applyLayout();
  update();
 })();

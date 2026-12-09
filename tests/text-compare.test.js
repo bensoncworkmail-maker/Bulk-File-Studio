@@ -11,6 +11,14 @@ const {compare}=require('../src/text-compare-engine');
 const textCompare=require('../src/text-compare-ipc');
 const {register:registerZip}=require('../src/zip-update-ipc');
 const {documentFromHTML}=require('./helpers/dom');
+const view=require('../src/text-compare-view');
+
+function mount(document,window){
+ window.textCompareView=view;
+ for(const file of ['text-compare-scroll','text-compare-ui']){
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src',file+'.js'),'utf8'),{document,window});
+ }
+}
 
 test('line comparison preserves blanks, endings, alignment, and text encoding',()=>{
  const left=Buffer.from('相同\r\n\r\n最後');
@@ -98,7 +106,7 @@ test('ZIP rows compare the staged file and checked target while preserving the u
  await assert.rejects(invoke('text-compare-run',ids),/預覽已失效/);
 });
 
-test('the standalone page selects and drops files, pages to a difference, and reuses the same view for ZIP',async()=>{
+test('the standalone page selects and drops files, scrolls to a difference, and reuses the same view for ZIP',async()=>{
  const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
  const $=name=>document.getElementById('text-compare-'+name),open=[];
  const content=Buffer.from('common\n'.repeat(210)),changed=Buffer.concat([content,Buffer.from('<example>\r\n')]);
@@ -112,17 +120,18 @@ test('the standalone page selects and drops files, pages to a difference, and re
    compare:async([left,right])=>compare(input.get(left),input.get(right))
   }
  };
- vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/text-compare-ui.js'),'utf8'),{document,window});
+ mount(document,window);
  await document.getElementById('tab-text-compare').dispatch('click');
  assert.deepEqual(open,['text-compare']);
  await $('pick-left').dispatch('click');
  await $('pick-right').dispatch('click');
  assert.match($('status').textContent,/共 1 處/);
- assert.equal($('rows').children.length,200);
+ assert.ok($('rows').children.length<60);
+ assert.equal($('table').getAttribute('aria-rowcount'),'212');
  await $('next').dispatch('click');
- assert.match($('page-status').textContent,/2／2/);
- assert.match($('rows').children.at(-1).textContent,/<example>/);
- assert.equal($('rows').children.at(-1).className,'text-compare-current');
+ assert.ok($('results').scrollTop>0);
+ assert.match($('row-210').textContent,/<example>/);
+ assert.equal($('row-210').className,'text-compare-current');
  await $('swap').dispatch('click');
  assert.equal($('left-name').textContent,'local-2.txt');
  await $('clear').dispatch('click');
@@ -173,7 +182,7 @@ test('file and directory paths, pasted Unicode, and the larger read-only limit',
  await assert.rejects(invoke('text-compare-path','local-1',filename),/8 MiB/);
 });
 
-test('the page uses a file path with pasted text and jumps by line or block across result pages',async()=>{
+test('the page uses a file path with pasted text and jumps by line or block through a continuous result',async()=>{
  const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
  const $=name=>document.getElementById('text-compare-'+name);
  const common='同\n'.repeat(198);
@@ -189,7 +198,7 @@ test('the page uses a file path with pasted text and jumps by line or block acro
    compare:async inputs=>compare(...inputs.map(value=>typeof value==='string'?left:value.text))
   }
  };
- vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/text-compare-ui.js'),'utf8'),{document,window});
+ mount(document,window);
  $('location-left').value='C:\\專案\\原稿.txt';
  await $('location-left').dispatch('input');
  assert.match($('status').textContent,/使用路徑/);
@@ -209,11 +218,11 @@ test('the page uses a file path with pasted text and jumps by line or block acro
  await $('next').dispatch('click');
  assert.equal($('rows').children[0],sameRow);
  await $('next').dispatch('click');
- assert.match($('page-status').textContent,/2／2/);
+ assert.equal($('row-200').className,'text-compare-current');
  assert.equal($('next').disabled,false);
  await $('next').dispatch('click');
  assert.equal($('next').disabled,true);
- assert.match($('status').textContent,/第 4／4 個差異行。已到最後一個/);
+ assert.match($('status').textContent,/第 4／4 個差異行 · 已到最後一個/);
  await $('prev').dispatch('click');
  assert.equal($('next').disabled,false);
  $('unit').value='block';
@@ -231,4 +240,71 @@ test('the page uses a file path with pasted text and jumps by line or block acro
  assert.equal($('text-left').value,'');
  assert.equal($('location-right').value,'');
  assert.equal($('results').hidden,true);
+});
+
+test('ignoring CRLF, CR and LF keeps raw text and detects a missing final newline',async t=>{
+ const result=compare('首行\r\n共通\r保留行\n舊\r\n末行','首行\n共通\n保留行\r\n新\n末行\n',true);
+ assert.deepEqual(result.differences,[3]);
+ assert.deepEqual(result.rows[0],[1,'首行\r\n',1,'首行\n',0]);
+ assert.deepEqual(result.rows[3],[4,'舊\r\n',4,'新\n',1]);
+ assert.deepEqual(result.rows[4],[5,'末行',5,'末行\n',1]);
+ const {invoke,root,pick,dialogs}=fixture(t);
+ const missing=path.join(root,'moved.txt'),replacement=path.join(root,'replacement.txt');
+ fs.writeFileSync(replacement,'文字\r\n');
+ pick(replacement);
+ const newSource=await invoke('text-compare-pick','local-1',missing);
+ assert.equal(dialogs.at(-1).defaultPath,undefined);
+ assert.equal(newSource.location,replacement);
+ await assert.rejects(invoke('text-compare-path','local-1',missing),/找不到指定/);
+ assert.equal((await invoke('text-compare-run',[newSource.id,{text:'文字\n'}],true)).differences.length,0);
+ await assert.rejects(invoke('text-compare-run',[newSource.id,{text:'文字\n'}],{}),/選項無效/);
+});
+
+test('layout preferences, quick filters, and difference jumps retain a bounded render window',async()=>{
+ const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
+ const $=name=>document.getElementById('text-compare-'+name);
+ const preferences=require('../src/settings-model').normalize({textCompareView:{layout:{sourceSplit:35,sourcePath:'private'},wrap:true}});
+ assert.equal(preferences.textCompareView.layout.sourceSplit,35);
+ assert.equal(preferences.textCompareView.layout.sourcePath,undefined);
+ const content=Array.from({length:50000},(_,i)=>'line '+i+'\n');
+ const next=content.slice();
+ next[14]='first\n';
+ next[49998]='last\n';
+ const fixture={rows:content.map((line,index)=>[index+1,line,index+1,next[index],index===14?1:index===49998?2:0]),differences:[14,49998],encodings:[null,null]};
+ const compareOptions=[];
+ const window={
+  textCompareAPI:{compare:async(_,ignore)=>{compareOptions.push(ignore);return fixture;}},
+  settingsUI:{get:()=>preferences,update:patch=>Object.assign(preferences,patch)}
+ };
+ mount(document,window);
+ assert.equal($('layout-sourceSplit').value,'35');
+ await $('source-resize').dispatch('keydown',{key:'ArrowRight'});
+ assert.equal(preferences.textCompareView.layout.sourceSplit,37);
+ $('layout-rightEditorHeight').value='260';
+ await $('layout-rightEditorHeight').dispatch('change');
+ assert.equal(preferences.textCompareView.layout.rightEditorHeight,260);
+ await $('wrap').dispatch('click');
+ assert.equal(preferences.textCompareView.wrap,false);
+ await $('reset-layout').dispatch('click');
+ assert.equal(preferences.textCompareView.layout.rightEditorHeight,122);
+ assert.equal($('page').dataset.wrap,'false');
+ for(const side of ['left','right'])await $('paste-mode-'+side).dispatch('click');
+ await $('run').dispatch('click');
+ assert.equal($('table').getAttribute('aria-rowcount'),'50001');
+ assert.ok($('rows').children.length<70);
+ await $('last').dispatch('click');
+ assert.ok($('results').scrollTop>1000000);
+ assert.equal($('row-49998').className,'text-compare-current');
+ await $('first').dispatch('click');
+ assert.ok($('results').scrollTop<1000);
+ assert.equal($('row-14').className,'text-compare-current');
+ await $('only-changes').dispatch('click');
+ assert.equal($('table').getAttribute('aria-rowcount'),'3');
+ assert.equal($('rows').children.filter(row=>row.dataset.index!==undefined).length,2);
+ await $('ignore-eol').dispatch('click');
+ assert.deepEqual(compareOptions,[false,true]);
+ await $('toggle-sources').dispatch('click');
+ assert.equal($('sources').hidden,true);
+ await $('go-sources').dispatch('click');
+ assert.equal($('sources').hidden,false);
 });

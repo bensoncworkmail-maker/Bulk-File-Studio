@@ -59,12 +59,16 @@ function register({handle,dialog,parent}) {
   const entry=location.trim().replace(/^"(.*)"$/,'$1');
   let defaultPath;
   if(entry){
-   defaultPath=path.resolve(assertLocalPath(entry));
-   const stat=await fs.lstat(defaultPath).catch(error=>{
-    if(error.code==='ENOENT'||error.code==='ENOTDIR')throw Error('找不到指定的檔案或資料夾。');
-    throw error;
-   });
-   if(!stat.isFile()&&!stat.isDirectory())throw Error('請輸入檔案或資料夾的完整路徑。');
+   let stat;
+   try{
+    defaultPath=path.resolve(assertLocalPath(entry));
+    stat=await fs.lstat(defaultPath);
+   }catch(error){
+    if(error.code!=='ENOENT'&&error.code!=='ENOTDIR')throw error;
+    if(usePath)throw Error('找不到指定的檔案或資料夾。');
+   }
+   if(stat&&!stat.isFile()&&!stat.isDirectory())throw Error('請輸入檔案或資料夾的完整路徑。');
+   if(!stat)defaultPath=undefined;
    if(usePath&&stat.isFile())return (await remember([slot],[defaultPath]))[0];
   }else if(usePath)throw Error('請輸入檔案或資料夾的完整路徑。');
   const picked=await openFileInput(dialog,parent(),{title:'選擇文字比較檔案',properties:['openFile'],defaultPath});
@@ -73,7 +77,8 @@ function register({handle,dialog,parent}) {
  handle('text-compare-pick',(_,slot,location='')=>pick(slot,location));
  handle('text-compare-path',(_,slot,location)=>pick(slot,location,true));
  handle('text-compare-drop',(_,ids,paths)=>remember(ids,paths));
- handle('text-compare-run',async(_,sources)=>{
+ handle('text-compare-run',async(_,sources,ignoreEol=false)=>{
+  if(typeof ignoreEol!=='boolean')throw Error('換行比較選項無效。');
   if(!Array.isArray(sources)||sources.length!==2)throw Error('請指定左右兩側的比較內容。');
   if(busy)throw Error('文字比較仍在執行。');
   const input=sources.map(source=>{
@@ -89,7 +94,7 @@ function register({handle,dialog,parent}) {
     try{return await item.read();}
     catch(error){throw Error(item.source.name+'：'+(error.code==='ENOENT'?'找不到原本選取的檔案。':error.message));}
    }));
-   return await compareInWorker(content);
+   return await compareInWorker([...content,ignoreEol]);
   }finally{busy=false;}
  });
 

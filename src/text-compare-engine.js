@@ -16,12 +16,15 @@ function decode(input) {
  return {encoding,lines};
 }
 
-function compare(leftBytes,rightBytes) {
+function compare(leftBytes,rightBytes,ignoreEol=false) {
  const [left,right]=[leftBytes,rightBytes].map((bytes,index)=>{
   try{return decode(bytes);}
   catch(error){throw Error((index?'右側':'左側')+'：'+error.message);}
  });
- const parts=diffArrays(left.lines,right.lines,{timeout:2500,maxEditLength:30000});
+ const normalizeEol=line=>line.replace(/\r\n?$/,'\n');
+ const leftKeys=ignoreEol?left.lines.map(normalizeEol):left.lines;
+ const rightKeys=ignoreEol?right.lines.map(normalizeEol):right.lines;
+ const parts=diffArrays(leftKeys,rightKeys,{timeout:2500,maxEditLength:30000});
  if(!parts)throw Error('差異太多，未能在時限內完成比較。請縮小比較範圍。');
  const rows=[],differences=[];
  let leftIndex=0,rightIndex=0;
@@ -29,7 +32,10 @@ function compare(leftBytes,rightBytes) {
  for(let i=0;i<parts.length;){
   const part=parts[i++];
   if(!part.added&&!part.removed){
-   for(const line of part.value)rows.push([++leftIndex,line,++rightIndex,line,0]);
+   for(let i=0;i<part.count;i++){
+    const l=left.lines[leftIndex],r=right.lines[rightIndex];
+    rows.push([++leftIndex,l,++rightIndex,r,0]);
+   }
    continue;
   }
 
@@ -37,7 +43,9 @@ function compare(leftBytes,rightBytes) {
   let change=part;
   do{
    const lines=change.removed?removed:added;
-   for(const line of change.value)lines.push(line);
+   const original=change.removed?left.lines:right.lines;
+   const start=(change.removed?leftIndex:rightIndex)+lines.length;
+   for(let j=0;j<change.count;j++)lines.push(original[start+j]);
    change=parts[i];
    if(change?.added||change?.removed)i++;
    else break;
