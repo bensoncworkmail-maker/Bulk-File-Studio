@@ -6,18 +6,18 @@
   const frame=window.requestAnimationFrame?.bind(window)||(callback=>callback());
   let rows=[],indices=[],prefs=view.normalize(),width=0,geometry='',scheduled=false;
   let offsets=new Float64Array(1),measured=new Map(),first=-1,last=-1;
-  const height=()=>Math.max(1,(viewport.clientHeight||prefs.layout.resultHeight)-34);
+  const height=()=>Math.max(1,(viewport.clientHeight||prefs.layout.resultHeight)-30);
   const scroll=()=>viewport.scrollTop||0;
 
   function estimate(index) {
    const {fontSize,resultSplit}=prefs.layout;
-   const base=11+fontSize*1.55;
+   const base=7+fontSize*1.5;
    if(!prefs.wrap)return base;
    const available=Math.max(90,width-128);
    const left=Math.max(12,available*resultSplit/100-16),right=Math.max(12,available*(100-resultSplit)/100-16);
    const row=rows[index];
    const lines=Math.max(1,Math.ceil(row[1].length*fontSize*.7/left),Math.ceil(row[3].length*fontSize*.7/right));
-   return 11+Math.min(10,lines)*fontSize*1.55;
+   return 7+Math.min(10,lines)*fontSize*1.5;
   }
 
   function updateOffsets() {

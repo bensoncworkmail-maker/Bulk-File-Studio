@@ -99,34 +99,18 @@
         <div id="home-widgets" class="home-widgets"></div>
       </section>
       <section id="text-compare-page" class="text-compare-page zip-update-page hidden" aria-labelledby="text-compare-title">
-        <header class="zip-update-heading">
+        <header class="zip-update-heading text-compare-heading">
           <h2 id="text-compare-title" tabindex="-1">文字比較</h2>
-          <button id="text-compare-back" type="button" class="btn btn-secondary" hidden>返回 ZIP 更新助手</button>
+          <div class="zip-update-actions" role="group" aria-label="比較操作">
+            <button id="text-compare-back" type="button" class="btn btn-ghost" hidden>返回 ZIP 更新助手</button>
+            <button id="text-compare-settings" type="button" class="btn btn-ghost">比較設定</button>
+            <button id="text-compare-toggle-sources" type="button" class="btn btn-ghost" aria-expanded="true" aria-controls="text-compare-sources">隱藏來源</button>
+            <button id="text-compare-clear" type="button" class="btn btn-ghost" disabled>清除來源</button>
+            <button id="text-compare-swap" type="button" class="btn btn-secondary" disabled>交換左右</button>
+            <button id="text-compare-run" type="button" class="btn btn-primary" disabled>比較</button>
+          </div>
         </header>
-        <nav class="zip-update-steps" aria-label="文字比較步驟">
-          <button id="text-compare-go-sources" type="button" class="btn btn-ghost">來源</button>
-          <button id="text-compare-go-results" type="button" class="btn btn-ghost">比較結果</button>
-          <span>每側最多 8 MiB、50,000 行</span>
-          <button id="text-compare-toggle-sources" type="button" class="btn btn-ghost" aria-expanded="true" aria-controls="text-compare-sources">收合來源</button>
-        </nav>
         <div class="zip-update-scroll text-compare-scroll">
-          <details class="text-compare-layout">
-            <summary>版面設定</summary>
-            <div class="text-compare-layout-fields">
-              <label>左側來源寬度（%）<input id="text-compare-layout-sourceSplit" type="number" inputmode="numeric"></label>
-              <label>左側來源最小高度（px）<input id="text-compare-layout-leftSourceHeight" type="number" inputmode="numeric"></label>
-              <label>右側來源最小高度（px）<input id="text-compare-layout-rightSourceHeight" type="number" inputmode="numeric"></label>
-              <label>左側文字框高度（px）<input id="text-compare-layout-leftEditorHeight" type="number" inputmode="numeric"></label>
-              <label>右側文字框高度（px）<input id="text-compare-layout-rightEditorHeight" type="number" inputmode="numeric"></label>
-              <label>結果可視高度（px）<input id="text-compare-layout-resultHeight" type="number" inputmode="numeric"></label>
-              <label>左欄結果寬度（%）<input id="text-compare-layout-resultSplit" type="number" inputmode="numeric"></label>
-              <label>比較文字大小（px）<input id="text-compare-layout-fontSize" type="number" inputmode="numeric"></label>
-              <div class="text-compare-layout-actions">
-                <span>來源最小高度設為 0 時自動調整</span>
-                <button id="text-compare-reset-layout" type="button" class="btn btn-secondary">還原尺寸</button>
-              </div>
-            </div>
-          </details>
           <div id="text-compare-sources" class="zip-update-sources text-compare-sources">
             <section id="text-compare-source-left" class="text-compare-source" aria-labelledby="text-compare-left-title" data-text-compare-side="0">
               <div class="zip-update-section-heading">
@@ -134,6 +118,10 @@
                 <div class="zip-update-actions" role="group" aria-label="左側來源類型">
                   <button id="text-compare-file-mode-left" type="button" class="btn btn-secondary" aria-controls="text-compare-file-left" aria-pressed="true">檔案</button>
                   <button id="text-compare-paste-mode-left" type="button" class="btn btn-secondary" aria-controls="text-compare-paste-left" aria-pressed="false">貼上文字</button>
+                </div>
+                <div class="zip-update-actions" role="group" aria-label="左側快速操作">
+                  <button id="text-compare-clipboard-left" type="button" class="btn btn-ghost">貼上剪貼簿</button>
+                  <button id="text-compare-clear-left" type="button" class="btn btn-ghost" disabled>清除左側</button>
                 </div>
               </div>
               <div id="text-compare-file-left">
@@ -185,22 +173,25 @@
             </section>
           </div>
           <section id="text-compare-comparison" class="zip-update-comparison text-compare-comparison" aria-labelledby="text-compare-comparison-title">
-            <div class="zip-update-toolbar">
+            <div class="zip-update-toolbar text-compare-toolbar">
               <h3 id="text-compare-comparison-title" tabindex="-1">比較結果</h3>
-              <div class="zip-update-actions" role="group" aria-label="差異顯示">
+              <div id="text-compare-differences" class="zip-update-actions text-compare-navigation" role="group" aria-label="差異導覽" hidden>
+                <select id="text-compare-unit" aria-label="差異跳轉單位"><option value="line">逐行</option><option value="block">按區塊</option></select>
+                <button id="text-compare-first" type="button" class="btn btn-ghost" aria-label="第一個差異" title="第一個差異">首處</button>
+                <button id="text-compare-prev" type="button" class="btn btn-secondary">上一差異行</button>
+                <button id="text-compare-next" type="button" class="btn btn-secondary">下一差異行</button>
+                <button id="text-compare-last" type="button" class="btn btn-ghost" aria-label="最後一個差異" title="最後一個差異">末處</button>
+              </div>
+              <div class="zip-update-actions text-compare-filters" role="group" aria-label="差異顯示">
                 <button id="text-compare-only-changes" type="button" class="btn btn-secondary" aria-pressed="false" disabled>只看差異</button>
                 <button id="text-compare-ignore-eol" type="button" class="btn btn-secondary" aria-pressed="false">忽略換行格式</button>
                 <button id="text-compare-wrap" type="button" class="btn btn-secondary" aria-pressed="true">自動換行</button>
               </div>
             </div>
-            <div id="text-compare-differences" class="zip-update-actions text-compare-navigation" role="group" aria-label="差異導覽" hidden>
-              <label for="text-compare-unit">跳轉單位</label>
-              <select id="text-compare-unit"><option value="line">逐行</option><option value="block">按區塊</option></select>
-              <button id="text-compare-first" type="button" class="btn btn-ghost">首處</button>
-              <button id="text-compare-prev" type="button" class="btn btn-secondary">上一差異行</button>
-              <button id="text-compare-next" type="button" class="btn btn-secondary">下一差異行</button>
-              <button id="text-compare-last" type="button" class="btn btn-ghost">末處</button>
-              <span id="text-compare-position" class="text-compare-position"></span>
+            <div class="text-compare-feedback">
+              <p id="text-compare-status" role="status" aria-live="polite">請設定左右來源後比較。</p>
+              <span id="text-compare-limits">每側最多 8 MiB、50,000 行</span>
+              <p id="text-compare-error" class="error" role="alert" hidden></p>
             </div>
             <p id="text-compare-empty" class="text-compare-empty">比較後會在這裡顯示左右行號與差異。</p>
             <div id="text-compare-results" class="zip-update-table-wrap text-compare-results" tabindex="0" role="region" aria-label="逐行比較結果" hidden>
@@ -213,17 +204,6 @@
             <div id="text-compare-result-resize" class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整比較結果高度" aria-controls="text-compare-results" hidden></div>
           </section>
         </div>
-        <footer class="zip-update-footer text-compare-footer">
-          <div class="text-compare-feedback">
-            <p id="text-compare-status" role="status" aria-live="polite">請設定左右來源後比較。</p>
-            <p id="text-compare-error" class="error" role="alert" hidden></p>
-          </div>
-          <div class="zip-update-actions zip-update-primary-actions" role="group" aria-label="比較操作">
-            <button id="text-compare-clear" type="button" class="btn btn-ghost" disabled>清除來源</button>
-            <button id="text-compare-swap" type="button" class="btn btn-secondary" disabled>交換左右</button>
-            <button id="text-compare-run" type="button" class="btn btn-primary" disabled>比較</button>
-          </div>
-        </footer>
       </section>
     <section id="zip-update-page" class="zip-update-page hidden" aria-labelledby="zip-update-title">
       <header class="zip-update-heading"><div><h2 id="zip-update-title">ZIP 更新助手</h2></div><div class="zip-update-actions" role="group" aria-label="ZIP 助手模式">
@@ -1032,6 +1012,13 @@
                   <small>改名與面板預設</small>
                 </span>
               </button>
+              <button id="settings-tab-text-compare" class="btn btn-ghost" role="tab" aria-controls="settings-panel-text-compare" aria-selected="false" tabindex="-1">
+                <span class="settings-category-icon" aria-hidden="true">⇄</span>
+                <span class="settings-category-copy">
+                  <strong>文字比較</strong>
+                  <small>結果顯示與尺寸</small>
+                </span>
+              </button>
               <button id="settings-tab-favorites" class="btn btn-ghost" role="tab" aria-controls="settings-panel-favorites" aria-selected="false" tabindex="-1">
                 <span class="settings-category-icon" aria-hidden="true">☆</span>
                 <span class="settings-category-copy">
@@ -1261,6 +1248,27 @@
                   <h2>副檔名與檔案格式</h2>
                   <p>可以批次修改副檔名，例如 <strong>.jpeg → .jpg</strong>、<strong>.TXT → .txt</strong>；入口在工作台上方的「副檔名」。</p>
                   <p class="rule-hint">更改副檔名只會改名稱，不會轉換內容。將 .jpg 改成 .png 並不會產生 PNG 圖片；真正的格式轉換需使用對應的轉換工具。</p>
+                </section>
+              </div>
+              <div id="settings-panel-text-compare" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-text-compare" hidden>
+                <section class="settings-card">
+                  <h2>結果顯示</h2>
+                  <label class="check-row"><input id="settings-text-compare-focus" type="checkbox"><span>比較完成後自動收合來源</span></label>
+                  <label class="check-row"><input id="settings-text-compare-wrap" type="checkbox"><span>長行預設自動換行</span></label>
+                  <label class="field"><span>結果字級（px）</span><input id="settings-text-compare-fontSize" type="number" inputmode="numeric"></label>
+                  <label class="field"><span>來源展開時的結果高度上限（px）</span><input id="settings-text-compare-resultHeight" type="number" inputmode="numeric"></label>
+                  <label class="field"><span>結果左欄寬度（%）</span><input id="settings-text-compare-resultSplit" type="number" inputmode="numeric"></label>
+                  <p class="rule-hint">收合來源時，結果使用視窗內的剩餘高度。</p>
+                </section>
+                <section class="settings-card">
+                  <h2>來源與文字框</h2>
+                  <label class="field"><span>來源左欄寬度（%）</span><input id="settings-text-compare-sourceSplit" type="number" inputmode="numeric"></label>
+                  <label class="field"><span>左側來源最小高度（px）</span><input id="settings-text-compare-leftSourceHeight" type="number" inputmode="numeric"></label>
+                  <label class="field"><span>右側來源最小高度（px）</span><input id="settings-text-compare-rightSourceHeight" type="number" inputmode="numeric"></label>
+                  <label class="field"><span>左側文字框高度（px）</span><input id="settings-text-compare-leftEditorHeight" type="number" inputmode="numeric"></label>
+                  <label class="field"><span>右側文字框高度（px）</span><input id="settings-text-compare-rightEditorHeight" type="number" inputmode="numeric"></label>
+                  <p class="rule-hint">來源最小高度設為 0 時會依內容調整。</p>
+                  <button id="settings-open-text-compare" type="button" class="btn btn-secondary">開啟文字比較</button>
                 </section>
               </div>
               <div id="settings-panel-favorites" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-favorites" hidden>

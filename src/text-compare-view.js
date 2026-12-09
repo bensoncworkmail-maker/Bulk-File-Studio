@@ -5,7 +5,7 @@
   sourceSplit:[25,75,50],
   leftSourceHeight:[0,800,0],rightSourceHeight:[0,800,0],
   leftEditorHeight:[80,620,122],rightEditorHeight:[80,620,122],
-  resultHeight:[200,1500,540],resultSplit:[25,75,50],fontSize:[11,24,14]
+  resultHeight:[200,1500,540],resultSplit:[25,75,50],fontSize:[11,24,13]
  });
  function dimension(key,value) {
   const [min,max,initial]=dimensions[key];
@@ -14,7 +14,8 @@
  function normalize(input) {
   return {
    layout:Object.fromEntries(Object.keys(dimensions).map(key=>[key,dimension(key,input?.layout?.[key])])),
-   wrap:input?.wrap!==false
+   wrap:input?.wrap!==false,
+   autoFocusResults:input?.autoFocusResults!==false
   };
  }
  function offsetsFor(indices,height) {

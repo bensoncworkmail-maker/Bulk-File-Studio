@@ -5,6 +5,13 @@
   let settings={...window.studioInitialSettings},callbacks;
   const $=id=>document.getElementById(id);
   const tabs=catalog.groups.map(group=>group.id);let workbench,navigationSettings,resetScope='all';
+  const compareField=key=>$('settings-text-compare-'+key);
+  function syncComparePreferences() {
+    const {layout,wrap,autoFocusResults}=settings.textCompareView;
+    for(const [key,value] of Object.entries(layout))compareField(key).value=String(value);
+    compareField('wrap').checked=wrap;
+    compareField('focus').checked=autoFocusResults;
+  }
   function syncControls() {
     for(const tab of tabs){const current=settings.settingsTab===tab;const button=$('settings-tab-'+tab);button.setAttribute('aria-selected',String(current));button.tabIndex=current?0:-1;$('settings-panel-'+tab).hidden=!current;}
     navigationSettings?.sync();window.favoritesUI?.configureNavigation?.(settings.navigation);workbench?.sync();window.everythingLayout?.sync();applyRoot(document.documentElement,settings);for(const [key,id] of [['notesPanelWidth','settings-notes-panel-width-value'],['notesDetailWidth','settings-notes-detail-width-value'],['notesRowHeight','settings-notes-row-height-value']])$(id).textContent=settings[key]+' px';
@@ -14,6 +21,7 @@
     for(const [key,id] of Object.entries(controls)){
       const el=$(id);if(typeof settings[key]==='boolean')el.checked=settings[key];else el.value=settings[key];
     }
+    syncComparePreferences();
     $('settings-favorite-start-kind').disabled=settings.favoriteRememberLastTab;
     $('settings-notes-sidebar-details').disabled=settings.notesSidebarMode!=='masters';
     $('settings-notes-title-copy').disabled=!settings.notesShowDetailCopy;
@@ -28,6 +36,7 @@
       if(!settings.rememberRules)localStorage.removeItem('brs-rules-v1');
     } catch {saved=false;}
     $('settings-save-status').textContent=saved?'設定已自動儲存':'設定僅於本次生效，無法寫入儲存空間';
+    if(changed.includes('textCompareView'))window.textCompareUI?.syncSettings();
     callbacks?.onChange({...settings},changed);
     if(!skipNative&&changed.some(key=>sharedNativeKeys.includes(key)))window.desktopAPI.configure(Object.fromEntries(sharedNativeKeys.map(key=>[key,settings[key]]))).catch(e=>{$('desktop-settings-status').textContent=String(e.message||e);});
   }
@@ -183,6 +192,21 @@
       $('desktop-shell-status').textContent=loginMessage(error);
     }));
     $('btn-settings-hide').addEventListener('click',()=>window.desktopAPI.hideToTray().catch(e=>callbacks.showFailure('無法隱藏至系統匣',e)));
+    for(const [key,[min,max]] of Object.entries(window.textCompareView.dimensions)){
+      const input=compareField(key);
+      input.min=String(min);
+      input.max=String(max);
+      input.addEventListener('change',()=>{
+        const value=window.textCompareView.dimension(key,input.value.trim()?Number(input.value):NaN);
+        update({textCompareView:{...settings.textCompareView,layout:{...settings.textCompareView.layout,[key]:value}}});
+        syncComparePreferences();
+      });
+    }
+    for(const [field,key] of [['wrap','wrap'],['focus','autoFocusResults']]){
+      const input=compareField(field);
+      input.addEventListener('change',()=>update({textCompareView:{...settings.textCompareView,[key]:input.checked}}));
+    }
+    $('settings-open-text-compare').addEventListener('click',()=>window.textCompareUI?.open());
     workbench=window.studioSettingsWorkbench.create({get:()=>settings,select:group=>update({settingsTab:group}),isBusy:()=>callbacks.isBusy()});
     for(const [index,tab] of tabs.entries()){const button=$('settings-tab-'+tab);button.addEventListener('click',()=>{workbench.beforeTab();update({settingsTab:tab});});button.addEventListener('keydown',event=>{let next;if((event.key==='ArrowRight'||event.key==='ArrowDown'))next=(index+1)%tabs.length;else if((event.key==='ArrowLeft'||event.key==='ArrowUp'))next=(index+tabs.length-1)%tabs.length;else if(event.key==='Home')next=0;else if(event.key==='End')next=tabs.length-1;else return;event.preventDefault();workbench.beforeTab();update({settingsTab:tabs[next]});$('settings-tab-'+tabs[next]).focus();});}
     for(const id of ['notes-panel-width','notes-detail-width','notes-row-height'])$('settings-'+id).addEventListener('input',event=>{$('settings-'+id+'-value').textContent=event.target.value+' px';});

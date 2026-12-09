@@ -5,7 +5,7 @@ const html=fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'),flus
 function setup(prefs={},native={},history=[]){
  const document=documentFromHTML(html),saved={},patches=[],changes=[],errors=[],opened=[],defaultNative=Desktop.normalize(native);let values=defaultNative,busy=false,rejectConfigure=false,openPage;
  const desktopAPI={onOpenPage:callback=>{openPage=callback;},get:async()=>plain(values),defaults:async()=>plain(Desktop.DEFAULTS),configure:async patch=>{if(rejectConfigure)throw new Error('Shortcut unavailable');patches.push(plain(patch));values=Desktop.normalize({...values,...patch});return {settings:plain(values)};},floatingTagOptions:async()=>[],onChanged(){},startup:async()=>({supported:false,enabled:false}),resetWindow:async()=>{},showFloating:async()=>{},compactFloatingSize:async()=>{},hideToTray:async()=>{}};
- const window={studioSettingsModel:Settings,studioSettingsCatalog:Catalog,studioInitialSettings:Settings.normalize(prefs),desktopAPI,studioShortcuts:{init(){},reset(){},getBindings:()=>({})},globalShortcutModel:require('../src/global-shortcuts'),favoritesAPI:{onChanged(){}},renameAPI:{dataLocation:async()=>'/local',appInfo:async()=>({version:history[0]?.version||'1.31.0',history})},notesUI:{canLeave:()=>true,openCardSettings(){}},favoritesUI:{show:view=>{opened.push(view);return true;}}};
+ const window={textCompareView:require('../src/text-compare-view'),studioSettingsModel:Settings,studioSettingsCatalog:Catalog,studioInitialSettings:Settings.normalize(prefs),desktopAPI,studioShortcuts:{init(){},reset(){},getBindings:()=>({})},globalShortcutModel:require('../src/global-shortcuts'),favoritesAPI:{onChanged(){}},renameAPI:{dataLocation:async()=>'/local',appInfo:async()=>({version:history[0]?.version||'1.31.0',history})},notesUI:{canLeave:()=>true,openCardSettings(){}},favoritesUI:{show:view=>{opened.push(view);return true;}}};
  const context=vm.createContext({window,document,localStorage:{setItem:(key,value)=>saved[key]=value,removeItem:key=>delete saved[key]},setTimeout:()=>0});for(const file of ['settings-workbench.js','settings.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/'+file),'utf8'),context,{filename:file});window.settingsUI.init({isBusy:()=>busy,onChange:(settings,keys)=>changes.push({settings:plain(settings),keys:plain(keys)}),showFailure:(title,error)=>errors.push(String(error.message||error)),getConfiguration:()=>({rules:{},presets:[]})});return {document,window,ui:window.settingsUI,patches,changes,errors,saved,opened,openPage,values:()=>values,setBusy:v=>busy=v,reject:v=>rejectConfigure=v,$:id=>document.getElementById(id)};
 }
 test('catalog bindings belong to their actual category and every native default is included in full reset',()=>{const d=documentFromHTML(html);for(const [key,id] of Object.entries({...Catalog.controls,...Catalog.nativeControls})){const el=d.getElementById(id);assert.ok(el,id);let panel=el;while(panel&&!panel.id.startsWith('settings-panel-'))panel=panel.parentElement;assert.equal(panel?.id,'settings-panel-'+Catalog.groupsByKey[key],key);}assert.deepEqual(Catalog.resetPatch('native','all',Desktop.DEFAULTS),plain(Desktop.DEFAULTS));const defaults=Catalog.resetPatch('renderer','notes',Settings.DEFAULTS);assert.ok(Object.hasOwn(defaults,'notesCardFields'));assert.equal(defaults.favoriteColumns,undefined);defaults.notesCardFields.x=[];assert.equal(Settings.DEFAULTS.notesCardFields.x,undefined);});
@@ -202,4 +202,32 @@ test('the native floating settings destination opens its category and respects a
  assert.equal(h.ui.get().settingsTab,'floating');
  assert.deepEqual(h.opened,['settings']);
  assert.equal(h.$('settings-panel-floating').hidden,false);
+});
+
+
+test('text comparison settings preserve saved dimensions, support search, and reset only this group',async()=>{
+ const h=setup({theme:'light',textCompareView:{layout:{fontSize:16,resultHeight:780},wrap:false}});
+ await flush();
+ assert.equal(h.ui.openCategory('text-compare'),true);
+ assert.equal(h.$('settings-panel-text-compare').hidden,false);
+ h.$('settings-query').value='結果字級';
+ await h.$('settings-query').dispatch('input');
+ const result=h.$('settings-query-results').querySelector('button');
+ await result.dispatch('click');
+ const input=h.$('settings-text-compare-fontSize');
+ assert.equal(h.document.activeElement,input);
+ assert.equal(input.value,'16');
+ assert.equal(h.$('settings-text-compare-resultHeight').value,'780');
+ assert.equal(h.$('settings-text-compare-wrap').checked,false);
+ input.value='99';
+ await input.dispatch('change');
+ assert.equal(input.value,'24');
+ assert.equal(JSON.parse(h.saved[Settings.KEY]).textCompareView.layout.fontSize,24);
+ h.$('settings-text-compare-focus').checked=false;
+ await h.$('settings-text-compare-focus').dispatch('change');
+ assert.equal(h.ui.get().textCompareView.autoFocusResults,false);
+ await h.$('settings-reset-category').dispatch('click');
+ await h.$('btn-settings-reset-confirm').dispatch('click');
+ assert.deepEqual(plain(h.ui.get().textCompareView),Settings.DEFAULTS.textCompareView);
+ assert.equal(h.ui.get().theme,'light');
 });

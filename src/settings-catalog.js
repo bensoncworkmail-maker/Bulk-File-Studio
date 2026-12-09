@@ -21,6 +21,7 @@ const config={
       "description": "改名工作台、命名預設、ZIP 更新與解壓",
       "keywords": "rename file workspace"
     },
+    {"id":"text-compare","label":"文字比較","description":"結果字級、自動換行、來源與結果尺寸","keywords":"text compare diff 文字差異 比對 字體 版面"},
     {
       "id": "favorites",
       "label": "收藏與標籤",
@@ -197,7 +198,7 @@ const config={
     "floatingStartup": "settings-floating-startup",
     "floatingShortcut": "settings-floating-shortcut"
   },
-  "groupsByKey": {"desktopStickers":"stickers","workspaceFavoriteSorts":"favorites","zipBatchTrackingId":"workspace","zipBatchSelections":"workspace","zipBatchSourceSort":"workspace","zipStartMode":"workspace","zipDefaultExtractMode":"workspace","zipRememberExtractMode":"workspace","zipAskRecycle":"workspace","zipUpdateView":"appearance","textCompareView":"appearance",
+  "groupsByKey": {"desktopStickers":"stickers","workspaceFavoriteSorts":"favorites","zipBatchTrackingId":"workspace","zipBatchSelections":"workspace","zipBatchSourceSort":"workspace","zipStartMode":"workspace","zipDefaultExtractMode":"workspace","zipRememberExtractMode":"workspace","zipAskRecycle":"workspace","zipUpdateView":"appearance","textCompareView":"text-compare",
     "snippetSort":"snippets","snippetFrequent":"snippets","snippetFrequentLimit":"snippets","snippetFrequentMinUses":"snippets",
     "navigation":"appearance","draftDropMode":"draft","calendarScope":"planning","snippetPicker":"snippets","favoriteShortcuts":"shortcuts","snippetsShortcut":"shortcuts","snippetNewShortcut":"shortcuts","calendarShortcut":"shortcuts","draftReminders":"draft","draftLocalShortcuts":"draft","draftBodyLimit":"draft","draftPreviewMode":"draft","draftAfterTransfer":"draft","draftImageHeight":"draft","focusMode":"shortcuts","focusShortcut":"shortcuts","focusShortcutIds":"shortcuts","draftListWidth":"draft","draftBodyHeight":"draft","workspacePreviewMode":"notes","toolSplitWidths":"appearance","calendarShowCount":"planning","calendarWeekStart":"planning","calendarDayHeight":"planning","calendarEventLimit":"planning","calendarFontSize":"planning","calendarShowAgenda":"planning","backupIntervalHours":"data","draftRememberWindow":"draft","draftWindowWidth":"draft","draftWindowHeight":"draft","draftShortcut":"shortcuts","promptBuilderShortcut":"prompt-builder","promptBuilderRememberWindow":"prompt-builder","promptBuilderWindowWidth":"prompt-builder","promptBuilderWindowHeight":"prompt-builder","planningDayShowMaster":"planning","logView":"planning","toolWindowSizes":"appearance","dialogSizes":"appearance","notesCardWidthMode":"notes","notesCardMaxWidth":"notes","searchShortcut":"shortcuts","floatingSearchRememberConditions":"search","floatingSearchLastState":"search","floatingSearchTablePresets":"search",
     "globalSearchCriteria":"search","floatingSearchDatePresets":"search","floatingSearchCloseOnVisit":"search","floatingSearchFiltersExpanded":"search",
