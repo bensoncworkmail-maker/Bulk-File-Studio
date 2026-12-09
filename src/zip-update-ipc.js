@@ -1,10 +1,10 @@
 'use strict';
 const path=require('node:path'),fs=require('node:fs'),{ZipUpdate,MAX_BATCH,within}=require('./zip-update'),{assertLocalPath,assertSafeOpen}=require('./offline-policy');
-const {randomUUID}=require('node:crypto'),zipCreate=require('./zip-create');
+const {randomUUID,createHash}=require('node:crypto'),zipCreate=require('./zip-create');
 function existing(filepath){
  try{return fs.lstatSync(filepath);}catch(error){if(error.code!=='ENOENT')throw error;return null;}
 }
-function register({handle,root,downloads,dialog,parent,fileOperation,progress,openPath,locate,pickMenu,trash,onTrashed,tracking}){
+function register({handle,root,downloads,dialog,parent,fileOperation,progress,openPath,locate,pickMenu,trash,onTrashed,tracking,textCompare}){
  const service=new ZipUpdate(path.join(root,'zip-updates'),{progress}),{FolderBrowser}=require('./zip-update-browser'),browsers={source:new FolderBrowser('source'),target:new FolderBrowser('target',{forbiddenRoot:service.root})};
  let lockedZip,batchTarget='',lastBatchTarget='';
  let lastCreatedZip='';
@@ -129,6 +129,28 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
   if(action==='state')return state();
   if(action==='cancel')return service.cancel();
   if(service.busy)throw Error('ZIP 操作仍在執行，請稍候或取消');
+  if(action==='text-compare'){
+   const token=value?.token,id=value?.id;
+   const {plan,rows:[row]}=service.getPlan(token,[id]);
+   if(row.status!=='changed'||!textCompare)throw Error('請選擇有內容差異的檔案。');
+   const {readBytes}=require('./text-compare-ipc');
+   const source=(filename,expected,name,location)=>({
+    name,location,
+    async read(){
+     service.getPlan(token,[id]);
+     const bytes=await readBytes(filename);
+     service.getPlan(token,[id]);
+     if(bytes.length!==expected.size||createHash('sha256').update(bytes).digest('hex')!==expected.hash){
+      throw Error('檔案內容已變更，請返回 ZIP 更新助手重新比較。');
+     }
+     return bytes;
+    }
+   });
+   return textCompare.issueZipPair([
+    source(row.stage,row,path.posix.basename(row.name),plan.zipPath+' → '+row.name),
+    source(row.destination,row.before,path.basename(row.destination),row.destination)
+   ]);
+  }
   if(action==='create-profiles')return createProfiles();
   if(action==='create-source-items')return zipCreate.sourceItems(value,root);
   if(action==='create-choose-source'||action==='create-choose-target'){

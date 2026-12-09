@@ -12,6 +12,7 @@
   notes:{tab:'tab-notes',sections:['notes-page']},
   search:{tab:'tab-search',sections:['search-page']},
   zip:{tab:'tab-zip',sections:['zip-update-page']},
+  'text-compare':{tab:'tab-text-compare',sections:['text-compare-page']},
   planning:{tab:'tab-planning',sections:['planning-page']},
   logs:{tab:'tab-logs',sections:['logs-page']},
   snippets:{tab:'tab-snippets',sections:['snippets-page']},
