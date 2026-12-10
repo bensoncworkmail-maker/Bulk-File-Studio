@@ -868,7 +868,7 @@ test('shared update banner opens the pending source and highlights every pending
  const [customer,projects]=M.masterTableTree(h.store.get().document).map(({master})=>master);
  const notice={name:'share.json',reason:'可預覽新版本'};
  const profiles=[{id:'default',name:'原有共用設定',enabled:false},
-  {id:customer.id,name:customer.name,enabled:true},{id:projects.id,name:projects.name,enabled:true}];
+  {id:customer.id,name:customer.name,enabled:true,notice},{id:projects.id,name:projects.name,enabled:true,notice}];
  const pendingProfiles=profiles.slice(1).map(({id,name})=>({id,name,reason:notice.reason}));
  let current={profileId:'default',profiles,pendingProfiles,enabled:false,files:[],total:0};
  h.api.shareStatus=async()=>current;
@@ -881,8 +881,10 @@ test('shared update banner opens the pending source and highlights every pending
  assert.equal(h.els.get('notes-share-dialog').open,true);
  assert.deepEqual(calls,[customer.id]);
  const pending=h.els.get('notes-share-pending-list');
- assert.equal(pending.children[0].attrs['aria-pressed'],'true');
- await pending.children[1].events.click();
- assert.equal(pending.children[1].attrs['aria-pressed'],'true');
- assert.deepEqual(calls,[customer.id,projects.id]);assert.deepEqual(h.errors,[]);
+ assert.equal(pending.children[0].children[0].children[0].attrs['aria-pressed'],'true');
+ await pending.children[1].children[0].children[0].events.click();
+ assert.equal(pending.children[1].children[0].children[0].attrs['aria-pressed'],'true');
+ h.api.shareLoad=async (name,id)=>calls.push([name,id])&&null;
+ await pending.children[0].children[1].children[0].events.click();
+ assert.deepEqual(calls,[customer.id,projects.id,[notice.name,customer.id]]);assert.deepEqual(h.errors,[]);
 });

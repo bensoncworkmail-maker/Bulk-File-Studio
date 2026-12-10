@@ -364,3 +364,8 @@ dialog.notes-image-preview.dialog-has-size img{width:100%;height:100%;max-height
 .notes-image-preview-navigation{margin-inline:auto}
 .notes-image-preview-navigation button[aria-disabled=true]{opacity:.5;cursor:default}
 #notes-image-preview-position{min-width:4ch;text-align:center;font-variant-numeric:tabular-nums}
+
+.favorite-table-scroll[data-view="list"] .favorite-row-actions { display:flex; justify-content:center; align-items:center; gap:2px; }
+.favorite-table-scroll[data-view="list"] .favorite-row-actions .btn { font:inherit; min-height:26px; height:auto; padding:3px 6px; }
+.favorite-table-scroll[data-view="list"] .favorite-cell-text { padding:0; }
+.favorite-table-scroll[data-view="list"] .everything-tracking-file-label img[hidden] { display:none!important; }

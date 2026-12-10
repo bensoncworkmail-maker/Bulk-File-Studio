@@ -785,9 +785,18 @@
   section.hidden=!pending.length;list.replaceChildren();$('notes-share-pending-busy').hidden=!locked;
   for(const source of pending){
    const selected=source.id===(value.profileId||'default');
-   const card=button('',()=>selectShareProfile(source.id),'btn btn-secondary');
-   card.append(el('strong',source.name),el('small',source.reason||'有更新'));
-   card.setAttribute('aria-pressed',String(selected));card.disabled=locked;list.append(card);
+   const row=el('article',undefined,'notes-share-pending-row'),summary=el('div'),actions=el('div',undefined,'notes-tools');
+   const profile=value.profiles?.find(profile=>profile.id===source.id);
+   const notice=profile?.notice||((value.profileId||'default')===source.id?value.notice:null);
+   const sourceButton=button(source.name,()=>selectShareProfile(source.id),'btn btn-ghost');
+   sourceButton.setAttribute('aria-pressed',String(selected));sourceButton.disabled=locked;
+   summary.append(sourceButton,el('span',selected?'檢視中 · 有更新':'有更新','notes-share-pending-status'));
+   const preview=button('預覽更新',()=>previewShared(notice.name,null,source.id),'btn btn-secondary');
+   preview.disabled=locked||!notice?.name;preview.setAttribute('aria-label','預覽 '+source.name+' 的更新');
+   actions.append(preview);
+   row.dataset.selected=String(selected);
+   const reason=el('p',source.reason||'有新的共享資料包。','notes-hint');
+   row.append(summary,actions,reason);list.append(row);
   }
  }
  function renderShare(value){
@@ -800,7 +809,7 @@
   window.shareReceiveUI?.render(value);$('notes-share-device').textContent=value.deviceId||'—';
   const pendingCount=window.shareReceiveUI?.pendingSources(value).length||0;
   $('notes-share-open').textContent='共享資料包'+(pendingCount?' · '+pendingCount+' 組有更新':value.enabled&&value.total?' · '+value.total:'');$('notes-share-enabled').checked=value.enabled;$('notes-share-auto').checked=value.autoPublish;$('notes-share-interval').value=value.intervalMinutes;$('notes-share-folder').textContent=value.folder||'尚未選取資料夾';$('notes-share-auto').disabled=!value.enabled;$('notes-share-check').disabled=!value.enabled||value.busy;$('notes-share-publish').disabled=!value.enabled||value.busy;$('notes-share-enabled').disabled=!value.folder;$('notes-share-status').textContent=value.error||(!value.enabled?'已停用，不會檢查或發佈。':value.busy?'正在存取分享資料夾…':'已啟用 · '+(value.lastCheckAt?'上次檢查 '+new Date(value.lastCheckAt).toLocaleTimeString():'等待首次檢查')+' · '+value.total+' 份資料包');$('settings-notes-share-status').textContent=(value.anyEnabled??value.enabled)?'已啟用指定資料夾分享（可能經區域網路）':'共享資料包預設停用';$('app-connection-label').textContent=(value.anyEnabled??value.enabled)?'已啟用共享資料包 · 指定資料夾':'本機與指定內網檔案 · 封鎖網頁連線';
-  const files=$('notes-share-files'),scope=$('notes-share-file-scope').value||'others';files.replaceChildren();let shown=0;for(const file of value.files||[]){const info=shareView.packageInfo(file,value.deviceId,value.followSource);if(scope==='others'&&info.own||scope==='followed'&&!info.followed)continue;shown++;const row=el('article',undefined,'notes-share-package'),head=el('div',undefined,'notes-share-package-head'),meta=el('div'),actions=el('div',undefined,'notes-tools');meta.append(el('strong',info.title),el('small',info.time,'notes-audit-meta'));actions.append(button('版本資訊',()=>inspectShareVersion(file.name),'btn btn-ghost'),button('比較並匯入',()=>previewShared(file.name),'btn btn-secondary'),button('複製到本機',()=>previewShared(file.name,'clone'),'btn btn-ghost'));for(const action of actions.children)action.disabled=!value.enabled||Boolean(value.busy);head.append(meta,actions);const details=el('details',undefined,'notes-package-details');details.append(el('summary','資料包資訊'),el('p',info.source?'來源 ID：'+info.source:'來源 ID 未提供','notes-hint'),el('code',file.name));row.append(head,details);files.append(row);}if(!shown)files.append(el('p',!value.enabled?'請展開共享設定，選取資料夾並啟用。':scope==='followed'&&!value.followSource?'尚未選定跟隨來源；可在共享設定選取。':value.files?.length?'此範圍沒有資料包；可切換為全部來源。':'尚無資料包；按「立即檢查」重新讀取。','notes-hint'));
+  const files=$('notes-share-files'),scope=$('notes-share-file-scope').value||'others';files.replaceChildren();let shown=0;for(const file of value.files||[]){const info=shareView.packageInfo(file,value.deviceId,value.followSource);if(scope==='others'&&info.own||scope==='followed'&&!info.followed)continue;shown++;const row=el('article',undefined,'notes-share-package'),head=el('div',undefined,'notes-share-package-head'),meta=el('div'),actions=el('div',undefined,'notes-tools');meta.append(el('strong',info.title),el('small',info.time,'notes-audit-meta'));if(value.notice?.name===file.name){row.dataset.pending='true';meta.append(el('span','待處理更新','notes-share-pending-status'));}actions.append(button('版本資訊',()=>inspectShareVersion(file.name),'btn btn-ghost'),button('比較並匯入',()=>previewShared(file.name),'btn btn-secondary'),button('複製到本機',()=>previewShared(file.name,'clone'),'btn btn-ghost'));for(const action of actions.children)action.disabled=!value.enabled||Boolean(value.busy);head.append(meta,actions);const details=el('details',undefined,'notes-package-details');details.append(el('summary','資料包資訊'),el('p',info.source?'來源 ID：'+info.source:'來源 ID 未提供','notes-hint'),el('code',file.name));row.append(head,details);files.append(row);}if(!shown)files.append(el('p',!value.enabled?'請展開共享設定，選取資料夾並啟用。':scope==='followed'&&!value.followSource?'尚未選定跟隨來源；可在共享設定選取。':value.files?.length?'此範圍沒有資料包；可切換為全部來源。':'尚無資料包；按「立即檢查」重新讀取。','notes-hint'));
 
   renderCurrentShare();
  }

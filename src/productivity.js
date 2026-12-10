@@ -117,12 +117,12 @@
   if(!value)return;
   $(id).value=value;resetRepair();
  }
- let repairLocationRequest=0,repairLocationTarget='repair-to';
+ let repairLocationRequest=0,repairFilterTimer,repairLocationTarget='repair-to';
  async function searchRepairLocations(){
   const status=$('repair-location-status'),root=$('repair-location-list');
   const request=++repairLocationRequest;root.replaceChildren();status.textContent='正在確認已登記的位置…';
   try{
-   const {rows,truncated}=await api.repairLocations($('repair-location-query').value);
+   const {rows,truncated}=await api.repairLocations($('repair-location-query').value,{type:$('repair-location-type').value,source:$('repair-location-source').value});
    if(request!==repairLocationRequest||!$('repair-location-dialog').open)return;
    const types={file:'檔案',image:'圖片',folder:'資料夾'};
    const origins={favorite:'收藏',link:'紀錄連結',field:'紀錄欄位',draft:'草稿附件'};
@@ -139,10 +139,18 @@
     '這個範圍沒有找到可存取的位置。仍可瀏覽或手動輸入本機及內網路徑。';
   }catch(error){if(request===repairLocationRequest)status.textContent=error.message;}
  }
+ function clearRepairFilters(){
+  for(const key of ['query','type','source'])$('repair-location-'+key).value='';
+ }
+ function queueRepairSearch(){
+  repairLocationRequest++;clearTimeout(repairFilterTimer);
+  $('repair-location-list').replaceChildren();$('repair-location-status').textContent='正在篩選位置…';
+  repairFilterTimer=setTimeout(()=>{if($('repair-location-dialog').open)void searchRepairLocations();},160);
+ }
  function openRepairLocations(id){
   repairLocationTarget=id;
   $('repair-location-title').textContent=id==='repair-from'?'選擇舊根路徑':'選擇新根路徑';
-  $('repair-location-query').value='';$('repair-location-dialog').showModal();
+  clearRepairFilters();$('repair-location-dialog').showModal();
   $('repair-location-query').focus();return searchRepairLocations();
  }
  function repairKeys(){return [...$('repair-list').querySelectorAll('input:checked')].map(el=>el.dataset.key);}
@@ -822,8 +830,11 @@
    }));
   }
   $('repair-location-close').addEventListener('click',()=>$('repair-location-dialog').close());
-  $('repair-location-dialog').addEventListener('close',()=>repairLocationRequest++);
-  $('repair-location-search').addEventListener('submit',event=>{event.preventDefault();void searchRepairLocations();});
+  $('repair-location-dialog').addEventListener('close',()=>{repairLocationRequest++;clearTimeout(repairFilterTimer);});
+  $('repair-location-query').addEventListener('input',queueRepairSearch);
+  for(const key of ['type','source'])$('repair-location-'+key).addEventListener('change',queueRepairSearch);
+  $('repair-location-clear').addEventListener('click',()=>{clearRepairFilters();queueRepairSearch();$('repair-location-query').focus();});
+  $('repair-location-search').addEventListener('submit',event=>{event.preventDefault();clearTimeout(repairFilterTimer);void searchRepairLocations();});
   $('repair-swap').addEventListener('click',()=>{
    const from=$('repair-from'),to=$('repair-to');[from.value,to.value]=[to.value,from.value];resetRepair();
   });

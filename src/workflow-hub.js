@@ -53,6 +53,8 @@
   const form=section('選擇範本與資料',grid),result=section('預覽與使用',grid);
   const picker=select('常用文字片段',items,selected?.id||items[0].id,form);
   picker.disabled=snippetOptions.external===true;
+  const recordFilter=input('篩選工作區紀錄','','search',form);
+  recordFilter.placeholder='搜尋表格或紀錄名稱';
   const recordLabel=el('label'),recordText=el('span'),record=el('select');
   recordLabel.append(recordText,record);form.append(recordLabel);
   const hints=el('p',undefined,'workflow-hint');form.append(hints);
@@ -60,7 +62,7 @@
   const preview=el('textarea');preview.readOnly=true;preview.rows=10;
   preview.placeholder='按「預覽內容」查看代入後的文字。';
   preview.setAttribute('aria-label','範本預覽');result.append(preview);
-  const cache=Object.create(null);let inputs=[];
+  const cache=Object.create(null);let inputs=[],recordRows=[];
   const args=()=>Object.fromEntries(inputs.map(([key,input])=>[key,input.value]));
   const actions=el('div',undefined,'productivity-actions');result.append(actions);
   const previewButton=button('預覽內容',async()=>{
@@ -85,23 +87,29 @@
    previewButton.disabled=!picker.value||record.required&&!record.value;
    invalidate();
   }
+  function filterRecords(previous=record.value){
+   const query=recordFilter.value.trim().toLocaleLowerCase();
+   const records=recordRows.filter(row=>row.name.toLocaleLowerCase().includes(query));
+   const placeholder=el('option',records.length?'選擇紀錄':'找不到符合的紀錄');placeholder.value='';record.replaceChildren(placeholder);
+   for(const {id,name} of records){const option=el('option',name);option.value=id;record.append(option);}
+   record.value=records.some(row=>row.id===previous)?previous:'';
+   syncRecord();
+  }
   function fields(){
+   recordFilter.value='';
    parameters.replaceChildren();inputs=[];
    const item=items.find(row=>row.id===picker.value),keys=W.parameters(item?.body||'');
    const requiredFields=keys.filter(key=>key.startsWith('field.')).map(key=>key.slice(6));
    record.required=Boolean(requiredFields.length||keys.includes('record.title')||keys.includes('record.notes'));
-   recordLabel.hidden=!record.required;
+   recordLabel.hidden=recordFilter.parentElement.hidden=!record.required;
    recordText.textContent='帶入工作區紀錄';
    const previous=record.value||ctx().recordId||ctx().masterId;
    const eligible=sheets().filter(sheet=>requiredFields.every(id=>sheet.fields.some(field=>field.id===id)));
    const eligibleIds=new Set(eligible.map(sheet=>sheet.id));
    const records=record.required?live().filter(row=>eligibleIds.has(row.sheetId)):[];
    const names=new Map(eligible.map(sheet=>[sheet.id,sheet.name]));
-   const placeholder=el('option','選擇紀錄');placeholder.value='';record.replaceChildren(placeholder);
-   for(const row of records){
-    const option=el('option',names.get(row.sheetId)+' · '+row.title);option.value=row.id;record.append(option);
-   }
-   record.value=records.some(row=>row.id===previous)?previous:'';
+   recordRows=records.map(row=>({id:row.id,name:names.get(row.sheetId)+' · '+row.title}));
+   filterRecords(previous);
    const fieldsById=new Map(eligible.flatMap(sheet=>sheet.fields.map(field=>[field.id,field.label])));
    const namesToInsert=[...keys.filter(key=>key==='record.title'||key==='record.notes').map(key=>key==='record.title'?'紀錄名稱':'筆記'),
     ...requiredFields.map(id=>fieldsById.get(id)||id)];
@@ -116,7 +124,7 @@
    if(!inputs.length)detail(record.required?'選好紀錄後即可預覽。':'可直接預覽，日期等內建值會自動填入。',parameters);
    syncRecord();
   }
-  picker.addEventListener('change',fields);record.addEventListener('change',syncRecord);fields();
+  picker.addEventListener('change',fields);recordFilter.addEventListener('input',()=>filterRecords());record.addEventListener('change',syncRecord);fields();
  }
  function rules(){
   const fromOrganizer=window.productivityUI.ruleSources?.();

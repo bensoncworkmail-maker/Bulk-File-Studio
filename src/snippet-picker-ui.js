@@ -27,6 +27,57 @@
   }
  }
  api.onKey?.(navigate);
+ function editParameters(data){
+  $('parameter-title').textContent=data.title;
+  $('parameter-form').hidden=false;
+  $('picker-action').textContent='填寫參數';
+  for(const root of [$('items'),$('hint'),$('copy-notice'),$('expand-all').parentElement])root.hidden=true;
+  const form=$('parameter-form'),fields=$('parameter-fields'),record=$('parameter-record'),filter=$('parameter-record-filter');
+  const preview=$('parameter-preview'),paste=$('parameter-paste'),copy=$('parameter-copy'),generate=$('parameter-generate');
+  const inputs=data.fields.map(({key,label})=>{
+   const wrapper=document.createElement('label'),text=document.createElement('span'),input=document.createElement('input');
+   text.textContent=label;input.maxLength=20000;wrapper.append(text,input);fields.append(wrapper);
+   return [key,input];
+  });
+  paste.hidden=!data.canPaste;
+  $('parameter-records').hidden=!data.needsRecord;
+  const invalidate=()=>{
+   copy.disabled=paste.disabled=true;preview.value='';
+   generate.disabled=data.needsRecord&&!record.value;
+  };
+  const records=()=>{
+   const previous=record.value,query=filter.value.trim().toLocaleLowerCase();
+   const rows=data.records.filter(row=>row.name.toLocaleLowerCase().includes(query));
+   const placeholder=document.createElement('option');placeholder.textContent=rows.length?'選擇紀錄':'找不到符合的紀錄';placeholder.value='';
+   record.replaceChildren(placeholder);
+   for(const row of rows){const option=document.createElement('option');option.value=row.id;option.textContent=row.name;record.append(option);}
+   record.value=rows.some(row=>row.id===previous)?previous:'';
+   invalidate();
+  };
+  filter.addEventListener('input',records);record.addEventListener('change',invalidate);
+  for(const [,input] of inputs)input.addEventListener('input',invalidate);
+  records();
+  let busy=false;
+  async function submit(mode){
+   if(busy||data.needsRecord&&!record.value)return;
+   busy=true;$('status').hidden=true;form.inert=true;
+   try{
+    const result=await api.fill(Object.fromEntries(inputs.map(([key,input])=>[key,input.value])),record.value,mode);
+    if(mode==='preview'){preview.value=result.text;copy.disabled=paste.disabled=false;}
+   }catch(error){failure(error);}
+   finally{busy=false;form.inert=false;if(mode==='preview'&&!copy.disabled)copy.focus();}
+  }
+  form.addEventListener('submit',event=>{event.preventDefault();void submit('preview');});
+  copy.addEventListener('click',()=>submit('copy'));paste.addEventListener('click',()=>submit('paste'));
+  form.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();void api.close();}});
+  (data.needsRecord?filter:inputs[0]?.[1]||generate).focus();
+ }
+ async function selectRow(id){
+  if(selecting)return;
+  selecting=true;$('status').hidden=true;
+  try{const result=await api.select(id);if(result?.editing)editParameters(result);}
+  catch(error){selecting=false;failure(error);}
+ }
  function failure(error){$('status').hidden=false;$('status').textContent=error.message||String(error);}
  function persist(changes){return api.groups(changes).catch(failure);}
  $('close').addEventListener('click',()=>api.close().catch(failure));
@@ -61,11 +112,7 @@
     button.type='button';button.className='picker-row';label.className='picker-row-title';label.textContent=row.title;
     button.title=row.title+'\n'+row.summary;button.append(label);
     if(prefs.previewLines){const preview=document.createElement('span');preview.className='picker-row-preview';preview.textContent=row.summary;button.append(preview);}
-    button.addEventListener('click',async()=>{
-     if(selecting)return;selecting=true;
-     for(const control of document.querySelectorAll('button'))control.disabled=true;
-     try{await api.select(row.id);}catch(error){failure(error);$('close').disabled=false;}
-    });
+    button.addEventListener('click',()=>selectRow(row.id));
     state.buttons.push(button);group.append(button);
    }
    $('items').append(group);
@@ -76,5 +123,6 @@
    if(prefs.rememberGroups&&changes.length)persist(changes);
   });
   await api.ready();
+  if(data.editId)await selectRow(data.editId);
  }catch(error){failure(error);}
 })();

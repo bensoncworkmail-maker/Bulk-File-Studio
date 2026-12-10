@@ -122,9 +122,21 @@
     offsets=new Float64Array(1);
     configure(next,Math.max(0,position));
    },
-   jump(index){
-    const position=indices.indexOf(index);
-    if(position>=0)render(offsets[position],true);
+   jump(index,nearest=false){
+    if(!nearest){
+     const position=indices.indexOf(index);
+     if(position>=0)render(offsets[position],true);
+     return;
+    }
+    if(!indices.length)return;
+    let low=0,high=indices.length;
+    while(low<high){
+     const mid=Math.floor((low+high)/2),entry=indices[mid];
+     if((typeof entry==='number'?entry:entry.start)<index)low=mid+1;else high=mid;
+    }
+    const preceding=indices[low-1];
+    const position=preceding?.end>index?low-1:Math.min(low,indices.length-1);
+    render(offsets[position],true);
    }
   };
  }

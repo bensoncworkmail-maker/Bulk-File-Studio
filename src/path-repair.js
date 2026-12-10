@@ -38,8 +38,10 @@ function planRepair(favorites,document,from,to,inspect=inspectPath){
  return rows;
 }
 
-async function suggestLocations(favorites,document,attachments,query=''){
+async function suggestLocations(favorites,document,attachments,query='',filters={}){
  if(typeof query!=='string'||query.length>300)throw Error('路徑搜尋最多 300 個字');
+ const {type='',source=''}=filters||{};
+ if(!['','folder','file','image'].includes(type)||!['','favorite','link','field','draft'].includes(source))throw Error('位置篩選無效');
  const term=query.trim().toLocaleLowerCase(),candidates=new Map(),maxChecks=320,maxResults=100;
  let truncated=false;
  function* references(){
@@ -47,6 +49,7 @@ async function suggestLocations(favorites,document,attachments,query=''){
   yield* repairLocations(favorites,document);
  }
  for(const entry of references()){
+  if(source&&entry.scope!==source)continue;
   let filename;
   try{filename=locationPath(entry.source);}catch{continue;}
   if(!path.isAbsolute(filename)||/^[\\/]{2}/.test(filename))continue;
@@ -73,8 +76,9 @@ async function suggestLocations(favorites,document,attachments,query=''){
    const stat=await localStat(entry.filename);
    if(!stat?.isFile()&&!stat?.isDirectory())return null;
    const folder=stat.isDirectory();
-   const type=folder?'folder':/\.(?:png|jpe?g|gif|webp|heic|ico|tiff?|svg|bmp|avif)$/i.test(entry.filename)?'image':'file';
-   return {path:entry.filename,root:folder?entry.filename:path.dirname(entry.filename),type,label:entry.label,sources:[...entry.sources]};
+   const kind=folder?'folder':/\.(?:png|jpe?g|gif|webp|heic|ico|tiff?|svg|bmp|avif)$/i.test(entry.filename)?'image':'file';
+   if(type&&kind!==type)return null;
+   return {path:entry.filename,root:folder?entry.filename:path.dirname(entry.filename),type:kind,label:entry.label,sources:[...entry.sources]};
   }));
   rows.push(...results.filter(Boolean));
   if(rows.length>=maxResults){truncated||=rows.length>maxResults||start+12<queue.length;break;}
@@ -83,9 +87,9 @@ async function suggestLocations(favorites,document,attachments,query=''){
 }
 class PathRepair{
  constructor(profile){this.profile=profile;this.pending=null;this.request=0;}
- locations(query){
+ locations(query,filters){
   const workspace=this.profile.notes();
-  return suggestLocations(this.profile.favorites.read(),workspace.get().document,workspace.draftAttachmentPaths(),query);
+  return suggestLocations(this.profile.favorites.read(),workspace.get().document,workspace.draftAttachmentPaths(),query,filters);
  }
  preview(from,to){
   this.pending=null;const request=++this.request,root=roots(from,to);

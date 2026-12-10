@@ -9,6 +9,7 @@
  let result=null,busy=false,activeChange=-1,returnToZip=null,logSummary=false;
  let changedLines=[],ignoreEol=false;
  const expandedGaps=new Set();
+ const searches=sides.map(()=>({query:'',pattern:null,hits:[],active:-1}));
  let prefs=view.normalize(window.settingsUI?.get()?.textCompareView),wrap=prefs.wrap;
  const viewport=$('results'),rowBody=$('rows'),map=$('map');
  const scrolling=window.textCompareScroll.create({viewport,body:rowBody,createRow:resultRow,createFold:foldRow,onRange:showMapViewport});
@@ -79,6 +80,7 @@
   const activeRow=targets()[activeChange];
   map.style.setProperty('--tc-map-active',activeRow===undefined?'transparent':'var(--accent)');
   map.style.setProperty('--tc-map-position',((activeRow||0)*100/Math.max(1,result?.rows.length||0))+'%');
+  $('find-toggle').disabled=busy||!result?.rows.length;
   $('display').disabled=busy||!result?.rows.length;
   $('ignore-eol').disabled=busy;
   $('ignore-eol').setAttribute('aria-pressed',String(ignoreEol));
@@ -137,9 +139,10 @@
  }
  function appendLine(row,number,line,changed,right,showEnding,single,segments,onDetail) {
   const gutter=element('td',number?(changed?(right?'+ ':'− '):'')+number:'');
-  const cell=element('td');
+  const cell=element('td'),search=searches[Number(right)],hit=search.hits[search.active]===Number(row.dataset.index);
   if(changed)cell.className=!number?'text-compare-gap':single?(right?'text-compare-insert':'text-compare-delete'):'text-compare-change';
-  if(number&&logSummary){
+  if(hit)cell.classList.add('text-compare-find-hit');
+  if(number&&logSummary&&!hit){
    const record=view.logRecord(line);
    const summary=element('p',record?view.logSummary(record)||'JSON 記錄':stripEnding(line).slice(0,180)||'空白行');
    summary.className='text-compare-log-summary';
@@ -152,8 +155,16 @@
    cell.append(summary,detail);
   }else if(number){
    const content=stripEnding(line),truncated=content.length>4096;
-   const code=element('code',segments?undefined:truncated?content.slice(0,4096)+'…':content);
-   if(segments)code.append(element('span',segments[0]),element('mark',segments[1]),element('span',segments[2]));
+   const match=hit?search.pattern?.exec(content):null;
+   const start=match?Math.max(0,match.index-140):0,preview=content.slice(start,start+4096);
+   const code=element('code');
+   if(match){
+    const mark=element('mark',match[0]);mark.className='text-compare-find-mark';
+    const offset=match.index-start;
+    code.append(element('span',(start?'…':'')+preview.slice(0,offset)),mark,
+     element('span',preview.slice(offset+match[0].length)+(start+preview.length<content.length?'…':'')));
+   }else if(segments)code.append(element('span',segments[0]),element('mark',segments[1]),element('span',segments[2]));
+   else code.textContent=preview+(truncated?'…':'');
    code.dir='ltr';
    code.dataset.linePreview=truncated?'truncated':'';
    const detail=element('button','完整行');
@@ -244,6 +255,8 @@
   changedLines=[];
   expandedGaps.clear();
   activeChange=-1;
+  searches.forEach((_,index)=>scanFind(index));
+  showFind(false);
   $('bands').replaceChildren();
   renderResults();
  }
@@ -441,11 +454,30 @@
   indicator.style.setProperty('top',first*100/total+'%');
   indicator.style.setProperty('height',(last-first+1)*100/total+'%');
  }
- map.addEventListener('click',event=>{
-  const rect=map.getBoundingClientRect();
+ let mapDrag=null,skipMapClick=false;
+ function mapRow(y,rect){return Math.max(0,Math.min(result.rows.length-1,Math.floor((y-rect.top)*result.rows.length/rect.height)));}
+ map.addEventListener('pointerdown',event=>{
+  if(event.button!==0||busy||!result)return;
+  const rect=map.getBoundingClientRect(),thumb=$('map-window').getBoundingClientRect();
   if(!rect.height)return;
-  const row=Math.max(0,Math.min(result.rows.length-1,(event.clientY-rect.top)*result.rows.length/rect.height));
-  selectDifference(view.nearestDifference(targets(),row));
+  skipMapClick=false;
+  mapDrag={id:event.pointerId,rect,start:event.clientY,delta:event.clientY>=thumb.top&&event.clientY<=thumb.bottom?event.clientY-thumb.top:0,moved:false};
+  map.focus({preventScroll:true});
+  map.setPointerCapture(event.pointerId);
+ });
+ function dragMap(event){
+  if(mapDrag?.id!==event.pointerId||!result)return;
+  if(!mapDrag.moved&&Math.abs(event.clientY-mapDrag.start)<3)return;
+  mapDrag.moved=true;skipMapClick=true;
+  scrolling.jump(mapRow(event.clientY-mapDrag.delta,mapDrag.rect),true);
+ }
+ map.addEventListener('pointermove',dragMap);
+ map.addEventListener('pointerup',event=>{dragMap(event);mapDrag=null;});
+ for(const name of ['pointercancel','lostpointercapture'])map.addEventListener(name,()=>{mapDrag=null;});
+ map.addEventListener('click',event=>{
+  if(skipMapClick){skipMapClick=false;return;}
+  const rect=map.getBoundingClientRect();
+  if(rect.height&&result&&!busy)selectDifference(view.nearestDifference(targets(),mapRow(event.clientY,rect)));
  });
  map.addEventListener('keydown',event=>{
   const last=targets().length-1;
@@ -492,11 +524,64 @@
   applyLayout();
   update();
  });
- viewport.addEventListener('keydown',event=>{
-  if(!event.altKey||!['ArrowUp','ArrowDown'].includes(event.key)||!targets().length)return;
-  event.preventDefault();
-  selectDifference(activeChange+(event.key==='ArrowDown'?1:-1));
- });
+ function showFind(visible,index=0){
+  $('find').hidden=!visible;
+  $('find-toggle').setAttribute('aria-expanded',String(visible));
+  if(visible)field('find',index).focus();
+ }
+ function scanFind(index){
+  const search=searches[index],input=field('find',index);
+  if(!result)input.value='';
+  search.query=input.value;
+  search.pattern=search.query?new RegExp(RegExp.escape(search.query),'iu'):null;
+  search.hits=[];search.active=-1;
+  if(search.pattern)result?.rows.forEach((row,pos)=>{if(row[index*2]&&search.pattern.test(row[index*2+1]))search.hits.push(pos);});
+  updateFindCount(index);
+ }
+ function updateFindCount(index){
+  const {query,hits,active}=searches[index];
+  field('find-count',index).textContent=query?(hits.length?(active>=0?(active+1)+'／':'')+hits.length+' 行':'找不到'):'';
+  for(const action of ['find-prev','find-next'])field(action,index).disabled=!hits.length;
+ }
+ function findNext(index,step){
+  if(!result||busy)return;
+  const search=searches[index];
+  if(search.query!==field('find',index).value)scanFind(index);
+  const {hits}=search;
+  if(!hits.length)return;
+  search.active=search.active<0?(step<0?hits.length-1:0):(search.active+step+hits.length)%hits.length;
+  updateFindCount(index);
+  const hit=hits[search.active];
+  if($('display').value!=='all')$('display').value='all';
+  renderResults(hit);
+ }
+ $('find-toggle').addEventListener('click',()=>showFind($('find').hidden));
+ for(const index of [0,1]){
+  field('find',index).addEventListener('input',()=>{
+   const selected=searches[index].hits[searches[index].active];
+   scanFind(index);if(selected!==undefined)renderResults(selected);
+  });
+  field('find',index).addEventListener('keydown',event=>{
+   if(event.key!=='Enter')return;
+   event.preventDefault();findNext(index,event.shiftKey?-1:1);
+  });
+  field('find-prev',index).addEventListener('click',()=>findNext(index,-1));
+  field('find-next',index).addEventListener('click',()=>findNext(index,1));
+ }
+ function shortcuts(event){
+  if(busy||!result||event.isComposing||$('log-dialog').open||event.defaultPrevented)return;
+  if((event.ctrlKey||event.metaKey)&&!event.altKey&&event.key.toLowerCase()==='f'){
+   event.preventDefault();showFind(true,event.shiftKey?1:0);return;
+  }
+  if(event.key==='Escape'&&!$('find').hidden){
+   event.preventDefault();showFind(false);$('find-toggle').focus();return;
+  }
+  if(event.target.closest?.('input,textarea,select,[contenteditable]'))return;
+  const index={ArrowUp:activeChange-1,ArrowDown:activeChange+1,Home:0,End:targets().length-1}[event.key];
+  if(event.altKey&&index!==undefined&&targets().length){event.preventDefault();selectDifference(index);}
+ }
+ viewport.addEventListener('keydown',shortcuts);
+ root.addEventListener('keydown',shortcuts);
 
  const cssSizes={
   leftSourceHeight:'--tc-left-source',rightSourceHeight:'--tc-right-source',

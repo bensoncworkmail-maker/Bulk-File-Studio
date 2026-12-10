@@ -55,6 +55,7 @@ contextBridge.exposeInMainWorld('favoritesAPI', Object.freeze({
   addTags:(ids,tags)=>invoke('favorites-add-tags',ids,tags),
   acknowledgeTags:ids=>invoke('favorites-tags-ack',ids),
   list:()=>invoke('favorites-list'),
+  icons:ids=>invoke('favorites-icons',ids),
   add:(paths,tags=[])=>invoke('favorites-add',paths,tags),
   choose:kind=>invoke('favorites-choose',kind),
   update:(ids,changes)=>invoke('favorites-update',ids,changes),
@@ -120,7 +121,7 @@ contextBridge.exposeInMainWorld('homeAPI',Object.freeze({snapshot:()=>invoke('st
 contextBridge.exposeInMainWorld('productivityAPI',Object.freeze({
  setupBrowserSnippets:()=>invoke('snippet-browser-setup'),
  get:()=>invoke('productivity-get'),save:(kind,input)=>invoke('productivity-save',kind,input),remove:(kind,id)=>invoke('productivity-remove',kind,id),folder:filepath=>invoke('productivity-folder',filepath),
- repairLocations:query=>invoke('productivity-repair-locations',query),repairPreview:(from,to)=>invoke('productivity-repair-preview',from,to),repairApply:(token,keys,ui)=>invoke('productivity-repair-apply',token,keys,ui),
+ repairLocations:(query,filters)=>invoke('productivity-repair-locations',query,filters),repairPreview:(from,to)=>invoke('productivity-repair-preview',from,to),repairApply:(token,keys,ui)=>invoke('productivity-repair-apply',token,keys,ui),
  backupTrial:(name,token)=>invoke('productivity-backup-trial',name,token),backupOpenFolder:()=>invoke('productivity-backup-folder'),backupTick:ui=>invoke('productivity-backup-tick',ui),backupDelete:names=>invoke('productivity-backup-delete',names),backupExportMany:names=>invoke('productivity-backup-export-many',names),backupCreate:(ui,options)=>invoke('productivity-backup-create',ui,options),backupExport:name=>invoke('productivity-backup-export',name),backupPreview:(name,filepath)=>invoke('productivity-backup-preview',name,filepath),backupRestore:(token,ui)=>invoke('productivity-backup-restore',token,ui),restoredUI:()=>invoke('productivity-restored-ui'),ackRestored:()=>invoke('productivity-restored-ack'),
  rulesChoose:kind=>invoke('productivity-rules-choose',kind),rulesPreview:(id,paths,fileOnly)=>invoke('productivity-rules-preview',id,paths,fileOnly),rulesSearch:(query,page)=>invoke('everything-organize-search',query,page),rulesAction:(token,paths,action)=>invoke('productivity-rules-action',token,paths,action),
  viewData:(config,filters)=>invoke('tool-view-data',config,filters),logDetail:(config,id)=>invoke('tool-view-log-detail',config,id),openOverlay:config=>invoke('tool-view-open',config),onToolOpen:callback=>ipcRenderer.on('tool-view-open',(_,config)=>callback(config)),

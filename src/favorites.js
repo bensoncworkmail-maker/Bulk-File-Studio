@@ -75,6 +75,38 @@
     }
     selectionUI();
   }
+  const iconCache=new Map();
+  let iconRequest=0;
+  function fileIcon(item,cell,requests){
+    const label=node('span','everything-tracking-file-label'),fallback=node('span','everything-tracking-file-icon',item.type==='folder'?'📁':'📄'),image=node('img');
+    fallback.setAttribute('aria-hidden','true');image.alt='';image.width=image.height=16;image.hidden=true;
+    if(/\.lnk$/i.test(item.path))label.setAttribute('data-shortcut','true');
+    image.addEventListener('load',()=>{fallback.hidden=true;image.hidden=false;});
+    image.addEventListener('error',()=>{fallback.hidden=false;image.hidden=true;});
+    label.append(fallback,image);cell.append(label);
+    if(item.type==='folder'){image.className='everything-tracking-folder-icon';image.setAttribute('src','folder-icon.svg');}
+    else if(item.status==='ready'&&!/^[\\/]{2}/.test(item.path)){
+      const key=JSON.stringify([item.id,item.path,item.modifiedMs,item.size]);
+      if(iconCache.has(key))image.setAttribute('src',iconCache.get(key));
+      else requests.push({id:item.id,key,image});
+    }
+    return label;
+  }
+  async function loadIcons(requests,revision){
+    for(let offset=0;offset<requests.length&&revision===iconRequest;offset+=100){
+      const batch=requests.slice(offset,offset+100);
+      try{
+        const icons=new Map((await api.icons(batch.map(item=>item.id))).map(icon=>[icon.id,icon.dataURL]));
+        if(revision!==iconRequest)return;
+        for(const item of batch){
+          const value=icons.get(item.id);
+          if(typeof value!=='string'||!/^data:image\/png;base64,/.test(value))continue;
+          iconCache.set(item.key,value);item.image.setAttribute('src',value);
+        }
+        while(iconCache.size>256)iconCache.delete(iconCache.keys().next().value);
+      }catch{return;}
+    }
+  }
   function renderColumns(keys){
     const settings=window.settingsUI.get(),header=$('favorite-columns'),selection=node('div');
     selection.setAttribute('role','columnheader');selection.setAttribute('aria-label','選取');header.replaceChildren(selection);
@@ -85,8 +117,8 @@
     }
     const actions=node('div','favorite-column-actions');actions.setAttribute('role','columnheader');
     actions.setAttribute('aria-label','操作');header.appendChild(actions);
-    $('favorite-table-scroll').style.setProperty('--favorite-grid',['38px',...keys.map(key=>model.COLUMNS[key].width),'44px'].join(' '));
-    $('favorite-table-scroll').style.setProperty('--favorite-min-width',(38+44+keys.reduce((sum,key)=>sum+model.COLUMNS[key].min,0))+'px');
+    $('favorite-table-scroll').style.setProperty('--favorite-grid',['38px',...keys.map(key=>model.COLUMNS[key].width),'112px'].join(' '));
+    $('favorite-table-scroll').style.setProperty('--favorite-min-width',(38+112+keys.reduce((sum,key)=>sum+model.COLUMNS[key].min,0))+'px');
   }
 
   function render() {
@@ -107,7 +139,7 @@
     $('favorite-sort').value=settings.favoriteSort;$('favorite-direction').textContent=settings.favoriteDirection==='asc'?'↑':'↓';
     $('btn-fav-select-all').disabled=busy||!loaded||!visible.length;
     for(const id of ['btn-fav-add-files','btn-fav-add-folders','btn-fav-import-paths','btn-fav-refresh'])$(id).disabled=busy;
-    const container=$('favorite-list');container.replaceChildren();
+    const container=$('favorite-list'),icons=[],iconRevision=++iconRequest;container.replaceChildren();
     if(!visible.length){
       container.appendChild(node('div','list-empty',!loaded?'無法載入收藏；請重新整理。原資料不會被清空。':items.length?'沒有符合條件的收藏。':'尚未收藏任何位置。加入檔案或資料夾，或把項目拖放到此頁。'));
     }
@@ -125,8 +157,12 @@
         if(key==='name'||key==='location'){
           cell=button('',()=>{},'favorite-cell-action '+(key==='name'?'favorite-name':'favorite-location'));cell.disabled=busy||item.status!=='ready';
           const value=key==='name'?item.label||basename(item.path):item.path.slice(0,Math.max(item.path.lastIndexOf('/'),item.path.lastIndexOf('\\'))+1)||'/';
-          if(key==='name'&&settings.showFileIcons){const icon=node('span','favorite-row-icon',item.type==='folder'?'📁':'📄');icon.title=item.type==='folder'?'資料夾':'一般檔案';icon.setAttribute('aria-hidden','true');cell.appendChild(icon);}
-          cell.appendChild(node('span','favorite-cell-text',value));cell.title=(key==='name'?(item.type==='folder'?'資料夾':'檔案')+' · ':'')+item.path+'\n'+(settings.favoriteOpenMode==='single'?'單擊':'雙擊')+(key==='name'?'開啟':'定位');
+          let label=cell;
+          if(key==='name'&&settings.showFileIcons){
+            if(list)label=fileIcon(item,cell,icons);
+            else{const icon=node('span','favorite-row-icon',item.type==='folder'?'📁':'📄');icon.setAttribute('aria-hidden','true');cell.append(icon);}
+          }
+          label.append(node('span','favorite-cell-text',value));cell.title=(key==='name'?(item.type==='folder'?'資料夾':'檔案')+' · ':'')+item.path+'\n'+(settings.favoriteOpenMode==='single'?'單擊':'雙擊')+(key==='name'?'開啟':'定位');
           const activate=()=>key==='name'?open(item):run(()=>api.show(item.id));
           cell.addEventListener(settings.favoriteOpenMode==='single'?'click':'dblclick',event=>{if(!window.tableSelection?.modifier(event)&&!(settings.favoriteOpenMode==='single'&&selected.size>1))activate();});
           cell.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();event.stopPropagation();activate();}});
@@ -143,7 +179,11 @@
         cell.dataset.column=key;cell.dataset.label=model.COLUMNS[key].label;
         row.appendChild(cell);
       }
-      const actions=node('div','favorite-row-actions'),more=button('⋯',event=>showItemMenu(event,item));more.disabled=busy;more.setAttribute('aria-label','更多操作：'+(item.label||basename(item.path)));actions.append(more);row.appendChild(actions);
+      const actions=node('div','favorite-row-actions'),more=button('⋯',event=>showItemMenu(event,item));more.disabled=busy;more.setAttribute('aria-label','更多操作：'+(item.label||basename(item.path)));if(list){
+        const copy=button('⧉ 路徑',()=>run(async()=>{await api.copyMany([item.id]);callbacks.showToast('已複製完整路徑');}),'btn btn-ghost');
+        copy.disabled=busy;copy.setAttribute('aria-label','複製 '+(item.label||basename(item.path))+' 的完整路徑');actions.append(copy);
+      }
+      actions.append(more);row.appendChild(actions);
       if(list)actions.setAttribute('role','cell');
       window.tableSelection?.guard(row);row.tabIndex=0;
       row.addEventListener('click',event=>{
@@ -158,6 +198,7 @@
       });
       row.addEventListener('contextmenu',event=>{event.preventDefault();if(!busy){if(!selected.has(item.id)){selected=new Set([item.id]);selectionUI();}showItemMenu(event,item);}});container.appendChild(row);
     }
+    if(api.icons&&icons.length)void loadIcons(icons,iconRevision);
     selectionUI();
     $('favorite-results').textContent=`顯示 ${page.start}–${page.end} / ${filtered.length} 項 · 共 ${items.length} 項，${items.filter(item=>item.status!=='ready').length} 項需處理`;
   }

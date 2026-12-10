@@ -10,6 +10,20 @@ class WorkflowService{
  selection(token){const {rows}=this.take(token,'selection');for(const row of rows){const fresh=inspectPath(row.path);if(!sameIdentity(row.identity,fresh.identity)||row.size!==fresh.size||row.modifiedMs!==fresh.modifiedMs)throw Error('來源已變更，請重新選取');}return rows.map(row=>row.path);}
  saveOcrDraft({title,body,selectionToken}){const paths=this.selection(selectionToken);if(paths.length!==1||!/\.(?:png|jpe?g|bmp|gif|webp)$/i.test(paths[0]))throw Error('請選擇一張圖片');W.text(title,200);W.text(body,100000);const store=this.notes();let saved;const state=this.productivity.profile.transaction(()=>{const draft=store.createDraft();saved=store.saveDraft(draft.id,draft.version,{title:title.trim()||'圖片文字',body,attachments:[{path:paths[0],type:'file'}]});});this.changed(state);return saved;}
 
+ snippetFields(id){
+  const item=this.productivity.store.get().snippets.find(item=>item.id===id);
+  if(!item)throw Error('範本已移除');
+  const keys=W.parameters(item.body),fieldIds=keys.filter(key=>key.startsWith('field.')).map(key=>key.slice(6));
+  const needsRecord=Boolean(fieldIds.length||keys.includes('record.title')||keys.includes('record.notes'));
+  const builtIn=new Set(['today','time','year','month','day','clipboard','record.title','record.notes']);
+  const fields=keys.filter(key=>!builtIn.has(key)&&!key.startsWith('field.')).map(key=>({key,label:key==='customer'?'客戶／稱呼':key}));
+  if(!needsRecord)return {title:item.name,fields,needsRecord,records:[]};
+  const doc=this.notes().get().document;
+  const sheets=new Map(doc.sheets.filter(sheet=>!sheet.deletedAt&&fieldIds.every(id=>sheet.fields.some(field=>field.id===id))).map(sheet=>[sheet.id,sheet.name]));
+  const records=doc.records.filter(record=>!record.deletedAt&&sheets.has(record.sheetId)).map(record=>({id:record.id,name:sheets.get(record.sheetId)+' · '+record.title}));
+  return {title:item.name,fields,needsRecord,records};
+ }
+
  snippet(id,values,recordId,copy=false){const snippet=this.productivity.store.get().snippets.find(item=>item.id===id);if(!snippet)throw Error('範本已移除');const doc=this.notes().get().document,record=recordId?doc.records.find(item=>item.id===recordId&&N.live(doc,item)):null;if(recordId&&!record)throw Error('紀錄已移除');const supplied={};if(!values||typeof values!=='object'||Object.keys(values).length>50)throw Error('參數格式無效');for(const [key,value]of Object.entries(values)){W.text(String(value),20000);supplied[key]=String(value);}if(record){supplied['record.title']=record.title;supplied['record.notes']=record.notes;for(const field of doc.sheets.find(item=>item.id===record.sheetId).fields)supplied['field.'+field.id]=N.cell(doc,field,record.values[field.id]);}if(W.parameters(snippet.body).includes('clipboard'))supplied.clipboard=this.clipboard.readText().slice(0,20000);const text=W.expand(snippet.body,supplied);if(copy){this.clipboard.writeText(text);this.productivity.recordSnippetUse?.(id);}return {text};}
  remember(folder){const row=inspectPath(folder);if(row.type!=='folder')throw Error('請選擇資料夾');this.store.change(data=>{data.recentFolders=[folder,...data.recentFolders.filter(value=>value!==folder)].slice(0,12);});return folder;}
 }
