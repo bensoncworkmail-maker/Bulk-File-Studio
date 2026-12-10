@@ -115,6 +115,11 @@
   function init(options) {
     callbacks=options;navigationSettings=window.navigationSettings?.mount($('settings-navigation'),{get:()=>settings,update:patch=>update(patch)});window.studioLayoutEditor?.main();window.desktopAPI.onOpenPage?.(target=>{
       if(tabs.includes(target?.settingsTab))return window.settingsUI.openCategory(target.settingsTab);
+      if(typeof target?.snippetParameters==='string'&&window.workflowModel.ID.test(target.snippetParameters)){
+        if(!window.productivityUI.openSection('parameters',{snippetId:target.snippetParameters,external:true,pasteToken:target.pasteToken}))
+          callbacks.showFailure('無法開啟參數範本','請先完成目前開啟的表單，再重新選取片段。');
+        return;
+      }
       const routes=window.quickActionsModel;
       const page=typeof target==='string'&&Object.hasOwn(routes.PAGES,target);
       const tool=target&&typeof target==='object'&&Object.hasOwn(routes.TOOLS,target.tool);
@@ -236,6 +241,7 @@
     });
     $('btn-settings-reset-cancel').addEventListener('click',()=>$('settings-reset-dialog').close());
     $('btn-settings-reset-confirm').addEventListener('click',async()=>{if(callbacks.isBusy())return;const button=$('btn-settings-reset-confirm');button.disabled=true;try{const defaults=await window.desktopAPI.defaults(),nativePatch=catalog.resetPatch('native',resetScope,defaults),rendererPatch=resetScope==='all'?{...DEFAULTS}:catalog.resetPatch('renderer',resetScope,DEFAULTS);if(Object.keys(nativePatch).length){const result=await window.desktopAPI.configure(nativePatch);syncNative(result.settings);$('desktop-settings-status').textContent=result.warning||'此分類原生偏好已還原';}update(rendererPatch,{skipNative:true});$('settings-reset-dialog').close();workbench.clear();}catch(error){callbacks.showFailure('無法還原偏好',error);}finally{button.disabled=false;}});
+    $('settings-open-backup').addEventListener('click',()=>window.productivityUI.openSection('backup'));
     $('btn-settings-export').addEventListener('click',async()=>{
       if(callbacks.isBusy())return;const button=$('btn-settings-export');button.disabled=true;
       try{const configuration=callbacks.getConfiguration();const result=await window.renameAPI.exportSettings({settings:{...settings},shortcuts:window.studioShortcuts.getBindings(),rules:configuration.rules,presets:configuration.presets});

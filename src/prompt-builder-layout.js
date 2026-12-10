@@ -122,10 +122,6 @@
   }
   $('layout-edit').addEventListener('click',()=>show(controls.hidden));
   $('done-sizing').addEventListener('click',()=>show(false));
-  for(const button of root.querySelectorAll('[data-resize-field]'))button.addEventListener('click',()=>{
-   show(true);
-   handles.get(button.dataset.resizeField).handle.focus();
-  });
   picker.addEventListener('change',()=>void saveBackground(picker.value));
   $('reset-background').addEventListener('click',()=>void saveBackground(null));
   $('reset-sizes').addEventListener('click',()=>void update('view-reset-sizes',{},layout=>({...layout,sizes:{}})));

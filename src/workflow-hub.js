@@ -5,7 +5,7 @@
  const dialog=el('div',undefined,'workflow-hub'),heading=el('h2'),lead=el('p',undefined,'workflow-intro'),steps=el('ol',undefined,'toolbox-steps'),status=el('p','','workflow-status'),body=el('div',undefined,'workflow-body'),progress=el('p','');
  dialog.id='workflow-content';heading.id='workflow-heading';dialog.setAttribute('aria-labelledby',heading.id);status.setAttribute('role','status');progress.setAttribute('aria-live','polite');dialog.append(heading,lead,steps,status,progress,body);
  const tabs=Object.fromEntries(Object.values(T.routes).filter(route=>route.workflow).map(route=>[route.workflow,route.title]));let active=false;
- let state,tab='snippets',selection=null,busy=false,ocrResult=null,formDirty=false,selectedSnippet;
+ let state,tab='snippets',selection=null,busy=false,ocrResult=null,formDirty=false,selectedSnippet,snippetOptions={};
  const modal=document.getElementById('workflow-tool-dialog');
  const doc=()=>state.workspace.document,live=()=>doc().records.filter(row=>!row.deletedAt&&doc().sheets.some(sheet=>sheet.id===row.sheetId&&!sheet.deletedAt));
  const sheets=()=>doc().sheets.filter(row=>!row.deletedAt),ctx=()=>window.notesUI?.context()||{};
@@ -43,11 +43,80 @@
   parent.append(el('p',(node.matched?'符合 · ':'未符合 · ')+(fields[node.field]||node.field)+' '+(operators[node.op]||node.op)+value+'（檔案實際值 '+actual+'）'));
  }
  function snippets(){
-  const root=section('選範本並填寫');if(!state.productivity.snippets.length){detail('還沒有文字範本。先建立一段常用文字，例如「{{record.title}} 您好，關於 {{subject}}，我們將於 {{today}} 回覆。」',root);button('建立第一個文字範本',()=>go(()=>window.favoritesUI.show('snippets')),root,{direct:true,primary:true});return;}
-  const picker=select('文字範本',state.productivity.snippets,state.productivity.snippets.find(item=>item.id===selectedSnippet)?.id||state.productivity.snippets[0].id,root),record=select('帶入紀錄（選填）',live(),ctx().recordId||ctx().masterId,root),form=watch(el('div')),preview=el('textarea');preview.readOnly=true;preview.placeholder='先預覽，確認後再複製。';preview.setAttribute('aria-label','範本預覽');let getters=[],copy,paste,previewButton;const cache={};root.append(form);const result=section('預覽結果',root);result.append(preview);
-  function invalidate(){preview.value='';if(copy)copy.disabled=true;if(paste)paste.disabled=true;}
-  function fields(){form.replaceChildren();getters=[];invalidate();const item=state.productivity.snippets.find(row=>row.id===picker.value),parameters=W.parameters(item?.body||''),needsRecord=parameters.some(key=>key.startsWith('record.')||key.startsWith('field.'));record.parentElement.children[0].textContent=needsRecord?'帶入紀錄（必填）':'帶入紀錄（選填）';if(previewButton)previewButton.disabled=!item||Boolean(needsRecord&&!record.value);const keys=parameters.filter(key=>!['today','time','year','month','day','clipboard','record.title','record.notes'].includes(key)&&!key.startsWith('field.'));for(const key of keys){const value=input(key,cache[key]||'','text',form);value.addEventListener('input',()=>{cache[key]=value.value;invalidate();});getters.push([key,value]);}if(!keys.length)detail('此範本沒有需要手填的參數，可直接預覽。',form);const chosen=live().find(row=>row.id===record.value);if(chosen){const hints=disclosure('可帶入的紀錄欄位',form);for(const field of sheets().find(row=>row.id===chosen.sheetId)?.fields||[])detail(field.label+'：{{field.'+field.id+'}}',hints);}}
-  const args=()=>Object.fromEntries(getters.map(([key,value])=>[key,value.value]));previewButton=button('預覽內容',async()=>{preview.value=(await api.snippet(picker.value,args(),record.value,false)).text;copy.disabled=false;if(paste)paste.disabled=false;return {notice:'請核對預覽文字，確認後再複製。'};},root,{primary:true});copy=button('複製內容',async()=>{preview.value=(await api.snippet(picker.value,args(),record.value,true)).text;return {notice:'已複製，可到其他程式貼上。'};},root);if(state.platform==='win32')paste=button('複製並貼到前一視窗',()=>api.snippetPaste(picker.value,args(),record.value),root);picker.addEventListener('change',fields);record.addEventListener('change',fields);fields();
+  const items=state.productivity.snippets;
+  const selected=items.find(item=>item.id===selectedSnippet);
+  if(!items.length||snippetOptions.external&&!selected){
+   detail(items.length?'原片段已移除，請重新開啟外部選單。':'請先在常用文字片段建立一個範本。');
+   return;
+  }
+  const grid=el('div',undefined,'workflow-snippet-grid');body.append(grid);
+  const form=section('選擇範本與資料',grid),result=section('預覽與使用',grid);
+  const picker=select('常用文字片段',items,selected?.id||items[0].id,form);
+  picker.disabled=snippetOptions.external===true;
+  const recordLabel=el('label'),recordText=el('span'),record=el('select');
+  recordLabel.append(recordText,record);form.append(recordLabel);
+  const hints=el('p',undefined,'workflow-hint');form.append(hints);
+  const parameters=watch(el('div',undefined,'workflow-snippet-fields'));form.append(parameters);
+  const preview=el('textarea');preview.readOnly=true;preview.rows=10;
+  preview.placeholder='按「預覽內容」查看代入後的文字。';
+  preview.setAttribute('aria-label','範本預覽');result.append(preview);
+  const cache=Object.create(null);let inputs=[];
+  const args=()=>Object.fromEntries(inputs.map(([key,input])=>[key,input.value]));
+  const actions=el('div',undefined,'productivity-actions');result.append(actions);
+  const previewButton=button('預覽內容',async()=>{
+   preview.value=(await api.snippet(picker.value,args(),record.value,false)).text;
+   copy.disabled=false;if(paste)paste.disabled=false;
+   return {notice:'可複製或貼上預覽內容。'};
+  },actions);
+  const copy=button('複製內容',async()=>{
+   preview.value=(await api.snippet(picker.value,args(),record.value,true)).text;
+   return {notice:'已複製。'};
+  },actions,{primary:true});
+  const external=snippetOptions.external,pasteToken=snippetOptions.pasteToken;
+  const paste=state.platform==='win32'&&(!external||pasteToken)?
+   button(external?'複製並貼到原視窗':'複製並貼到前一視窗',async()=>{
+    const value=await api.snippetPaste(picker.value,args(),record.value,pasteToken);
+    if(external&&value?.pasted){formDirty=false;modal.close();}
+    return value;
+   },actions):null;
+  if(external)detail(pasteToken?'原視窗的貼上目標保留 60 秒。':'填寫後可複製到剪貼簿。',result);
+  function invalidate(){preview.value='';copy.disabled=true;if(paste)paste.disabled=true;}
+  function syncRecord(){
+   previewButton.disabled=!picker.value||record.required&&!record.value;
+   invalidate();
+  }
+  function fields(){
+   parameters.replaceChildren();inputs=[];
+   const item=items.find(row=>row.id===picker.value),keys=W.parameters(item?.body||'');
+   const requiredFields=keys.filter(key=>key.startsWith('field.')).map(key=>key.slice(6));
+   record.required=Boolean(requiredFields.length||keys.includes('record.title')||keys.includes('record.notes'));
+   recordLabel.hidden=!record.required;
+   recordText.textContent='帶入工作區紀錄';
+   const previous=record.value||ctx().recordId||ctx().masterId;
+   const eligible=sheets().filter(sheet=>requiredFields.every(id=>sheet.fields.some(field=>field.id===id)));
+   const eligibleIds=new Set(eligible.map(sheet=>sheet.id));
+   const records=record.required?live().filter(row=>eligibleIds.has(row.sheetId)):[];
+   const names=new Map(eligible.map(sheet=>[sheet.id,sheet.name]));
+   const placeholder=el('option','選擇紀錄');placeholder.value='';record.replaceChildren(placeholder);
+   for(const row of records){
+    const option=el('option',names.get(row.sheetId)+' · '+row.title);option.value=row.id;record.append(option);
+   }
+   record.value=records.some(row=>row.id===previous)?previous:'';
+   const fieldsById=new Map(eligible.flatMap(sheet=>sheet.fields.map(field=>[field.id,field.label])));
+   const namesToInsert=[...keys.filter(key=>key==='record.title'||key==='record.notes').map(key=>key==='record.title'?'紀錄名稱':'筆記'),
+    ...requiredFields.map(id=>fieldsById.get(id)||id)];
+   hints.hidden=!record.required;
+   hints.textContent=records.length?'帶入欄位 · '+namesToInsert.join('、'):
+    '找不到含有所需欄位的有效紀錄。可回到常用文字片段檢查欄位變數。';
+   const builtIn=new Set(['today','time','year','month','day','clipboard','record.title','record.notes']);
+   for(const key of keys.filter(key=>!builtIn.has(key)&&!key.startsWith('field.'))){
+    const field=input(key==='customer'?'客戶／稱呼':key,cache[key]||'','text',parameters);
+    field.addEventListener('input',()=>{cache[key]=field.value;invalidate();});inputs.push([key,field]);
+   }
+   if(!inputs.length)detail(record.required?'選好紀錄後即可預覽。':'可直接預覽，日期等內建值會自動填入。',parameters);
+   syncRecord();
+  }
+  picker.addEventListener('change',fields);record.addEventListener('change',syncRecord);fields();
  }
  function rules(){
   const fromOrganizer=window.productivityUI.ruleSources?.();
@@ -155,7 +224,7 @@
   const next=Object.hasOwn(tabs,target)?target:'snippets';
   if(next!==tab||options.modal){selection=null;ocrResult=null;}
   tab=next;
-  selectedSnippet=options.snippetId;
+  selectedSnippet=options.snippetId;snippetOptions=options;
   const host=document.getElementById('productivity-'+T.fromWorkflow(tab));
   if(!host)return false;
   if(options.modal){
@@ -175,9 +244,9 @@
   },{quiet:true});
   return true;
  }
- function openModal(target,{source,snippetId}={}){
+ function openModal(target,{source,snippetId,external,pasteToken}={}){
   if(!modal||modal.open||busy)return false;
-  void mount(target,source,{modal:true,snippetId});
+  void mount(target,source,{modal:true,snippetId,external,pasteToken});
   return true;
  }
  if(modal){

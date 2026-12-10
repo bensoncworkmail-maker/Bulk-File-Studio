@@ -7,9 +7,9 @@ function fixture(){const document=documentFromHTML(fs.readFileSync(path.join(__d
  const opened=[],window={toolboxModel:require('../src/toolbox-model'),notesModel:require('../src/notes-model'),workflowAPI:api,workflowModel:W,workflowGuideModel:require('../src/workflow-guide-model'),confirm:()=>true,notesUI:{context:()=>({sheetId:id,recordId:record.id}),openSearchTarget:async(...args)=>opened.push(args)},favoritesUI:{selection:()=>({kind:'favorites',ids:['selected']})},everythingTrackingUI:{selection:()=>({kind:'tracking',id:'query',token:'snapshot',indices:[1]})},workspaceAPI:{openDrafts:async()=>{}},productivityUI:{openSection:(name,options={})=>{if(window.workflowHub?.canLeave()===false)return false;opened.push(name);document.getElementById('productivity-page').classList.remove('hidden');for(const panel of document.getElementById('productivity-page').querySelectorAll('.productivity-panel'))panel.hidden=panel.id!=='productivity-'+name;const route=window.toolboxModel.get(name);if(route?.workflow)return window.workflowHub.mount(route.workflow,options.source);window.workflowHub?.deactivate();return true;}}};
  let changed=async()=>{};window.workspaceAPI.onChanged=callback=>changed=callback;vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/workflow-hub.js'),'utf8'),{window,document,structuredClone,console,Promise});const hub=()=>document.getElementById('workflow-content'),buttons=(text,root=hub())=>root.querySelectorAll('button').filter(row=>row.textContent===text),click=async(text,root=hub())=>{const button=buttons(text,root)[0];assert.ok(button,'missing button '+text);await button.dispatch('click');await flush();},control=(label,root=hub())=>root.querySelectorAll('label').find(row=>row.children[0]?.textContent===label)?.children[1];return {changed:()=>changed(),document,window,get hub(){return hub();},api,calls,click,control,opened,record,master,set:value=>data={...data,...value}};
 }
-test('parameter form sends typed values and selected record only after user previews or copies',async()=>{const h=fixture();await h.window.workflowHub.open('snippets');const picker=h.control('文字範本');picker.value=picker.options.at(-1).value;await picker.dispatch('change');h.control('customer').value='Benson';await h.click('預覽內容');let args=h.calls.find(row=>row[0]==='snippet');assert.equal(args[2].customer,'Benson');assert.equal(args[3],h.record.id);assert.equal(args[4],false);await h.click('複製內容');args=h.calls.filter(row=>row[0]==='snippet').at(-1);assert.equal(args[4],true);});
+test('parameter form sends typed values and selected record only after user previews or copies',async()=>{const h=fixture();await h.window.workflowHub.open('snippets');const picker=h.control('常用文字片段');picker.value=picker.options.at(-1).value;await picker.dispatch('change');h.control('客戶／稱呼').value='Benson';await h.click('預覽內容');let args=h.calls.find(row=>row[0]==='snippet');assert.equal(args[2].customer,'Benson');assert.equal(args[3],h.record.id);assert.equal(args[4],false);await h.click('複製內容');args=h.calls.filter(row=>row[0]==='snippet').at(-1);assert.equal(args[4],true);});
 test('parameter preview requires a record when referenced and editing invalidates the copy step',async()=>{
- const h=fixture();await h.window.workflowHub.open('snippets');const buttons=()=>h.hub.querySelectorAll('button'),copy=buttons().find(row=>row.textContent==='複製內容');assert.equal(copy.disabled,true);const record=h.control('帶入紀錄（必填）');record.value='';await record.dispatch('change');assert.equal(buttons().find(row=>row.textContent==='預覽內容').disabled,true);record.value=h.record.id;await record.dispatch('change');assert.equal(buttons().find(row=>row.textContent==='預覽內容').disabled,false);h.control('customer').value='客戶 B';await h.click('預覽內容');assert.equal(copy.disabled,false);h.control('customer').value='客戶 C';await h.control('customer').dispatch('input');assert.equal(copy.disabled,true);assert.equal(h.hub.querySelector('textarea').value,'');
+ const h=fixture();await h.window.workflowHub.open('snippets');const buttons=()=>h.hub.querySelectorAll('button'),copy=buttons().find(row=>row.textContent==='複製內容');assert.equal(copy.disabled,true);const record=h.control('帶入工作區紀錄');record.value='';await record.dispatch('change');assert.equal(buttons().find(row=>row.textContent==='預覽內容').disabled,true);record.value=h.record.id;await record.dispatch('change');assert.equal(buttons().find(row=>row.textContent==='預覽內容').disabled,false);h.control('客戶／稱呼').value='客戶 B';await h.click('預覽內容');assert.equal(copy.disabled,false);h.control('客戶／稱呼').value='客戶 C';await h.control('客戶／稱呼').dispatch('input');assert.equal(copy.disabled,true);assert.equal(h.hub.querySelector('textarea').value,'');
 });
 test('OCR starts with a single image chooser and preserves corrected text until explicitly saved',async()=>{
  const h=fixture();h.set({platform:'win32'});h.api.select=async source=>{h.calls.push(['select',source]);return {token:'image',rows:[{path:'/tmp/receipt.png',type:'file'}]};};h.api.ocr=async()=>({text:'辨識文字',language:'zh-Hant'});await h.window.workflowHub.open('ocr');assert.equal(h.hub.querySelectorAll('button').find(row=>row.textContent==='辨識圖片').disabled,true);await h.click('選擇一張圖片');assert.equal(h.calls.find(row=>row[0]==='select')[1].kind,'image');await h.click('辨識圖片');h.control('校正辨識結果').value='已校正金額 9,800';await h.control('校正辨識結果').dispatch('input');assert.ok(!h.calls.some(row=>row[0]==='ocrDraft'));await h.click('校正完成，存成草稿');assert.equal(h.calls.find(row=>row[0]==='ocrDraft')[1].body,'已校正金額 9,800');assert.equal(h.calls.find(row=>row[0]==='ocrDraft')[1].selectionToken,'image');
@@ -17,7 +17,7 @@ test('OCR starts with a single image chooser and preserves corrected text until 
 test('editing a parameter prevents leaving the tool if discard is canceled',async()=>{
  const h=fixture();
  await h.window.workflowHub.open('snippets');
- const input=h.control('customer');input.value='尚未儲存';
+ const input=h.control('客戶／稱呼');input.value='尚未儲存';
  await h.hub.querySelector('.workflow-body').dispatch('input',{target:input});
  h.window.confirm=()=>false;
  assert.equal(h.window.workflowHub.open('tracking'),false);
@@ -57,11 +57,24 @@ test('snippet parameters and OCR mount in one closeable modal and keep their ind
  const dialog=h.hub.ownerDocument.getElementById('workflow-tool-dialog');
  assert.equal(dialog.open,true);
  assert.equal(h.hub.parentElement.id,'productivity-parameters');
- assert.ok(h.control('文字範本'));
+ assert.ok(h.control('常用文字片段'));
  dialog.close();await flush();
  assert.equal(window.workflowHub.openModal('ocr'),true);
  await flush();
  assert.equal(dialog.open,true);
  assert.equal(h.hub.parentElement.id,'productivity-ocr');
  assert.ok(h.hub.querySelectorAll('button').some(row=>row.textContent==='選擇一張圖片'));
+});
+
+test('external parameter form holds the selected snippet and forwards its captured paste token',async()=>{
+ const h=fixture(),data=await h.api.state(),id=data.productivity.snippets[0].id;
+ h.set({platform:'win32'});h.api.snippetPaste=async(...args)=>{h.calls.push(['paste',...args]);return {pasted:true};};
+ assert.equal(h.window.workflowHub.openModal('snippets',{snippetId:id,external:true,pasteToken:'original-window'}),true);
+ await flush();
+ assert.equal(h.control('常用文字片段').disabled,true);
+ assert.equal(h.control('常用文字片段').value,id);
+ await h.click('預覽內容');await h.click('複製並貼到原視窗');
+ const args=h.calls.find(call=>call[0]==='paste');
+ assert.equal(args[1],id);assert.equal(args[4],'original-window');
+ assert.equal(h.document.getElementById('workflow-tool-dialog').open,false);
 });

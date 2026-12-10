@@ -635,13 +635,14 @@ app.whenReady().then(() => {
       closeFloatingMenu();
       const onError=error=>{diagnostics.record('floating','snippet-picker-open',error);send(floating,'desktop-settings-changed',{error:'片段選擇窗未能開啟：'+String(error.message||error)});};
       snippetPicker??=new SnippetPicker({BrowserWindow,screen,secureWindow,globalShortcut,isCurrentTarget:paste.isCurrentTarget,settings:()=>desktop.settings,groupStates:()=>desktop.snippetPickerGroups(),saveGroups:changes=>desktop.saveSnippetPickerGroups(changes,[snippetList.FREQUENT,...productivity.store.get().snippets.map(item=>item.category)]),onError});
-      const rows=[...snippetMenuGroups()].flatMap(([groupKey,items])=>items.map(item=>({id:item.id,title:item.name,groupKey,summary:item.body.slice(0,220)})));
+      const rows=[...snippetMenuGroups()].flatMap(([groupKey,items])=>items.map(item=>({id:item.id,title:parameterMenuLabel(item),groupKey,summary:item.body.slice(0,220)})));
       const openStarted=performance.now();
       try{
         return snippetPicker.open(rows,pasteTarget,async(snippetId,target)=>{
           try{
             const current=configuredQuick(id);
             if(!isSnippetMenu(current)||(current.snippetAction==='paste')!==capture)throw new Error('快捷動作已變更，請重新開啟');
+            if(openSnippetParameters(snippetId,target))return {opened:true};
             return target?await productivity.pasteSnippet(snippetId,target):await productivity.copySnippet(snippetId,'');
           }catch(error){reportSnippetPasteFailure(error,{copyOnly:!target});throw error;}
         },{
@@ -1274,12 +1275,25 @@ app.whenReady().then(() => {
     popupFloatingMenu(template,{anchor});
     return {opened:true,menu:true};
   }
+  function parameterMenuLabel(item){
+    return item.name+(require('./workflow-model').needsParameterForm(item.body)?' · 填寫參數':'');
+  }
+  function openSnippetParameters(id,target){
+    const item=productivity.store.get().snippets.find(snippet=>snippet.id===id);
+    if(!item||!workflow||!require('./workflow-model').needsParameterForm(item.body))return false;
+    const token=target?workflow.token({kind:'snippet-target',id,target}):undefined;
+    focusMain();
+    const options={snippetParameters:id,pasteToken:token};
+    if(win.webContents.isLoadingMainFrame?.())win.webContents.once('did-finish-load',()=>send(win,'open-app-page',options));
+    else send(win,'open-app-page',options);
+    return true;
+  }
   function openQuickToolMenu(config,anchor,pasteTarget){
     const options={anchor};
     if(config.kind==='snippets'){
       const categories=[...snippetMenuGroups()].map(([category,snippets])=>[category,snippets.map(row=>({
-        label:menuLabel(row.name),toolTip:row.body.slice(0,220),
-        click:floatingAction(async()=>{if(config.snippetAction!=='paste')return actOnTool(config,'copy',row.id,'');try{await productivity.copySnippet(row.id,'');if(!pasteTarget){closeFloatingMenu();throw new Error('文字已複製，未取得原目標；請在目標欄位按 Ctrl+V。使用全域快捷鍵開啟此選單可記住目標。');}await floatingMenuController?.closeAndWait();return await productivity.pasteSnippet(row.id,pasteTarget,'',{countUsage:false});}catch(error){reportSnippetPasteFailure(error);throw error;}})
+        label:menuLabel(parameterMenuLabel(row)),toolTip:row.body.slice(0,220),
+        click:floatingAction(async()=>{if(require('./workflow-model').needsParameterForm(row.body)){await floatingMenuController?.closeAndWait();if(openSnippetParameters(row.id,config.snippetAction==='paste'?pasteTarget:undefined))return {opened:true};}if(config.snippetAction!=='paste')return actOnTool(config,'copy',row.id,'');try{await productivity.copySnippet(row.id,'');if(!pasteTarget){closeFloatingMenu();throw new Error('文字已複製，未取得原目標；請在目標欄位按 Ctrl+V。使用全域快捷鍵開啟此選單可記住目標。');}await floatingMenuController?.closeAndWait();return await productivity.pasteSnippet(row.id,pasteTarget,'',{countUsage:false});}catch(error){reportSnippetPasteFailure(error);throw error;}})
       }))]);
       const menuSize=25;
       function showCategories(page=0){

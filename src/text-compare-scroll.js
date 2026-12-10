@@ -1,7 +1,7 @@
 'use strict';
 
 (()=>{
- function create({viewport,body,createRow,createFold}) {
+ function create({viewport,body,createRow,createFold,onRange}) {
   const view=window.textCompareView;
   const frame=window.requestAnimationFrame?.bind(window)||(callback=>callback());
   let rows=[],indices=[],prefs=view.normalize(),width=0,geometry='',scheduled=false;
@@ -13,14 +13,14 @@
    if(typeof index!=='number')return 36;
    const {fontSize,resultSplit}=prefs.layout;
    if(prefs.logSummary)return 58;
-   const base=7+fontSize*1.5;
+   const base=4+fontSize*1.5;
    if(!prefs.wrap)return base;
    const available=Math.max(90,width-128);
    const padding=16+fontSize*1.5;
    const left=Math.max(12,available*resultSplit/100-padding),right=Math.max(12,available*(100-resultSplit)/100-padding);
    const row=rows[index];
    const lines=Math.max(1,Math.ceil(row[1].length*fontSize*.7/left),Math.ceil(row[3].length*fontSize*.7/right));
-   return 7+Math.min(10,lines)*fontSize*1.5;
+   return 4+Math.min(6,lines)*fontSize*1.5;
   }
 
   function updateOffsets() {
@@ -51,6 +51,9 @@
    const limit=Math.max(0,offsets.at(-1)-height());
    top=Math.max(0,Math.min(top,limit));
    const [start,end]=view.visibleRange(offsets,top,height());
+   const rowIndex=(position,endOfEntry)=>typeof indices[position]==='number'?indices[position]:
+    endOfEntry?indices[position].end-1:indices[position].start;
+   onRange?.(rowIndex(view.rowAt(offsets,top),false),rowIndex(view.rowAt(offsets,top+height()),true));
    if(start===first&&end===last){
     if(move)viewport.scrollTop=top;
     return;
@@ -75,6 +78,10 @@
    if(focusedId)(document.getElementById(focusedId)||viewport).focus({preventScroll:true});
    let changed=false;
    nodes.forEach((node,local)=>{
+    for(const code of node.querySelectorAll?.('[data-line-preview]')||[]){
+     const action=code.nextElementSibling;
+     if(action)action.hidden=code.dataset.linePreview!=='truncated'&&code.scrollHeight<=code.clientHeight+1&&code.scrollWidth<=code.clientWidth+1;
+    }
     const position=start+local,actual=node.getBoundingClientRect?.().height;
     if(actual>0&&Math.abs(actual-(offsets[position+1]-offsets[position]))>.25){
      measured.set(indices[position],actual);

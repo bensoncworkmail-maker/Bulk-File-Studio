@@ -76,13 +76,13 @@
   else window.workflowHub?.deactivate?.();
   return true;
  }
- function openSection(tool,{source}={}){
+ function openSection(tool,{source,snippetId,external,pasteToken}={}){
   if(tool==='worksets')return window.favoritesUI.show('more');
   if(tool==='preview'){if(busy||callbacks.isBusy())return false;void choosePreview();return true;}
   if(tool==='ocr')return window.workflowHub.openModal('ocr',{source});
   if(tool==='parameters'){
    if(!snippetsOpen()&&!window.favoritesUI.show('snippets'))return false;
-   return window.workflowHub.openModal('snippets',{snippetId:selectedTools.snippets});
+   return window.workflowHub.openModal('snippets',{snippetId:snippetId||selectedTools.snippets,external,pasteToken});
   }
   if(!T.get(tool))return false;
   const page=T.parent(tool);
@@ -110,6 +110,41 @@
  function empty(root,text){if(!root.children.length)root.append(node('p',text,'productivity-empty'));}
  function render(){renderBackups();renderRules();updateSnippetCategories(state.data.snippets);renderSnippets();planning.update(state);updateActions();}
  function renderRepair(){const root=$('repair-list');root.replaceChildren();for(const row of repair?.rows||[]){const label=node('label',undefined,'productivity-check'),check=node('input');check.type='checkbox';check.dataset.key=row.key;check.disabled=!row.ready;check.checked=row.ready;const content=node('span',({favorite:'收藏／標籤位置',link:'紀錄檔案連結',field:'紀錄路徑欄位'}[row.scope]||'位置')+' · '+row.label);content.append(node('small',row.source+'\n→ '+row.destination+(row.error?'\n無法修復：'+row.error:'')));label.append(check,content);root.append(label);}empty(root,'沒有符合舊根路徑的連結。');const rows=repair?.rows||[];$('repair-summary').textContent=repair?'符合 '+rows.length+' 項，可修復 '+rows.filter(row=>row.ready).length+' 項；請核對新舊路徑。':'';updateActions();}
+ function resetRepair(){
+  repair=null;$('repair-list').replaceChildren();$('repair-summary').textContent='';updateActions();
+ }
+ function setRepairPath(id,value){
+  if(!value)return;
+  $(id).value=value;resetRepair();
+ }
+ let repairLocationRequest=0,repairLocationTarget='repair-to';
+ async function searchRepairLocations(){
+  const status=$('repair-location-status'),root=$('repair-location-list');
+  const request=++repairLocationRequest;root.replaceChildren();status.textContent='正在確認已登記的位置…';
+  try{
+   const {rows,truncated}=await api.repairLocations($('repair-location-query').value);
+   if(request!==repairLocationRequest||!$('repair-location-dialog').open)return;
+   const types={file:'檔案',image:'圖片',folder:'資料夾'};
+   const origins={favorite:'收藏',link:'紀錄連結',field:'紀錄欄位',draft:'草稿附件'};
+   for(const entry of rows){
+    const item=node('article',undefined,'repair-location-row'),info=node('div');
+    info.append(node('strong',entry.label||types[entry.type]),node('small',types[entry.type]+' · '+entry.sources.map(source=>origins[source]).join('、')),node('code',entry.path));
+    const choose=button(entry.type==='folder'?'使用資料夾':'使用所在資料夾',()=>{
+     setRepairPath(repairLocationTarget,entry.root);$('repair-location-dialog').close();$(repairLocationTarget).focus();
+    },'btn btn-secondary');
+    choose.setAttribute('aria-label','使用 '+entry.root+' 作為根路徑');
+    item.append(info,choose);root.append(item);
+   }
+   status.textContent=rows.length?'找到 '+rows.length+' 個位置'+(truncated?'。請輸入名稱或路徑以縮小範圍。':'。'):
+    '這個範圍沒有找到可存取的位置。仍可瀏覽或手動輸入本機及內網路徑。';
+  }catch(error){if(request===repairLocationRequest)status.textContent=error.message;}
+ }
+ function openRepairLocations(id){
+  repairLocationTarget=id;
+  $('repair-location-title').textContent=id==='repair-from'?'選擇舊根路徑':'選擇新根路徑';
+  $('repair-location-query').value='';$('repair-location-dialog').showModal();
+  $('repair-location-query').focus();return searchRepairLocations();
+ }
  function repairKeys(){return [...$('repair-list').querySelectorAll('input:checked')].map(el=>el.dataset.key);}
  function updateBackupSelection(){const valid=new Set(state?.backups.map(item=>item.name)||[]);for(const name of backupSelection)if(!valid.has(name))backupSelection.delete(name);$('backup-selection-count').textContent='已選 '+backupSelection.size+' 份';$('backup-export-selected').disabled=busy||!backupSelection.size;$('backup-delete-selected').disabled=busy||!backupSelection.size;const all=$('backup-select-all');all.checked=Boolean(valid.size)&&backupSelection.size===valid.size;all.indeterminate=backupSelection.size>0&&backupSelection.size<valid.size;}
  function renderBackups(){const root=$('backup-list');root.replaceChildren();$('backup-location').textContent='備份位置：'+(state.backupFolder||'資料目錄下的 profile-backups')+(state.backupScheduleLast?' · 最近排程備份 '+new Date(state.backupScheduleLast).toLocaleString():'');for(const backup of state.backups){const row=node('article',undefined,'backup-row'),check=node('input');check.type='checkbox';check.checked=backupSelection.has(backup.name);check.setAttribute('aria-label','選取備份 '+backup.name);check.addEventListener('change',()=>{check.checked?backupSelection.add(backup.name):backupSelection.delete(backup.name);updateBackupSelection();});const text=node('div');text.append(node('strong',backup.name),node('small',(backup.size/1024).toFixed(1)+' KB'));const actions=node('div',undefined,'productivity-actions');actions.append(button('試還原',()=>run(()=>api.backupTrial(backup.name),value=>value.message)),button('預覽還原',()=>previewBackup(backup.name)),button('匯出',()=>run(()=>api.backupExport(backup.name),result=>result?.canceled?'已取消':'備份已匯出')));row.append(check,text,actions);root.append(row);}empty(root,'尚未建立完整備份。');updateBackupSelection();}
@@ -334,6 +369,40 @@
   const body=$('snippet-body');
   $('snippet-body-count').textContent=body.value.length.toLocaleString('zh-Hant')+'／'+Number(body.getAttribute('maxlength')).toLocaleString('zh-Hant');
   $('snippet-preview-text').textContent=M.expandSnippet(body.value,{customer:$('snippet-customer').value})||'輸入文字即可預覽。';
+ }
+ const snippetBuiltIns=[
+  ['today','今天'],['customer','客戶／稱呼'],['time','時間'],['year','年份'],['month','月份'],['day','日期（日）'],
+  ['clipboard','剪貼簿文字'],['record.title','紀錄名稱'],['record.notes','筆記']
+ ];
+ let snippetVariableSheets=[];
+ function updateSnippetVariables(){
+  const id=$('snippet-variable-table').value;
+  const fields=id==='builtin'?snippetBuiltIns:
+   (snippetVariableSheets.find(sheet=>sheet.id===id)?.fields||[]).map(field=>['field.'+field.id,field.label]);
+  options('snippet-variable-field',fields.map(([key,label])=>({id:key,label})),'選擇變數或欄位');
+  showSnippetVariable();
+ }
+ function showSnippetVariable(){
+  const value=$('snippet-variable-field').value;
+  $('snippet-variable-token').textContent=value?'{{'+value+'}}':'';
+  $('snippet-insert-variable').disabled=!value;
+ }
+ async function loadSnippetVariables(){
+  const table=$('snippet-variable-table'),status=$('snippet-variable-status'),previous=table.value;
+  status.textContent='';
+  try{snippetVariableSheets=(await window.workspaceAPI.get()).document.sheets.filter(sheet=>!sheet.deletedAt);}
+  catch{snippetVariableSheets=[];status.textContent='暫時無法讀取工作區欄位，可選擇內建變數。';}
+  options('snippet-variable-table',[{id:'builtin',label:'內建變數'},...snippetVariableSheets.map(sheet=>({id:sheet.id,label:sheet.name}))],null);
+  table.value=snippetVariableSheets.some(sheet=>sheet.id===previous)?previous:'builtin';
+  updateSnippetVariables();
+ }
+ function insertSnippetVariable(){
+  const token=$('snippet-variable-token').textContent,body=$('snippet-body'),status=$('snippet-variable-status');
+  const start=body.selectionStart??body.value.length,end=body.selectionEnd??start;
+  if(!token)return;
+  if(body.value.length+token.length-(end-start)>Number(body.getAttribute('maxlength'))){status.textContent='插入後將超過文字片段長度上限。';return;}
+  body.setRangeText(token,start,end,'end');
+  $('snippet-form').dataset.dirty='true';updateSnippetPreview();status.textContent='已插入變數。';body.focus();
  }
  function updateSnippetCategories(items){
   const categories=[...new Set(items.map(value=>value.category))].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
@@ -569,7 +638,9 @@
  const choosePreview=filepath=>run(async()=>showPreview(await api.previewChoose(filepath)));
  function updateActions(){
   const hasRepair=Boolean(repair?.rows.some(row=>row.ready));
-  $('repair-select').disabled=busy||!hasRepair;$('repair-apply').disabled=busy||!hasRepair||!repairKeys().length;
+  $('repair-select').disabled=busy||!hasRepair;
+  $('repair-deselect').disabled=busy||!hasRepair||!repairKeys().length;
+  $('repair-apply').disabled=$('repair-deselect').disabled;
   $('rule-clear-sources').disabled=busy||!organizeSources.size;
   $('rule-source-prev').disabled=busy||sourcePage===0;
   $('rule-source-next').disabled=busy||(sourcePage+1)*RULE_PAGE_SIZE>=organizeSources.size;
@@ -732,14 +803,48 @@
   });
   const drop=window.studioFileDrop;
   const setFolder=id=>paths=>run(async()=>{
-   $(id).value=await api.folder(drop.single(paths));
-   $(id).dispatchEvent(new Event('input',{bubbles:true}));
+   const value=await api.folder(drop.single(paths));
+   if(value){$(id).value=value;$(id).dispatchEvent(new Event('input',{bubbles:true}));}
   });
-  for(const [zone,input] of [['repair-from','repair-from'],['repair-to','repair-to'],['repair-folder','repair-to'],['rule-folder','rule-folder'],['rule-pick-folder','rule-folder']])drop?.bind(zone,setFolder(input));
+  for(const [zone,input] of [['repair-from','repair-from'],['repair-to','repair-to'],['repair-folder','repair-to'],['repair-folder-from','repair-from'],['rule-folder','rule-folder'],['rule-pick-folder','rule-folder']])drop?.bind(zone,setFolder(input));
   drop?.bind('rule-source-drop',paths=>run(()=>addRuleSources(paths)),()=>!busy);
   drop?.bind('productivity-preview',paths=>choosePreview(drop.single(paths)));
   drop?.bind('backup-import',paths=>previewBackup(undefined,drop.single(paths)));
-  $('repair-folder').addEventListener('click',()=>run(async()=>{const value=await api.folder();if(value)$('repair-to').value=value;}));$('repair-form').addEventListener('submit',event=>{event.preventDefault();run(async()=>{repair=null;$('repair-list').replaceChildren();repair=await api.repairPreview($('repair-from').value,$('repair-to').value);renderRepair();},value=>'請核對新舊位置後勾選修復項目。');});for(const id of ['repair-from','repair-to'])$(id).addEventListener('input',()=>{repair=null;$('repair-list').replaceChildren();$('repair-summary').textContent='';updateActions();});$('repair-select').addEventListener('click',()=>{for(const check of $('repair-list').querySelectorAll('input'))check.checked=!check.disabled;updateActions();});$('repair-list').addEventListener('change',updateActions);$('repair-apply').addEventListener('click',()=>run(async()=>{const result=await api.repairApply(repair.token,repairKeys(),configuration());if(!result.canceled){repair=null;$('repair-list').replaceChildren();await load();}return result;},result=>result.canceled?'已取消':'已修復 '+result.updated+' 項；修復前備份已保留。'));
+  for(const [side,picker] of [['from','repair-folder-from'],['to','repair-folder']]){
+   const id='repair-'+side;
+   $(id).addEventListener('input',resetRepair);
+   $(picker).addEventListener('click',()=>run(async()=>setRepairPath(id,await api.folder())));
+   $('repair-find-'+side).addEventListener('click',()=>openRepairLocations(id));
+   $('repair-paste-'+side).addEventListener('click',()=>run(async()=>{
+    const value=(await window.workflowAPI.clipboard()).trim().replace(/^"(.*)"$/,'$1');
+    if(!value||value.length>4096||/[\r\n]/.test(value))throw Error('請在剪貼簿保留一條完整路徑。');
+    setRepairPath(id,value);
+   }));
+  }
+  $('repair-location-close').addEventListener('click',()=>$('repair-location-dialog').close());
+  $('repair-location-dialog').addEventListener('close',()=>repairLocationRequest++);
+  $('repair-location-search').addEventListener('submit',event=>{event.preventDefault();void searchRepairLocations();});
+  $('repair-swap').addEventListener('click',()=>{
+   const from=$('repair-from'),to=$('repair-to');[from.value,to.value]=[to.value,from.value];resetRepair();
+  });
+  $('repair-clear').addEventListener('click',()=>{
+   $('repair-from').value='';$('repair-to').value='';resetRepair();$('repair-from').focus();
+  });
+  $('repair-form').addEventListener('submit',event=>{
+   event.preventDefault();
+   run(async()=>{resetRepair();repair=await api.repairPreview($('repair-from').value,$('repair-to').value);renderRepair();},'請核對新舊位置後勾選修復項目。');
+  });
+  for(const [id,selected] of [['repair-select',true],['repair-deselect',false]])$(id).addEventListener('click',()=>{
+   for(const check of $('repair-list').querySelectorAll('input'))check.checked=selected&&!check.disabled;
+   updateActions();
+  });
+  $('repair-list').addEventListener('change',updateActions);
+  $('repair-apply').addEventListener('click',()=>run(async()=>{
+   if(!repair)return {canceled:true};
+   const result=await api.repairApply(repair.token,repairKeys(),configuration());
+   if(!result.canceled){resetRepair();await load();}return result;
+  },result=>result.canceled?'已取消':'已修復 '+result.updated+' 項；修復前備份已保留。'));
+  $('backup-open-settings').addEventListener('click',()=>window.settingsUI.openCategory('data'));
   $('backup-open-folder').addEventListener('click',()=>run(()=>api.backupOpenFolder(),'已開啟備份資料夾。'));
   $('backup-select-all').addEventListener('change',()=>{backupSelection.clear();if($('backup-select-all').checked)for(const item of state.backups)backupSelection.add(item.name);renderBackups();});
   $('backup-export-selected').addEventListener('click',()=>run(()=>api.backupExportMany([...backupSelection]),result=>result.canceled?'已取消':'已匯出 '+result.count+' 份備份'+(result.failures.length?'；'+result.failures.join('；'):'')));
@@ -828,7 +933,12 @@
   $('rule-search-settings').addEventListener('click',()=>window.settingsUI.openCategory('system'));
   for(const action of ['tag','rename','move'])$('rule-'+action).addEventListener('click',()=>ruleAction(action));
   renderRuleSources();
-  $('snippet-form').addEventListener('input',()=>{
+  $('snippet-field-picker').addEventListener('toggle',()=>{if($('snippet-field-picker').open)void loadSnippetVariables();});
+  $('snippet-variable-table').addEventListener('change',updateSnippetVariables);
+  $('snippet-variable-field').addEventListener('change',showSnippetVariable);
+  $('snippet-insert-variable').addEventListener('click',insertSnippetVariable);
+  $('snippet-form').addEventListener('input',event=>{
+   if(event.target.closest('#snippet-field-picker'))return;
    $('snippet-form').dataset.dirty='true';updateSnippetPreview();
   });
   $('snippet-shortcut').addEventListener('keydown',()=>{

@@ -1,11 +1,19 @@
 'use strict';
 (() => {
  const $=id=>document.getElementById(id),prefixes=['notes-share','settings-share'];let api,callbacks,lastNotice='',lastReceived='';
+ function pendingSources(value){
+  if(Array.isArray(value.pendingProfiles))return value.pendingProfiles;
+  if(!value.enabled||value.receiveMode==='ignore'||!value.notice)return [];
+  const id=value.profileId||'default';
+  return [{id,name:value.profiles?.find(profile=>profile.id===id)?.name||'原有共用設定',reason:value.notice.reason}];
+ }
  function render(value){
-  const otherPending=(value.pendingProfiles||[]).filter(profile=>profile.id!==value.profileId);
+  const sources=pendingSources(value);
   const pending=value.enabled&&value.receiveMode!=='ignore'&&Boolean(value.notice);
-  $('share-update-banner').hidden=!pending&&!otherPending.length;$('share-update-badge').hidden=!pending&&!otherPending.length;$('share-update-message').textContent=pending?value.notice.reason:otherPending.length?otherPending.map(profile=>profile.name+' 有共享更新').join('、'):'';
-  $('share-update-open').onclick=()=>callbacks.open?callbacks.open():callbacks.preview(value.notice.name);$('share-update-ignore').hidden=!pending;$('share-update-ignore').onclick=()=>api.shareIgnore(value.notice.name).then(render).catch(error=>callbacks.showFailure('無法忽略更新',error));
+  const first=sources.find(source=>source.id===value.profileId)||sources[0];
+  $('share-update-banner').hidden=!sources.length;$('share-update-badge').hidden=!sources.length;
+  $('share-update-message').textContent=sources.map(source=>source.name).join('、');
+  $('share-update-open').onclick=()=>callbacks.open?callbacks.open(first?.id):pending&&callbacks.preview(value.notice.name);$('share-update-ignore').hidden=!pending;$('share-update-ignore').onclick=()=>api.shareIgnore(value.notice.name).then(render).catch(error=>callbacks.showFailure('無法忽略更新',error));
   for(const prefix of prefixes){
    $(prefix+'-notifications').checked=value.desktopNotifications!==false;$(prefix+'-notifications').disabled=Boolean(value.busy);
    const mode=$(prefix+'-receive'),source=$(prefix+'-source');mode.value=value.receiveMode||'remind';mode.disabled=Boolean(value.busy);
@@ -19,5 +27,5 @@
   if(value.lastReceivedAt&&value.lastReceivedAt!==lastReceived){lastReceived=value.lastReceivedAt;callbacks?.showToast?.('已自動接收共享資料包，並建立本機備份。');}
  }
  function init(bridge,options){api=bridge;callbacks=options;for(const prefix of prefixes)$(prefix+'-notifications').addEventListener('change',()=>api.shareConfigure({desktopNotifications:$(prefix+'-notifications').checked}).then(render).catch(async error=>{callbacks.showFailure('通知設定未完成',error);try{render(await api.shareStatus());}catch{}}));for(const prefix of prefixes)for(const [suffix,key] of [['receive','receiveMode'],['source','followSource']])$(prefix+'-'+suffix).addEventListener('change',()=>api.shareConfigure({[key]:$(prefix+'-'+suffix).value}).then(value=>value.enabled&&!value.busy&&api.shareCheck?api.shareCheck():value).then(render).catch(async error=>{callbacks.showFailure('分享接收設定未完成',error);try{render(await api.shareStatus());}catch{}}));}
- window.shareReceiveUI=Object.freeze({init,render});
+ window.shareReceiveUI=Object.freeze({init,render,pendingSources});
 })();

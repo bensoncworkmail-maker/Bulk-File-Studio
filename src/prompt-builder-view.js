@@ -56,14 +56,12 @@
       <div>
        <div class="pb-field-header">
         <label for="pb-objective">任務目標 <small class="pb-warning">必填</small></label>
-        <button class="btn btn-ghost" type="button" data-resize-field="objective">調整高度</button>
        </div>
        <textarea id="pb-objective" data-pb-size="objective" data-size-label="任務目標" aria-keyshortcuts="Control+Alt+1 Meta+Alt+1" rows="2" placeholder="例如：修正收合浮動工具後，搜尋面板無法開啟的問題。"></textarea>
       </div>
       <div>
        <div class="pb-field-header">
         <label for="pb-req">具體需求</label>
-        <button class="btn btn-ghost" type="button" data-resize-field="req">調整高度</button>
         <button class="btn btn-ghost" id="pb-paste" type="button" aria-keyshortcuts="Control+Alt+V Meta+Alt+V">貼上需求</button>
        </div>
        <textarea id="pb-req" data-pb-size="req" data-size-label="具體需求" aria-keyshortcuts="Control+Alt+2 Meta+Alt+2" rows="4" placeholder="列出要修改的功能、重現步驟或預期行為。"></textarea>
