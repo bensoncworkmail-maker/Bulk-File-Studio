@@ -54,12 +54,16 @@
      </div>
      <div id="pb-task-size" class="pb-stack" data-pb-size="task" data-size-label="任務與需求">
       <div>
-       <label for="pb-objective">任務目標 <small class="pb-warning">必填</small></label>
+       <div class="pb-field-header">
+        <label for="pb-objective">任務目標 <small class="pb-warning">必填</small></label>
+        <button class="btn btn-ghost" type="button" data-resize-field="objective">調整高度</button>
+       </div>
        <textarea id="pb-objective" data-pb-size="objective" data-size-label="任務目標" aria-keyshortcuts="Control+Alt+1 Meta+Alt+1" rows="2" placeholder="例如：修正收合浮動工具後，搜尋面板無法開啟的問題。"></textarea>
       </div>
       <div>
        <div class="pb-field-header">
         <label for="pb-req">具體需求</label>
+        <button class="btn btn-ghost" type="button" data-resize-field="req">調整高度</button>
         <button class="btn btn-ghost" id="pb-paste" type="button" aria-keyshortcuts="Control+Alt+V Meta+Alt+V">貼上需求</button>
        </div>
        <textarea id="pb-req" data-pb-size="req" data-size-label="具體需求" aria-keyshortcuts="Control+Alt+2 Meta+Alt+2" rows="4" placeholder="列出要修改的功能、重現步驟或預期行為。"></textarea>
@@ -115,7 +119,17 @@
      <div class="pb-group-body" id="pb-contextGroup-size" data-pb-size="contextGroup" data-size-label="系統背景與開發原則">
       <label for="pb-context">系統背景</label>
       <textarea id="pb-context" data-pb-size="context" data-size-label="系統背景" rows="2" placeholder="例如：以附件中的最新原始碼為準。"></textarea>
-      <div id="pb-context-chips" class="pb-actions" aria-label="常用系統背景"></div>
+      <div id="pb-context-chips" class="pb-stack" aria-label="常用系統背景"></div>
+      <fieldset class="pb-rules">
+       <legend>規範文件</legend>
+       <div class="pb-actions">
+        <label>適用範圍 <select id="pb-rule-scope"></select></label>
+        <button type="button" id="pb-rule-choose" class="btn btn-secondary">選擇 Markdown</button>
+        <button type="button" id="pb-rule-reload" class="btn btn-ghost" disabled>重新讀取</button>
+       </div>
+       <div id="pb-rule-files"></div>
+       <p id="pb-rule-status" class="pb-hint" role="status">選取後會將規範原文加入提示詞。本次視窗關閉後需重新選取。</p>
+      </fieldset>
       <div id="pb-principles" class="pb-checks"></div>
       <label for="pb-constraints">自訂限制</label>
       <textarea id="pb-constraints" data-pb-size="constraints" data-size-label="自訂限制" rows="2"></textarea>

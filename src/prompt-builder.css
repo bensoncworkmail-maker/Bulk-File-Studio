@@ -268,3 +268,7 @@
 .pb #pb-shortcut-help dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; }
 .pb #pb-shortcut-help dd { margin: 0; }
 .pb #pb-shortcut-help button { display: block; margin-inline-start: auto; }
+
+.pb .pb-rules { margin:0; padding:8px; border:1px solid var(--pb-control-line); border-radius:8px; min-width:0; }
+.pb .pb-rule-file { justify-content:space-between; gap:6px; }
+.pb .pb-rule-file span { overflow-wrap:anywhere; }

@@ -12,13 +12,13 @@ test('navigation editor persists placement, order and reset through the normal s
   editor.sync();
  }});
  const rowFor=name=>root.children.find(row=>row.querySelector('label')?.textContent.startsWith(name));
- const worksetPlacement=()=>rowFor('工作集').querySelector('select');
- assert.equal(worksetPlacement().value,'more');
- const select=worksetPlacement();
+ const searchPlacement=()=>rowFor('全域搜尋').querySelector('select');
+ assert.equal(searchPlacement().value,'more');
+ const select=searchPlacement();
  select.value='top';
  await select.dispatch('change');
- assert.equal(worksetPlacement().value,'top');
- assert.equal(S.normalize(JSON.parse(JSON.stringify(settings))).navigation.collapsed.includes('worksets'),false);
+ assert.equal(searchPlacement().value,'top');
+ assert.equal(S.normalize(JSON.parse(JSON.stringify(settings))).navigation.collapsed.includes('search'),false);
  const zipRow=()=>rowFor('ZIP 更新助手');
  const zipPlacement=zipRow().querySelector('select');
  zipPlacement.value='top';
@@ -29,7 +29,7 @@ test('navigation editor persists placement, order and reset through the normal s
  assert.equal(settings.navigation.order.indexOf('zip'),before-1);
  await root.querySelectorAll('button').find(button=>button.textContent==='還原預設導覽列').dispatch('click');
  assert.deepEqual(settings.navigation,M.normalize());
- assert.equal(worksetPlacement().value,'more');
+ assert.equal(searchPlacement().value,'more');
 });
 
 test('existing custom navigation retains placement and puts newly added tools in More',()=>{

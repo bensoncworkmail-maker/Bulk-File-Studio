@@ -108,3 +108,20 @@ test('conflict preview reuses organizing sources, returns light summaries and lo
  assert.throws(()=>inspect(null,token,-1),/選取/);
  await assert.rejects(handlers.get('workflow-rules-preview')(null,{paths:Array(1001).fill(pdf)}),/1,000/);
 });
+
+test('legacy full backup restores archived workset definitions and pin references',t=>{
+ const h=setup(t),id=crypto.randomUUID();
+ const item={id,name:'Archived',favoriteIds:[],recordIds:[],paths:[path.join(h.root,'old.txt')]};
+ const pin={id,kind:'workset'};
+ const bundle=h.profile.snapshot({});
+ bundle.productivity.worksets=[item];
+ bundle.tools.fileStickerPins=[pin];
+ const preview=h.profile.preview(bundle);
+ h.profile.restore(preview.token,{});
+ const restoredTools=new h.tools.constructor(h.tools.filename);
+ h.productivity.reload();
+ assert.deepEqual(h.productivity.get().worksets,[item]);
+ assert.deepEqual(restoredTools.get().fileStickerPins,[pin]);
+ restoredTools.clearStickerPins();
+ assert.deepEqual(restoredTools.get().fileStickerPins,[pin]);
+});

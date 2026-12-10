@@ -3,7 +3,7 @@
 (() => {
  const $=id=>document.getElementById(id),api=window.stickersAPI;
  if(!api)return;
- const sources=['workspace','tracking','favorites','draft','worksets'];
+ const sources=['workspace','tracking','favorites','draft'];
  const dimensions=['width','height','collapsedWidth','collapsedHeight'];
  const checks={grip:'showGrip','attachment-hint':'showAttachmentHint',
   'favorite-attachment-label':'favoriteAttachmentLabel','attachment-name':'showAttachmentName','attachment-location':'showAttachmentLocation'};

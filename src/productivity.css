@@ -38,62 +38,10 @@
 
 .tool-master-header{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;font-size:.9em}.tool-master-header .btn{padding:3px 6px;height:auto;font-size:.9em}.tool-master>input[type=search]{margin-bottom:8px}
 
-.workset-resource-section{border:1px solid var(--line);border-radius:7px;padding:7px 9px}.workset-resource-section summary{cursor:pointer;font-weight:650}.workset-resource-section summary span{color:var(--muted);font-weight:400;font-size:.85em;margin-inline-start:6px}.workset-resource-section[open] summary{margin-bottom:7px}
 
 /* Keep secondary toolbox routes under their parent. */
 .toolbox-subnav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.toolbox-steps{display:flex;gap:10px;flex-wrap:wrap;list-style:none;counter-reset:toolbox-step;padding:0;margin:12px 0 20px}.toolbox-steps li{counter-increment:toolbox-step;display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px}.toolbox-steps li::before{content:counter(toolbox-step);display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--surface-2);border:1px solid var(--line);color:var(--text);font-weight:700}.toolbox-options{padding:12px 14px;margin:12px 0;border:1px solid var(--line);border-radius:10px}.toolbox-options summary{cursor:pointer;font-weight:650}@media(max-width:1000px){.toolbox-steps{gap:7px}}
 .productivity-page [hidden]{display:none!important}
-
-.worksets-heading{margin-bottom:14px}
-.worksets-page .productivity-actions{margin:0}
-.worksets-split{align-items:stretch;min-height:490px}
-.worksets-master{
- display:flex;flex-direction:column;max-height:clamp(490px,72vh,880px);
- padding:0;align-self:start;
-}
-.worksets-search{padding:14px 12px 8px;border-bottom:1px solid var(--line)}
-.worksets-search .field,.worksets-search p{margin:0}
-#workset-list{overflow:auto;min-height:80px;padding:8px}
-.workset-list-row{display:flex;align-items:center;gap:4px;margin-bottom:3px}
-.workset-list-row .tool-master-item{flex:1;min-width:0}
-.workset-list-row .tool-master-item small{white-space:normal}
-.workset-pin[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
-.workset-list-row .workset-pin{min-height:28px;padding-inline:7px;font-size:.85em}
-.worksets-detail{padding:clamp(14px,2vw,24px)}
-.workset-detail-heading,.workset-editor-actions,.workset-choice-filters{
- display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px
-}
-.workset-detail-heading{align-items:flex-start;margin-bottom:18px}
-.workset-detail-heading h2{margin:0;font-size:1.2rem;overflow-wrap:anywhere}
-.workset-resource-group,.workset-editor-group{
- border:1px solid var(--line);border-radius:9px;margin-bottom:10px;
-}
-.workset-resource-group{border-color:color-mix(in srgb,var(--text) 38%,var(--line))}
-.workset-resource-group h3{
- margin:0;padding:9px 12px;background:var(--surface-2);
- border-bottom:1px solid color-mix(in srgb,var(--text) 38%,var(--line));
- border-radius:8px 8px 0 0;font-size:.94rem;
-}
-.workset-resource-group ul{list-style:none;margin:0;padding:0}
-.workset-resource-row{
- display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;
- overflow-wrap:anywhere;
-}
-.workset-resource-row + .workset-resource-row{border-top:1px solid var(--line)}
-.workset-resource-row div{min-width:0}
-.workset-resource-row small,.workset-editor-group small{display:block;color:var(--muted)}
-.workset-resource-row .workset-resource-error{color:var(--danger,#a83232)}
-.workset-editor-group{display:grid;gap:10px;padding:12px;margin:0}
-.workset-editor-group .field,.workset-editor-actions p{margin:0}
-.workset-choice-filters .field{flex:1 1 210px}
-.workset-editor .productivity-choice-list label{
- display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;overflow-wrap:anywhere
-}
-.workset-editor .productivity-choice-list small{grid-column:2}
-@media(max-width:760px){
- .worksets-master{max-height:260px}
- .worksets-master,.worksets-detail{box-sizing:border-box}
-}
 
 .snippets-heading { margin-bottom: 14px; }
 .snippets-heading .productivity-actions { margin: 0; }

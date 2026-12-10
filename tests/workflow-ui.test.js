@@ -49,3 +49,19 @@ test('rule conflict view reuses main organizer sources and inspects one result a
  assert.deepEqual(h.calls.find(call=>call[0]==='detail'),['detail','analysis',0]);
  assert.match(h.hub.textContent,/符合 · 文字檔/);
 });
+
+test('snippet parameters and OCR mount in one closeable modal and keep their independent controls',async()=>{
+ const h=fixture(),window=h.window;
+ assert.equal(window.workflowHub.openModal('snippets'),true);
+ await flush();
+ const dialog=h.hub.ownerDocument.getElementById('workflow-tool-dialog');
+ assert.equal(dialog.open,true);
+ assert.equal(h.hub.parentElement.id,'productivity-parameters');
+ assert.ok(h.control('文字範本'));
+ dialog.close();await flush();
+ assert.equal(window.workflowHub.openModal('ocr'),true);
+ await flush();
+ assert.equal(dialog.open,true);
+ assert.equal(h.hub.parentElement.id,'productivity-ocr');
+ assert.ok(h.hub.querySelectorAll('button').some(row=>row.textContent==='選擇一張圖片'));
+});

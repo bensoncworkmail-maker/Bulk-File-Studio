@@ -35,19 +35,17 @@ function harness(){
 test('tool shortcuts and direct navigation open the same independent pages',async()=>{
  const h=harness();await h.load();
  assert.equal(h.$('productivity-nav'),null);
- for(const page of ['repair','backup','rules','preview']){
+ for(const page of ['repair','backup','rules']){
   assert.ok(h.window.productivityUI.openSection(page));await tick();
   assert.equal(h.calls.at(-1)[1],page);
   assert.equal(h.$('productivity-'+page).hidden,false);
   assert.equal(h.$('productivity-title').textContent,h.window.toolboxModel.pages[page]);
  }
  await h.click('tab-repair');
- assert.equal(h.$('productivity-preview').hidden,true);
- h.window.productivityUI.openSection('worksets');await tick();
- assert.equal(h.$('worksets-page').classList.contains('hidden'),false);
- assert.equal(h.$('productivity-page').classList.contains('hidden'),true);
- assert.match(h.$('workset-records').textContent,/<script>客戶 A<\/script>/);
- assert.equal(h.$('workset-records').querySelectorAll('script').length,0);
+ assert.equal(h.$('tab-preview'),null);
+ assert.equal(h.$('tab-ocr'),null);
+ assert.equal(h.$('tab-parameters'),null);
+ assert.equal(h.$('worksets-page'),null);
  assert.equal(h.failure(),null);
 });
 test('repair UI sends only checked valid rows and invalidates preview when roots change',async()=>{const h=harness();await h.load();h.$('repair-from').value='/old';h.$('repair-to').value='/new';await h.submit('repair-form');const checks=h.$('repair-list').querySelectorAll('input');assert.equal(checks[0].checked,true);assert.equal(checks[1].disabled,true);await h.click('repair-apply');assert.deepEqual(Array.from(h.calls.find(value=>value[0]==='repair')[2]),['a']);await h.submit('repair-form');h.$('repair-to').value='/other';await h.$('repair-to').dispatch('input');assert.equal(h.$('repair-apply').disabled,true);});
@@ -168,35 +166,8 @@ test('snippet context menus keep an open draft when copying and rename the whole
  assert.equal(h.window.shortcutControls.get(h.$('snippet-shortcut')),'');
  assert.equal(h.$('snippet-delete-current').hidden,true);
 });
-test('worksets persist selected resources and open the returned record after operation unlocks',async()=>{const h=harness();await h.click('tab-worksets');h.$('workset-name').value='客戶資料';const check=h.$('workset-records').querySelector('input');check.checked=true;await check.dispatch('change');await h.submit('workset-form');assert.equal(h.state.data.worksets[0].recordIds[0],h.record.id);const open=h.$('workset-detail').querySelectorAll('button').find(value=>value.textContent==='開啟工作集');await open.dispatch('click');await tick();assert.ok(h.calls.some(value=>value[0]==='record'&&value[2]===h.record.id));});
-test('workset detail searches resources, opens individual paths and synchronizes the pin controls',async()=>{
- const h=harness(),id=crypto.randomUUID(),path='/data/notes.txt';
- h.state.data.worksets=[P.entry('worksets',{id,name:'客戶資料',favoriteIds:[h.state.favorites[0].id],recordIds:[h.record.id],paths:[path]})];
- await h.click('tab-worksets');
- assert.equal(h.$('workset-form').hidden,true);
- const detail=h.$('workset-detail');
- assert.deepEqual(detail.querySelectorAll('h3').map(heading=>heading.textContent),['收藏位置 · 1','直接路徑 · 1','工作區紀錄 · 1']);
- await detail.querySelectorAll('button').find(button=>button.getAttribute('aria-label')==='開啟 notes.txt').dispatch('click');await tick();
- assert.ok(h.calls.some(call=>call[0]==='workset-path'&&call[1]===id&&call[2]===0&&call[3]===path));
- await detail.querySelector('.workset-pin').dispatch('click');await tick();
- assert.equal(h.$('workset-list').querySelector('.workset-pin').getAttribute('aria-pressed'),'true');
- h.state.worksetPins=[];
- await h.listeners.stickers();
- assert.equal(detail.querySelector('.workset-pin').getAttribute('aria-pressed'),'false');
- const search=h.$('worksets-master-query');
- search.value='notes.txt';await search.dispatch('input');
- assert.equal(h.$('workset-list-status').textContent,'顯示 1／1 個工作集');
- search.value='not-found';await search.dispatch('input');
- assert.equal(h.$('workset-list-status').textContent,'顯示 0／1 個工作集');
- await detail.querySelectorAll('button').find(button=>button.textContent==='編輯').dispatch('click');
- const selected=h.$('workset-selected-only');selected.checked=true;await selected.dispatch('change');
- assert.ok(h.$('workset-records').querySelector('input').checked);
- assert.equal(h.$('workset-form').dataset.dirty,'false');
- assert.equal(h.failure(),null);
-});
-
 test('calendar renders existing dates and board offers accessible status moves with revision',async()=>{const h=harness();await h.load();assert.ok(h.$('planning-content').querySelectorAll('.productivity-event').length>0);h.$('planning-sheet').value=h.sheet.id;await h.$('planning-sheet').dispatch('change');await h.click('planning-board-mode');const select=h.$('planning-content').querySelector('select');assert.ok(select.getAttribute('aria-label'));const field=h.sheet.fields.find(value=>value.type==='select');select.value=field.options[0];await select.dispatch('change');await tick();const call=h.calls.find(value=>value[0]==='board');assert.equal(call[1],h.record.id);assert.equal(call[3],field.options[0]);assert.equal(call[4],1);});
-test('document preview renders plain text safely and clears document data on close',async()=>{const h=harness();await h.load();await h.click('document-choose');assert.equal(h.$('document-preview-dialog').open,true);assert.match(h.$('document-preview-content').textContent,/<img src=x/);assert.equal(h.$('document-preview-content').querySelectorAll('img').length,0);await h.click('document-preview-close');assert.equal(h.$('document-preview-content').children.length,0);});
+test('document preview renders plain text safely and clears document data on close',async()=>{const h=harness();await h.load();await h.click('productivity-preview');assert.equal(h.$('document-preview-dialog').open,true);assert.match(h.$('document-preview-content').textContent,/<img src=x/);assert.equal(h.$('document-preview-content').querySelectorAll('img').length,0);await h.click('document-preview-close');assert.equal(h.$('document-preview-content').children.length,0);});
 test('tool operations lock navigation until completion and errors leave it usable',async()=>{const h=harness();await h.load();let resolve;h.api.backupCreate=()=>new Promise(done=>resolve=done);h.$('backup-create').dispatch('click');assert.equal(h.window.productivityUI.canLeave(),false);resolve({});await tick();assert.equal(h.window.productivityUI.canLeave(),true);h.api.backupCreate=async()=>{throw new Error('disk full');};await h.click('backup-create');assert.match(h.$('productivity-status').textContent,/disk full/);assert.equal(h.window.productivityUI.canLeave(),true);assert.equal(h.$('backup-create').disabled,false);});
 test('interface storage failure retains pending restore settings without acknowledging or reloading',async()=>{const h=harness();await h.load();await h.click('backup-import');h.storage.set('brs-settings-v1','{"theme":"dark"}');h.setRestore({settings:{theme:'light'},shortcuts:{},naming:{presets:[],activeRules:{prefix:'R_'}}});const write=h.localStorage.setItem;let once=true;h.localStorage.setItem=(key,value)=>{if(once&&key==='brs-presets-v1'){once=false;throw new Error('quota exceeded');}return write(key,value);};await h.click('backup-restore');assert.equal(h.reloaded(),0);assert.equal(h.calls.some(value=>value[0]==='ack'),false);assert.equal(JSON.parse(h.storage.get('brs-settings-v1')).theme,'dark');assert.match(h.$('productivity-status').textContent,/quota exceeded/);});
 
@@ -232,10 +203,6 @@ test('calendar cells render a detail title before its long master name and keep 
  assert.equal(detail.children[1].className,'planning-day-master');
  assert.equal(detail.children[1].textContent,master);
  assert.ok(root.querySelector('.planning-agenda').textContent.includes(master));
-});
-
-test('workset resource sections collapse without losing selections and favorites default to collapsed',async()=>{
- const h=harness();await h.click('tab-worksets');assert.equal(h.$('workset-favorites-section').open,false);assert.equal(h.$('workset-records-section').open,false);const check=h.$('workset-records').querySelector('input');check.checked=true;await check.dispatch('change');h.$('workset-records-section').open=false;assert.match(h.$('workset-records-count').textContent,/1/);h.$('workset-name').value='Collapsed resources';await h.submit('workset-form');assert.equal(h.state.data.worksets[0].recordIds[0],h.record.id);
 });
 
 test('calendar displays and searches timeline item names and opens the original record',async()=>{

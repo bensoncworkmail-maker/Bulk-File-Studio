@@ -1,11 +1,11 @@
 'use strict';
-const path=require('node:path');
+const path=require('node:path'),{randomUUID}=require('node:crypto');
 const {pathToFileURL}=require('node:url');
 const {TextDecoder}=require('node:util');
 const {readStableBytes}=require('./bounded-file-read');
 const {assertLocalPath}=require('./offline-policy');
 const {writeWorkspaceFile}=require('./notes-files');
-const {backupLimit,fields}=require('./prompt-builder-model');
+const {backupLimit,fields,ruleScopes,ruleLimit,ruleBytes}=require('./prompt-builder-model');
 
 const html=path.join(__dirname,'prompt-builder.html'),popupUrl=pathToFileURL(html).href;
 const mainUrl=pathToFileURL(path.join(__dirname,'index.html')).href;
@@ -16,6 +16,7 @@ const exportFormats=Object.freeze({
 });
 function register({handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipboard,settings,desktop,mainWindow,showPage,filename,onError,log}){
  let window,store,exporting=false,importing=false;
+ const ruleCaches=new WeakMap(),pickingRules=new WeakSet();
  function send(target,channel,value){
   if(target&&!target.isDestroyed())target.webContents.send(channel,value);
  }
@@ -64,7 +65,47 @@ function register({handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipb
  function checkText(text){
   if(typeof text!=='string'||Buffer.byteLength(text,'utf8')>backupLimit)throw Error('匯出內容必須在 10 MB 以內');
  }
+ function rulesFor(owner,ids) {
+  const cache=ruleCaches.get(owner)||new Map();
+  if(!Array.isArray(ids)||ids.length>ruleLimit||new Set(ids).size!==ids.length||ids.some(id=>!cache.has(id)))
+   throw Error('規範選取已失效，請重新選擇。');
+  return ids.map(id=>cache.get(id));
+ }
+ function readRule(entry) {
+  const bytes=readStableBytes(assertLocalPath(entry.filename),{maxBytes:ruleBytes,label:'規範檔案'});
+  let text;
+  try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
+  catch{throw Error('請使用 UTF-8 規範：'+entry.name);}
+  if(!text.trim()||text.includes('\0'))throw Error('規範內容無效：'+entry.name);
+  return {id:entry.id,name:entry.name,scope:entry.scope,text};
+ }
  const handlers={
+  'choose-rules':async(owner,scope,ids)=>{
+   if(!Object.hasOwn(ruleScopes,scope))throw Error('請選擇規範的適用範圍。');
+   if(pickingRules.has(owner))return null;
+   pickingRules.add(owner);
+   try{
+    const previous=rulesFor(owner,ids);
+    const result=await dialog.showOpenDialog(owner,{title:'選擇開發規範',properties:['openFile','multiSelections'],
+     filters:[{name:'Markdown',extensions:['md','markdown']}]});
+    if(result.canceled||owner.isDestroyed())return null;
+    const entries=[...previous],added=[];
+    for(const file of new Set(result.filePaths)){
+     const filename=assertLocalPath(file);
+     if(!/\.(?:md|markdown)$/i.test(filename))throw Error('請選擇 Markdown 規範檔案。');
+     if(entries.some(entry=>entry.filename===filename&&entry.scope===scope))continue;
+     const name=path.basename(filename).replace(/[\u0000-\u001f\u007f]/g,' ');
+     const entry={id:randomUUID(),filename,name,scope};
+     entries.push(entry);
+     added.push(entry);
+    }
+    if(entries.length>ruleLimit)throw Error('最多可選擇 '+ruleLimit+' 份規範。');
+    const documents=added.map(readRule);
+    ruleCaches.set(owner,new Map(entries.map(entry=>[entry.id,entry])));
+    return documents;
+   }finally{pickingRules.delete(owner);}
+  },
+  'reload-rules':(owner,ids)=>rulesFor(owner,ids).map(readRule),
   data:()=>({...dataStore().get(),theme:settings().theme}),
   update:(_,command)=>dataStore().apply(command),
   copy:(_,text)=>{checkText(text);clipboard.writeText(text);},

@@ -18,6 +18,22 @@
    autoFocusResults:input?.autoFocusResults!==false
   };
  }
+ function logRecord(text) {
+  try{
+   const value=JSON.parse(text);
+   return value&&typeof value==='object'&&!Array.isArray(value)?value:null;
+  }catch{return null;}
+ }
+ function logSummary(record) {
+  const first=keys=>keys.map(key=>record[key]).find(value=>typeof value==='string'&&value.trim()||typeof value==='number');
+  return [
+   first(['timestampUtc','timestamp','time','@timestamp','ts']),
+   first(['logLevel','level','severity','levelname']),
+   first(['endpoint','route','path','operation','eventName','message']),
+   first(['status','statusCode','httpStatus']),
+   first(['oracleCode','errorCode','code'])
+  ].filter(value=>value!==undefined).map(value=>String(value).replace(/\s+/g,' ').slice(0,140)).join(' · ');
+ }
  function contextRows(total,changes,expanded) {
   if(!changes.length)return Array.from({length:total},(_,index)=>index);
   const rows=[];
@@ -60,7 +76,7 @@
   const end=Math.min(offsets.length-1,rowAt(offsets,top+height+overscan)+1);
   return [start,end];
  }
- const exports={dimensions,dimension,normalize,contextRows,offsetsFor,rowAt,visibleRange};
+ const exports={dimensions,dimension,normalize,logRecord,logSummary,contextRows,offsetsFor,rowAt,visibleRange};
  if(typeof module!=='undefined'&&module.exports)module.exports=exports;
  else globalThis.textCompareView=Object.freeze(exports);
 })();
