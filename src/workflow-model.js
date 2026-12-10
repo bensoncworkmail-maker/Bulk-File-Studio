@@ -31,6 +31,7 @@
  }
  function legacyRule(rule){return {mode:'all',rules:[...(rule.extensions?[{field:'extension',op:'in',value:rule.extensions}]:[]),...(rule.contains?[{field:'name',op:'contains',value:rule.contains}]:[]),...(rule.after?[{field:'date',op:'gte',value:rule.after}]:[]),...(rule.before?[{field:'date',op:'lte',value:rule.before}]:[])]};}
  function parameters(body){text(body,20000);return [...new Set([...body.matchAll(/\{\{([a-zA-Z][\w.-]{0,49})\}\}/g)].map(match=>match[1]))];}
+ function needsParameterForm(body){return parameters(body).some(key=>key!=='today');}
  function expand(body,values={},now=new Date()){
   const defaults={today:now.toLocaleDateString('sv-SE'),time:now.toLocaleTimeString('sv-SE'),year:String(now.getFullYear()),month:String(now.getMonth()+1).padStart(2,'0'),day:String(now.getDate()).padStart(2,'0')};
   const missing=parameters(body).filter(key=>!Object.hasOwn(values,key)&&!Object.hasOwn(defaults,key));if(missing.length)throw Error('請先填寫：'+missing.join('、'));
@@ -45,5 +46,5 @@
  }
  function values(record){return {title:record.title,notes:record.notes,...record.values};}
 
- const api={ID,text,id,condition,evaluate,prepare,legacyRule,parameters,expand,definition,values};if(typeof module!=='undefined'&&module.exports)module.exports=api;else window.workflowModel=Object.freeze(api);
+ const api={ID,text,id,condition,evaluate,prepare,legacyRule,parameters,needsParameterForm,expand,definition,values};if(typeof module!=='undefined'&&module.exports)module.exports=api;else window.workflowModel=Object.freeze(api);
 })();

@@ -5,17 +5,17 @@
  if(!root||!api)return;
 
  const sides=['left','right'];
- const files=[null,null],modes=['file','file'];
- let result=null,busy=false,activeChange=-1,returnToZip=null,folder=null,logSummary=false;
+ const files=[null,null],modes=['file','file'],folders=[null,null];
+ let result=null,busy=false,activeChange=-1,returnToZip=null,logSummary=false;
  let changedLines=[],ignoreEol=false;
  const expandedGaps=new Set();
  let prefs=view.normalize(window.settingsUI?.get()?.textCompareView),wrap=prefs.wrap;
- const viewport=$('results'),rowBody=$('rows');
- const scrolling=window.textCompareScroll.create({viewport,body:rowBody,createRow:resultRow,createFold:foldRow});
+ const viewport=$('results'),rowBody=$('rows'),map=$('map');
+ const scrolling=window.textCompareScroll.create({viewport,body:rowBody,createRow:resultRow,createFold:foldRow,onRange:showMapViewport});
  const field=(name,index)=>$(name+'-'+sides[index]);
  const location=index=>field('location',index);
  const paste=index=>field('text',index);
- const hasSource=index=>Boolean(index===0&&folder||files[index]||modes[index]==='paste'||location(index).value||paste(index).value);
+ const hasSource=index=>Boolean(folders[index]||files[index]||modes[index]==='paste'||location(index).value||paste(index).value);
  const label=index=>modes[index]==='paste'?'貼上文字':files[index]?.name||'文字';
  const slot=index=>files[1-index]?.id==='local-1'?'local-2':'local-1';
  const selectedPath=index=>files[index]?.id.startsWith('local-')?files[index].location:'';
@@ -45,12 +45,12 @@
    field('paste-mode',index).setAttribute('aria-pressed',String(!fileMode));
    for(const control of ['file-mode','paste-mode','location','text','pick'])field(control,index).disabled=busy;
    field('use',index).disabled=busy||!location(index).value.trim();
+   field('pick-folder',index).disabled=busy;
+   field('folder-file',index).disabled=busy||!folders[index]?.names.length;
   });
   $('clipboard-left').disabled=busy;
   $('clear-left').disabled=busy||!hasSource(0);
   $('settings').disabled=busy;
-  $('pick-folder').disabled=busy;
-  $('folder-file').disabled=busy||!folder?.names.length;
   const summary=$('log-summary');
   summary.disabled=busy||!result?.rows.length;
   summary.setAttribute('aria-pressed',String(logSummary));
@@ -68,10 +68,17 @@
   $('prev').disabled=busy||activeChange<1;
   $('next').disabled=busy||activeChange>=last;
   $('last').disabled=busy||activeChange>=last;
+  $('current-detail').disabled=busy||activeChange<0;
   $('differences').hidden=last<0;
   $('unit').disabled=busy;
   const position=$('position'),positionText=positionLabel();
   if(position.textContent!==positionText)position.textContent=positionText;
+  map.setAttribute('aria-valuemax',String(Math.max(1,last+1)));
+  map.setAttribute('aria-valuenow',String(Math.max(1,activeChange+1)));
+  map.setAttribute('aria-valuetext',positionText);
+  const activeRow=targets()[activeChange];
+  map.style.setProperty('--tc-map-active',activeRow===undefined?'transparent':'var(--accent)');
+  map.style.setProperty('--tc-map-position',((activeRow||0)*100/Math.max(1,result?.rows.length||0))+'%');
   $('display').disabled=busy||!result?.rows.length;
   $('ignore-eol').disabled=busy;
   $('ignore-eol').setAttribute('aria-pressed',String(ignoreEol));
@@ -128,10 +135,10 @@
   }
   $('log-dialog').showModal();
  }
- function appendLine(row,number,line,changed,right,showEnding,onDetail) {
+ function appendLine(row,number,line,changed,right,showEnding,single,segments,onDetail) {
   const gutter=element('td',number?(changed?(right?'+ ':'− '):'')+number:'');
   const cell=element('td');
-  if(changed)cell.className=number?(right?'text-compare-insert':'text-compare-delete'):'text-compare-gap';
+  if(changed)cell.className=!number?'text-compare-gap':single?(right?'text-compare-insert':'text-compare-delete'):'text-compare-change';
   if(number&&logSummary){
    const record=view.logRecord(line);
    const summary=element('p',record?view.logSummary(record)||'JSON 記錄':stripEnding(line).slice(0,180)||'空白行');
@@ -144,10 +151,17 @@
    detail.addEventListener('click',onDetail);
    cell.append(summary,detail);
   }else if(number){
-   const content=stripEnding(line);
-   const code=element('code',!wrap&&content.length>4096?content.slice(0,4096)+'…':content);
+   const content=stripEnding(line),truncated=content.length>4096;
+   const code=element('code',segments?undefined:truncated?content.slice(0,4096)+'…':content);
+   if(segments)code.append(element('span',segments[0]),element('mark',segments[1]),element('span',segments[2]));
    code.dir='ltr';
-   cell.append(code);
+   code.dataset.linePreview=truncated?'truncated':'';
+   const detail=element('button','完整行');
+   detail.className='btn btn-ghost text-compare-open-line';detail.type='button';detail.hidden=true;
+   detail.id=row.id+(right?'-right-full':'-left-full');
+   detail.setAttribute('aria-label','查看'+(right?'右側':'左側')+'第 '+number+' 行的並排內容');
+   detail.addEventListener('click',onDetail);
+   cell.append(code,detail);
    if(showEnding){
     const mark=element('span',ending(line));
     mark.className='text-compare-eol';
@@ -177,9 +191,10 @@
   row.dataset.index=String(index);
   row.dataset.changed=String(Boolean(change));
   const showEnding=Boolean(change&&leftNumber&&rightNumber&&ending(left)!==ending(right)&&stripEnding(left)===stripEnding(right));
+  const segments=change&&leftNumber&&rightNumber&&!logSummary?view.inlineDifference(stripEnding(left),stripEnding(right)):null;
   const detail=()=>showLogDetail(result.rows[index],left,right);
-  appendLine(row,leftNumber,left,change,false,showEnding,detail);
-  appendLine(row,rightNumber,right,change,true,showEnding,detail);
+  appendLine(row,leftNumber,left,change,false,showEnding,!rightNumber,segments?.[0],detail);
+  appendLine(row,rightNumber,right,change,true,showEnding,!leftNumber,segments?.[1],detail);
   markActive(row,index);
   return row;
  }
@@ -218,8 +233,9 @@
   $('table').setAttribute('aria-rowcount',String(indices.length+1));
   $('empty').hidden=indices.length>0;
   $('empty').textContent=!result?'比較後會在這裡顯示左右行號與差異。':rows.length?'目前沒有可顯示的差異。':'兩側都是空白內容。';
-  viewport.hidden=!indices.length;
-  $('result-resize').hidden=viewport.hidden||$('sources').hidden;
+  viewport.hidden=$('stage').hidden=!indices.length;
+  map.hidden=!changedLines.length;
+  $('result-resize').hidden=$('stage').hidden||$('sources').hidden;
   scrolling.set(rows,indices,{...prefs,wrap,logSummary},anchor);
  }
 
@@ -228,6 +244,7 @@
   changedLines=[];
   expandedGaps.clear();
   activeChange=-1;
+  $('bands').replaceChildren();
   renderResults();
  }
 
@@ -240,6 +257,10 @@
    throw error;
   }
   result.rows.forEach((row,index)=>{if(row[4])changedLines.push(index);});
+  const bands=view.differenceMap(result.rows,changedLines);
+  $('bands').replaceChildren(...Array.from(bands,kind=>{
+   const band=element('span');band.dataset.kind=String(kind);return band;
+  }));
   if(prefs.autoFocusResults)showSources(false);
   renderResults();
   $('comparison').scrollIntoView({block:'nearest'});
@@ -262,20 +283,16 @@
   location(index).value=selectedPath(index);
  }
 
- function clearFolder() {
-  folder=null;
-  $('folder-panel').hidden=true;
-  $('folder-file').replaceChildren();
- }
- $('pick-folder').addEventListener('click',()=>run(async()=>{
-  const picked=await api.folder();
-  if(!picked)return;
-  clearSide(0);
-  folder=picked;
-  $('folder-panel').hidden=false;
-  $('folder-status').textContent=folder.directory+(folder.truncated?' · 只檢查前 2,000 個項目':'')
+ function renderFolder(index) {
+  const folder=folders[index],picker=field('folder-file',index);
+  field('folder-panel',index).hidden=!folder;
+  picker.replaceChildren();
+  if(!folder)return;
+  const status=field('folder-status',index);
+  status.textContent=folder.directory+(folder.truncated?' · 只檢查前 2,000 個項目':'')
    +(folder.names.length?'':' · 沒有可用檔案');
-  const picker=$('folder-file'),placeholder=element('option','選擇檔案');
+  status.title=folder.directory;
+  const placeholder=element('option','選擇檔案');
   placeholder.value='';
   picker.append(placeholder);
   for(const name of folder.names){
@@ -283,18 +300,14 @@
    option.value=name;
    picker.append(option);
   }
-  resetResult();
- }));
- $('folder-file').addEventListener('change',()=>run(async()=>{
-  const picker=$('folder-file');
-  if(!picker.value){clearSide(0,false);resetResult();return;}
-  try{
-   setFile(0,await api.folderFile(folder.id,picker.value,slot(0)));
-   await onFilesSelected();
-  }catch(error){picker.value=files[0]?.name||'';throw error;}
- }));
+  picker.value=files[index]?.name||'';
+ }
+ function clearFolder(index) {
+  folders[index]=null;
+  renderFolder(index);
+ }
  function clearSide(index,resetFolder=true) {
-  if(index===0&&resetFolder)clearFolder();
+  if(resetFolder)clearFolder(index);
   setFile(index,null);
   paste(index).value='';
  }
@@ -308,7 +321,7 @@
   return run(async()=>{
    const picked=await (usePath?api.usePath:api.pick)(slot(index),location(index).value);
    if(!picked)return;
-   if(index===0)clearFolder();
+   clearFolder(index);
    setFile(index,picked);
    await onFilesSelected();
   });
@@ -322,6 +335,23 @@
 
  for(const [index] of sides.entries()){
   field('pick',index).addEventListener('click',()=>select(index,false));
+  field('pick-folder',index).addEventListener('click',()=>run(async()=>{
+   const picked=await api.folder(sides[index],folders[1-index]?.id);
+   if(!picked)return;
+   clearSide(index,false);
+   folders[index]=picked;
+   renderFolder(index);
+   resetResult();
+  }));
+  field('folder-file',index).addEventListener('change',()=>run(async()=>{
+   const picker=field('folder-file',index);
+   if(!picker.value){clearSide(index,false);resetResult();return;}
+   let source;
+   try{source=await api.folderFile(folders[index].id,picker.value,slot(index));}
+   catch(error){picker.value=files[index]?.name||'';throw error;}
+   setFile(index,source);
+   await onFilesSelected();
+  }));
   field('location-form',index).addEventListener('submit',event=>{
    event.preventDefault();
    if(location(index).value.trim())return select(index,true);
@@ -358,7 +388,7 @@
  });
  $('run').addEventListener('click',()=>{if(ready())return run(compare);});
  $('swap').addEventListener('click',()=>run(()=>{
-  clearFolder();
+  folders.reverse();
   files.reverse();
   modes.reverse();
   for(const input of [location,paste]){
@@ -366,6 +396,7 @@
    input(0).value=input(1).value;
    input(1).value=value;
   }
+  sides.forEach((_,index)=>renderFolder(index));
   return compare();
  }));
  $('clear').addEventListener('click',()=>run(()=>{
@@ -382,7 +413,7 @@
  function showSources(visible) {
   $('sources').hidden=!visible;
   root.dataset.sources=visible?'visible':'collapsed';
-  $('result-resize').hidden=!visible||viewport.hidden;
+  $('result-resize').hidden=!visible||$('stage').hidden;
   const button=$('toggle-sources');
   button.setAttribute('aria-expanded',String(visible));
   button.textContent=visible?'隱藏來源':'顯示來源';
@@ -405,6 +436,28 @@
   highlight();
   update();
  }
+ function showMapViewport(first,last) {
+  const total=Math.max(1,result?.rows.length||0),indicator=$('map-window');
+  indicator.style.setProperty('top',first*100/total+'%');
+  indicator.style.setProperty('height',(last-first+1)*100/total+'%');
+ }
+ map.addEventListener('click',event=>{
+  const rect=map.getBoundingClientRect();
+  if(!rect.height)return;
+  const row=Math.max(0,Math.min(result.rows.length-1,(event.clientY-rect.top)*result.rows.length/rect.height));
+  selectDifference(view.nearestDifference(targets(),row));
+ });
+ map.addEventListener('keydown',event=>{
+  const last=targets().length-1;
+  const position={ArrowUp:Math.max(0,activeChange-1),ArrowDown:Math.min(last,activeChange+1),Home:0,End:last}[event.key];
+  if(position===undefined)return;
+  event.preventDefault();
+  selectDifference(position);
+ });
+ $('current-detail').addEventListener('click',()=>{
+  const row=result?.rows[targets()[activeChange]];
+  if(row)showLogDetail(row,row[1],row[3]);
+ });
  $('unit').addEventListener('change',()=>{
   const previous=byBlock()?changedLines:result?.differences;
   const row=previous?.[activeChange];
@@ -528,11 +581,11 @@
   void run(async()=>{
    if(dropped.length===2){
     const pair=await api.drop(['local-1','local-2'],dropped);
-    clearFolder();
+    sides.forEach((_,side)=>clearFolder(side));
     pair.forEach((source,side)=>setFile(side,source));
    }else if(dropped.length===1){
     const [source]=await api.drop([slot(index)],dropped);
-    if(index===0)clearFolder();
+    clearFolder(index);
     setFile(index,source);
    }else throw Error('請拖入一或兩份文字檔。');
    await onFilesSelected();
@@ -543,7 +596,7 @@
   open,syncSettings,
   openZip(pair,back){
    if(busy||!open())return false;
-   clearFolder();
+   sides.forEach((_,index)=>clearFolder(index));
    returnToZip=back;
    void run(()=>{
     pair.forEach((source,index)=>{

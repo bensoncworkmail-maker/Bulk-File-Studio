@@ -4,7 +4,7 @@ const {NotesToolsStore}=require('../src/notes-tools-store');
 const {NotesStore}=require('../src/notes-store'),M=require('../src/notes-model');
 function setToolbarOpen(h,open){if(h.els.get('notes-panel-tools').hidden===open)h.els.get('notes-panel-toggle').events.click();}
 const flush=async()=>{for(let i=0;i<4;i++)await new Promise(setImmediate);};
-function setup(t,{favoriteItems=[],settings={},ResizeObserver,workspaceImagesUI}={}){
+function setup(t,{favoriteItems=[],settings={},ResizeObserver,workspaceImagesUI,shareReceive=false}={}){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-notes-ui-')),store=new NotesStore(path.join(dir,'workspace.sqlite'));t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true});});
  class El{
   constructor(tag='div'){this.tagName=tag.toUpperCase();this.children=[];this.attrs={};this.events={};this.dataset={};this.style={};this.value='';this.checked=false;this.disabled=false;this.open=false;this.hidden=false;this._text='';this.className='';this.classList={toggle:(name,on)=>{const values=new Set(this.className.split(' ').filter(Boolean));if(on===undefined)on=!values.has(name);on?values.add(name):values.delete(name);this.className=[...values].join(' ');},contains:name=>this.className.split(' ').includes(name)};}
@@ -18,6 +18,7 @@ function setup(t,{favoriteItems=[],settings={},ResizeObserver,workspaceImagesUI}
  const errors=[],toasts=[],drops=new Map(),preferences=require('../src/settings-model').normalize(settings);let changed,contextAction;
  const share={enabled:false,folder:null,autoPublish:false,intervalMinutes:5,files:[],total:0,busy:false};const api={sheetPreview:async input=>store.sheetPreview(input),sheetCommit:async(token,confirmed)=>store.sheetCommit(token,confirmed),chooseTableFile:async()=>({canceled:true}),tablePreview:async input=>store.tabularPreview(input),tableCommit:async token=>store.tabularCommit(token),tools:async()=>toolStore.get(),saveView:async(name,state)=>toolStore.saveView(name,state),removeTool:async(kind,id)=>toolStore.remove(kind,id),saveTemplate:async(name,areaId)=>toolStore.saveTemplate(name,store.get().document,areaId),applyTemplate:async(id,revision)=>store.applyCustomTemplate(toolStore.get().templates.find(item=>item.id===id).document,revision),pin:async id=>toolStore.pin(store.get().document,id),saveCells:async(entries,revision)=>store.updateCells(entries,revision),batchSheets:async(entries,revision)=>store.batchSheets(entries,revision),batchAreas:async(ids,revision)=>store.batchAreas(ids,revision),navigation:async()=>null,shareStatus:async()=>share,onShareChanged(){},contextMenu:async(kind,id)=>toasts.push('menu:'+kind+':'+id),onContextAction:callback=>contextAction=callback,get:async()=>store.get(),favorites:async()=>({items:favoriteItems}),template:async kind=>store.addTemplate(kind),saveArea:async input=>store.saveArea(input),removeArea:async(...args)=>store.removeArea(...args),duplicateRecord:async(...args)=>store.duplicateRecord(...args),copy:async input=>toasts.push(M.clipboardText(store.get().document,input)),saveSheet:async input=>store.saveSheet(input),saveRecord:async input=>store.saveRecord({...input,fileLinks:[...(input.favoriteIds||[]).map(id=>{const item=favoriteItems.find(item=>item.id===id);return {favoriteId:id,path:item.path,label:item.label||'',type:item.type};}),...(input.directPaths||[]).map(path=>({favoriteId:null,path,label:'',type:'folder'})),...(store.get().document.records.find(record=>record.id===input.id)?.fileLinks||[]).filter(link=>input.keepUnlinked?.includes(link.path))],favoriteTagLinks:[...(input.favoriteTags||[]).map(tag=>({tag,authorized:true})),...(input.keepPendingTags||[]).map(tag=>({tag,authorized:false}))]}),completeClientDetails:async(...args)=>store.completeClientDetails(...args),batchTrash:async(...args)=>store.batchTrash(...args),trash:async(...args)=>store.trash(...args),history:async id=>store.history(id),restoreHistory:async(...args)=>store.restoreHistory(...args),exportPreview:async options=>store.exportPreview(options),exportSave:async()=>({canceled:false,path:'share.json'}),onChanged:callback=>changed=callback};
  const window={workspaceImagesUI,webLinkModel:require('../src/web-link-model'),studioFileDrop:{bind:(id,apply)=>drops.set(id,apply),append:(input,paths)=>{input.value=[...new Set([...input.value.split('\n').filter(Boolean),...paths])].join('\n');}},notesTableState:require('../src/notes-table-state'),shareViewModel:require('../src/share-view-model'),studioSettingsModel:require('../src/settings-model'),settingsUI:{get:()=>preferences,update:patch=>{Object.assign(preferences,patch);window.notesUI.settingsChanged(Object.keys(patch));}},notesModel:M,workspaceAPI:api,favoritesAPI:{onChanged(){}},favoritesModel:require('../src/favorites-model'),favoritesUI:{show(){},showTag:tag=>toasts.push('tag:'+tag)}};
+ if(shareReceive)vm.runInNewContext(fs.readFileSync(require.resolve('../src/share-receive-ui'),'utf8'),{window,document:testDocument});
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/notes.js'),'utf8'),{window,document:testDocument,crypto,ResizeObserver,setTimeout,clearTimeout},{filename:'notes.js'});
  window.notesUI.init({showToast:value=>toasts.push(value),showFailure:(title,error)=>errors.push(String(error.message||error))});return {window,document:testDocument,docEvents,drops,api,preferences,contextAction:value=>contextAction(value),store,els,ui:window.notesUI,errors,toasts,changed:()=>changed({})};
 }
@@ -859,4 +860,29 @@ test('workspace rows, cards and editable grids open the overview with up to one 
   assert.match(h.els.get('notes-selected-count').textContent,/0 筆/);
  }
  assert.deepEqual(h.errors,[]);
+});
+
+test('shared update banner opens the pending source and highlights every pending profile',async t=>{
+ const h=setup(t,{shareReceive:true}),calls=[];
+ h.store.addTemplate('clients');h.store.addTemplate('projects');
+ const [customer,projects]=M.masterTableTree(h.store.get().document).map(({master})=>master);
+ const notice={name:'share.json',reason:'可預覽新版本'};
+ const profiles=[{id:'default',name:'原有共用設定',enabled:false},
+  {id:customer.id,name:customer.name,enabled:true},{id:projects.id,name:projects.name,enabled:true}];
+ const pendingProfiles=profiles.slice(1).map(({id,name})=>({id,name,reason:notice.reason}));
+ let current={profileId:'default',profiles,pendingProfiles,enabled:false,files:[],total:0};
+ h.api.shareStatus=async()=>current;
+ h.api.shareSelect=async id=>{calls.push(id);return current={...current,profileId:id,enabled:true,notice};};
+ h.ui.activate();await flush();
+ await h.ui.openShare();h.els.get('notes-share-close').events.click();
+ assert.match(h.els.get('share-update-message').textContent,new RegExp(customer.name));
+ assert.match(h.els.get('share-update-message').textContent,new RegExp(projects.name));
+ h.els.get('share-update-open').onclick();await flush();
+ assert.equal(h.els.get('notes-share-dialog').open,true);
+ assert.deepEqual(calls,[customer.id]);
+ const pending=h.els.get('notes-share-pending-list');
+ assert.equal(pending.children[0].attrs['aria-pressed'],'true');
+ await pending.children[1].events.click();
+ assert.equal(pending.children[1].attrs['aria-pressed'],'true');
+ assert.deepEqual(calls,[customer.id,projects.id]);assert.deepEqual(h.errors,[]);
 });

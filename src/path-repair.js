@@ -1,5 +1,5 @@
 'use strict';
-const path=require('node:path'),crypto=require('node:crypto'),{inspectPath}=require('./favorites-store'),M=require('./notes-model');
+const path=require('node:path'),fs=require('node:fs/promises'),crypto=require('node:crypto'),{inspectPath}=require('./favorites-store');
 const {locationPath}=require('./notes-location-links'),{withIntranetPaths}=require('./intranet-path');
 const windows=value=>typeof value==='string'&&/^(?:[a-z]:[\\/]|[\\/]{2})/i.test(value);
 const flavor=value=>windows(value)?path.win32:path;
@@ -12,24 +12,81 @@ function translate(value,from,to){
  if(relative==='..'||relative.startsWith('..'+p.sep)||p.isAbsolute(relative))return null;
  return p.resolve(to,relative);
 }
+function* repairLocations(favorites,document){
+ for(const item of favorites.items)yield {scope:'favorite',id:item.id,index:0,source:item.path,type:item.type,label:item.label||flavor(item.path).basename(item.path)};
+ const fields=new Map(document.sheets.filter(sheet=>!sheet.deletedAt).map(sheet=>[
+  sheet.id,sheet.fields.filter(field=>['text','longtext'].includes(field.type))
+ ]));
+ for(const record of document.records){
+  if(record.deletedAt||!fields.has(record.sheetId))continue;
+  for(const [index,link] of record.fileLinks.entries())yield {scope:'link',id:record.id,index,source:link.path,type:link.type,label:record.title};
+  for(const field of fields.get(record.sheetId)){
+   const source=record.values[field.id];
+   if(typeof source==='string'&&!/[\r\n]/.test(source))yield {scope:'field',id:record.id,index:0,fieldId:field.id,source,type:null,label:record.title+' ／ '+field.label};
+  }
+ }
+}
 function planRepair(favorites,document,from,to,inspect=inspectPath){
  ({from,to}=roots(from,to));if(inspect(to).type!=='folder')throw new Error('新根路徑必須是資料夾');const rows=[];
- function add(scope,id,index,value,type,label,fieldId){
-  const destination=translate(value,from,to);if(destination===null)return;
-  const row={key:scope+':'+id+':'+(fieldId||index),scope,id,index,fieldId,source:value,destination,type,label};
+ for(const link of repairLocations(favorites,document)){
+  const {scope,id,index,fieldId,source,type}=link,destination=translate(source,from,to);
+  if(destination===null)continue;
+  const row={...link,key:scope+':'+id+':'+(fieldId||index),destination};
   try{locationPath(destination);const target=inspect(destination);if(type&&target.type!==type)throw new Error('新位置類型與原連結不同');row.target=target;row.ready=true;}catch(error){row.ready=false;row.error=error.message;}
   rows.push(row);
  }
- for(const item of favorites.items)add('favorite',item.id,0,item.path,item.type,item.label||flavor(item.path).basename(item.path));
- for(const record of document.records){
-  if(!M.live(document,record))continue;
-  record.fileLinks.forEach((link,index)=>add('link',record.id,index,link.path,link.type,record.title));
-  for(const field of document.sheets.find(sheet=>sheet.id===record.sheetId).fields.filter(field=>['text','longtext'].includes(field.type))){const value=record.values[field.id];if(typeof value==='string'&&!/[\r\n]/.test(value))add('field',record.id,0,value,null,record.title+' ／ '+field.label,field.id);}
- }
  return rows;
+}
+
+async function suggestLocations(favorites,document,attachments,query=''){
+ if(typeof query!=='string'||query.length>300)throw Error('路徑搜尋最多 300 個字');
+ const term=query.trim().toLocaleLowerCase(),candidates=new Map(),maxChecks=320,maxResults=100;
+ let truncated=false;
+ function* references(){
+  for(const source of attachments)yield {source,scope:'draft',label:'草稿附件'};
+  yield* repairLocations(favorites,document);
+ }
+ for(const entry of references()){
+  let filename;
+  try{filename=locationPath(entry.source);}catch{continue;}
+  if(!path.isAbsolute(filename)||/^[\\/]{2}/.test(filename))continue;
+  if(term&&!(filename+' '+entry.label).toLocaleLowerCase().includes(term))continue;
+  const id=key(filename);
+  const previous=candidates.get(id);
+  if(previous){previous.sources.add(entry.scope);continue;}
+  if(candidates.size>=maxChecks){truncated=true;break;}
+  candidates.set(id,{filename,label:entry.label,sources:new Set([entry.scope])});
+ }
+ const checked=new Map();
+ function localStat(filename){
+  if(!checked.has(filename))checked.set(filename,(async()=>{
+   const parent=path.dirname(filename);
+   if(parent!==filename&&!(await localStat(parent))?.isDirectory())return null;
+   const stat=await fs.lstat(filename);
+   return stat.isSymbolicLink()?null:stat;
+  })().catch(()=>null));
+  return checked.get(filename);
+ }
+ const rows=[],queue=[...candidates.values()];
+ for(let start=0;start<queue.length;start+=12){
+  const results=await Promise.all(queue.slice(start,start+12).map(async entry=>{
+   const stat=await localStat(entry.filename);
+   if(!stat?.isFile()&&!stat?.isDirectory())return null;
+   const folder=stat.isDirectory();
+   const type=folder?'folder':/\.(?:png|jpe?g|gif|webp|heic|ico|tiff?|svg|bmp|avif)$/i.test(entry.filename)?'image':'file';
+   return {path:entry.filename,root:folder?entry.filename:path.dirname(entry.filename),type,label:entry.label,sources:[...entry.sources]};
+  }));
+  rows.push(...results.filter(Boolean));
+  if(rows.length>=maxResults){truncated||=rows.length>maxResults||start+12<queue.length;break;}
+ }
+ return {rows:rows.slice(0,maxResults),truncated};
 }
 class PathRepair{
  constructor(profile){this.profile=profile;this.pending=null;this.request=0;}
+ locations(query){
+  const workspace=this.profile.notes();
+  return suggestLocations(this.profile.favorites.read(),workspace.get().document,workspace.draftAttachmentPaths(),query);
+ }
  preview(from,to){
   this.pending=null;const request=++this.request,root=roots(from,to);
   return withIntranetPaths([root.to],()=>{

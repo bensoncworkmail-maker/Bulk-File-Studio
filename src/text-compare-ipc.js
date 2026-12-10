@@ -35,8 +35,8 @@ function compareInWorker(sources) {
 }
 
 function register({handle,dialog,clipboard,parent}) {
- const local=new Map();
- let zipped=new Map(),listedFolder=null,busy=false;
+ const local=new Map(),listedFolders=new Map();
+ let zipped=new Map(),busy=false;
  const slotValid=slot=>slots.includes(slot);
  async function remember(ids,paths) {
   if(!Array.isArray(ids)||!Array.isArray(paths)||ids.length!==paths.length||!ids.length||
@@ -74,8 +74,9 @@ function register({handle,dialog,clipboard,parent}) {
   const picked=await openFileInput(dialog,parent(),{title:'選擇文字比較檔案',properties:['openFile'],defaultPath});
   return picked?(await remember([slot],[picked]))[0]:null;
  }
- handle('text-compare-folder',async()=>{
-  const chosen=await dialog.showOpenDialog(parent(),{title:'選擇左側來源資料夾',properties:['openDirectory']});
+ handle('text-compare-folder',async(_,side='left',keepId)=>{
+  if(side!=='left'&&side!=='right')throw Error('無法識別比較欄位。');
+  const chosen=await dialog.showOpenDialog(parent(),{title:'選擇'+(side==='left'?'左側':'右側')+'來源資料夾',properties:['openDirectory']});
   if(chosen.canceled||!chosen.filePaths?.[0])return null;
   const directory=path.resolve(assertLocalPath(chosen.filePaths[0]));
   const identity=await fs.lstat(directory,{bigint:true});
@@ -88,12 +89,13 @@ function register({handle,dialog,clipboard,parent}) {
   }
   names.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
   const id=randomUUID();
-  listedFolder={id,directory,identity,names:new Set(names)};
+  const replacing=keepId&&listedFolders.get(side)?.id===keepId?(side==='left'?'right':'left'):side;
+  listedFolders.set(replacing,{id,directory,identity,names:new Set(names)});
   return {id,directory,names,truncated};
  });
  handle('text-compare-folder-file',async(_,id,name,slot)=>{
-  const list=listedFolder;
-  if(!list||list.id!==id||!list.names.has(name)||!slotValid(slot))throw Error('資料夾清單已失效，請重新選擇。');
+  const list=[...listedFolders.values()].find(folder=>folder.id===id);
+  if(!list||!list.names.has(name)||!slotValid(slot))throw Error('資料夾清單已失效，請重新選擇。');
   const current=await fs.lstat(list.directory,{bigint:true});
   if(!current.isDirectory()||current.ino!==list.identity.ino||current.dev!==list.identity.dev)
    throw Error('資料夾已變更，請重新選擇。');

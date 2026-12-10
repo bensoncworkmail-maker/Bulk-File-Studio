@@ -8,6 +8,11 @@
 .notes-dialog-footer{border-top:1px solid var(--line);margin:0;justify-content:flex-end;}
 .notes-dialog-footer .btn{flex:0 1 auto;min-width:120px;}
 .notes-share-toolbar{position:sticky;top:-14px;z-index:2;padding:8px 0;background:var(--panel);}
+.notes-share-pending{margin-bottom:12px;padding:10px 12px;border:1px solid var(--line);border-inline-start:3px solid var(--accent);border-radius:8px;background:var(--surface-2);}
+.notes-share-pending h3{font-size:14px;margin:0 0 6px;}
+#notes-share-pending-list{display:flex;gap:6px;flex-wrap:wrap;}
+#notes-share-pending-list .btn{display:grid;text-align:start;gap:2px;white-space:normal;}
+#notes-share-pending-list .btn[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:var(--panel);}
 .notes-share-status-card{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--surface-2);margin:6px 0 12px;}
 .notes-share-status-card p{margin:3px 0;overflow-wrap:anywhere;}
 .notes-disclosure{margin:9px 0;border:1px solid var(--line);border-radius:7px;padding:9px 12px;}

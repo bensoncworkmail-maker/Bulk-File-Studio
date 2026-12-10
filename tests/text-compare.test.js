@@ -398,6 +398,33 @@ test('a folder lists first-level files and accepts only names from the current c
  await assert.rejects(invoke('text-compare-folder-file',selected.id,'2.jsonl','local-1'),/清單已失效/);
 });
 
+test('left and right folder snapshots coexist and preserve the opposite chooser after swapping',async t=>{
+ const {root,invoke,pick,dialogs}=fixture(t);
+ const folders=['a','b','c'].map(name=>path.join(root,name));
+ for(const folder of folders){fs.mkdirSync(folder);fs.writeFileSync(path.join(folder,'a.txt'),folder);}
+ pick(folders[0]);
+ const left=await invoke('text-compare-folder','left');
+ pick(folders[1]);
+ const right=await invoke('text-compare-folder','right');
+ assert.match(dialogs.at(-1).title,/右側/);
+ assert.equal((await invoke('text-compare-folder-file',left.id,'a.txt','local-1')).location,path.join(folders[0],'a.txt'));
+ assert.equal((await invoke('text-compare-folder-file',right.id,'a.txt','local-2')).location,path.join(folders[1],'a.txt'));
+ pick(folders[2]);
+ const replacement=await invoke('text-compare-folder','left',left.id);
+ assert.equal((await invoke('text-compare-folder-file',left.id,'a.txt','local-1')).location,path.join(folders[0],'a.txt'));
+ assert.equal((await invoke('text-compare-folder-file',replacement.id,'a.txt','local-2')).location,path.join(folders[2],'a.txt'));
+ await assert.rejects(invoke('text-compare-folder-file',right.id,'a.txt','local-2'),/清單已失效/);
+});
+
+test('difference map points to nearby changes and intraline boundaries preserve Unicode',()=>{
+ assert.deepEqual(view.inlineDifference('before 💙 after','before 💛 after'),[
+  ['before ','💙',' after'],['before ','💛',' after']
+ ]);
+ assert.deepEqual([...view.differenceMap([[1,'x',0,'',1],[2,'y',3,'z',2],[0,'',4,'a',3]],[0,1,2])],[1,3,2]);
+ assert.equal(view.nearestDifference([5,15,30],10),0);
+ assert.equal(view.nearestDifference([5,15,30],28),2);
+});
+
 test('log summary keeps original diff rows and opens formatted JSON next to non-JSON text',async()=>{
  const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
  const $=name=>document.getElementById('text-compare-'+name);

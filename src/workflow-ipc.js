@@ -14,7 +14,26 @@ function registerWorkflow(options){
   if(!['files','folders','image'].includes(source?.kind))throw Error('來源類型無效');const value=await dialog.showOpenDialog(parent(),{title:source.kind==='image'?'選擇一張圖片':'選擇來源',properties:source.kind==='image'?['openFile']:[source.kind==='folders'?'openDirectory':'openFile','multiSelections'],...(source.kind==='image'?{filters:[{name:'圖片',extensions:['png','jpg','jpeg','bmp','gif','webp']}]}:{})});return value.canceled?{canceled:true}:service.select(value.filePaths);
  });
  handle('workflow-snippet',(_,id,values,recordId,copy)=>service.snippet(id,values,recordId,copy===true));
- handle('workflow-snippet-paste',async(_,id,values,recordId)=>{ensure();service.snippet(id,values,recordId,true);if(process.platform!=='win32')throw Error('文字已複製；立即貼上需要 Windows');const paste=require('./snippet-paste');await paste.warm();parent().hide();await new Promise(resolve=>setTimeout(resolve,250));const target=await paste.capture();if(!target){parent().show();throw Error('文字已複製，無法確定前一視窗；請切換至目標後手動貼上');}try{return await paste.paste({target:{...target,noActivate:true}});}catch(error){parent().show();throw error;}});
+ handle('workflow-snippet-paste',async(_,id,values,recordId,token)=>{
+  ensure();
+  const original=token===undefined?null:service.take(token,'snippet-target');
+  if(original&&original.id!==id)throw Error('貼上目標與片段不符，請重新開啟外部選單');
+  service.snippet(id,values,recordId,true);
+  if(process.platform!=='win32')throw Error('文字已複製；立即貼上需要 Windows');
+  const paste=require('./snippet-paste'),window=parent();
+  if(original){
+   service.take(token,'snippet-target',true);
+   if(Date.now()-original.target.at>60000)throw Error('原視窗的貼上目標已逾時，文字已複製');
+   window.hide();
+   try{return await paste.paste({target:{...original.target,noActivate:false}});}
+   catch(error){window.show();throw Error(error.message+'。文字已複製，可手動貼上。');}
+  }
+  await paste.warm();window.hide();await new Promise(resolve=>setTimeout(resolve,250));
+  const target=await paste.capture();
+  if(!target){window.show();throw Error('文字已複製，無法確定前一視窗；請切換至目標後手動貼上');}
+  try{return await paste.paste({target:{...target,noActivate:true}});}
+  catch(error){window.show();throw error;}
+ });
  handle('workflow-clipboard',()=>clipboard.readText().slice(0,100000));
  handle('workflow-ocr-copy',(_,text)=>{
   const value=require('./workflow-model').text(text,100000);

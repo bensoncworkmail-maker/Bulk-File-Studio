@@ -126,13 +126,13 @@
                   <div class="zip-update-actions">
                     <button id="text-compare-use-left" type="submit" class="btn btn-secondary" disabled>使用路徑</button>
                     <button id="text-compare-pick-left" type="button" class="btn btn-ghost">選擇檔案</button>
-                    <button id="text-compare-pick-folder" type="button" class="btn btn-ghost">選擇資料夾</button>
+                    <button id="text-compare-pick-folder-left" type="button" class="btn btn-ghost">選擇資料夾</button>
                   </div>
                 </form>
-                <div id="text-compare-folder-panel" class="text-compare-folder" hidden>
-                  <label for="text-compare-folder-file">資料夾內的檔案</label>
-                  <p id="text-compare-folder-status" class="notes-hint"></p>
-                  <select id="text-compare-folder-file"></select>
+                <div id="text-compare-folder-panel-left" class="text-compare-folder" hidden>
+                  <label for="text-compare-folder-file-left">資料夾內的檔案</label>
+                  <p id="text-compare-folder-status-left" class="notes-hint"></p>
+                  <select id="text-compare-folder-file-left"></select>
                 </div>
                 <div class="zip-update-path text-compare-selected">
                   <strong id="text-compare-left-name">可拖放檔案至此</strong>
@@ -160,8 +160,14 @@
                   <div class="zip-update-actions">
                     <button id="text-compare-use-right" type="submit" class="btn btn-secondary" disabled>使用路徑</button>
                     <button id="text-compare-pick-right" type="button" class="btn btn-ghost">選擇檔案</button>
+                    <button id="text-compare-pick-folder-right" type="button" class="btn btn-ghost">選擇資料夾</button>
                   </div>
                 </form>
+                <div id="text-compare-folder-panel-right" class="text-compare-folder" hidden>
+                  <label for="text-compare-folder-file-right">資料夾內的檔案</label>
+                  <p id="text-compare-folder-status-right" class="notes-hint"></p>
+                  <select id="text-compare-folder-file-right"></select>
+                </div>
                 <div class="zip-update-path text-compare-selected">
                   <strong id="text-compare-right-name">可拖放檔案至此</strong>
                   <p id="text-compare-right-path" dir="ltr" hidden></p>
@@ -183,6 +189,7 @@
                 <button id="text-compare-next" type="button" class="btn btn-secondary">下一差異行</button>
                 <span id="text-compare-position" class="text-compare-position" role="status" aria-live="polite" aria-atomic="true"></span>
                 <button id="text-compare-last" type="button" class="btn btn-ghost" aria-label="最後一個差異" title="最後一個差異">末處</button>
+                <button id="text-compare-current-detail" type="button" class="btn btn-ghost" disabled>目前差異明細</button>
               </div>
               <div class="zip-update-actions text-compare-filters" role="group" aria-label="差異顯示">
                 <select id="text-compare-display" aria-label="結果顯示範圍" disabled>
@@ -201,12 +208,18 @@
               <p id="text-compare-error" class="error" role="alert" hidden></p>
             </div>
             <p id="text-compare-empty" class="text-compare-empty">比較後會在這裡顯示左右行號與差異。</p>
-            <div id="text-compare-results" class="zip-update-table-wrap text-compare-results" tabindex="0" role="region" aria-label="逐行比較結果" hidden>
+            <div id="text-compare-stage" class="text-compare-stage" hidden>
+              <div id="text-compare-map" class="text-compare-map" role="slider" tabindex="0" aria-orientation="vertical" aria-label="差異位置圖" aria-controls="text-compare-results" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1" title="點選以跳到附近差異，或使用上下方向鍵" hidden>
+                <div id="text-compare-bands" class="text-compare-bands" aria-hidden="true"></div>
+                <div id="text-compare-map-window" class="text-compare-map-window" aria-hidden="true"></div>
+              </div>
+            <div id="text-compare-results" class="zip-update-table-wrap text-compare-results" tabindex="0" role="region" aria-label="逐行比較結果">
               <table id="text-compare-table" class="text-compare-table" aria-label="左右文字差異">
                 <colgroup><col class="text-compare-gutter"><col><col class="text-compare-gutter"><col></colgroup>
                 <thead><tr><th scope="col">行</th><th scope="col" id="text-compare-left-column">左側</th><th scope="col">行</th><th scope="col" id="text-compare-right-column">右側</th></tr></thead>
                 <tbody id="text-compare-rows"></tbody>
               </table>
+            </div>
             </div>
             <div id="text-compare-result-resize" class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整比較結果高度" aria-controls="text-compare-results" hidden></div>
           </section>
@@ -474,7 +487,16 @@
                   <datalist id="snippet-categories"></datalist>
                 </div>
                 <label class="field"><span class="snippet-body-label">文字內容 <span id="snippet-body-count" class="notes-hint" aria-hidden="true"></span></span><textarea id="snippet-body" required maxlength="20000" rows="10" aria-describedby="snippet-variables"></textarea></label>
-                <p id="snippet-variables" class="notes-hint">可用變數 <code>{{today}}</code>（今天）、<code>{{customer}}</code>（客戶／稱呼）。</p>
+                <p id="snippet-variables" class="notes-hint">支援日期、稱呼、工作區欄位及自訂參數，例如 <code>{{subject}}</code>。</p>
+                <details id="snippet-field-picker" class="snippet-field-picker">
+                  <summary>插入範本變數</summary>
+                  <div class="productivity-fields">
+                    <label class="field"><span>資料來源</span><select id="snippet-variable-table"></select></label>
+                    <label class="field"><span>變數或欄位名稱</span><select id="snippet-variable-field"></select></label>
+                  </div>
+                  <div class="productivity-actions"><button id="snippet-insert-variable" class="btn btn-secondary" type="button" disabled>插入變數</button><code id="snippet-variable-token"></code></div>
+                  <p id="snippet-variable-status" class="notes-hint" role="status"></p>
+                </details>
                 <details>
                   <summary>複製全域快捷鍵 <span id="snippet-shortcut-label" class="notes-hint"></span></summary>
                   <label class="field"><span>按下組合鍵，或按 Backspace 清除</span><input id="snippet-shortcut" type="text" readonly></label>
@@ -540,8 +562,22 @@
 
 
 <section id="productivity-conditions" class="productivity-panel" hidden></section>
-<section id="productivity-repair" class="productivity-panel" hidden><h2>批次修復路徑</h2><p>更新收藏／標籤位置、紀錄檔案連結及獨立路徑文字欄位。支援磁碟代號轉內網 UNC；舊位置可已失效，新位置須可存取。只改路徑，不搬移檔案。</p><p class="notes-hint">共享建議：舊根路徑輸入 <code>R:\</code>，新根路徑輸入 <code>\\10.10.2.60\temp\</code>；<code>R:\testing\testingA.txt</code> 會轉為 <code>\\10.10.2.60\temp\testing\testingA.txt</code>。確認修復後，請再發佈共享來源；接收者仍須有共享資料夾存取權。只含一個完整路徑的文字欄位才會列入，不改筆記內文或網址。</p><form id="repair-form"><label class="field"><span>舊根路徑</span><input id="repair-from" required maxlength="4096" placeholder="例如 D:\舊資料"></label><label class="field"><span>新根路徑</span><input id="repair-to" required maxlength="4096" placeholder="例如 E:\資料"></label><div class="productivity-actions"><button id="repair-folder" class="btn btn-secondary" type="button">選擇新位置</button><button class="btn btn-primary" type="submit">預覽修復</button></div></form><div class="productivity-actions"><button id="repair-select" class="btn btn-ghost" disabled>全選可修復項目</button><button id="repair-apply" class="btn btn-primary" disabled>確認修復所選連結</button></div><p id="repair-summary" role="status" class="notes-hint"></p><div id="repair-list" class="productivity-list"></div></section>
-          <section id="productivity-backup" class="productivity-panel" hidden><h2>備份與還原</h2><ol class="toolbox-steps"><li>建立備份</li><li>試還原核對</li><li>需要時預覽並還原</li></ol><p>大量匯入或修改前，先建立一份備份。還原會取代目前資料，請先預覽。</p><details class="toolbox-options"><summary>備份會包含什麼？</summary><p>例如：匯入客戶 Excel 前，建立一份完整備份，先試還原核對；之後需要還原時，先預覽資料數量再確認。保存工作區、收藏、提醒、檢視、範本、設定與本頁工具；保留每次備份的歷史版本。草稿檔案自動嘗試封裝，紀錄文件可選封裝；資料夾內容、共享授權、檔案作業歷程與系統登記另行管理。</p></details><details class="toolbox-options"><summary>備份內容（選填設定）</summary><div class="productivity-actions"><label class="check-row"><input id="backup-include-history" type="checkbox" checked> 包含紀錄歷史（草稿一律包含，草稿檔案自動嘗試封裝）</label><label class="check-row"><input id="backup-include-files" type="checkbox"> 另封裝紀錄連結的文件（單檔 8 MB／合計 24 MB；未能封裝項目會列出）</label></div></details><div class="productivity-actions"><button id="backup-create" class="btn btn-primary">建立完整備份</button><button id="backup-import" class="btn btn-secondary">匯入備份，先預覽</button></div><button id="backup-open-folder" class="btn btn-ghost">開啟備份資料夾</button><p id="backup-location" class="notes-hint"></p><details class="toolbox-options"><summary>批次匯出／清理備份</summary><div class="productivity-actions"><label><input id="backup-select-all" type="checkbox"> 選取全部</label><button id="backup-export-selected" class="btn btn-secondary">匯出所選</button><button id="backup-delete-selected" class="btn btn-ghost">刪除所選</button><span id="backup-selection-count" role="status"></span></div></details><div id="backup-list" class="productivity-list"></div><div id="backup-preview" class="productivity-card" hidden><h3>還原預覽</h3><p id="backup-summary"></p><div id="backup-counts"></div><button id="backup-trial-preview" class="btn btn-secondary">試還原並比對</button><button id="backup-restore" class="btn btn-primary">確認還原</button><button id="backup-cancel" class="btn btn-ghost">取消預覽</button></div></section>
+<section id="productivity-repair" class="productivity-panel" hidden><h2>批次修復路徑</h2><p>更新收藏／標籤位置、紀錄檔案連結及獨立路徑文字欄位。支援磁碟代號轉內網 UNC；舊位置可已失效，新位置須可存取。只改路徑，不搬移檔案。</p><p class="notes-hint">共享建議：舊根路徑輸入 <code>R:\</code>，新根路徑輸入 <code>\\10.10.2.60\temp\</code>；<code>R:\testing\testingA.txt</code> 會轉為 <code>\\10.10.2.60\temp\testing\testingA.txt</code>。確認修復後，請再發佈共享來源；接收者仍須有共享資料夾存取權。只含一個完整路徑的文字欄位才會列入，不改筆記內文或網址。</p><form id="repair-form">
+  <div class="repair-inputs">
+    <div>
+      <label class="field"><span>舊根路徑</span><input id="repair-from" required maxlength="4096" placeholder="例如 D:\舊資料"></label>
+      <div class="productivity-actions"><button id="repair-folder-from" class="btn btn-ghost" type="button">瀏覽</button><button id="repair-paste-from" class="btn btn-ghost" type="button">貼上路徑</button><button id="repair-find-from" class="btn btn-secondary" type="button">從應用程式選取</button></div>
+    </div>
+    <div>
+      <label class="field"><span>新根路徑</span><input id="repair-to" required maxlength="4096" placeholder="例如 E:\資料"></label>
+      <div class="productivity-actions"><button id="repair-folder" class="btn btn-ghost" type="button">瀏覽</button><button id="repair-paste-to" class="btn btn-ghost" type="button">貼上路徑</button><button id="repair-find-to" class="btn btn-secondary" type="button">從應用程式選取</button></div>
+    </div>
+  </div>
+  <div class="productivity-actions"><button class="btn btn-primary" type="submit">預覽修復</button><button id="repair-swap" class="btn btn-ghost" type="button">交換新舊路徑</button><button id="repair-clear" class="btn btn-ghost" type="button">清除路徑</button></div>
+</form>
+<div class="productivity-actions"><button id="repair-select" class="btn btn-ghost" disabled>全選可修復項目</button><button id="repair-deselect" class="btn btn-ghost" disabled>取消全選</button><button id="repair-apply" class="btn btn-primary" disabled>確認修復所選連結</button></div>
+<p id="repair-summary" role="status" class="notes-hint"></p><div id="repair-list" class="productivity-list"></div></section>
+          <section id="productivity-backup" class="productivity-panel" hidden><div class="productivity-actions"><h2>備份與還原</h2><button id="backup-open-settings" class="btn btn-ghost" type="button">備份排程設定</button></div><ol class="toolbox-steps"><li>建立備份</li><li>試還原核對</li><li>需要時預覽並還原</li></ol><p>大量匯入或修改前，先建立一份備份。還原會取代目前資料，請先預覽。</p><details class="toolbox-options"><summary>備份會包含什麼？</summary><p>例如：匯入客戶 Excel 前，建立一份完整備份，先試還原核對；之後需要還原時，先預覽資料數量再確認。保存工作區、收藏、提醒、檢視、範本、設定與本頁工具；保留每次備份的歷史版本。草稿檔案自動嘗試封裝，紀錄文件可選封裝；資料夾內容、共享授權、檔案作業歷程與系統登記另行管理。</p></details><details class="toolbox-options"><summary>備份內容（選填設定）</summary><div class="productivity-actions"><label class="check-row"><input id="backup-include-history" type="checkbox" checked> 包含紀錄歷史（草稿一律包含，草稿檔案自動嘗試封裝）</label><label class="check-row"><input id="backup-include-files" type="checkbox"> 另封裝紀錄連結的文件（單檔 8 MB／合計 24 MB；未能封裝項目會列出）</label></div></details><div class="productivity-actions"><button id="backup-create" class="btn btn-primary">建立完整備份</button><button id="backup-import" class="btn btn-secondary">匯入備份，先預覽</button></div><button id="backup-open-folder" class="btn btn-ghost">開啟備份資料夾</button><p id="backup-location" class="notes-hint"></p><details class="toolbox-options"><summary>批次匯出／清理備份</summary><div class="productivity-actions"><label><input id="backup-select-all" type="checkbox"> 選取全部</label><button id="backup-export-selected" class="btn btn-secondary">匯出所選</button><button id="backup-delete-selected" class="btn btn-ghost">刪除所選</button><span id="backup-selection-count" role="status"></span></div></details><div id="backup-list" class="productivity-list"></div><div id="backup-preview" class="productivity-card" hidden><h3>還原預覽</h3><p id="backup-summary"></p><div id="backup-counts"></div><button id="backup-trial-preview" class="btn btn-secondary">試還原並比對</button><button id="backup-restore" class="btn btn-primary">確認還原</button><button id="backup-cancel" class="btn btn-ghost">取消預覽</button></div></section>
           <section id="productivity-rules" class="productivity-panel" hidden>
             <div class="organize-workspace">
               <section class="organize-card organize-source-card" aria-labelledby="rule-source-heading">
@@ -1957,7 +1993,7 @@
                   <p class="rule-hint">僅 Windows。使用 ES 的本機 IPC，不使用 HTTP／ETP；停用會取消查詢並清除結果，不影響原有收藏與檔案。Everything 自己的更新檢查、網路索引與伺服器需另外關閉；其連線不受 Studio 控制。只接受本機磁碟結果；映射磁碟仍請自行確認為本機。</p>
                 </section>
               </div>
-              <div id="settings-panel-data" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-data" hidden><section class="settings-card"><h2>定時完整備份</h2><label class="field"><span>程式執行時定時建立備份</span><select id="settings-backupIntervalHours"><option value="0">停用</option><option value="1">每小時</option><option value="6">每 6 小時</option><option value="12">每 12 小時</option><option value="24">每日</option><option value="168">每週</option></select></label><p class="rule-hint">程式執行時檢查排程；錯過時會在下次執行補做一次。位置可在「完整備份／還原中心」查看。備份只保存已送入工作區的筆記；尚未送出的草稿與原始文件請另外另存。</p></section>
+              <div id="settings-panel-data" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-data" hidden><section class="settings-card"><h2>完整備份排程</h2><label class="field"><span>程式執行時定時建立備份</span><select id="settings-backupIntervalHours"><option value="0">停用</option><option value="1">每小時</option><option value="6">每 6 小時</option><option value="12">每 12 小時</option><option value="24">每日</option><option value="168">每週</option></select></label><p class="rule-hint">程式執行時檢查排程；錯過時會在下次執行補做一次。手動備份、查看備份檔、試還原及還原可從完整備份工具操作。</p><button id="settings-open-backup" class="btn btn-secondary" type="button">開啟備份與還原</button></section>
                 <section class="settings-card">
                   <h2>錯誤紀錄與診斷</h2>
                   <label class="check-row"><input id="settings-diagnostics-enabled" type="checkbox"><span>保留本機診斷紀錄</span></label>
@@ -1973,7 +2009,7 @@
                 </section>
 
                 <section class="settings-card">
-                  <h2>資料與設定</h2>
+                  <h2>設定匯出與重設</h2>
                   <button id="btn-settings-export" class="btn btn-secondary">匯出設定 JSON</button>
                   <p class="rule-hint">包含介面、面板、欄位、排序、快捷鍵、浮動工具、目前命名規則與自訂範本；不含資料工作區、收藏清單、檔案內容、復原紀錄、視窗位置或 Windows 右鍵註冊；資料工作區請使用自己的匯出功能。</p>
                   <p id="settings-export-status" role="status"></p>
@@ -2134,8 +2170,8 @@
               </details>
             </div>
             <div class="inline-tip">單擊選取 · 雙擊名稱開啟／位置定位 · Ctrl+A 跨頁全選 <span>詳見右上角「？」</span></div>
-            <div id="favorite-table-scroll" class="favorite-table-scroll">
-              <div id="favorite-columns" class="favorite-columns"></div>
+            <div id="favorite-table-scroll" class="favorite-table-scroll" role="table" aria-label="收藏的檔案與資料夾">
+              <div id="favorite-columns" class="favorite-columns" role="row"></div>
               <div id="favorite-list" class="favorite-list">
                 <div class="list-empty">正在載入收藏…</div>
               </div>
@@ -2748,6 +2784,17 @@
       <details class="move-operation-help"><summary>搬移與復原說明</summary><p>完整來源資料夾依已選檔案的直接所在位置計算，重複或重疊來源會去重；包含未選取的子項目與空資料夾。跨磁碟先複製並校驗，全部成功才移除來源。不合併或覆寫目標；這次操作會取代上一批復原紀錄。</p></details>
       <div class="modal-buttons"><button id="btn-move-cancel" class="btn btn-secondary">取消</button><button id="btn-move-confirm" class="btn btn-primary" disabled>確認搬移</button></div>
     </dialog>
+    <dialog id="repair-location-dialog" class="modal notes-modal repair-location-dialog" aria-labelledby="repair-location-title">
+      <header class="notes-dialog-header"><div><h2 id="repair-location-title">選擇根路徑</h2><p class="notes-hint">資料夾可直接使用。選檔案或圖片時會帶入所在的資料夾。</p></div><button id="repair-location-close" class="btn btn-ghost" type="button">關閉</button></header>
+      <div class="notes-dialog-body">
+        <form id="repair-location-search" class="productivity-actions">
+          <label class="field"><span>名稱或路徑</span><input id="repair-location-query" maxlength="300" type="search" placeholder="篩選已登記的位置"></label>
+          <button type="submit" class="btn btn-secondary">搜尋位置</button>
+        </form>
+        <p id="repair-location-status" class="notes-hint" role="status"></p>
+        <div id="repair-location-list" class="productivity-list"></div>
+      </div>
+    </dialog>
     <dialog id="favorite-columns-dialog" class="modal favorite-edit-dialog">
       <h2>管理收藏欄位</h2>
       <p>名稱固定顯示；勾選其他資訊並用上下按鈕調整順序。清單模式分欄顯示並可水平捲動，圖示模式依序顯示於卡片中。</p>
@@ -2917,7 +2964,8 @@
     <dialog id="notes-share-dialog" class="modal notes-modal" aria-labelledby="notes-share-title">
       <header class="notes-dialog-header"><div><h2 id="notes-share-title">共享更新</h2><p class="notes-hint">核對來源、預覽差異，再決定匯入。</p></div><button id="notes-share-close" class="btn btn-ghost">關閉</button></header>
       <div class="notes-dialog-body">
-        <label class="field"><span>管理哪一組共享設定</span><select id="notes-share-profile"></select></label><p id="notes-share-profile-hint" class="notes-hint"></p><div class="notes-share-toolbar notes-tools" role="group" aria-label="共享操作"><button id="notes-share-check" class="btn btn-secondary">立即檢查</button><button id="notes-share-publish" class="btn btn-secondary">發佈目前快照</button><button id="notes-share-preview-new" class="btn btn-primary" hidden>預覽最新更新</button><button id="notes-share-ignore-new" class="btn btn-ghost" hidden>忽略這一份</button></div>
+        <section id="notes-share-pending" class="notes-share-pending" aria-labelledby="notes-share-pending-title" hidden><h3 id="notes-share-pending-title">有待處理更新的來源</h3><div id="notes-share-pending-list"></div><p id="notes-share-pending-busy" class="notes-hint" hidden>有來源正在檢查或處理資料，完成後即可切換。</p></section>
+        <label class="field"><span>全部共享來源</span><select id="notes-share-profile"></select></label><p id="notes-share-profile-hint" class="notes-hint"></p><div class="notes-share-toolbar notes-tools" role="group" aria-label="共享操作"><button id="notes-share-check" class="btn btn-secondary">立即檢查</button><button id="notes-share-publish" class="btn btn-secondary">發佈目前快照</button><button id="notes-share-preview-new" class="btn btn-primary" hidden>預覽最新更新</button><button id="notes-share-ignore-new" class="btn btn-ghost" hidden>忽略這一份</button></div>
         <section class="notes-share-status-card" aria-label="接收狀態"><p id="notes-share-incoming" class="notes-hint" role="status"></p><p id="notes-share-status" class="notes-hint" role="status"></p></section>
         <details id="notes-share-settings" class="notes-disclosure"><summary>共享設定與來源資訊</summary><p class="notes-hint">主資料庫留在本機；啟用後才會存取指定資料夾，可能經區域網路。資料包不包含原始檔案。</p>
       <div class="notes-file-row">

@@ -59,7 +59,7 @@
     const hiddenCount=[...selected].filter(id=>!visibleIds.has(id)).length;
     $('favorite-selection-count').textContent=selected.size?`已選取 ${selected.size} 項${hiddenCount?`（${hiddenCount} 項未顯示）`:''}`:'先選取項目';
     for(const id of ['btn-fav-quick-tag','btn-fav-open','btn-fav-copy','btn-fav-move','btn-fav-edit','btn-fav-remove','btn-fav-rename','btn-fav-select-none'])$(id).disabled=busy||!loaded||!selected.size;
-    for(const row of $('favorite-list').children){if(!row.dataset.id)continue;const checked=selected.has(row.dataset.id);row.classList.toggle('selected',checked);row.setAttribute('aria-selected',String(checked));row.querySelector('input[type="checkbox"]').checked=checked;}
+    for(const row of $('favorite-list').children){if(!row.dataset.id)continue;const checked=selected.has(row.dataset.id);row.classList.toggle('selected',checked);row.querySelector('input[type="checkbox"]').checked=checked;}
   }
   function selectRow(event,item,checked){
     if(busy||event.button>0||event.detail>1)return;
@@ -76,14 +76,17 @@
     selectionUI();
   }
   function renderColumns(keys){
-    const settings=window.settingsUI.get(),header=$('favorite-columns');header.replaceChildren(node('span'));
+    const settings=window.settingsUI.get(),header=$('favorite-columns'),selection=node('div');
+    selection.setAttribute('role','columnheader');selection.setAttribute('aria-label','選取');header.replaceChildren(selection);
     for(const key of keys){const definition=model.COLUMNS[key],cell=node('div','favorite-column-heading');
-      if(definition.sort){const el=button(definition.label+(settings.favoriteSort===definition.sort?(settings.favoriteDirection==='asc'?' ↑':' ↓'):''),()=>window.settingsUI.update({favoriteSort:definition.sort,favoriteDirection:settings.favoriteSort===definition.sort&&settings.favoriteDirection==='asc'?'desc':'asc'}),'column-sort');el.title='依'+definition.label+'排序';cell.setAttribute('aria-sort',settings.favoriteSort===definition.sort?(settings.favoriteDirection==='asc'?'ascending':'descending'):'none');cell.appendChild(el);}else cell.textContent=definition.label;
+      cell.setAttribute('role','columnheader');cell.dataset.column=key;
+      if(definition.sort){const el=button(definition.label+(settings.favoriteSort===definition.sort?(settings.favoriteDirection==='asc'?' ↑':' ↓'):''),()=>window.settingsUI.update({favoriteSort:definition.sort,favoriteDirection:settings.favoriteSort===definition.sort&&settings.favoriteDirection==='asc'?'desc':'asc'}),'column-sort');el.title='依'+definition.label+'排序';if(settings.favoriteSort===definition.sort)cell.setAttribute('aria-sort',settings.favoriteDirection==='asc'?'ascending':'descending');cell.appendChild(el);}else cell.textContent=definition.label;
       header.appendChild(cell);
     }
-    header.appendChild(node('span','','操作'));
-    $('favorite-table-scroll').style.setProperty('--favorite-grid',['28px',...keys.map(key=>model.COLUMNS[key].width),'40px'].join(' '));
-    $('favorite-table-scroll').style.setProperty('--favorite-min-width',(28+40+keys.reduce((sum,key)=>sum+model.COLUMNS[key].min,0)+(keys.length+1)*10)+'px');
+    const actions=node('div','favorite-column-actions');actions.setAttribute('role','columnheader');
+    actions.setAttribute('aria-label','操作');header.appendChild(actions);
+    $('favorite-table-scroll').style.setProperty('--favorite-grid',['38px',...keys.map(key=>model.COLUMNS[key].width),'44px'].join(' '));
+    $('favorite-table-scroll').style.setProperty('--favorite-min-width',(38+44+keys.reduce((sum,key)=>sum+model.COLUMNS[key].min,0))+'px');
   }
 
   function render() {
@@ -95,8 +98,11 @@
     $('tag-panel-resizer').setAttribute('aria-valuenow',String(window.settingsUI.get().tagPanelWidth));
     $('favorite-count').textContent=loaded?items.length:'—';
     const settings=window.settingsUI.get(),keys=model.columns(settings.favoriteColumns);renderColumns(keys);
-    $('favorite-table-scroll').dataset.view=settings.favoriteView;
-    $('favorite-columns').hidden=settings.favoriteView==='icons';
+    const list=settings.favoriteView==='list',table=$('favorite-table-scroll');
+    table.dataset.view=settings.favoriteView;
+    table.setAttribute('role',list?'table':'group');
+    $('favorite-columns').hidden=!list;
+    if(list)$('favorite-list').setAttribute('role','rowgroup');else $('favorite-list').removeAttribute('role');
     for(const mode of ['list','icons']){const el=$('favorite-view-'+mode);el.setAttribute('aria-pressed',String(settings.favoriteView===mode));el.disabled=busy;}
     $('favorite-sort').value=settings.favoriteSort;$('favorite-direction').textContent=settings.favoriteDirection==='asc'?'↑':'↓';
     $('btn-fav-select-all').disabled=busy||!loaded||!visible.length;
@@ -106,11 +112,14 @@
       container.appendChild(node('div','list-empty',!loaded?'無法載入收藏；請重新整理。原資料不會被清空。':items.length?'沒有符合條件的收藏。':'尚未收藏任何位置。加入檔案或資料夾，或把項目拖放到此頁。'));
     }
     for(const item of visible) {
-      const row=node('div','favorite-row');row.dataset.id=item.id;row.setAttribute('aria-selected',String(selected.has(item.id)));
+      const row=node('div','favorite-row');row.dataset.id=item.id;
+      if(list)row.setAttribute('role','row');
       const check=node('input');check.type='checkbox';check.checked=selected.has(item.id);check.disabled=busy;check.setAttribute('aria-label','選取 '+(item.label||basename(item.path)));
       let checkEvent={};
       check.addEventListener('click',event=>{checkEvent=event;});
-      check.addEventListener('change',()=>{selectRow(checkEvent,item,check.checked);checkEvent={};});row.appendChild(check);
+      check.addEventListener('change',()=>{selectRow(checkEvent,item,check.checked);checkEvent={};});
+      if(list){const cell=node('div','favorite-check-cell');cell.setAttribute('role','cell');cell.append(check);row.append(cell);}
+      else row.append(check);
       for(const key of keys){
         let cell;
         if(key==='name'||key==='location'){
@@ -127,10 +136,15 @@
         else if(key==='type')cell=node('div','favorite-metadata',model.typeLabel(item));
         else if(key==='size'){cell=node('div','favorite-metadata',model.sizeLabel(item.size));cell.title=item.type==='folder'?'不掃描資料夾大小':item.size==null?'無法讀取':item.size.toLocaleString()+' bytes';}
         else {cell=node('div','favorite-metadata',item.modifiedMs==null?'—':new Date(item.modifiedMs).toLocaleString('zh-Hant',{hour12:false}));}
+        if(list&&(key==='name'||key==='location')){
+          const wrapper=node('div','favorite-action-cell');wrapper.append(cell);cell=wrapper;
+        }
+        if(list)cell.setAttribute('role','cell');
         cell.dataset.column=key;cell.dataset.label=model.COLUMNS[key].label;
         row.appendChild(cell);
       }
       const actions=node('div','favorite-row-actions'),more=button('⋯',event=>showItemMenu(event,item));more.disabled=busy;more.setAttribute('aria-label','更多操作：'+(item.label||basename(item.path)));actions.append(more);row.appendChild(actions);
+      if(list)actions.setAttribute('role','cell');
       window.tableSelection?.guard(row);row.tabIndex=0;
       row.addEventListener('click',event=>{
         if(event.target.closest('input')||event.target.closest('button:not(.favorite-cell-action)')||!window.tableSelection?.modifier(event)&&window.getSelection?.()?.toString())return;
