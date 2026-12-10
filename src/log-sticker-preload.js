@@ -4,12 +4,6 @@ const {contextBridge,ipcRenderer,webUtils}=require('electron');
 
 contextBridge.exposeInMainWorld('logSticker',Object.freeze({
  get:()=>ipcRenderer.invoke('log-sticker-get'),
- worksetRecordSummary:id=>ipcRenderer.invoke('log-sticker-workset-record-summary',id),
- openWorksetRecordUrl:(id,fieldId,ref)=>ipcRenderer.invoke('log-sticker-workset-record-url',id,fieldId,ref),
- openWorkset:()=>ipcRenderer.invoke('log-sticker-workset-open'),
- copyWorksetPaths:()=>ipcRenderer.invoke('log-sticker-workset-copy-paths'),
- openWorksetRecord:id=>ipcRenderer.invoke('log-sticker-workset-record-open',id),
- worksetPathTypes:()=>ipcRenderer.invoke('log-sticker-workset-path-types'),
  readDraft:()=>ipcRenderer.invoke('log-sticker-draft-read'),
  saveDraft:(version,body)=>ipcRenderer.invoke('log-sticker-draft-save',version,body),
  attachDraft:(version,paths)=>ipcRenderer.invoke('log-sticker-draft-attach',version,paths),

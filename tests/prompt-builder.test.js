@@ -461,3 +461,15 @@ test('pane sizes and background are validated, bounded, resettable and saved per
  assert.equal(storage.get().draft.objective,'Restore my draft');
  assert.equal(storage.get().viewAppearance.full.sizes.split,66);
 });
+
+test('scoped Markdown rules retain original headings and fences in the prompt only',()=>{
+ const model=require('../src/prompt-builder-model');
+ const state={...model.defaultState(),language:'zh',objective:'修正測試'};
+ const original='# 規範\n```js\nexample();\n```';
+ const output=model.generate(state,[{name:'DEVELOPMENT_RULES.md',scope:'api',text:original}]);
+ assert.match(output,/## 開發規範/);
+ assert.match(output,/後端 API · DEVELOPMENT_RULES\.md/);
+ assert.ok(output.includes('````markdown\n'+original+'\n````'));
+ assert.doesNotMatch(model.generate(state),/DEVELOPMENT_RULES/);
+ assert.ok(model.chips.deployment.some(([name])=>name==='S3＋CloudFront'));
+});

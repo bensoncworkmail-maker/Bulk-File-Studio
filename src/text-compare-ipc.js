@@ -36,7 +36,7 @@ function compareInWorker(sources) {
 
 function register({handle,dialog,clipboard,parent}) {
  const local=new Map();
- let zipped=new Map(),busy=false;
+ let zipped=new Map(),listedFolder=null,busy=false;
  const slotValid=slot=>slots.includes(slot);
  async function remember(ids,paths) {
   if(!Array.isArray(ids)||!Array.isArray(paths)||ids.length!==paths.length||!ids.length||
@@ -74,6 +74,31 @@ function register({handle,dialog,clipboard,parent}) {
   const picked=await openFileInput(dialog,parent(),{title:'選擇文字比較檔案',properties:['openFile'],defaultPath});
   return picked?(await remember([slot],[picked]))[0]:null;
  }
+ handle('text-compare-folder',async()=>{
+  const chosen=await dialog.showOpenDialog(parent(),{title:'選擇左側來源資料夾',properties:['openDirectory']});
+  if(chosen.canceled||!chosen.filePaths?.[0])return null;
+  const directory=path.resolve(assertLocalPath(chosen.filePaths[0]));
+  const identity=await fs.lstat(directory,{bigint:true});
+  if(!identity.isDirectory())throw Error('請選擇一般本機資料夾。');
+  const names=[],limit=2000;
+  let scanned=0,truncated=false;
+  for await(const entry of await fs.opendir(directory)){
+   if(++scanned>limit){truncated=true;break;}
+   if(entry.isFile())names.push(entry.name);
+  }
+  names.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  const id=randomUUID();
+  listedFolder={id,directory,identity,names:new Set(names)};
+  return {id,directory,names,truncated};
+ });
+ handle('text-compare-folder-file',async(_,id,name,slot)=>{
+  const list=listedFolder;
+  if(!list||list.id!==id||!list.names.has(name)||!slotValid(slot))throw Error('資料夾清單已失效，請重新選擇。');
+  const current=await fs.lstat(list.directory,{bigint:true});
+  if(!current.isDirectory()||current.ino!==list.identity.ino||current.dev!==list.identity.dev)
+   throw Error('資料夾已變更，請重新選擇。');
+  return (await remember([slot],[path.join(list.directory,name)]))[0];
+ });
  handle('text-compare-pick',(_,slot,location='')=>pick(slot,location));
  handle('text-compare-path',(_,slot,location)=>pick(slot,location,true));
  handle('text-compare-drop',(_,ids,paths)=>remember(ids,paths));

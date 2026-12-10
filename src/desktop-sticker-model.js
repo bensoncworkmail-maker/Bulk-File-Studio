@@ -6,7 +6,7 @@ const web=require('./web-link-model');
 const {locationPath}=require('./notes-location-links');
 const {parentPath}=require('./favorites-batch');
 const LIMIT=100;
-const SOURCES=['workspace','tracking','favorites','draft','worksets'];
+const SOURCES=['workspace','tracking','favorites','draft'];
 const TAG_SCOPES=['favorites','workspace','tracking'];
 const DIMENSIONS={width:[120,1200,280],height:[100,1000,245],collapsedWidth:[120,1200,280],collapsedHeight:[24,96,36]};
 const FILE_HEADERS={favorite:{prefix:['none','folder','tag'],title:['label','name','path']},tracking:{prefix:['none','folder','query'],title:['name','path']}};
@@ -193,39 +193,4 @@ function draftDetail(draft,limit,showStickerType=true){
   draft:{body:draft.body,version:draft.version,maxLength:limit?Math.max(limit,draft.body.length):null}};
 }
 
-function worksetDetail(workset,favorites,records,sheets,prefs){
- const links=workset.favoriteIds.flatMap(id=>{
-  const item=favorites.get(id);
-  return item?[{...attachmentRow('workset-favorite',item.path,attachmentLabel(prefs,item.path,item)),type:item.type,id}]:[];
- });
- for(const [index,raw] of (workset.paths||[]).entries()){
-  // Older profiles can contain an invalid direct path. Retain the rest of the set.
-  try{links.push({...attachmentRow('workset-path',locationPath(raw)),index});}catch{}
- }
- const worksetRecords=workset.recordIds.map(id=>{
-  const record=records.get(id);
-  if(!record)return {id,title:'紀錄已移除',available:false};
-  return {id,title:record.title,available:true,version:record.version,sheetVersion:sheets.get(record.sheetId).version};
- });
- const missing=workset.favoriteIds.length+(workset.paths?.length||0)-links.length;
- return {kind:'workset',title:workset.name,heading:headline(prefs.showStickerType?'工作集':'',workset.name),fields:[],
-  links,worksetRecords,notes:missing?'有 '+missing+' 個位置無法顯示。':'',visit:'在工作集開啟'};
-}
-
-function worksetRecordSummary(doc,record){
- const sheet=doc.sheets.find(item=>item.id===record.sheetId),fields=[];
- const {logValue}=require('./tool-views-model');
- for(const field of sheet.fields){
-  if(['longtext','relation'].includes(field.type)||M.structured.isType(field.type))continue;
-  const value=logValue(doc,record,field).trim();
-  if(!value)continue;
-  const [link]=web.links(value,{whole:true});
-  fields.push(link?
-   {label:field.label,value:new URL(link.url).host,fieldId:field.id,url:link.url}:
-   {label:field.label,value:value.length>160?value.slice(0,159)+'…':value});
-  if(fields.length===3)break;
- }
- return {sheet:sheet.name,fields};
-}
-
-module.exports={desktopLayout,worksetRecordSummary,attachmentLabel,attachmentRow,draftDetail,worksetDetail,LIMIT,SOURCES,TAG_SCOPES,tagName,tagDetail,DEFAULTS,DIMENSIONS,FILE_HEADERS,settings,filePins,fileKey,tableOptions,recordDetail,locationDetail,colorText,pathName};
+module.exports={desktopLayout,attachmentLabel,attachmentRow,draftDetail,LIMIT,SOURCES,TAG_SCOPES,tagName,tagDetail,DEFAULTS,DIMENSIONS,FILE_HEADERS,settings,filePins,fileKey,tableOptions,recordDetail,locationDetail,colorText,pathName};

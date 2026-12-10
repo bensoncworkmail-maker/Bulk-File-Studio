@@ -16,13 +16,6 @@
  </header>
  <main id="record">
   <h1 id="title"></h1>
-  <div id="workset-shortcuts" hidden>
-   <div class="workset-shortcut-buttons">
-    <button id="workset-open-batch" type="button" class="workset-sticker-button">批次開啟</button>
-    <button id="workset-copy-paths" type="button" class="workset-sticker-button">複製路徑</button>
-   </div>
-   <p id="workset-action-status" role="status"></p>
-  </div>
   <section id="draft-editor" aria-label="草稿正文" hidden>
    <textarea id="draft-body" rows="1" spellcheck="false" aria-label="草稿正文" placeholder="輸入草稿正文" title="可貼上 PNG 圖片或拖入檔案／資料夾"></textarea>
    <div class="draft-status-row">
@@ -33,10 +26,6 @@
   <p id="notes"></p>
   <dl id="fields"></dl>
   <ul id="tag-items" hidden></ul>
-  <section id="workset-records" aria-labelledby="workset-records-title" hidden>
-   <h2 id="workset-records-title">工作區紀錄 <span id="workset-records-count"></span></h2>
-   <ul id="workset-record-list"></ul>
-  </section>
   <section id="image-previews" aria-label="圖片預覽" hidden></section>
   <section id="attachments" aria-labelledby="attachments-title" hidden>
    <h2 id="attachments-title">附件 <span id="attachment-count"></span></h2>
@@ -46,7 +35,6 @@
     <tbody id="attachment-rows"></tbody>
    </table>
    <div id="attachment-icons" class="sticker-attachment-icons" hidden></div>
-   <div id="workset-attachment-groups" hidden></div>
   </section>
   <div id="links" aria-label="相關網址" hidden></div>
  </main>

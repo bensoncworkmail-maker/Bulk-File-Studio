@@ -54,7 +54,6 @@ test('detail-only search excludes masters and recycled details while matching re
  const {store,master,detail}=workspace(t),doc=store.get().document,parent=M.parentField(doc,detail),a=add(store,master,'Renamed master'),b=add(store,detail,'Detail target',{[parent.id]:[a]}),c=add(store,detail,'Trash',{[parent.id]:[a]});store.trash('record',c,1);
  assert.deepEqual(M.searchRecords(store.get().document,{scope:'details',query:''}).map(row=>row.id),[b]);assert.equal(M.searchRecords(store.get().document,{scope:'details',query:'Renamed',searchParent:true})[0].id,b);
  const settings=require('../src/settings-model').normalize({notesSearchScope:'details'});assert.equal(settings.notesSearchScope,'details');assert.equal(settings.notesShowCopyCount,false);
- const Q=require('../src/quick-actions-model');assert.equal(Q.normalize([{id:crypto.randomUUID(),type:'open-worksets',label:'Worksets',display:'menu'}],true)[0].display,'menu');assert.throws(()=>Q.normalize([{id:crypto.randomUUID(),type:'open-worksets',label:'Worksets',display:'overlay'}],true));
 });
 test('shortcut menu waits for all modifiers, cancels on lost focus, and cleans up stale requests',()=>{
  const {ShortcutMenuTrigger}=require('../src/shortcut-menu-trigger'),owner=new EventEmitter(),wc=new EventEmitter(),timers=new Map();let next=0,opened=0,focused=true;Object.assign(owner,{webContents:wc,focus(){focused=true;},isDestroyed:()=>false,isVisible:()=>true,isFocused:()=>focused});

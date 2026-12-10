@@ -10,13 +10,12 @@
   tracking:{tab:'tab-tracking',sections:['tracking-page']},
   favorites:{tab:'tab-favorites',sections:['favorites-page']},
   notes:{tab:'tab-notes',sections:['notes-page']},
-  search:{tab:'tab-search',sections:['search-page']},
+  search:{tab:'tab-search',sections:['search-page','search-content']},
   zip:{tab:'tab-zip',sections:['zip-update-page']},
   'text-compare':{tab:'tab-text-compare',sections:['text-compare-page']},
   planning:{tab:'tab-planning',sections:['planning-page']},
-  logs:{tab:'tab-logs',sections:['logs-page']},
+  logs:{tab:'tab-search',sections:['search-page','logs-page']},
   snippets:{tab:'tab-snippets',sections:['snippets-page']},
-  worksets:{tab:'tab-worksets',sections:['worksets-page']},
   'prompt-builder':{tab:'tab-prompt-builder',sections:['prompt-builder-root']},
   settings:{tab:'tab-settings',sections:['settings-page']},
   info:{tab:'tab-settings',sections:['info-page']},
@@ -59,9 +58,9 @@
   });
 
   function updateMore(){
-   const active=menu.contains(tabs.get(current));
+   const active=menu.contains(tabs.get(current==='logs'?'search':current));
    toggle.classList.toggle('active',active);
-   toggle.setAttribute('aria-label',active?'更多頁面，目前頁面：'+model.PAGES[current]:'更多頁面');
+   toggle.setAttribute('aria-label',active?'更多頁面，目前頁面：'+(current==='logs'?'查看紀錄':model.PAGES[current]):'更多頁面');
   }
   function configure(value){
    const {order,collapsed}=model.normalize(value);
@@ -99,6 +98,8 @@
     tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',String(active));
     if(active)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');
    }
+   document.getElementById('search-view-global')?.setAttribute('aria-pressed',String(view==='search'));
+   document.getElementById('search-view-logs')?.setAttribute('aria-pressed',String(view==='logs'));
    current=view;
    updateMore();
    closeMore(more.contains(document.activeElement));

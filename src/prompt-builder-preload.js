@@ -7,5 +7,6 @@ contextBridge.exposeInMainWorld('promptBuilderAPI',Object.freeze({
  onTheme:callback=>ipcRenderer.on('prompt-builder-theme-changed',(_,value)=>callback(value)),
  close:()=>invoke('close'),openOther:()=>invoke('page','page'),openSettings:()=>invoke('page','settings'),
  copy:text=>invoke('copy',text),readClipboard:()=>invoke('read-clipboard'),
+ chooseRules:(scope,ids)=>invoke('choose-rules',scope,ids),reloadRules:ids=>invoke('reload-rules',ids),
  importFile:()=>invoke('import'),exportFile:(extension,text)=>invoke('export',extension,text)
 }));

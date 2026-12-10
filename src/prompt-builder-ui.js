@@ -20,6 +20,7 @@
   const pending=new Map(),pendingGroups=new Map(),earlyChanges=[];
   let viewGroups=model.normalizeViewGroups();
   let state=model.defaultState(),draft=state,library=[],preferences={autosave:false,theme:null};
+  let rules=[],ruleBusy=false,ruleError=false;
   let appTheme='light',revision=-1,issue='',migrating=false,noticeTimer,ready=false,closing=false;
   let fixField=null,rememberedGitUrl=null,savingGitUrl=false,savingTemplate=false;
   root.inert=true;
@@ -40,7 +41,7 @@
   function refresh(){
    const hasObjective=Boolean(state.objective.trim());
    const validUrl=model.gitUrl(state)!==null,validBase=model.gitBase(state)!==null,valid=validUrl&&validBase;
-   const text=model.generate(state);
+   const text=model.generate(state,rules);
    if($('preview').value!==text)$('preview').value=text;
    $('char-count').textContent=text.length.toLocaleString()+' 字元';
    $('output-summary').textContent=(state.language==='zh'?'繁體中文':'English')+' · '+
@@ -54,7 +55,7 @@
    $('git-base-error').hidden=validBase;
    $('gitBase').setAttribute('aria-invalid',String(!validBase));
    refreshGitMemory();
-   for(const control of [$('copy'),...actions])control.disabled=!hasObjective||!valid;
+   for(const control of [$('copy'),...actions])control.disabled=!hasObjective||!valid||ruleBusy||ruleError;
    const includeTask=$('include-task').checked;
    $('save-template').disabled=savingTemplate||!valid||(includeTask&&!hasObjective);
    const help=$('template-help'),helpText=!valid?'請先修正 Git 儲存庫網址或 PR 目標分支。':
@@ -241,12 +242,18 @@
      });
     }
    }
-   for(const [label,english,chinese] of model.chips){
-    $('context-chips').append(button(label,()=>{
+   for(const [group,label] of Object.entries({stack:'技術與版本',deployment:'執行與部署',source:'來源與契約',issue:'問題與重現'})){
+    const row=document.createElement('div'),heading=document.createElement('span');
+    row.className='pb-actions';
+    heading.textContent=label;
+    row.append(heading);
+    for(const [name,english,chinese] of model.chips[group])row.append(button(name,()=>{
      const line=state.language==='zh'?chinese:english;
      if(!state.context.split('\n').includes(line))appendField('context',line);
     }));
+    $('context-chips').append(row);
    }
+   for(const [scope,[label]] of Object.entries(model.ruleScopes))$('rule-scope').add(new Option(label,scope));
   }
   function button(text,action){
    const control=document.createElement('button');
@@ -290,6 +297,49 @@
   async function run(operation){
    try{await operation();}
    catch(error){notice(String(error.message||error));}
+  }
+  function refreshRules(message){
+   $('rule-choose').disabled=ruleBusy||rules.length>=model.ruleLimit;
+   $('rule-reload').disabled=ruleBusy||!rules.length;
+   $('rule-files').replaceChildren();
+   for(const rule of rules){
+    const row=document.createElement('div'),label=document.createElement('span');
+    row.className='pb-actions pb-rule-file';
+    label.textContent=model.ruleScopes[rule.scope][0]+' · '+rule.name;
+    const remove=button('移除',()=>{
+     rules=rules.filter(item=>item.id!==rule.id);
+     if(!rules.length)ruleError=false;
+     refreshRules(ruleError?'請重新讀取其餘規範。':'已移除這份規範。');
+     $('rule-choose').focus();
+    });
+    remove.disabled=ruleBusy;
+    remove.setAttribute('aria-label','移除 '+label.textContent);
+    row.append(label,remove);
+    $('rule-files').append(row);
+   }
+   if(message)$('rule-status').textContent=message;
+   refresh();
+  }
+  async function loadRules(reload){
+   if(ruleBusy)return;
+   ruleBusy=true;
+   refreshRules('讀取規範中…');
+   let message;
+   try{
+    const ids=rules.map(rule=>rule.id);
+    const result=reload?await api.reloadRules(ids):await api.chooseRules($('rule-scope').value,ids);
+    if(result){
+     rules=reload?result:[...rules,...result];
+     if(reload)ruleError=false;
+    }
+    message=ruleError?'請重新讀取規範後再複製或匯出。':result?'已載入 '+rules.length+' 份規範。':'已取消選擇。';
+   }catch(error){
+    if(reload)ruleError=true;
+    message=String(error.message||error);
+   }finally{
+    ruleBusy=false;
+    refreshRules(message);
+   }
   }
   function copy(){
    if($('copy').disabled)return;
@@ -375,6 +425,8 @@
   }
   $('paste').addEventListener('click',pasteRequirements);
   $('copy').addEventListener('click',copy);
+  $('rule-choose').addEventListener('click',()=>loadRules(false));
+  $('rule-reload').addEventListener('click',()=>loadRules(true));
   $('select').addEventListener('click',()=>{$('preview').focus();$('preview').select();});
   for(const control of actions)control.addEventListener('click',()=>chooseFile(control.dataset.export,$('preview').value));
   $('backup').addEventListener('click',()=>chooseFile('json',JSON.stringify(model.backup(state,library,preferences))));

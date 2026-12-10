@@ -1,9 +1,9 @@
 'use strict';
 (()=>{
  const toolbox=typeof module!=='undefined'&&module.exports?require('./toolbox-model'):window.toolboxModel;
- const PAGES=Object.freeze({home:'首頁',notes:'資料工作區',favorites:'我的收藏',tracking:'Everything 追蹤',planning:'日曆／看板',snippets:'常用文字片段',worksets:'工作集','prompt-builder':'提示詞產生器',zip:'ZIP 更新助手','text-compare':'文字比較',rename:'檔案工具',search:'全域搜尋',logs:'查看紀錄',...toolbox.pages});
+ const PAGES=Object.freeze({home:'首頁',notes:'資料工作區',favorites:'我的收藏',tracking:'Everything 追蹤',planning:'日曆／看板',snippets:'常用文字片段','prompt-builder':'提示詞產生器',zip:'ZIP 更新助手','text-compare':'文字比較',rename:'檔案工具',search:'全域搜尋',...toolbox.pages});
  const MORE='more';
- const ORDER=Object.freeze(Object.keys(PAGES)),COLLAPSED=Object.freeze(['worksets','prompt-builder','zip','text-compare','rename','search','logs',...Object.keys(toolbox.pages)]);
+ const ORDER=Object.freeze(Object.keys(PAGES)),COLLAPSED=Object.freeze(['prompt-builder','zip','text-compare','rename','search',...Object.keys(toolbox.pages)]);
  const HINTS=Object.freeze({
   home:'接續最近工作、收藏與常用功能',
   notes:'管理資料表、主檔與工作紀錄',
@@ -16,10 +16,9 @@
   'text-compare':'並排查看兩份文字檔的逐行差異',
   rename:'批次改名與搬移檔案',
   search:'搜尋紀錄、收藏和檔案位置',
-  logs:'按表格與日期瀏覽紀錄',
   ...Object.fromEntries(toolbox.primary.map(item=>[item.id,item.hint]))
  });
- const normalizeTarget=value=>value==='productivity'?MORE:value;
+ const normalizeTarget=value=>['productivity','worksets'].includes(value)?MORE:value;
  function normalize(value){
   const object=value&&typeof value==='object'&&!Array.isArray(value)?value:{};
   const known=key=>Object.hasOwn(PAGES,key);

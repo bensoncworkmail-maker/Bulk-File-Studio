@@ -5,8 +5,6 @@
  let updated=false,changing=false,drag=null,lastTap=null,lastPointerToggle=-Infinity,finishedDrag=Promise.resolve();
  let current,editSession=null,writing=null,saveTimer,composing=false,conflict=false,closing=false,allowClose=false,attaching=false;
  let imageSignature,imageObserver;
- let worksetRecordsKey,worksetPreview,worksetPathRequest,openingWorkset=false;
- const worksetGroups={'workset-favorite':'收藏位置','workset-path':'直接路徑'};
  const draftBody=$('draft-body'),recoverDraft=$('recover-draft');
  const normalizeLines=value=>value.replace(/\r\n?/g,'\n');
  const draftDirty=()=>editSession&&normalizeLines(editSession.body)!==draftBody.value;
@@ -91,7 +89,7 @@
   const root=$('image-previews'),loaders=new Map();
   root.replaceChildren();root.hidden=!entries.length;
   const actionLabel=data.imageOpen==='internal'?'在程式內放大':'以系統預設應用程式開啟';
-  for(const {index,kind,label} of entries){
+  for(const {index,label} of entries){
    const figure=document.createElement('figure'),image=document.createElement('img');
    const button=linkButton(label,()=>{
     const [i,version,location]=imageArgs(index);
@@ -103,7 +101,7 @@
    image.alt='';image.decoding='async';image.addEventListener('error',()=>{figure.hidden=true;});
    button.replaceChildren(image);
    figure.append(button);
-   if(showName)figure.append(text('figcaption',worksetGroups[kind]?worksetGroups[kind]+' · '+label:label));
+   if(showName)figure.append(text('figcaption',label));
    if(data.attachmentMenuEnabled||data.imageOcrEnabled)attachmentContext(figure,[button],()=>imageArgs(index));
    root.append(figure);
    loaders.set(figure,async()=>{
@@ -133,91 +131,6 @@
   },{root:$('record'),rootMargin:'64px'});
   for(const figure of loaders.keys())imageObserver.observe(figure);
  }
- async function showWorksetPreview(row){
-  row.toggle.setAttribute('aria-expanded','true');
-  row.panel.hidden=false;
-  row.panel.replaceChildren(text('p','載入中…'));
-  const request={};
-  worksetPreview={row,request};
-  try{
-   const detail=await api.worksetRecordSummary(row.id);
-   if(worksetPreview?.request!==request)return;
-   const fields=document.createElement('dl');
-   fields.append(text('dt','表格'),text('dd',detail.sheet));
-   for(const {label,value,link} of detail.fields){
-    const field=text('dd',link?'':value);
-    if(link){
-     const open=linkButton(value,()=>api.openWorksetRecordUrl(row.id,link.fieldId,link.ref).catch(report));
-     open.classList.add('workset-record-url');
-     open.title='在預設瀏覽器開啟 '+value;
-     open.setAttribute('aria-label',open.title);
-     field.append(open);
-    }
-    fields.append(text('dt',label),field);
-   }
-   row.panel.replaceChildren(fields);
-  }catch(failure){
-   if(worksetPreview?.request===request)row.panel.replaceChildren(text('p',failure.message));
-  }
- }
- function toggleWorksetPreview(row){
-  const previous=worksetPreview?.row;
-  if(previous){
-   previous.toggle.setAttribute('aria-expanded','false');
-   previous.panel.hidden=true;
-   worksetPreview=null;
-  }
-  if(previous!==row)return showWorksetPreview(row);
- }
- function renderWorksetRecords(records){
-  const key=JSON.stringify(records);
-  if(key===worksetRecordsKey)return;
-  worksetRecordsKey=key;
-  const root=$('workset-record-list'),previous=worksetPreview?.row.id;
-  const focused=document.activeElement?.dataset;
-  const {recordId,recordAction}=focused||{};
-  worksetPreview=null;
-  $('workset-records').hidden=!records.length;
-  $('workset-records-count').textContent=String(records.length);
-  root.replaceChildren();
-  for(const record of records){
-   const item=document.createElement('li');
-   if(!record.available){item.append(text('span',record.title));root.append(item);continue;}
-   const panel=document.createElement('div'),row={id:record.id,panel};
-   panel.className='workset-record-preview';panel.id='workset-record-'+record.id;panel.hidden=true;
-   panel.setAttribute('aria-live','polite');
-   row.toggle=linkButton(record.title,()=>toggleWorksetPreview(row));
-   row.toggle.className='workset-record-toggle';
-   row.toggle.setAttribute('aria-controls',panel.id);row.toggle.setAttribute('aria-expanded','false');
-   const open=linkButton('開啟',()=>api.openWorksetRecord(record.id).catch(report));
-   open.className='workset-record-open';open.title='在工作區開啟 '+record.title;
-   open.setAttribute('aria-label',open.title);
-   for(const [action,control] of [['preview',row.toggle],['open',open]]){
-    control.dataset.recordId=record.id;control.dataset.recordAction=action;
-   }
-   const bar=document.createElement('div');
-   bar.className='workset-record-actions';bar.append(row.toggle,open);
-   item.append(bar,panel);root.append(item);
-   if(record.id===previous)void showWorksetPreview(row);
-   if(record.id===recordId)(recordAction==='open'?open:row.toggle).focus();
-  }
- }
- function resolveWorksetPathTypes(data){
-  const refs=data.kind==='workset'&&!data.collapsed?
-   data.links.filter(link=>link.kind==='workset-path').map(link=>link.ref):[];
-  if(!refs.length){worksetPathRequest=null;return {};}
-  const key=refs.join(' ');
-  if(worksetPathRequest?.key!==key){
-   const request={key,types:{}};
-   worksetPathRequest=request;
-   api.worksetPathTypes().then(types=>{
-    if(worksetPathRequest!==request||!Object.keys(types).length)return;
-    request.types=types;
-    renderAttachments(current,types);
-   }).catch(()=>{});
-  }
-  return worksetPathRequest.types;
- }
  function render(data){
   if(data.draft&&current?.draft?.version>data.draft.version)data={...data,draft:current.draft};
   updated=true;current=data;
@@ -230,7 +143,6 @@
   $('sticker-grip').hidden=data.showGrip!==true;
   document.body.classList.toggle('header-at-bottom',data.headerAtBottom===true);
   if(heading.textContent!==data.heading)heading.textContent=data.heading;
-  document.body.classList.toggle('workset-sticker',data.kind==='workset');
   heading.title=data.heading+' ／ 雙擊'+(data.collapsed?'展開':'收合')+' · 拖曳移動 · 右鍵選單';
   heading.setAttribute('aria-expanded',String(!data.collapsed));
   const title=$('title');
@@ -246,53 +158,21 @@
   const items=data.items||[];
   $('tag-items').replaceChildren(...items.map(label=>text('li',label)));
   $('tag-items').hidden=!items.length;
-  renderWorksetRecords(data.worksetRecords||[]);
-  $('workset-shortcuts').hidden=data.kind!=='workset';
-  if(data.kind==='workset'){
-   $('workset-open-batch').disabled=openingWorkset||(!data.links.length&&!data.worksetRecords?.some(record=>record.available));
-   $('workset-copy-paths').disabled=!data.links.length;
-  }
   $('record').hidden=data.collapsed;
-  renderAttachments(data,resolveWorksetPathTypes(data));
+  renderAttachments(data);
  }
- function worksetAttachmentGroup(name,{rows,iconButtons},{showName,showLocation}){
-  const section=document.createElement('section');
-  section.className='workset-attachment-group';
-  const heading=text('h3',name+' · '+(rows.length+iconButtons.length));
-  section.append(heading);
-  if(iconButtons.length){
-   const holder=document.createElement('div');
-   holder.className='sticker-attachment-icons';holder.append(...iconButtons);
-   section.append(holder);
-  }else{
-   const table=document.createElement('table'),head=document.createElement('thead'),row=document.createElement('tr');
-   const columns=[...(showName?['檔案名稱']:[]),...(showLocation?['所在位置']:[])];
-   for(const name of columns){
-    const cell=text('th',name);cell.scope='col';row.append(cell);
-   }
-   const body=document.createElement('tbody');body.append(...rows);
-   head.append(row);table.append(head,body);table.setAttribute('aria-label',name);
-   section.append(table);
-  }
-  return section;
- }
- function renderAttachments(data,types){
-  const attachments=data.links.map(link=>{
-   const type=types[link.ref];
-   return type?{...link,type,image:type==='folder'?false:link.image}:link;
-  });
+ function renderAttachments(data){
+  const attachments=data.links;
   const showName=data.showAttachmentName!==false,showLocation=data.showAttachmentLocation!==false;
   const iconsWithPreviews=data.attachmentView==='icons-preview';
   const icons=iconsWithPreviews||data.attachmentView==='icons'||(!showName&&!showLocation);
-  const ungrouped={rows:[],iconButtons:[]},links=[],isWorkset=data.kind==='workset';
-  const groups=isWorkset?Object.fromEntries(Object.keys(worksetGroups).map(kind=>[kind,{rows:[],iconButtons:[]}])):{};
+  const rows=[],iconButtons=[],links=[];
   for(const [index,{kind,label,location,ref,type,image}] of attachments.entries()){
    if(location!==undefined){
     const open=()=>kind==='item'?api.openItem().catch(report):api.openLink(index,ref??data.version,'open',location).catch(report);
     const locate=()=>kind==='item'?api.locate().catch(report):api.openLink(index,ref??data.version,'show',location).catch(report);
-    const labelType=type==='folder'?'資料夾':image?'圖片':kind==='workset-path'&&!type?'位置':'檔案';
+    const labelType=type==='folder'?'資料夾':image?'圖片':'檔案';
     const args=()=>[index,ref??data.version,location];
-    const {rows,iconButtons}=groups[kind]||ungrouped;
     if(icons){
      const control=attachmentIcon(labelType,label,showName,showLocation?location:'',open,data.openClick);
      if(data.attachmentMenuEnabled||image&&data.imageOcrEnabled)attachmentContext(control,[control],args);
@@ -315,14 +195,10 @@
   $('attachment-hint').hidden=data.showAttachmentHint!==true;
   $('attachment-name-column').hidden=!showName;
   $('attachment-location-column').hidden=!showLocation;
-  $('attachment-table').hidden=icons||isWorkset;
-  $('attachment-rows').replaceChildren(...ungrouped.rows);
-  $('attachment-icons').replaceChildren(...ungrouped.iconButtons);
-  $('attachment-icons').hidden=!icons||isWorkset;
-  const groupRoot=$('workset-attachment-groups');
-  const populated=Object.entries(groups).filter(([,group])=>group.rows.length||group.iconButtons.length);
-  groupRoot.replaceChildren(...populated.map(([kind,group])=>worksetAttachmentGroup(worksetGroups[kind],group,{showName,showLocation})));
-  groupRoot.hidden=!populated.length;
+  $('attachment-table').hidden=icons;
+  $('attachment-rows').replaceChildren(...rows);
+  $('attachment-icons').replaceChildren(...iconButtons);
+  $('attachment-icons').hidden=!icons;
   const count=attachments.filter(link=>link.location!==undefined).length;
   $('attachment-count').textContent=String(count);
   $('attachments').hidden=!count;
@@ -330,29 +206,6 @@
   $('links').hidden=!links.length;
   renderImages({...data,links:attachments},iconsWithPreviews||!icons,showName);
  }
- const worksetStatus=message=>$('workset-action-status').textContent=message;
- $('workset-open-batch').addEventListener('click',async()=>{
-  if(openingWorkset||current?.kind!=='workset')return;
-  const button=$('workset-open-batch');
-  openingWorkset=true;button.disabled=true;
-  worksetStatus('正在檢查工作集…');
-  try{
-   const result=await api.openWorkset();
-   worksetStatus(result.canceled?'已取消':'已開啟 '+result.opened+' 個位置'+
-    (result.recordOpened?'、1 筆紀錄':'')+(result.skipped?'，略過 '+result.skipped+' 個位置':''));
-  }catch(failure){worksetStatus(failure.message);}
-  finally{
-   openingWorkset=false;
-   button.disabled=!current.links.length&&!current.worksetRecords?.some(record=>record.available);
-  }
- });
- $('workset-copy-paths').addEventListener('click',async()=>{
-  if(current?.kind!=='workset')return;
-  try{
-   const count=await api.copyWorksetPaths();
-   worksetStatus(count?'已複製 '+count+' 個路徑':'沒有可複製的路徑');
-  }catch(failure){worksetStatus(failure.message);}
- });
  function draftStatus(message,recovery=''){
   $('draft-status').textContent=message;
   recoverDraft.textContent=recovery;

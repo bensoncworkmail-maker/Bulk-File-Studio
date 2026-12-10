@@ -53,18 +53,13 @@
               <h2 id="app-nav-more-title">更多頁面</h2>
               <div class="app-nav-menu">
                 <button id="tab-prompt-builder" class="studio-tab" type="button" aria-pressed="false">提示詞產生器</button>
-                <button id="tab-worksets" class="studio-tab" type="button" aria-pressed="false">工作集</button>
                 <button id="tab-zip" class="studio-tab" type="button" aria-pressed="false">ZIP 更新助手</button>
                 <button id="tab-text-compare" class="studio-tab" type="button" aria-pressed="false">文字比較</button>
                 <button id="tab-rename" class="studio-tab" aria-pressed="false">↗ 檔案工具</button>
                 <button id="tab-search" class="studio-tab" aria-pressed="false" title="全域搜尋（Ctrl+Shift+F）">⌕ 全域搜尋</button>
-                <button id="tab-logs" class="studio-tab" aria-pressed="false">查看紀錄</button>
-                <button id="tab-parameters" class="studio-tab" type="button" aria-pressed="false">參數範本</button>
-                <button id="tab-ocr" class="studio-tab" type="button" aria-pressed="false">離線 OCR</button>
                 <button id="tab-backup" class="studio-tab" type="button" aria-pressed="false">備份</button>
                 <button id="tab-repair" class="studio-tab" type="button" aria-pressed="false">批次修復路徑</button>
                 <button id="tab-rules" class="studio-tab" type="button" aria-pressed="false">檔案整理規則</button>
-                <button id="tab-preview" class="studio-tab" type="button" aria-pressed="false">文件預覽</button>
               </div>
             </div>
           </details>
@@ -131,8 +126,14 @@
                   <div class="zip-update-actions">
                     <button id="text-compare-use-left" type="submit" class="btn btn-secondary" disabled>使用路徑</button>
                     <button id="text-compare-pick-left" type="button" class="btn btn-ghost">選擇檔案</button>
+                    <button id="text-compare-pick-folder" type="button" class="btn btn-ghost">選擇資料夾</button>
                   </div>
                 </form>
+                <div id="text-compare-folder-panel" class="text-compare-folder" hidden>
+                  <label for="text-compare-folder-file">資料夾內的檔案</label>
+                  <p id="text-compare-folder-status" class="notes-hint"></p>
+                  <select id="text-compare-folder-file"></select>
+                </div>
                 <div class="zip-update-path text-compare-selected">
                   <strong id="text-compare-left-name">可拖放檔案至此</strong>
                   <p id="text-compare-left-path" dir="ltr" hidden></p>
@@ -190,6 +191,7 @@
                   <option value="changes">只看差異</option>
                 </select>
                 <button id="text-compare-ignore-eol" type="button" class="btn btn-secondary" aria-pressed="false">忽略換行格式</button>
+                <button id="text-compare-log-summary" type="button" class="btn btn-secondary" aria-pressed="false" disabled>日誌摘要</button>
                 <button id="text-compare-wrap" type="button" class="btn btn-secondary" aria-pressed="true">自動換行</button>
               </div>
             </div>
@@ -425,6 +427,7 @@
         <header class="productivity-heading snippets-heading">
           <h1 id="snippets-title">常用文字片段</h1>
           <div class="productivity-actions">
+            <button id="snippet-parameters" type="button" class="btn btn-secondary" aria-haspopup="dialog">填寫參數</button>
             <button id="snippets-overlay" type="button" class="btn btn-secondary">開啟浮動片段</button>
             <button id="snippet-new" type="button" class="btn btn-primary">＋ 新增片段</button>
           </div>
@@ -531,8 +534,6 @@
         <div id="toolbox-content">
           <nav id="toolbox-subnav" class="toolbox-subnav" aria-label="工具內功能" hidden></nav>
 
-<section id="productivity-parameters" class="productivity-panel" hidden></section>
-<section id="productivity-ocr" class="productivity-panel" hidden></section>
 
 
 
@@ -687,76 +688,12 @@
             </div>
             <div id="rule-list"></div>
           </section>
-          <section id="productivity-preview" class="productivity-panel" hidden><h2>文件內建預覽</h2><p>本機及內網文件均可預覽。支援圖片、PDF、純文字及 HTML 原始碼。也可以從工作區紀錄的「相關檔案」按「預覽」。文字上限 2 MB，圖片／PDF 上限 25 MB。</p><button id="document-choose" class="btn btn-primary">選擇文件預覽</button></section>
 
 
         </div>
       </section>
       <section id="prompt-builder-root" class="pb hidden" data-mode="full" aria-labelledby="pb-title"></section>
-      <section id="worksets-page" class="productivity-page worksets-page hidden" aria-labelledby="worksets-title">
-        <header class="productivity-heading worksets-heading">
-          <h1 id="worksets-title">工作集</h1>
-          <div class="productivity-actions">
-            <button id="workset-refresh" type="button" class="btn btn-secondary">重新整理</button>
-            <button id="workset-new" type="button" class="btn btn-primary">＋ 新增工作集</button>
-          </div>
-        </header>
-        <section id="productivity-worksets" class="productivity-panel">
-          <div class="tool-split worksets-split" id="worksets-split">
-            <aside class="tool-master worksets-master" aria-label="已儲存的工作集">
-              <div class="worksets-search">
-                <label class="field"><span>搜尋工作集</span><input id="worksets-master-query" type="search" placeholder="名稱或資源…"></label>
-                <p id="workset-list-status" class="notes-hint"></p>
-              </div>
-              <div id="workset-list"></div>
-            </aside>
-            <div class="tool-detail worksets-detail">
-              <form id="workset-form" class="workset-editor">
-                <h2 id="workset-editor-title">新增工作集</h2>
-                <input id="workset-id" type="hidden">
-                <label class="field">
-                  <span>工作集名稱</span>
-                  <input id="workset-name" type="text" required maxlength="100">
-                </label>
-                <div class="workset-editor-group">
-                  <label class="field">
-                    <span>直接路徑</span>
-                    <textarea id="workset-paths" rows="3" placeholder="每行一個路徑，也可以拖入檔案或資料夾"></textarea>
-                  </label>
-                  <div class="productivity-actions">
-                    <button id="workset-pick-files" type="button" class="btn btn-secondary">選擇檔案</button>
-                    <button id="workset-pick-folders" type="button" class="btn btn-secondary">選擇資料夾</button>
-                  </div>
-                </div>
-                <div class="workset-editor-group">
-                  <div class="workset-choice-filters">
-                    <label class="field"><span>篩選收藏與紀錄</span><input id="workset-query" type="search" maxlength="200" placeholder="名稱、路徑或表格"></label>
-                    <label class="check-row"><input id="workset-selected-only" type="checkbox">只顯示已選資源</label>
-                  </div>
-                  <details id="workset-favorites-section" class="workset-resource-section">
-                    <summary>收藏位置 <span id="workset-favorites-count">0 項已選</span></summary>
-                    <div id="workset-favorites" class="productivity-choice-list"></div>
-                  </details>
-                  <details id="workset-records-section" class="workset-resource-section">
-                    <summary>工作區紀錄 <span id="workset-records-count">0 項已選</span></summary>
-                    <div id="workset-records" class="productivity-choice-list"></div>
-                  </details>
-                </div>
-                <footer class="workset-editor-actions">
-                  <p id="workset-count" class="notes-hint"></p>
-                  <div class="productivity-actions">
-                    <button type="submit" class="btn btn-primary">儲存工作集</button>
-                    <button id="workset-cancel" type="button" class="btn btn-ghost">取消編輯</button>
-                  </div>
-                </footer>
-              </form>
-              <div id="workset-detail" hidden></div>
-            </div>
-          </div>
-          <p id="workset-status" class="notes-hint" role="status"></p>
-        </section>
-      </section>
-      <section id="planning-page" class="productivity-page hidden">
+            <section id="planning-page" class="productivity-page hidden">
         <section id="productivity-calendar" class="productivity-panel">
           <header class="planning-toolbar">
             <h1>日曆／看板</h1>
@@ -780,8 +717,12 @@
           <div id="planning-content"></div>
         </section>
       </section>
-      <section id="logs-page" class="productivity-page tool-view hidden"></section>
-      <section id="search-page" class="settings-page app-search-page hidden" aria-labelledby="app-search-title">
+      <section id="search-page" class="settings-page app-search-page hidden" aria-label="搜尋與紀錄">
+        <nav class="notes-tools search-view-navigation" aria-label="搜尋與紀錄">
+          <button id="search-view-global" type="button" class="btn btn-secondary" aria-controls="search-content" aria-pressed="true">全域搜尋</button>
+          <button id="search-view-logs" type="button" class="btn btn-secondary" aria-controls="logs-page" aria-pressed="false">查看紀錄</button>
+        </nav>
+        <div id="search-content" class="app-search-content">
         <div class="settings-heading">
           <div>
             <h1 id="app-search-title">全域搜尋</h1>
@@ -797,6 +738,8 @@
         <div id="app-search-types" class="notes-tools" role="group" aria-label="搜尋結果類型"></div>
         <p id="app-search-status" class="notes-hint" role="status" aria-live="polite">輸入客戶名稱找聯絡人與文件，或輸入位置查看哪些主檔正在引用。</p>
         <div id="app-search-results" class="app-search-results"></div>
+        </div>
+        <section id="logs-page" class="productivity-page tool-view hidden" aria-label="查看紀錄"></section>
       </section>
       <section id="notes-page" class="notes-page hidden" aria-labelledby="notes-title">
         <div class="notes-top">
@@ -805,6 +748,8 @@
             <span class="notes-sub">主檔與明細 · 全域搜尋</span>
           </div>
           <div class="notes-tools">
+            <button id="productivity-preview" type="button" class="btn btn-ghost" title="選擇或拖入本機文件">選檔預覽</button>
+            <button id="workspace-ocr" type="button" class="btn btn-ghost" aria-haspopup="dialog">離線 OCR</button>
             <button id="notes-settings-open" class="btn btn-ghost" title="資料工作區設定" aria-label="資料工作區設定">⚙</button>
             <button id="notes-back-search" class="btn btn-ghost" hidden>← 返回搜尋</button>
             <div id="notes-share-quick" class="notes-tools" role="group" aria-label="目前主表的共享操作"><span id="notes-share-current-info" class="notes-hint"></span><button id="notes-share-current-settings" class="btn btn-ghost">此主表共享設定</button><button id="notes-share-quick-check" class="btn btn-ghost" disabled>檢查更新</button><button id="notes-share-quick-publish" class="btn btn-ghost" disabled>發佈快照</button><button id="notes-share-quick-preview" class="btn btn-secondary" hidden>檢視更新</button></div>
@@ -1771,7 +1716,6 @@
                   <label class="check-row"><input id="sticker-settings-tracking" type="checkbox" checked>Everything 追蹤可釘選</label>
                   <label class="check-row"><input id="sticker-settings-favorites" type="checkbox" checked>我的收藏可釘選</label>
                   <label class="check-row"><input id="sticker-settings-draft" type="checkbox" checked>草稿筆記可釘選</label>
-                  <label class="check-row"><input id="sticker-settings-worksets" type="checkbox" checked>工作集可釘選</label>
                   <h3>紀錄便條標題</h3>
                   <label class="field"><span>紀錄表格</span><select id="sticker-settings-table"></select></label>
                   <div class="settings-actions">
@@ -1952,7 +1896,7 @@
                       <option value="favorites">我的收藏</option><option value="tracking">Everything 追蹤</option>
                       <option value="notes">資料工作區</option>
                       <option value="search">全域搜尋</option>
-                      <option value="more">更多頁面</option><option value="worksets">工作集</option><option value="planning">日曆／看板</option><option value="logs">查看紀錄</option>
+                      <option value="more">更多頁面</option><option value="planning">日曆／看板</option><option value="logs">查看紀錄</option>
                     </select>
                   </label>
                   <label class="check-row">
@@ -3390,7 +3334,16 @@
         <button id="notes-history-close" class="btn btn-secondary">關閉</button>
       </div>
     </dialog>
-<dialog id="document-preview-dialog" class="modal productivity-preview" aria-labelledby="document-preview-title"><h2 id="document-preview-title">文件預覽</h2><p id="document-preview-path" class="notes-hint"></p><div id="document-preview-content"></div><div class="modal-buttons"><button id="document-preview-close" class="btn btn-secondary">關閉</button></div></dialog>
+<dialog id="text-compare-log-dialog" class="modal text-compare-log-dialog" aria-labelledby="text-compare-log-title">
+  <h2 id="text-compare-log-title">日誌明細</h2>
+  <div id="text-compare-log-detail" class="text-compare-log-detail"></div>
+  <div class="modal-buttons"><button id="text-compare-log-close" type="button" class="btn btn-secondary">關閉</button></div>
+</dialog>
+<dialog id="workflow-tool-dialog" class="modal workflow-tool-dialog" aria-labelledby="workflow-heading">
+  <div id="productivity-parameters" hidden></div><div id="productivity-ocr" hidden></div>
+  <div class="modal-buttons"><button id="workflow-tool-close" type="button" class="btn btn-secondary">關閉</button></div>
+</dialog>
+<dialog id="document-preview-dialog" class="modal productivity-preview" aria-labelledby="document-preview-title"><h2 id="document-preview-title">文件預覽</h2><p id="document-preview-path" class="notes-hint"></p><div id="document-preview-content"></div><div class="modal-buttons"><button id="document-preview-ocr" type="button" class="btn btn-ghost" hidden>離線 OCR</button><button id="document-preview-close" class="btn btn-secondary">關閉</button></div></dialog>
     <link rel="stylesheet" href="zip-update.css"><script src="zip-update-tree.js" defer></script><script src="zip-batch-ui.js" defer></script><script src="zip-create-ui.js" defer></script><script src="zip-update-ui.js" defer></script><script src="text-compare-scroll.js" defer></script><script src="text-compare-ui.js" defer></script>
     <div id="toast-container" aria-live="polite"></div>
     <script src="presets.js" defer></script>

@@ -12,6 +12,7 @@
   function estimate(index) {
    if(typeof index!=='number')return 36;
    const {fontSize,resultSplit}=prefs.layout;
+   if(prefs.logSummary)return 58;
    const base=7+fontSize*1.5;
    if(!prefs.wrap)return base;
    const available=Math.max(90,width-128);
@@ -92,7 +93,7 @@
   function configure(next,position) {
    prefs=next;
    width=viewport.clientWidth||width||1000;
-   const key=[width,prefs.layout.fontSize,prefs.layout.resultSplit,prefs.wrap].join(':');
+   const key=[width,prefs.layout.fontSize,prefs.layout.resultSplit,prefs.wrap,prefs.logSummary].join(':');
    if(key===geometry){render(scroll());return;}
    const anchor=position??view.rowAt(offsets,scroll());
    geometry=key;

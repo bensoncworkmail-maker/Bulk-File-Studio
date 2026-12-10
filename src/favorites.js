@@ -308,7 +308,6 @@
         if(view==='search')window.appSearchUI?.activate();
         if(['planning','snippets'].includes(view)||Object.hasOwn(window.toolboxModel?.pages||{},view))activation=window.productivityUI?.activate(view);
         if(view==='prompt-builder')window.promptBuilderUI?.activate();
-        if(view==='worksets')activation=window.productivityUI?.activateWorksets?.();
         if(view==='logs')window.productivityUI?.openLogs();
         if(['settings','info'].includes(view))window.settingsUI.refreshInfo();
         if(view==='info')$('info-title').focus();

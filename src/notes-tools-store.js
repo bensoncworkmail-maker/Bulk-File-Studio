@@ -131,7 +131,7 @@ class NotesToolsStore{
  }
  clearStickerPins(){
   if(!this.data.logPins?.length&&!this.data.fileStickerPins?.length)return;
-  this.change(data=>{data.logPins=[];data.fileStickerPins=[];});
+  this.change(data=>{data.logPins=[];data.fileStickerPins=(data.fileStickerPins||[]).filter(pin=>pin.kind==='workset');});
  }
 }
 function workspaceItems(doc,pins,query=''){

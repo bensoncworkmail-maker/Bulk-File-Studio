@@ -222,3 +222,12 @@
   #text-compare-page .text-compare-resize-split { display: none; }
   .text-compare-table td, .text-compare-table th { padding-inline: 4px; }
 }
+
+.text-compare-folder { margin-top:6px; }
+.text-compare-folder p { margin:2px 0 5px; overflow-wrap:anywhere; }
+.text-compare-log-summary { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin:0; }
+.text-compare-log-dialog { width:min(1120px,96vw); }
+.text-compare-log-detail { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.text-compare-log-detail section { min-width:0; }
+.text-compare-log-detail pre { padding:8px; border:1px solid var(--line); background:var(--surface); white-space:pre-wrap; overflow-wrap:anywhere; max-height:64vh; overflow:auto; }
+@media(max-width:680px){.text-compare-log-detail {grid-template-columns:1fr;} .text-compare-log-detail pre {max-height:32vh;} }

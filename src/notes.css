@@ -294,3 +294,10 @@ dialog.modal.notes-table-dialog[open]{display:flex;flex-direction:column;}
 
 .notes-detail-head>strong{margin-right:auto}
 #notes-bookmark-record{white-space:nowrap;min-height:28px;height:auto;padding:5px 8px}
+
+.app-search-content { display:flex; flex-direction:column; min-height:0; flex:1; }
+.app-search-content.hidden { display:none; }
+.search-view-navigation { flex:0 0 auto; margin-bottom:10px; }
+.search-view-navigation [aria-pressed=true] { border-color:var(--accent); color:var(--accent); }
+#search-page > #logs-page { flex:1; min-height:0; padding:0; }
+.workflow-tool-dialog { width:min(820px,95vw); max-height:90vh; overflow:auto; }

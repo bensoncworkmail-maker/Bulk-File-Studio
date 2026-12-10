@@ -377,3 +377,45 @@ test('context merges nearby differences, respects file boundaries, and keeps ide
   {start:0,end:7,expanded:false},7,8,9,10,11,12,13,{start:14,end:20,expanded:false}
  ]);
 });
+
+test('a folder lists first-level files and accepts only names from the current chooser snapshot',async t=>{
+ const {root,invoke,pick,dialogs}=fixture(t),folder=path.join(root,'source'),other=path.join(root,'other');
+ fs.mkdirSync(folder);fs.mkdirSync(other);fs.mkdirSync(path.join(folder,'nested'));
+ fs.writeFileSync(path.join(folder,'2.jsonl'),'{"level":"Warning"}\n');
+ fs.writeFileSync(path.join(folder,'10.jsonl'),'{"level":"Error"}\n');
+ fs.writeFileSync(path.join(folder,'nested','hidden.jsonl'),'{}\n');
+ fs.writeFileSync(path.join(other,'outside.log'),'outside');
+ pick(folder);
+ const selected=await invoke('text-compare-folder');
+ assert.deepEqual(dialogs.at(-1).properties,['openDirectory']);
+ assert.deepEqual(selected.names,['2.jsonl','10.jsonl']);
+ await assert.rejects(invoke('text-compare-folder-file',selected.id,'../other/outside.log','local-1'),/清單已失效/);
+ const source=await invoke('text-compare-folder-file',selected.id,'2.jsonl','local-1');
+ const value=await invoke('text-compare-run',[source.id,{text:'{}\n'}]);
+ assert.equal(value.rows[0][1],'{"level":"Warning"}\n');
+ pick(other);
+ await invoke('text-compare-folder');
+ await assert.rejects(invoke('text-compare-folder-file',selected.id,'2.jsonl','local-1'),/清單已失效/);
+});
+
+test('log summary keeps original diff rows and opens formatted JSON next to non-JSON text',async()=>{
+ const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
+ const $=name=>document.getElementById('text-compare-'+name);
+ const left='{"timestampUtc":"2026-12-10","logLevel":"Error","endpoint":"Get","status":500,"oracleCode":40565,"detail":"<b>literal</b>"}\n';
+ const right='unstructured line\n';
+ const window={textCompareAPI:{compare:async()=>compare(left,right)}};
+ mount(document,window);
+ for(const side of ['left','right'])await $('paste-mode-'+side).dispatch('click');
+ await $('run').dispatch('click');
+ const count=$('table').getAttribute('aria-rowcount');
+ await $('log-summary').dispatch('click');
+ assert.match($('row-0').textContent,/2026-12-10 · Error · Get · 500 · 40565/);
+ assert.equal($('table').getAttribute('aria-rowcount'),count);
+ await $('row-0-left-log').dispatch('click');
+ assert.equal($('log-dialog').open,true);
+ assert.match($('log-detail').textContent,/"detail": "<b>literal<\/b>"/);
+ assert.match($('log-detail').textContent,/unstructured line/);
+ assert.equal($('log-detail').querySelectorAll('b').length,0);
+ await $('log-close').dispatch('click');
+ assert.equal($('log-detail').children.length,0);
+});

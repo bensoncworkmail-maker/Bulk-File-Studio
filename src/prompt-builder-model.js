@@ -73,7 +73,21 @@
   ],
   ['release','Release · 版本及歷史','Update the application version and change history to reflect the actual implemented changes. Verify version references remain consistent.','根據實際修改更新應用程式版本及變更歷史，驗證所有版本資訊一致。',common,basic,['version','zip','summary']]
  ];
- const chips=[['Bulk File Studio','Bulk File Studio (Electron desktop app)','Bulk File Studio（Electron 桌面應用程式）'],['Flutter Web','Flutter Web','Flutter Web'],['.NET 8 API','ASP.NET Core Web API (.NET 8)','ASP.NET Core Web API (.NET 8)'],['Oracle 19c','Oracle Database 19c','Oracle Database 19c'],['AWS Lambda','AWS Lambda + API Gateway','AWS Lambda + API Gateway'],['Electron','Electron desktop application','Electron 桌面應用程式'],['最新 ZIP','Use the latest uploaded ZIP as the source of truth.','以上傳的最新 ZIP 為準。']];
+ const chips=Object.freeze({
+  stack:[['Bulk File Studio','Bulk File Studio (Electron desktop app)','Bulk File Studio（Electron 桌面應用程式）'],
+   ['Flutter Web','Flutter Web','Flutter Web'],['.NET 8 API','ASP.NET Core Web API (.NET 8)','ASP.NET Core Web API (.NET 8)'],
+   ['Oracle 19c','Oracle Database 19c','Oracle Database 19c'],['Electron','Electron desktop application','Electron 桌面應用程式'],
+   ['Web＋API＋DB','Flutter Web, ASP.NET Core Web API (.NET 8), Oracle Database 19c','Flutter Web、ASP.NET Core Web API（.NET 8）、Oracle Database 19c']],
+  deployment:[['AWS Lambda','AWS Lambda + API Gateway','AWS Lambda + API Gateway'],['S3＋CloudFront','Static frontend deployment on Amazon S3 and CloudFront','靜態前端部署於 Amazon S3 與 CloudFront'],
+   ['Windows 桌面','Windows desktop deployment','Windows 桌面部署'],['離線執行','The application runs locally without a network connection.','應用程式在本機離線執行。']],
+  source:[['最新 ZIP','Use the latest uploaded ZIP as the source of truth.','以上傳的最新 ZIP 為準。'],
+   ['指定分支','Use the branch and commit provided for this task as the source baseline.','以本次提供的分支與提交作為原始碼基準。'],
+   ['現行 API／資料契約','Use the current API contracts and database schema as references.','以現行 API 契約及資料庫結構為參考。']],
+  issue:[['重現條件','Check the reported reproduction steps, environment and sample inputs.','核對回報中的重現步驟、環境與樣本輸入。'],
+   ['先讀日誌','Review the supplied logs and correlate events by request identifier where available.','先閱讀提供的日誌，有請求識別碼時用它核對相關事件。']]
+ });
+ const ruleScopes=Object.freeze({common:['共用','Shared'],frontend:['前端','Frontend'],api:['後端 API','Backend API'],database:['資料庫','Database']});
+ const ruleLimit=6,ruleBytes=64*1024;
 
  function defaultState(){
   return {...Object.fromEntries(Object.keys(fields).map(key=>[key,''])),
@@ -156,7 +170,7 @@
    return null;
   return name;
  }
- function generate(state){
+ function generate(state,rules=[]){
   const en=state.language==='en',index=en?3:4;
   const headings=en?['Objective','Context','Requirements','Constraints','Validation','Acceptance Criteria','Deliverables','Additional Instructions']:
    ['任務目標','系統背景','具體需求','限制與開發原則','分析與驗證','驗收標準','交付內容','其他指令'];
@@ -173,8 +187,17 @@
   }
   const sections=[state.objective.trim(),state.context.trim(),state.req.trim(),bullets([state.constraints.trim(),...selected('principles')]),
    bullets(selected('validation')),state.acceptance.trim(),bullets(deliverables),state.extra.trim()];
-  return sections.flatMap((body,index)=>body?[state.format==='structured'?'## '+headings[index]+'\n'+body:headings[index]+':\n'+body]:[])
-   .join(state.format==='structured'?'\n\n':'\n');
+  const output=sections.flatMap((body,index)=>body?[state.format==='structured'?'## '+headings[index]+'\n'+body:headings[index]+':\n'+body]:[]);
+  if(rules.length){
+   const instruction=en?'Read the rules below before making changes. Apply each file within its stated scope. Report conflicting rules and verify the implementation against the applicable requirements.':'修改前請閱讀下列規範，依各檔案的適用範圍執行。指出有衝突的條文，並依適用規範驗證實作結果。';
+   const documents=rules.map(({name,scope,text})=>{
+    const longest=(text.match(/`+/g)||[]).reduce((max,run)=>Math.max(max,run.length),2);
+    const fence='`'.repeat(longest+1);
+    return '### '+ruleScopes[scope][en?1:0]+' · '+name+'\n'+fence+'markdown\n'+text+'\n'+fence;
+   });
+   output.push((en?'## Development Rules':'## 開發規範')+'\n'+instruction+'\n\n'+documents.join('\n\n'));
+  }
+  return output.join(state.format==='structured'?'\n\n':'\n');
  }
  const viewGroupDefaults=Object.freeze({
   full:Object.freeze({setup:true,delivery:false,context:false,validation:false,templates:true}),
@@ -220,7 +243,7 @@
   const theme=['light','dark','graphite'].includes(data.preferences?.theme)?data.preferences.theme:null;
   return {state:normalize(data.state),library:normalizeLibrary(data.library),preferences:{theme,autosave:data.preferences?.autosave===true}};
  }
- const api={fields,setupFields,options,presets,chips,templateLimit,backupLimit,defaultState,normalize,setupOnly,templateState,applyTemplate,normalizeLibrary,applyPreset,addDevelopmentChecklist,changeLanguage,gitUrl,rememberableGitUrl,gitBase,generate,viewGroupDefaults,normalizeViewGroups,isGroupOpen,viewSizes,viewSize,validBackground,normalizeAppearance,backup,readBackup};
+ const api={fields,setupFields,options,presets,chips,ruleScopes,ruleLimit,ruleBytes,templateLimit,backupLimit,defaultState,normalize,setupOnly,templateState,applyTemplate,normalizeLibrary,applyPreset,addDevelopmentChecklist,changeLanguage,gitUrl,rememberableGitUrl,gitBase,generate,viewGroupDefaults,normalizeViewGroups,isGroupOpen,viewSizes,viewSize,validBackground,normalizeAppearance,backup,readBackup};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else window.promptBuilderModel=Object.freeze(api);
 })();
