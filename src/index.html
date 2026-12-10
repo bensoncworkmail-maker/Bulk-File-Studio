@@ -199,6 +199,8 @@
                 </select>
                 <button id="text-compare-ignore-eol" type="button" class="btn btn-secondary" aria-pressed="false">忽略換行格式</button>
                 <button id="text-compare-log-summary" type="button" class="btn btn-secondary" aria-pressed="false" disabled>日誌摘要</button>
+                <button id="text-compare-edit" type="button" class="btn btn-secondary" aria-keyshortcuts="Control+E Meta+E" title="編輯比較文字（Ctrl+E）">編輯文字</button>
+                <button id="text-compare-restore" type="button" class="btn btn-ghost" hidden>還原原始來源</button>
                 <button id="text-compare-find-toggle" type="button" class="btn btn-secondary" aria-controls="text-compare-find" aria-expanded="false" title="搜尋左側 Ctrl+F，搜尋右側 Ctrl+Shift+F">搜尋文字</button>
                 <button id="text-compare-wrap" type="button" class="btn btn-secondary" aria-pressed="true">自動換行</button>
               </div>
@@ -3389,6 +3391,16 @@
         <button id="notes-history-close" class="btn btn-secondary">關閉</button>
       </div>
     </dialog>
+<dialog id="text-compare-editor" class="modal text-compare-editor" aria-labelledby="text-compare-editor-title">
+ <form id="text-compare-editor-form">
+  <header class="notes-dialog-header"><div><h2 id="text-compare-editor-title">編輯比較文字</h2><p class="notes-hint">輸入或貼上任一側的文字，再重新比較。編輯只在此工作階段使用。</p></div><button id="text-compare-editor-close" type="button" class="btn btn-ghost">取消</button></header>
+  <div class="text-compare-editors">
+   <label for="text-compare-edit-left"><span id="text-compare-edit-name-left">左側</span><textarea id="text-compare-edit-left" spellcheck="false" dir="ltr" rows="14"></textarea></label>
+   <label for="text-compare-edit-right"><span id="text-compare-edit-name-right">右側</span><textarea id="text-compare-edit-right" spellcheck="false" dir="ltr" rows="14"></textarea></label>
+  </div>
+  <footer class="notes-dialog-footer"><p id="text-compare-edit-error" role="alert" hidden></p><button id="text-compare-edit-run" type="submit" class="btn btn-primary" aria-keyshortcuts="Control+Enter Meta+Enter">套用並重新比較</button></footer>
+ </form>
+</dialog>
 <dialog id="text-compare-log-dialog" class="modal text-compare-log-dialog" aria-labelledby="text-compare-log-title">
   <h2 id="text-compare-log-title">日誌明細</h2>
   <div id="text-compare-log-detail" class="text-compare-log-detail"></div>

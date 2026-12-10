@@ -83,6 +83,11 @@
        <button class="btn btn-secondary" data-delivery="git" aria-pressed="false" type="button">Git 草稿 PR</button>
        <button class="btn btn-secondary" data-delivery="git-merge" aria-pressed="false" type="button">Git PR＋合併</button>
       </div>
+      <div class="pb-actions" role="group" aria-label="圖文交付">
+       <button class="btn btn-ghost" data-visual="diagram" type="button" aria-pressed="false">Mermaid 流程圖</button>
+       <button class="btn btn-ghost" data-visual="illustration" type="button" aria-pressed="false">SVG／PNG 說明圖</button>
+       <button class="btn btn-ghost" data-visual="visual-html" type="button" aria-pressed="false">HTML 圖文說明</button>
+      </div>
       <div id="pb-git-field" class="pb-stack pb-git-fields" hidden>
        <div class="pb-field">
         <label for="pb-gitUrl">Git 儲存庫網址（選填）</label>
@@ -151,24 +156,32 @@
       <button class="btn btn-ghost" id="pb-select" type="button">全選</button>
       <button class="btn btn-ghost" data-export="txt" type="button">匯出 TXT</button>
       <button class="btn btn-ghost" data-export="md" type="button">匯出 Markdown</button>
+      <button class="btn btn-ghost" data-export="html" type="button">匯出 HTML</button>
      </div>
     </section>
     <details class="pb-card pb-group" data-view-group="templates">
      <summary>我的常用範本 <small id="pb-saved-count"></small></summary>
      <div class="pb-group-body pb-stack" id="pb-templates-size" data-pb-size="templates" data-size-label="我的常用範本">
+      <div class="pb-field"><label for="pb-template-query">搜尋範本</label><input id="pb-template-query" type="search" maxlength="80" placeholder="按名稱篩選"></div>
+      <div class="pb-field"><label for="pb-template-list">已儲存的範本</label><select id="pb-template-list" size="4"></select></div>
+      <p id="pb-template-summary" role="status"></p>
+       <label class="pb-template-option"><input id="pb-include-task" type="checkbox" aria-describedby="pb-template-help">儲存或取代時一併包含任務文字</label>
+       <small id="pb-template-help">預設只儲存設定，套用時會保留目前的任務目標與具體需求。</small>
+      <div class="pb-actions" role="group" aria-label="所選範本">
+       <button class="btn btn-primary" id="pb-apply-template" type="button">套用所選</button>
+       <button class="btn btn-secondary" id="pb-replace-template" type="button">用目前設定取代</button>
+       <button class="btn btn-ghost" id="pb-delete-template" type="button">刪除</button>
+      </div>
       <form id="pb-template-form" class="pb-stack">
        <div class="pb-actions pb-template-fields">
         <div class="pb-field">
          <label for="pb-template-name">範本名稱</label>
          <input id="pb-template-name" type="text" maxlength="80" required>
         </div>
-        <button class="btn btn-secondary" id="pb-save-template" type="submit">儲存範本</button>
+        <button class="btn btn-secondary" id="pb-save-template" type="submit">另存為新範本</button>
        </div>
-       <label class="pb-template-option"><input id="pb-include-task" type="checkbox" aria-describedby="pb-template-help">一併儲存任務目標與具體需求</label>
-       <small id="pb-template-help">預設只儲存設定，套用時會保留目前的任務目標與具體需求。</small>
       </form>
-      <small id="pb-template-empty">尚無常用範本。</small>
-      <ul id="pb-template-list" aria-label="已儲存的範本"></ul>
+
      </div>
     </details>
    </aside>
