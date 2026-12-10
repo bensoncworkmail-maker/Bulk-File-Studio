@@ -13,6 +13,22 @@ const {register:registerZip}=require('../src/zip-update-ipc');
 const {documentFromHTML}=require('./helpers/dom');
 const view=require('../src/text-compare-view');
 
+test('literal search tracks both sides and can reveal matching lines hidden by difference filters',async()=>{
+ const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
+ const $=name=>document.getElementById('text-compare-'+name);
+ mount(document,{textCompareAPI:{compare:async()=>compare('keep [A]+\nold left\nend\n','keep [A]+\nnew right\nend\n')}});
+ for(const side of ['left','right'])await $('paste-mode-'+side).dispatch('click');
+ await $('run').dispatch('click');
+ $('display').value='changes';await $('display').dispatch('change');
+ $('find-left').value='[a]+';await $('find-left').dispatch('input');await $('find-next-left').dispatch('click');
+ assert.equal($('display').value,'all');
+ assert.equal($('row-0').querySelector('mark').textContent,'[A]+');
+ $('find-right').value='NEW RIGHT';await $('find-right').dispatch('input');await $('find-next-right').dispatch('click');
+ assert.equal($('find-count-right').textContent,'1／1 行');
+ assert.equal($('find-count-left').textContent,'1／1 行');
+ assert.equal($('row-1').querySelector('mark.text-compare-find-mark').textContent,'new right');
+});
+
 function mount(document,window){
  window.textCompareView=view;
  for(const file of ['text-compare-scroll','text-compare-ui']){

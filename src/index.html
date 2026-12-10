@@ -199,6 +199,7 @@
                 </select>
                 <button id="text-compare-ignore-eol" type="button" class="btn btn-secondary" aria-pressed="false">忽略換行格式</button>
                 <button id="text-compare-log-summary" type="button" class="btn btn-secondary" aria-pressed="false" disabled>日誌摘要</button>
+                <button id="text-compare-find-toggle" type="button" class="btn btn-secondary" aria-controls="text-compare-find" aria-expanded="false" title="搜尋左側 Ctrl+F，搜尋右側 Ctrl+Shift+F">搜尋文字</button>
                 <button id="text-compare-wrap" type="button" class="btn btn-secondary" aria-pressed="true">自動換行</button>
               </div>
             </div>
@@ -207,13 +208,17 @@
               <span id="text-compare-limits">每側最多 8 MiB、50,000 行</span>
               <p id="text-compare-error" class="error" role="alert" hidden></p>
             </div>
+            <div id="text-compare-find" class="text-compare-find" hidden>
+              <div class="text-compare-find-side"><input id="text-compare-find-left" type="search" maxlength="256" aria-label="搜尋左側文字" placeholder="搜尋左側文字"><button id="text-compare-find-prev-left" class="btn btn-ghost" type="button" aria-label="左側上一筆搜尋結果">↑</button><button id="text-compare-find-next-left" class="btn btn-ghost" type="button" aria-label="左側下一筆搜尋結果">↓</button><span id="text-compare-find-count-left" role="status"></span></div>
+              <div class="text-compare-find-side"><input id="text-compare-find-right" type="search" maxlength="256" aria-label="搜尋右側文字" placeholder="搜尋右側文字"><button id="text-compare-find-prev-right" class="btn btn-ghost" type="button" aria-label="右側上一筆搜尋結果">↑</button><button id="text-compare-find-next-right" class="btn btn-ghost" type="button" aria-label="右側下一筆搜尋結果">↓</button><span id="text-compare-find-count-right" role="status"></span></div>
+            </div>
             <p id="text-compare-empty" class="text-compare-empty">比較後會在這裡顯示左右行號與差異。</p>
             <div id="text-compare-stage" class="text-compare-stage" hidden>
-              <div id="text-compare-map" class="text-compare-map" role="slider" tabindex="0" aria-orientation="vertical" aria-label="差異位置圖" aria-controls="text-compare-results" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1" title="點選以跳到附近差異，或使用上下方向鍵" hidden>
+              <div id="text-compare-map" class="text-compare-map" role="slider" tabindex="0" aria-orientation="vertical" aria-label="差異位置圖" aria-controls="text-compare-results" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1" title="拖曳以捲動，點選以跳到附近差異，也可用方向鍵" hidden>
                 <div id="text-compare-bands" class="text-compare-bands" aria-hidden="true"></div>
                 <div id="text-compare-map-window" class="text-compare-map-window" aria-hidden="true"></div>
               </div>
-            <div id="text-compare-results" class="zip-update-table-wrap text-compare-results" tabindex="0" role="region" aria-label="逐行比較結果">
+            <div id="text-compare-results" class="text-compare-results" tabindex="0" role="region" aria-label="逐行比較結果">
               <table id="text-compare-table" class="text-compare-table" aria-label="左右文字差異">
                 <colgroup><col class="text-compare-gutter"><col><col class="text-compare-gutter"><col></colgroup>
                 <thead><tr><th scope="col">行</th><th scope="col" id="text-compare-left-column">左側</th><th scope="col">行</th><th scope="col" id="text-compare-right-column">右側</th></tr></thead>
@@ -2789,7 +2794,9 @@
       <div class="notes-dialog-body">
         <form id="repair-location-search" class="productivity-actions">
           <label class="field"><span>名稱或路徑</span><input id="repair-location-query" maxlength="300" type="search" placeholder="篩選已登記的位置"></label>
-          <button type="submit" class="btn btn-secondary">搜尋位置</button>
+          <label class="field"><span>位置類型</span><select id="repair-location-type"><option value="">全部類型</option><option value="folder">資料夾</option><option value="file">檔案</option><option value="image">圖片</option></select></label>
+          <label class="field"><span>來源</span><select id="repair-location-source"><option value="">全部來源</option><option value="favorite">收藏</option><option value="link">紀錄連結</option><option value="field">紀錄欄位</option><option value="draft">草稿附件</option></select></label>
+          <button id="repair-location-clear" type="button" class="btn btn-ghost">清除篩選</button>
         </form>
         <p id="repair-location-status" class="notes-hint" role="status"></p>
         <div id="repair-location-list" class="productivity-list"></div>

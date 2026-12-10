@@ -30,3 +30,10 @@
 #repair-location-search{align-items:end;}
 #repair-location-search .field{flex:1;min-width:180px;margin:0;}
 @media(max-width:720px){.repair-inputs,.repair-location-row{grid-template-columns:minmax(0,1fr);}.repair-location-row button{justify-self:start;}}
+
+.workflow-snippet-grid .workflow-card { border-top:3px solid var(--accent); }
+.workflow-snippet-grid .workflow-card:last-child { border-top-color:var(--good); }
+.workflow-snippet-grid .workflow-card h3 { font-size:15px; }
+.workflow-snippet-grid textarea { font-family:Consolas,monospace; }
+#repair-location-search .field:first-child { flex:2 1 240px; }
+#repair-location-search .field:not(:first-child) { flex:1 1 135px; min-width:135px; }

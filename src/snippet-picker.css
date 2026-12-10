@@ -27,3 +27,14 @@ body[data-group-tone="strong"] .picker-group summary{background:var(--picker-acc
 body[data-group-tone="strong"] :is(.picker-group-count,.picker-group summary::before){color:inherit}
 
 .picker-group summary[data-active],.picker-row[data-active]{outline:2px solid var(--picker-accent);outline-offset:-2px;background:color-mix(in srgb,var(--picker-accent) 16%,var(--panel));color:var(--text)}
+
+.picker-parameters { padding:8px 12px; min-height:0; flex:1; overflow:auto; user-select:text; }
+.picker-parameters h2 { font-size:1.16em; margin:0 0 9px; overflow-wrap:anywhere; }
+.picker-fields { padding:9px 10px; border:1px solid var(--line); border-radius:6px; background:var(--surface); }
+.picker-parameters label { display:grid; gap:4px; margin:0 0 8px; font-weight:600; }
+.picker-parameters>label { margin-top:8px; }
+.picker-parameters :is(input,select,textarea) { background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:6px;min-width:0;width:100%;font:inherit;font-weight:400; }
+.picker-parameter-actions { position:sticky; bottom:-8px; display:flex; gap:5px; flex-wrap:wrap; padding:5px 0; background:var(--panel); }
+.picker-parameter-actions button { min-height:30px; padding:3px 9px; border:1px solid var(--line); background:var(--surface); border-radius:5px; }
+.picker-parameter-actions button:not(:disabled):hover { border-color:var(--picker-accent); }
+#parameter-paste:not(:disabled),#parameter-copy:not(:disabled) { color:var(--picker-on-accent);background:var(--picker-accent); }

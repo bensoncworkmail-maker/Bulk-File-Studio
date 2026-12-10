@@ -1,5 +1,30 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),{EventEmitter}=require('node:events'),{pathToFileURL}=require('node:url'),{SnippetPicker}=require('../src/snippet-picker');
+test('the parameter form stays in the picker and retries safely if the captured window cannot receive the text',async()=>{
+ const target={handle:'123',pid:11},keys=new Map(),calls=[];
+ class Window extends EventEmitter{
+  constructor(){super();this.webContents={};}loadFile(){}showInactive(){}show(){this.visible=true;}hide(){this.visible=false;}
+  focus(){this.focused=true;}setAlwaysOnTop(){}setFocusable(value){this.focusable=value;}isDestroyed(){return !!this.dead;}
+  destroy(){this.dead=true;this.emit('closed');}
+ }
+ const picker=new SnippetPicker({platform:'win32',BrowserWindow:Window,screen:{getAllDisplays:()=>[{workArea:{x:0,y:0,width:800,height:600}}]},
+  globalShortcut:{register:(key,fn)=>(keys.set(key,fn),true),unregister:key=>keys.delete(key)},secureWindow(){},settings:()=>({})});
+ let fail=true;
+ picker.open([{id:'one',title:'範本',parameters:true}],target,()=>assert.fail('ordinary selection'),{parameters:{
+  fields:()=>({title:'範本',fields:[{key:'subject',label:'subject'}],needsRecord:true,records:[{id:'r1',name:'紀錄'}]}),
+  render:(id,args,record,copy)=>(calls.push({id,args,record,copy}),{text:args.subject}),
+  paste:async value=>{calls.push(value);if(fail)throw Error('原視窗不再可用');}
+ }});
+ const win=picker.window;picker.ready();const form=await picker.select('one');
+ assert.equal(form.canPaste,true);assert.equal(win.focusable,true);assert.equal(win.focused,true);assert.equal(keys.size,0);
+ assert.equal((await picker.fill({subject:'測試'},'r1','preview')).text,'測試');
+ await assert.rejects(picker.fill({subject:'測試'},'other','paste'),/工作區紀錄/);
+ await assert.rejects(picker.fill({subject:'測試'},'r1','paste'),/文字已複製/);
+ assert.equal(win.visible,true);assert.equal(win.dead,undefined);
+ fail=false;await picker.fill({subject:'測試'},'r1','paste');
+ assert.deepEqual(calls.at(-1),{...target,noActivate:false});
+ assert.equal(win.dead,true);
+});
 test('picker uses showInactive with focusable false, validates own frame and allows one selection without focus restoration',async()=>{
  const windows=[],keys=new Map(),selected=[],commands=[];class Window extends EventEmitter{constructor(options){super();this.options=options;this.webContents={send:(...args)=>commands.push(args)};windows.push(this);}loadFile(file){this.url=pathToFileURL(file).href;}showInactive(){this.shown=true;}focus(){throw new Error('must never activate');}show(){throw new Error('must never activate');}isDestroyed(){return !!this.dead;}destroy(){this.dead=true;this.emit('closed');}}
  const picker=new SnippetPicker({BrowserWindow:Window,screen:{getAllDisplays:()=>[{workArea:{x:0,y:0,width:800,height:600}}]},globalShortcut:{register:(key,fn)=>(keys.set(key,fn),true),unregister:key=>keys.delete(key)},secureWindow(){},settings:()=>({theme:'light'}),onError:error=>{throw error;}}),target={handle:'5',pid:6};picker.open([{id:'one',title:'Hello',detail:'Work',summary:'text'}],target,(id,value)=>selected.push({id,value}));const win=windows[0];picker.ready();assert.equal(win.shown,true);assert.equal(picker.data().keyboard,true);keys.get('Down')();keys.get('Enter')();assert.deepEqual(commands,[['snippet-picker-key','Down'],['snippet-picker-key','Enter']]);assert.equal(win.options.focusable,false);assert.equal(win.options.skipTaskbar,true);assert.equal(picker.owns({sender:win.webContents,senderFrame:{url:win.url}}),true);assert.equal(picker.owns({sender:win.webContents,senderFrame:{url:'file:///wrong'}}),false);await assert.rejects(picker.select('forged'),/失效/);await picker.select('one');assert.equal(selected.length,1);assert.equal(selected[0].value.noActivate,true);assert.equal(win.dead,true);assert.equal(keys.size,0);await assert.rejects(picker.select('one'),/失效/);picker.open([],target,()=>{});keys.get('Escape')();assert.equal(windows[1].dead,true);assert.equal(keys.size,0);
