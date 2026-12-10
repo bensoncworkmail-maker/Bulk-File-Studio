@@ -12,8 +12,17 @@ const mainUrl=pathToFileURL(path.join(__dirname,'index.html')).href;
 const exportFormats=Object.freeze({
  txt:{name:'文字檔',basename:'Prompt'},
  md:{name:'Markdown',basename:'Prompt'},
+ html:{name:'離線 HTML',basename:'Prompt'},
  json:{name:'提示詞備份',basename:'PromptBuilder_Backup'}
 });
+function renderPromptHtml(text){
+ const escaped=text.replace(/[&<>]/g,value=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[value]));
+ return `<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>開發提示詞</title>
+<style>body{margin:0;background:#f4f6fa;color:#17202f;font:16px/1.65 system-ui}main{max-width:960px;margin:auto;padding:clamp(16px,5vw,56px)}h1{font-size:1.55rem}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border:1px solid #d8dfe9;border-radius:10px;padding:clamp(12px,3vw,30px);font:inherit}</style>
+</head><body><main><h1>開發提示詞</h1><pre>${escaped}</pre></main></body></html>`;
+}
 function register({handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipboard,settings,desktop,mainWindow,showPage,filename,onError,log}){
  let window,store,exporting=false,importing=false;
  const ruleCaches=new WeakMap(),pickingRules=new WeakSet();
@@ -138,7 +147,7 @@ function register({handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipb
     if(result.canceled||owner.isDestroyed())return {canceled:true};
     const filename=result.filePath,ext=path.extname(filename);
     if(ext.toLowerCase()!=='.'+extension)throw Error('請使用 .'+extension+' 副檔名');
-    writeWorkspaceFile(filename,text);
+    writeWorkspaceFile(filename,extension==='html'?renderPromptHtml(text):text);
     return {canceled:false};
    }finally{exporting=false;}
   }

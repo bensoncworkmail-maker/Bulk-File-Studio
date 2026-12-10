@@ -140,13 +140,14 @@ function create(filename,notify){
    return publish({preferences,id});
   }
   if(type==='save-template'){
-   const {name:input,includeTask,replaceId}=value??{};
+   const {name:input,includeTask,replaceId,replaceDate}=value??{};
    const name=typeof input==='string'?input.trim():'';
    if(!name||name.length>80||typeof includeTask!=='boolean')throw Error('請輸入有效的範本名稱及儲存方式');
    if(includeTask&&!state.objective.trim())throw Error('請填寫任務目標，再儲存含任務文字的範本');
    if(M.gitUrl(state)===null||M.gitBase(state)===null)throw Error('請修正 Git 儲存庫網址或 PR 目標分支');
    const existing=library.find(item=>item.name===name);
    if((existing?.id??null)!==replaceId)throw Error('同名範本已變更。請確認後再儲存。');
+   if(replaceDate!==undefined&&existing?.date!==replaceDate)throw Error('範本已在另一個視窗更新，請核對後再取代。');
    if(!existing&&library.length>=M.templateLimit)throw Error('已達範本數量上限');
    const item={id:existing?.id||randomUUID(),name,date:new Date().toISOString(),includeTask,state:M.templateState(state,includeTask)};
    replace({state,preferences,library:[item,...library.filter(entry=>entry.id!==item.id)]});

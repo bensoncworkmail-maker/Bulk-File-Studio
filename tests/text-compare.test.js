@@ -13,6 +13,39 @@ const {register:registerZip}=require('../src/zip-update-ipc');
 const {documentFromHTML}=require('./helpers/dom');
 const view=require('../src/text-compare-view');
 
+test('editing compared text preserves both original sources and retains the draft when rescanning fails',async()=>{
+ const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
+ const $=name=>document.getElementById('text-compare-'+name),inputs=[];
+ mount(document,{textCompareAPI:{compare:async sources=>{
+  const values=sources.map(source=>source.text);
+  inputs.push(values);
+  if(values.includes('failed'))throw Error('比較失敗');
+  return compare(...values);
+ }}});
+ for(const side of ['left','right'])await $('paste-mode-'+side).dispatch('click');
+ $('text-left').value='left\r\n';$('text-right').value='right\r\n';
+ await $('run').dispatch('click');
+ await $('edit').dispatch('click');
+ assert.equal($('edit-left').value,'left\r\n');
+ $('edit-right').value='failed';
+ await $('editor-form').dispatch('submit');
+ assert.equal($('editor').open,true);
+ assert.equal($('edit-right').value,'failed');
+ assert.match($('edit-error').textContent,/比較失敗/);
+ assert.match($('row-0').textContent,/right/);
+ $('edit-right').value='left\n';
+ await $('editor-form').dispatch('submit');
+ assert.deepEqual(Array.from(inputs.at(-1)),['left\r\n','left\r\n']);
+ assert.equal($('editor').open,false);
+ assert.equal($('restore').hidden,false);
+ assert.match($('status').textContent,/相同/);
+ await $('run').dispatch('click');
+ assert.deepEqual(Array.from(inputs.at(-1)),['left\r\n','left\r\n']);
+ await $('restore').dispatch('click');
+ assert.deepEqual(Array.from(inputs.at(-1)),['left\r\n','right\r\n']);
+ assert.equal($('restore').hidden,true);
+});
+
 test('literal search tracks both sides and can reveal matching lines hidden by difference filters',async()=>{
  const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
  const $=name=>document.getElementById('text-compare-'+name);

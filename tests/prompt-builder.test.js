@@ -147,6 +147,14 @@ test('the native panel is reused and only the two trusted frames can share build
  assert.equal(invoke('read-clipboard'),'測試內容');
  await assert.rejects(invoke('export','exe','bad'),/格式無效/);
  await invoke('export','md','## 交付內容');
+ const markdown=selected;
+ selected=path.join(root,'prompt.html');
+ await invoke('export','html','任務 </pre><script>example()</script> & 內容');
+ const html=fs.readFileSync(selected,'utf8');
+ assert.match(html,/default-src 'none'/);
+ assert.ok(html.includes('&lt;/pre&gt;&lt;script&gt;example()&lt;/script&gt; &amp;'));
+ assert.doesNotMatch(html,/<script>/);
+ selected=markdown;
  assert.equal(fs.readFileSync(selected,'utf8'),'## 交付內容');
  selected=path.join(root,'prompt.txt');
  await assert.rejects(invoke('export','md','another file'),/副檔名/);
@@ -276,6 +284,7 @@ test('settings-only templates omit task text and do not replace the active task'
  assert.equal(model.applyTemplate(current,full).req,'Request A');
  assert.throws(()=>save('平日設定',true),/範本已變更/);
  assert.throws(()=>save('平日設定',true,full.id),/範本已變更/);
+ assert.throws(()=>store.apply({type:'save-template',value:{name:settings.name,includeTask:false,replaceId:settings.id,replaceDate:'stale'}}),/另一個視窗/);
  assert.equal(save('平日設定',false,settings.id).library[0].id,settings.id);
  const legacy={id:'old',name:'舊版範本',state:full.state};
  const data=model.backup(current,[legacy,{...settings,state:full.state}],{});
@@ -472,4 +481,12 @@ test('scoped Markdown rules retain original headings and fences in the prompt on
  assert.ok(output.includes('````markdown\n'+original+'\n````'));
  assert.doesNotMatch(model.generate(state),/DEVELOPMENT_RULES/);
  assert.ok(model.chips.deployment.some(([name])=>name==='S3＋CloudFront'));
+});
+
+test('visual deliveries generate optional instructions in both prompt languages',()=>{
+ const draft={...model.defaultState(),deliverables:['diagram','illustration','visual-html']};
+ assert.match(model.generate(draft),/Mermaid/);
+ assert.match(model.generate(draft),/SVG or PNG/);
+ assert.match(model.generate({...draft,language:'zh'}),/內嵌 SVG/);
+ assert.doesNotMatch(model.generate(model.defaultState()),/Mermaid/);
 });

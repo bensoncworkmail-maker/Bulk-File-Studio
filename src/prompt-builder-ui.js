@@ -22,7 +22,7 @@
   let state=model.defaultState(),draft=state,library=[],preferences={autosave:false,theme:null};
   let rules=[],ruleBusy=false,ruleError=false;
   let appTheme='light',revision=-1,issue='',migrating=false,noticeTimer,ready=false,closing=false;
-  let fixField=null,rememberedGitUrl=null,savingGitUrl=false,savingTemplate=false;
+  let fixField=null,rememberedGitUrl=null,savingGitUrl=false,savingTemplate=false,templateId=null;
   root.inert=true;
   const layout=window.promptBuilderLayout.mount(root,{
    notice,save:async(type,value)=>{
@@ -57,7 +57,10 @@
    refreshGitMemory();
    for(const control of [$('copy'),...actions])control.disabled=!hasObjective||!valid||ruleBusy||ruleError;
    const includeTask=$('include-task').checked;
-   $('save-template').disabled=savingTemplate||!valid||(includeTask&&!hasObjective);
+   const available=!savingTemplate&&valid&&(!includeTask||hasObjective);
+   $('save-template').disabled=!available||!$('template-name').value.trim();
+   $('replace-template').disabled=!available||!selectedTemplate();
+   for(const id of ['apply-template','delete-template'])$(id).disabled=savingTemplate||!selectedTemplate();
    const help=$('template-help'),helpText=!valid?'請先修正 Git 儲存庫網址或 PR 目標分支。':
     includeTask?(hasObjective?'會一併儲存目前的任務目標與具體需求。':'請先填寫任務目標，以便一併儲存任務文字。'):
     '預設只儲存設定，套用時會保留目前的任務目標與具體需求。';
@@ -112,6 +115,7 @@
     const active=id==='zip'?state.deliverables.includes('zip'):state.deliverables.includes('git')&&state.gitMerge===(id==='git-merge');
     control.setAttribute('aria-pressed',String(active));
    }
+   for(const control of root.querySelectorAll('[data-visual]'))control.setAttribute('aria-pressed',String(state.deliverables.includes(control.dataset.visual)));
    $('autosave').checked=preferences.autosave;
    root.dataset.theme=preferences.theme||appTheme;
    $('theme').textContent=root.dataset.theme==='light'?'使用深色主題':'使用淺色主題';
@@ -263,36 +267,62 @@
    control.addEventListener('click',action);
    return control;
   }
-  function renderLibrary(){
-   const list=$('template-list');
-   list.replaceChildren();
-   $('saved-count').textContent=library.length+' 筆';
-   $('template-empty').hidden=library.length>0;
-   for(const item of library){
-    const row=document.createElement('li'),name=document.createElement('strong'),kind=document.createElement('small');
-    name.className='pb-template-name';
-    kind.textContent=item.includeTask?'含任務文字':'僅設定';
-    name.append(item.name,kind);
-    const apply=button('套用',async()=>{
-     const next=model.applyTemplate(state,item);
-     const replacesText=['objective','req','context','constraints','acceptance','extra'].some(key=>state[key].trim()&&state[key]!==next[key]);
-     if(replacesText&&!confirm(item.includeTask?'套用會取代目前的表單文字。要繼續嗎？':
-      '套用會更新背景、限制或其他設定內容，並保留目前的任務目標和具體需求。要繼續嗎？'))return;
-     if(await edit(next)){
-      focusEditor('objective');
-      notice('已套用範本');
-     }
-    });
-    const remove=button('刪除',()=>run(async()=>{
-     if(!confirm('刪除「'+item.name+'」？'))return;
-     await api.update({type:'delete-template',value:item.id});
-     notice('已刪除範本');
-    }));
-    apply.setAttribute('aria-label','套用範本 '+item.name);
-    remove.setAttribute('aria-label','刪除範本 '+item.name);
-    row.append(name,apply,remove);
-    list.append(row);
+  function selectedTemplate(){return library.find(item=>item.id===templateId);}
+  function describeTemplate(visibleCount){
+   const item=selectedTemplate(),summary=$('template-summary');
+   if(!item){
+    summary.textContent=!library.length?'尚無常用範本，可將目前設定另存。':visibleCount?'請選取範本。':'沒有符合搜尋的範本。';
+    return;
    }
+   const date=new Date(item.date);
+   summary.textContent=[item.includeTask?'含任務文字':'僅設定',item.state.language==='zh'?'繁體中文':'English',
+    item.state.format==='structured'?'Markdown':'精簡文字',Number.isFinite(date.getTime())?date.toLocaleDateString():null].filter(Boolean).join(' · ');
+  }
+  function renderLibrary(){
+   const query=$('template-query').value.trim().toLocaleLowerCase();
+   const items=library.filter(item=>item.name.toLocaleLowerCase().includes(query)),list=$('template-list');
+   if(!items.some(item=>item.id===templateId))templateId=items[0]?.id||null;
+   list.replaceChildren(...items.map(item=>{
+    const option=document.createElement('option');option.value=item.id;option.textContent=item.name;return option;
+   }));
+   list.value=templateId||'';list.disabled=!items.length;
+   $('saved-count').textContent=(query?items.length+'／':'')+library.length+' 筆';
+   describeTemplate(items.length);
+  }
+  async function applySelectedTemplate(){
+   const item=selectedTemplate();
+   if(!item||savingTemplate)return;
+   const next=model.applyTemplate(state,item);
+   const replacesText=['objective','req','context','constraints','acceptance','extra'].some(key=>state[key].trim()&&state[key]!==next[key]);
+   if(replacesText&&!confirm(item.includeTask?'套用會取代目前的表單文字。要繼續嗎？':
+    '套用會更新背景、限制或其他設定內容，並保留目前的任務目標和具體需求。要繼續嗎？'))return;
+   if(await edit(next)){
+    focusEditor('objective');
+    notice('已套用「'+item.name+'」');
+   }
+  }
+  function saveCurrentTemplate(item){
+   if((item?$('replace-template'):$('save-template')).disabled)return;
+   const field=$('template-name'),name=item?.name??field.value.trim(),includeTask=$('include-task').checked;
+   if(item&&!confirm('以目前表單取代「'+name+'」？'))return;
+   if(!item&&library.some(entry=>entry.name===name)){
+    const existing=library.find(entry=>entry.name===name);
+    $('template-query').value='';templateId=existing.id;renderLibrary();refresh();
+    notice('已選取同名範本，可按「用目前設定取代」更新。');return;
+   }
+   savingTemplate=true;
+   refresh();
+   return run(async()=>{
+    try{
+     const updated=await api.update({type:'save-template',value:{name,includeTask,replaceId:item?.id??null,replaceDate:item?.date}});
+     if(updated)received(updated);
+     $('template-query').value='';
+     templateId=library.find(entry=>entry.name===name)?.id??null;
+     renderLibrary();
+     if(!item&&field.value.trim()===name)field.value='';
+     notice((item?'已取代':'已新增')+'「'+name+'」');
+    }finally{savingTemplate=false;refresh();}
+   });
   }
   async function run(operation){
    try{await operation();}
@@ -363,6 +393,11 @@
   $('apply-preset').addEventListener('click',()=>usePreset($('preset').value));
   for(const control of root.querySelectorAll('[data-preset]'))control.addEventListener('click',()=>usePreset(control.dataset.preset));
   for(const control of root.querySelectorAll('[data-delivery]'))control.addEventListener('click',()=>chooseDelivery(control.dataset.delivery));
+  for(const control of root.querySelectorAll('[data-visual]'))control.addEventListener('click',()=>{
+   const id=control.dataset.visual;
+   const deliverables=state.deliverables.includes(id)?state.deliverables.filter(value=>value!==id):[...state.deliverables,id];
+   edit({...state,deliverables});
+  });
   $('remember-git').addEventListener('click',()=>{
    if($('remember-git').getAttribute('aria-disabled')==='true')return;
    const value=model.rememberableGitUrl(state.gitUrl);
@@ -446,27 +481,26 @@
    }finally{migrating=false;}
   }));
   $('include-task').addEventListener('change',refresh);
-  $('template-form').addEventListener('submit',event=>{
-   event.preventDefault();
-   if($('save-template').disabled)return;
-   const field=$('template-name'),name=field.value.trim();
-   if(!name){field.focus();notice('請輸入範本名稱。');return;}
-   const existing=library.find(item=>item.name===name),includeTask=$('include-task').checked;
-   if(existing&&!confirm('更新同名範本「'+name+'」？'))return;
-   savingTemplate=true;
-   refresh();
-   run(async()=>{
-    try{
-     await api.update({type:'save-template',value:{name,includeTask,replaceId:existing?.id??null}});
-     if(field.value.trim()===name)field.value='';
-     if($('include-task').checked===includeTask)$('include-task').checked=false;
-     notice('已儲存範本');
-    }finally{
-     savingTemplate=false;
-     refresh();
-    }
-   });
+  $('template-name').addEventListener('input',refresh);
+  $('template-query').addEventListener('input',()=>{renderLibrary();refresh();});
+  $('template-list').addEventListener('change',()=>{
+   templateId=$('template-list').value;describeTemplate($('template-list').children.length);refresh();
   });
+  $('template-list').addEventListener('dblclick',applySelectedTemplate);
+  $('template-list').addEventListener('keydown',event=>{
+   if(event.key==='Enter'){event.preventDefault();void applySelectedTemplate();}
+  });
+  $('apply-template').addEventListener('click',applySelectedTemplate);
+  $('replace-template').addEventListener('click',()=>saveCurrentTemplate(selectedTemplate()));
+  $('delete-template').addEventListener('click',()=>run(async()=>{
+   const item=selectedTemplate();
+   if(item&&confirm('刪除「'+item.name+'」？')){
+    const updated=await api.update({type:'delete-template',value:item.id});
+    if(updated)received(updated);
+    notice('已刪除範本');
+   }
+  }));
+  $('template-form').addEventListener('submit',event=>{event.preventDefault();void saveCurrentTemplate();});
   const menu=root.querySelector('.pb-toolbar-menu'),menuSummary=menu.querySelector('summary');
   menu.addEventListener('focusout',event=>{
    if(event.relatedTarget&&!menu.contains(event.relatedTarget))menu.open=false;

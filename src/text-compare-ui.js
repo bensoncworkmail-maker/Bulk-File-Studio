@@ -5,7 +5,7 @@
  if(!root||!api)return;
 
  const sides=['left','right'];
- const files=[null,null],modes=['file','file'],folders=[null,null];
+ const files=[null,null],modes=['file','file'],folders=[null,null],edits=[null,null];
  let result=null,busy=false,activeChange=-1,returnToZip=null,logSummary=false;
  let changedLines=[],ignoreEol=false;
  const expandedGaps=new Set();
@@ -14,6 +14,8 @@
  const viewport=$('results'),rowBody=$('rows'),map=$('map');
  const scrolling=window.textCompareScroll.create({viewport,body:rowBody,createRow:resultRow,createFold:foldRow,onRange:showMapViewport});
  const field=(name,index)=>$(name+'-'+sides[index]);
+ const editor=$('editor');
+ let editing=null;
  const location=index=>field('location',index);
  const paste=index=>field('text',index);
  const hasSource=index=>Boolean(folders[index]||files[index]||modes[index]==='paste'||location(index).value||paste(index).value);
@@ -81,6 +83,11 @@
   map.style.setProperty('--tc-map-active',activeRow===undefined?'transparent':'var(--accent)');
   map.style.setProperty('--tc-map-position',((activeRow||0)*100/Math.max(1,result?.rows.length||0))+'%');
   $('find-toggle').disabled=busy||!result?.rows.length;
+  $('edit').disabled=busy||!result;
+  $('restore').disabled=busy||!ready();
+  $('restore').hidden=!edits.some(value=>value!==null);
+  for(const control of ['edit-run','editor-close'])$(control).disabled=busy;
+  for(const index of [0,1])field('edit',index).readOnly=busy;
   $('display').disabled=busy||!result?.rows.length;
   $('ignore-eol').disabled=busy;
   $('ignore-eol').setAttribute('aria-pressed',String(ignoreEol));
@@ -100,7 +107,7 @@
   if(result){
    const count=result.differences.length;
    const summary=count?'共 '+count+' 處差異，'+changedLines.length+' 個差異行。':'兩側的文字內容相同。';
-   const encodings=result.encodings.map(encoding=>encoding?encoding.toUpperCase():'貼上文字');
+   const encodings=result.encodings.map((encoding,index)=>edits[index]!==null?'暫存編輯':encoding?encoding.toUpperCase():'貼上文字');
    return summary+' 左側 '+encodings[0]+'，右側 '+encodings[1]+'。';
   }
   if(files.some((_,index)=>pendingPath(index)))return '請按「使用路徑」載入輸入的位置。';
@@ -238,7 +245,7 @@
    mode==='changes'?changedLines:rows.map((_,index)=>index);
   for(const [index,side] of sides.entries()){
    const column=$(side+'-column');
-   column.textContent=(index===0?'左側':'右側')+' · '+label(index);
+   column.textContent=(index===0?'左側':'右側')+' · '+label(index)+(edits[index]===null?'':'（已編輯）');
    column.title=(modes[index]==='file'&&files[index]?.location)||column.textContent;
   }
   $('table').setAttribute('aria-rowcount',String(indices.length+1));
@@ -261,14 +268,15 @@
   renderResults();
  }
 
- async function compare() {
-  resetResult();
-  try{
-   result=await api.compare(files.map((file,index)=>modes[index]==='paste'?{text:paste(index).value}:file.id),ignoreEol);
-  }catch(error){
-   showSources(true);
-   throw error;
-  }
+ async function compare(next=edits,preserve=false) {
+  if(!preserve)resetResult();
+  const sources=files.map((file,index)=>next[index]!==null?{text:next[index]}:modes[index]==='paste'?{text:paste(index).value}:file.id);
+  let comparison;
+  try{comparison=await api.compare(sources,ignoreEol);}
+  catch(error){if(!preserve)showSources(true);throw error;}
+  if(preserve)resetResult();
+  result=comparison;
+  edits[0]=next[0];edits[1]=next[1];
   result.rows.forEach((row,index)=>{if(row[4])changedLines.push(index);});
   const bands=view.differenceMap(result.rows,changedLines);
   $('bands').replaceChildren(...Array.from(bands,kind=>{
@@ -292,6 +300,7 @@
 
  function setFile(index,source) {
   files[index]=source;
+  edits[index]=null;
   modes[index]='file';
   location(index).value=selectedPath(index);
  }
@@ -340,7 +349,8 @@
   });
  }
 
- function editInputs() {
+ function editInputs(index) {
+  edits[index]=null;
   setError(null);
   if(result)resetResult();
   update();
@@ -372,10 +382,10 @@
   for(const mode of ['file','paste'])field(mode+'-mode',index).addEventListener('click',()=>{
    if(modes[index]===mode)return;
    modes[index]=mode;
-   editInputs();
+   editInputs(index);
    (mode==='file'?location(index):paste(index)).focus();
   });
-  for(const input of [location(index),paste(index)])input.addEventListener('input',editInputs);
+  for(const input of [location(index),paste(index)])input.addEventListener('input',()=>editInputs(index));
  }
  $('clipboard-left').addEventListener('click',async()=>{
   let pasted=false;
@@ -388,6 +398,7 @@
     input.setSelectionRange?.(start+text.length,start+text.length);
    }else input.value=text;
    modes[0]='paste';
+   edits[0]=null;
    resetResult();
    pasted=true;
   });
@@ -396,7 +407,7 @@
  $('clear-left').addEventListener('click',()=>{
   if(busy)return;
   clearSide(0);
-  editInputs();
+  editInputs(0);
   location(0).focus();
  });
  $('run').addEventListener('click',()=>{if(ready())return run(compare);});
@@ -404,6 +415,7 @@
   folders.reverse();
   files.reverse();
   modes.reverse();
+  edits.reverse();
   for(const input of [location,paste]){
    const value=input(0).value;
    input(0).value=input(1).value;
@@ -440,6 +452,51 @@
   return true;
  }
  document.getElementById('tab-text-compare').addEventListener('click',open);
+
+ function errorInEditor(error){
+  const status=$('edit-error');
+  status.textContent=(error?.message||'').replace(/^Error invoking remote method '[^']+': (?:Error: )?/,'');
+  status.hidden=!error;
+ }
+ function openEditor(){
+  if(busy||!result||editor.open)return;
+  const texts=[[],[]];
+  for(const [leftNumber,left,rightNumber,right] of result.rows){
+   if(leftNumber)texts[0].push(left);
+   if(rightNumber)texts[1].push(right);
+  }
+  editing=texts.map((lines,index)=>{
+   const input=field('edit',index),original=lines.join('');
+   field('edit-name',index).textContent=(index?'右側':'左側')+' · '+label(index);
+   input.value=original;
+   const endings=new Set(lines.map(line=>line.match(/\r\n|[\r\n]$/)?.[0]).filter(Boolean));
+   return {normalized:original.replace(/\r\n?/g,'\n'),ending:endings.size===1?[...endings][0]:'\n'};
+  });
+  errorInEditor(null);editor.showModal();field('edit',0).focus();
+ }
+ function commitEdit(event){
+  event?.preventDefault();
+  if(!editing||busy)return;
+  const next=editing.map(({normalized,ending},index)=>{
+   const text=field('edit',index).value.replace(/\r\n?/g,'\n');
+   return text===normalized?edits[index]:text.replace(/\n/g,ending);
+  });
+  if(next.every((text,index)=>text===edits[index])){editor.close();return;}
+  errorInEditor(null);
+  return run(async()=>{
+   try{await compare(next,true);editor.close();}
+   catch(error){errorInEditor(error);}
+  });
+ }
+ $('edit').addEventListener('click',openEditor);
+ $('restore').addEventListener('click',()=>run(()=>compare([null,null],true)));
+ $('editor-form').addEventListener('submit',commitEdit);
+ $('editor-close').addEventListener('click',()=>editor.close());
+ editor.addEventListener('close',()=>{editing=null;for(const index of [0,1])field('edit',index).value='';$('edit').focus();});
+ editor.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+ editor.addEventListener('keydown',event=>{
+  if(!event.isComposing&&(event.ctrlKey||event.metaKey)&&event.key==='Enter')commitEdit(event);
+ });
 
  function selectDifference(index) {
   const target=targets()[index];
@@ -569,7 +626,10 @@
   field('find-next',index).addEventListener('click',()=>findNext(index,1));
  }
  function shortcuts(event){
-  if(busy||!result||event.isComposing||$('log-dialog').open||event.defaultPrevented)return;
+  if(busy||!result||event.isComposing||editor.open||$('log-dialog').open||event.defaultPrevented)return;
+  if((event.ctrlKey||event.metaKey)&&!event.shiftKey&&!event.altKey&&event.key.toLowerCase()==='e'){
+   event.preventDefault();openEditor();return;
+  }
   if((event.ctrlKey||event.metaKey)&&!event.altKey&&event.key.toLowerCase()==='f'){
    event.preventDefault();showFind(true,event.shiftKey?1:0);return;
   }

@@ -30,6 +30,7 @@
  function editParameters(data){
   $('parameter-title').textContent=data.title;
   $('parameter-form').hidden=false;
+  $('parameter-hint').hidden=false;
   $('picker-action').textContent='填寫參數';
   for(const root of [$('items'),$('hint'),$('copy-notice'),$('expand-all').parentElement])root.hidden=true;
   const form=$('parameter-form'),fields=$('parameter-fields'),record=$('parameter-record'),filter=$('parameter-record-filter');
@@ -45,9 +46,10 @@
    copy.disabled=paste.disabled=true;preview.value='';
    generate.disabled=data.needsRecord&&!record.value;
   };
+  let rows=[];
   const records=()=>{
    const previous=record.value,query=filter.value.trim().toLocaleLowerCase();
-   const rows=data.records.filter(row=>row.name.toLocaleLowerCase().includes(query));
+   rows=data.records.filter(row=>row.name.toLocaleLowerCase().includes(query));
    const placeholder=document.createElement('option');placeholder.textContent=rows.length?'選擇紀錄':'找不到符合的紀錄';placeholder.value='';
    record.replaceChildren(placeholder);
    for(const row of rows){const option=document.createElement('option');option.value=row.id;option.textContent=row.name;record.append(option);}
@@ -69,7 +71,29 @@
   }
   form.addEventListener('submit',event=>{event.preventDefault();void submit('preview');});
   copy.addEventListener('click',()=>submit('copy'));paste.addEventListener('click',()=>submit('paste'));
-  form.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();void api.close();}});
+  if(data.canPaste)$('parameter-hint').textContent+=' · Ctrl+Shift+Enter 貼回';
+  form.addEventListener('keydown',event=>{
+   if(event.isComposing||event.keyCode===229)return;
+   if(event.key==='Escape'){event.preventDefault();void api.close();return;}
+   if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){
+    event.preventDefault();
+    if(event.shiftKey){if(data.canPaste&&!paste.disabled)void submit('paste');}
+    else if(!generate.disabled)void submit('preview');
+    return;
+   }
+   if(event.target!==filter||event.altKey||event.ctrlKey||event.metaKey||!['ArrowUp','ArrowDown','Enter'].includes(event.key))return;
+   event.preventDefault();
+   if(!rows.length)return;
+   const current=rows.findIndex(row=>row.id===record.value);
+   if(event.key==='Enter'){
+    if(current===-1){record.value=rows[0].id;invalidate();}
+    (inputs[0]?.[1]||generate).focus();
+    return;
+   }
+   const step=event.key==='ArrowUp'?-1:1;
+   const index=current===-1?(step<0?rows.length-1:0):Math.max(0,Math.min(rows.length-1,current+step));
+   record.value=rows[index].id;invalidate();
+  });
   (data.needsRecord?filter:inputs[0]?.[1]||generate).focus();
  }
  async function selectRow(id){
