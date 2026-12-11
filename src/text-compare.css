@@ -286,7 +286,14 @@
 .text-compare-table .text-compare-find-hit { outline:2px solid var(--accent); outline-offset:-2px; }
 .text-compare-table mark.text-compare-find-mark { color:var(--text); background:color-mix(in srgb,var(--accent),var(--panel) 72%); text-decoration:underline; }
 
-.text-compare-editor{width:min(1320px,calc(100vw - 24px));}
+.text-compare-editor{width:100%;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel);}
+#text-compare-page[data-sources=collapsed] .text-compare-editor{flex:1 1 auto;}
+.text-compare-editor[hidden],.text-compare-memory[hidden]{display:none!important;}
+.text-compare-memory{display:inline-flex;align-items:center;gap:5px;padding-inline:6px;white-space:nowrap;}
+.text-compare-edit-gutter{cursor:text;}
+.text-compare-comparison[data-editing=true] :is(.text-compare-navigation,.text-compare-filters,.text-compare-empty){display:none;}
+.text-compare-editor .notes-dialog-header,.text-compare-editor .notes-dialog-footer{position:static;}
+.text-compare-editor .notes-hint{margin:3px 0 0;}
 .text-compare-editors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px 16px;}
 .text-compare-editors label{display:grid;gap:6px;min-width:0;overflow-wrap:anywhere;}
 .text-compare-editors textarea{box-sizing:border-box;width:100%;resize:vertical;max-height:55vh;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;font-family:Consolas,monospace;tab-size:4;}

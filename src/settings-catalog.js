@@ -70,7 +70,7 @@ const config={
   "controls": {"zipStartMode":"settings-zip-start-mode","zipDefaultExtractMode":"settings-zip-extract-mode","zipRememberExtractMode":"settings-zip-remember-mode","zipAskRecycle":"settings-zip-ask-recycle","planningDayShowMaster":"settings-planning-day-show-master","notesCardWidthMode":"settings-notes-card-width-mode","notesCardMaxWidth":"settings-notes-card-max-width",
     "notesGridEnter":"settings-notes-grid-enter","notesGridTab":"settings-notes-grid-tab","notesGridEditNext":"settings-notes-grid-edit-next","notesDeleteKey":"settings-notes-delete-key","layoutEditing":"settings-layout-editing","filePanelSide":"settings-file-panel-side",
     "snippetSort":"settings-snippet-sort","snippetFrequent":"settings-snippet-frequent","snippetFrequentLimit":"settings-snippet-frequent-limit","snippetFrequentMinUses":"settings-snippet-frequent-min-uses",
-    "notesImportChangesOnly":"settings-notes-import-changes-only","notesShareQuickActions":"settings-notes-share-quick",
+    "notesShowFilePreview":"settings-notes-show-preview","notesShowOfflineOcr":"settings-notes-show-ocr","notesImportChangesOnly":"settings-notes-import-changes-only","notesShareQuickActions":"settings-notes-share-quick",
     "notesImportMode":"settings-notes-import-mode","notesSharedImportMode":"settings-notes-shared-import-mode",
     "notesExpandFilters": "settings-notes-expand-filters",
     "notesDetailToolsExpanded": "settings-notes-detail-tools-expanded",
@@ -209,7 +209,7 @@ const config={
     "reminderAttentionSound":"reminders","reminderAttentionRepeatMinutes":"reminders","remindersEnabled":"reminders","reminderDelivery":"reminders","reminderBringToFront":"reminders","reminderSnoozeMinutes":"reminders",
 
     "floatingCaptureKeepValues":"floating",
-    "notesImportChangesOnly":"sharing","notesShareQuickActions":"sharing",
+    "notesShowFilePreview":"notes","notesShowOfflineOcr":"notes","notesImportChangesOnly":"sharing","notesShareQuickActions":"sharing",
     "notesImportMode":"sharing","notesSharedImportMode":"sharing",
     "diagnosticsEnabled":"data","diagnosticsIncludeStack":"data","diagnosticsIncludePaths":"data","diagnosticsRetentionDays":"data",
     "renameVerification": "workspace",

@@ -25,18 +25,20 @@ test('editing compared text preserves both original sources and retains the draf
  for(const side of ['left','right'])await $('paste-mode-'+side).dispatch('click');
  $('text-left').value='left\r\n';$('text-right').value='right\r\n';
  await $('run').dispatch('click');
- await $('edit').dispatch('click');
+ await $('row-0').children[2].dispatch('dblclick');
+ assert.equal(document.activeElement,$('edit-right'));
+ assert.equal($('stage').hidden,true);
  assert.equal($('edit-left').value,'left\r\n');
  $('edit-right').value='failed';
  await $('editor-form').dispatch('submit');
- assert.equal($('editor').open,true);
+ assert.equal($('editor').hidden,false);
  assert.equal($('edit-right').value,'failed');
  assert.match($('edit-error').textContent,/比較失敗/);
  assert.match($('row-0').textContent,/right/);
  $('edit-right').value='left\n';
  await $('editor-form').dispatch('submit');
  assert.deepEqual(Array.from(inputs.at(-1)),['left\r\n','left\r\n']);
- assert.equal($('editor').open,false);
+ assert.equal($('editor').hidden,true);
  assert.equal($('restore').hidden,false);
  assert.match($('status').textContent,/相同/);
  await $('run').dispatch('click');
@@ -122,6 +124,27 @@ test('native selection and dropped files are reusable, read-only worker inputs',
  fs.truncateSync(left,textCompare.maxBytes+1);
  await assert.rejects(invoke('text-compare-run',['local-1','local-2']),/8 MB/);
  assert.equal(fs.readFileSync(right,'utf8'),'a\n');
+});
+
+test('remembered source restoration revalidates both sides and keeps an available folder when its file is gone',async t=>{
+ const {root,invoke,dialogs}=fixture(t),folder=path.join(root,'local');
+ fs.mkdirSync(folder);
+ const left=path.join(folder,'left.txt'),right=path.join(root,'right.txt');
+ fs.writeFileSync(left,'same');fs.writeFileSync(right,'same');
+ const request=[{file:left,folder},{file:right,folder:null}];
+ const pair=await invoke('text-compare-restore-sources',request);
+ assert.equal(pair[0].file.location,left);
+ assert.deepEqual(pair[0].folder.names,['left.txt']);
+ assert.equal(pair[1].file.location,right);
+ assert.equal((await invoke('text-compare-run',pair.map(item=>item.file.id))).differences.length,0);
+ await invoke('text-compare-folder','left',undefined,left);
+ assert.equal(dialogs.at(-1).defaultPath,folder);
+ fs.rmSync(left);
+ const partial=await invoke('text-compare-restore-sources',request);
+ assert.equal(partial[0].file,null);
+ assert.equal(partial[0].unavailable,true);
+ assert.deepEqual(partial[0].folder.names,[]);
+ assert.equal(partial[1].unavailable,false);
 });
 
 test('ZIP rows compare the staged file and checked target while preserving the update plan',async t=>{

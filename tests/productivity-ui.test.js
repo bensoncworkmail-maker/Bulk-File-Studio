@@ -17,8 +17,11 @@ function harness(){
  window.favoritesUI.show=page=>{
   if(!window.productivityUI.canLeave(page))return false;
   show(page);
-  if(Object.hasOwn(window.toolboxModel.pages,page)){
-   $('productivity-page').classList.remove('hidden');
+  if(page==='backup'){
+   $('productivity-page').classList.add('hidden');$('settings-page').classList.remove('hidden');$('settings-panel-data').hidden=false;
+   void window.productivityUI.activateBackup();
+  }else if(Object.hasOwn(window.toolboxModel.pages,page)){
+   $('settings-page').classList.add('hidden');$('productivity-page').classList.remove('hidden');
    void window.productivityUI.activate(page);
   }
   if(page==='worksets'){
@@ -35,12 +38,16 @@ function harness(){
 test('tool shortcuts and direct navigation open the same independent pages',async()=>{
  const h=harness();await h.load();
  assert.equal(h.$('productivity-nav'),null);
- for(const page of ['repair','backup','rules']){
+ for(const page of ['repair','rules']){
   assert.ok(h.window.productivityUI.openSection(page));await tick();
   assert.equal(h.calls.at(-1)[1],page);
   assert.equal(h.$('productivity-'+page).hidden,false);
   assert.equal(h.$('productivity-title').textContent,h.window.toolboxModel.pages[page]);
  }
+ await h.click('tab-backup');
+ assert.equal(h.$('settings-panel-data').contains(h.$('backup-create')),true);
+ assert.equal(h.$('productivity-page').classList.contains('hidden'),true);
+ assert.equal(h.$('settings-panel-data').hidden,false);
  await h.click('tab-repair');
  assert.equal(h.$('tab-preview'),null);
  assert.equal(h.$('tab-ocr'),null);
