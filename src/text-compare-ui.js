@@ -22,14 +22,22 @@
   const saved=JSON.parse(window.localStorage?.getItem(memoryKey)||'null');
   if(saved&&Array.isArray(saved.items)&&saved.items.length===2)memory={enabled:saved.enabled!==false,items:saved.items};
  }catch{/* Storage may be unavailable. */}
- function saveSources(){
-  if(returnToZip)return;
-  memory.items=memory.enabled?sides.map((_,index)=>{
-   const file=selectedPath(index)||null,folder=folders[index]?.directory||null;
-   return file||folder?{file,folder}:null;
-  }):[null,null];
+ function storedLocation(index){
+  const item=memory.items[index];
+  return item?.location||item?.folder||item?.file||'';
+ }
+ function writeMemory(){
   try{window.localStorage?.setItem(memoryKey,JSON.stringify(memory));}
   catch{/* The current session can continue. */}
+ }
+ function saveSources(indices){
+  if(returnToZip||!memory.enabled)return;
+  for(const index of indices){
+   const file=selectedPath(index)||null,folder=folders[index]?.directory||null;
+   const location=folder||file||storedLocation(index);
+   memory.items[index]=location?{file,folder,location}:null;
+  }
+  writeMemory();
  }
 
  const location=index=>field('location',index);
@@ -59,6 +67,9 @@
    selected.textContent=source?.location||'';
    selected.title=selected.textContent;
    selected.hidden=!source;
+   const remembered=field('remembered',index),previous=returnToZip?'':storedLocation(index);
+   remembered.hidden=!previous||previous===source?.location||previous===folders[index]?.directory;
+   remembered.querySelector('bdi').textContent=previous;
    field('file',index).hidden=!fileMode;
    field('paste',index).hidden=fileMode;
    field('file-mode',index).setAttribute('aria-pressed',String(fileMode));
@@ -366,13 +377,23 @@
   if(modes.every(mode=>mode==='file')&&ready())return compare();
   resetResult();
  }
+ function selectFolder(index,folder){
+  clearSide(index,false);
+  folders[index]=folder;
+  renderFolder(index);
+  saveSources([index]);
+  resetResult();
+ }
 
  function select(index,usePath) {
   return run(async()=>{
-   const picked=await (usePath?api.usePath:api.pick)(slot(index),location(index).value||(!usePath?folders[index]?.directory||'':''));
+   const entry=location(index).value;
+   const picked=await (usePath?api.usePath(slot(index),entry,sides[index],folders[1-index]?.id):
+    api.pick(slot(index),entry.trim()||folders[index]?.directory||storedLocation(index)));
    if(!picked)return;
+   if(picked.directory)return selectFolder(index,picked);
    clearFolder(index);
-   setFile(index,picked);saveSources();
+   setFile(index,picked);saveSources([index]);
    await onFilesSelected();
   });
  }
@@ -387,20 +408,16 @@
  for(const [index] of sides.entries()){
   field('pick',index).addEventListener('click',()=>select(index,false));
   field('pick-folder',index).addEventListener('click',()=>run(async()=>{
-   const picked=await api.folder(sides[index],folders[1-index]?.id,folders[index]?.directory||selectedPath(index));
-   if(!picked)return;
-   clearSide(index,false);
-   folders[index]=picked;
-   renderFolder(index);saveSources();
-   resetResult();
+   const picked=await api.folder(sides[index],folders[1-index]?.id,folders[index]?.directory||selectedPath(index)||storedLocation(index));
+   if(picked)selectFolder(index,picked);
   }));
   field('folder-file',index).addEventListener('change',()=>run(async()=>{
    const picker=field('folder-file',index);
-   if(!picker.value){clearSide(index,false);saveSources();resetResult();return;}
+   if(!picker.value){clearSide(index,false);saveSources([index]);resetResult();return;}
    let source;
    try{source=await api.folderFile(folders[index].id,picker.value,slot(index));}
    catch(error){picker.value=files[index]?.name||'';throw error;}
-   setFile(index,source);saveSources();
+   setFile(index,source);saveSources([index]);
    await onFilesSelected();
   }));
   field('location-form',index).addEventListener('submit',event=>{
@@ -434,7 +451,7 @@
  });
  $('clear-left').addEventListener('click',()=>{
   if(busy)return;
-  clearSide(0);saveSources();
+  clearSide(0);saveSources([0]);
   editInputs(0);
   location(0).focus();
  });
@@ -449,11 +466,12 @@
    input(0).value=input(1).value;
    input(1).value=value;
   }
-  sides.forEach((_,index)=>renderFolder(index));saveSources();
+  sides.forEach((_,index)=>renderFolder(index));
+  if(!returnToZip&&memory.enabled){memory.items.reverse();writeMemory();}
   return compare();
  }));
  $('clear').addEventListener('click',()=>run(()=>{
-  sides.forEach((_,index)=>clearSide(index));saveSources();
+  sides.forEach((_,index)=>clearSide(index));saveSources([0,1]);
   showSources(true);
   resetResult();
  }));
@@ -485,7 +503,7 @@
    sides.forEach((_,index)=>clearSide(index));
    resetResult();showSources(true);
   }
-  if(!memory.enabled||!memory.items.some(Boolean)||!api.restoreSources){update();return;}
+  if(!memory.enabled||!memory.items.some(item=>item?.file||item?.folder)||!api.restoreSources){update();return;}
   return run(async()=>{
    const restored=await api.restoreSources(memory.items);
    for(const [index,{file,folder}] of restored.entries()){
@@ -501,7 +519,12 @@
   $('title').focus();
   return true;
  }
- $('remember').addEventListener('change',()=>{memory.enabled=$('remember').checked;saveSources();});
+ $('remember').addEventListener('change',()=>{
+  memory.enabled=$('remember').checked;
+  if(memory.enabled)saveSources([0,1]);
+  else {memory.items=[null,null];writeMemory();}
+  renderControls();
+ });
 
  document.getElementById('tab-text-compare').addEventListener('click',open);
 
@@ -808,7 +831,7 @@
     clearFolder(index);
     setFile(index,source);
    }else throw Error('請拖入一或兩份文字檔。');
-   saveSources();await onFilesSelected();
+   saveSources(dropped.length===2?[0,1]:[index]);await onFilesSelected();
   });
  });
 

@@ -47,15 +47,20 @@ test('existing custom navigation retains placement and puts newly added tools in
 });
 
 test('workspaces with custom layouts keep their ordering and migrate Toolbox startup shortcuts',()=>{
- const order=['tracking','productivity',...M.ORDER.filter(key=>key!=='tracking')];
+ const order=['tracking','productivity','backup',...M.ORDER.filter(key=>key!=='tracking')];
  const migrated=S.normalize({navigation:{order,collapsed:['productivity','notes','backup']},startPage:'productivity'});
- assert.deepEqual(migrated.navigation.order,order.filter(key=>key!=='productivity'));
- assert.deepEqual(migrated.navigation.collapsed,['notes','backup']);
+ assert.deepEqual(migrated.navigation.order,order.filter(key=>!['productivity','backup'].includes(key)));
+ assert.deepEqual(migrated.navigation.collapsed,['notes']);
  assert.equal(migrated.startPage,'more');
  assert.equal(M.PAGES.more,undefined);
  const quick=require('../src/quick-actions-model'),launch=require('../src/launch-navigation');
  const action={id:'10000000-0000-4000-8000-000000000000',label:'舊工具箱',type:'open-page',page:'productivity'};
  assert.equal(quick.normalize([action],true)[0].page,'more');
+ const legacyBackup=quick.normalize([{...action,page:'backup'}],true)[0];
+ assert.equal(legacyBackup.type,'open-tool');
+ assert.equal(legacyBackup.tool,'backup');
+ assert.equal(quick.PAGES.backup,undefined);
+ assert.deepEqual(launch.launchTarget(['--open-page','backup']),{page:'backup'});
  assert.deepEqual(launch.launchTarget(['--open-page','productivity']),{page:'more'});
  assert.deepEqual(launch.launchTarget(['--open-page','more']),{page:'more'});
 });

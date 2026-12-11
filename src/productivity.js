@@ -98,7 +98,6 @@
   return opened;
  }
  async function activate(view){
-  if(view==='backup')return activateBackup();
   if(view==='planning'||view==='snippets'){
    window.workflowHub?.deactivate?.();
    if(!loaded||dirty)await run(load);

@@ -53,28 +53,31 @@ function register({handle,dialog,clipboard,parent}) {
   return inputs.map(entry=>entry.source);
  }
 
- async function pick(slot,location,usePath=false) {
+ async function pick(slot,location,usePath=false,side='left',keepId) {
   if(!slotValid(slot))throw Error('無法識別比較欄位。');
   if(typeof location!=='string')throw Error('檔案路徑無效。');
   const entry=location.trim().replace(/^"(.*)"$/,'$1');
   let defaultPath;
   if(entry){
-   let stat;
    try{
     defaultPath=path.resolve(assertLocalPath(entry));
-    stat=await fs.lstat(defaultPath);
+    const stat=await fs.lstat(defaultPath);
+    if(!stat.isFile()&&!stat.isDirectory())throw Error('請輸入檔案或資料夾的完整路徑。');
+    if(usePath){
+     if(stat.isFile())return (await remember([slot],[defaultPath]))[0];
+     return listFolder(defaultPath,side,keepId);
+    }
    }catch(error){
     if(error.code!=='ENOENT'&&error.code!=='ENOTDIR')throw error;
     if(usePath)throw Error('找不到指定的檔案或資料夾。');
+    defaultPath=await chooserDirectory(defaultPath);
    }
-   if(stat&&!stat.isFile()&&!stat.isDirectory())throw Error('請輸入檔案或資料夾的完整路徑。');
-   if(!stat)defaultPath=undefined;
-   if(usePath&&stat.isFile())return (await remember([slot],[defaultPath]))[0];
   }else if(usePath)throw Error('請輸入檔案或資料夾的完整路徑。');
   const picked=await openFileInput(dialog,parent(),{title:'選擇文字比較檔案',properties:['openFile'],defaultPath});
   return picked?(await remember([slot],[picked]))[0]:null;
  }
  async function listFolder(location,side,keepId){
+  if(side!=='left'&&side!=='right')throw Error('無法識別比較欄位。');
   const directory=path.resolve(assertLocalPath(location));
   const identity=await fs.lstat(directory,{bigint:true});
   if(!identity.isDirectory())throw Error('請選擇一般本機資料夾。');
@@ -90,17 +93,25 @@ function register({handle,dialog,clipboard,parent}) {
   listedFolders.set(replacing,{id,directory,identity,names:new Set(names)});
   return {id,directory,names,truncated};
  }
+ async function chooserDirectory(location){
+  if(!location)return undefined;
+  try{
+   const verified=assertLocalPath(location);
+   try{
+    const stat=await fs.lstat(verified);
+    if(stat.isDirectory())return verified;
+    if(!stat.isFile())return undefined;
+   }catch(error){
+    if(error.code!=='ENOENT'&&error.code!=='ENOTDIR')return undefined;
+   }
+   const parent=assertLocalPath(path.dirname(verified));
+   if((await fs.lstat(parent)).isDirectory())return parent;
+  }catch{/* A remembered location may no longer be accessible. */}
+  return undefined;
+ }
  handle('text-compare-folder',async(_,side='left',keepId,lastFolder)=>{
   if(side!=='left'&&side!=='right')throw Error('無法識別比較欄位。');
-  let defaultPath;
-  if(lastFolder){
-   try{
-    const directory=assertLocalPath(lastFolder);
-    const stat=await fs.lstat(directory);
-    if(stat.isDirectory())defaultPath=directory;
-    else if(stat.isFile())defaultPath=path.dirname(directory);
-   }catch{/* A remembered folder can be unavailable. */}
-  }
+  const defaultPath=await chooserDirectory(lastFolder);
   const chosen=await dialog.showOpenDialog(parent(),{title:'選擇'+(side==='left'?'左側':'右側')+'來源資料夾',properties:['openDirectory'],defaultPath});
   if(chosen.canceled||!chosen.filePaths?.[0])return null;
   return listFolder(chosen.filePaths[0],side,keepId);
@@ -132,7 +143,7 @@ function register({handle,dialog,clipboard,parent}) {
   return (await remember([slot],[path.join(list.directory,name)]))[0];
  });
  handle('text-compare-pick',(_,slot,location='')=>pick(slot,location));
- handle('text-compare-path',(_,slot,location)=>pick(slot,location,true));
+ handle('text-compare-path',(_,slot,location,side,keepId)=>pick(slot,location,true,side,keepId));
  handle('text-compare-drop',(_,ids,paths)=>remember(ids,paths));
  function checkedText(text) {
   if(Buffer.byteLength(text,'utf8')>maxBytes)throw Error('每側貼上的文字最多 '+maxMiB+' MiB（UTF-8）。');

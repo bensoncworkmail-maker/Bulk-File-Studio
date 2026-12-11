@@ -44,7 +44,9 @@ test('tool shortcuts and direct navigation open the same independent pages',asyn
   assert.equal(h.$('productivity-'+page).hidden,false);
   assert.equal(h.$('productivity-title').textContent,h.window.toolboxModel.pages[page]);
  }
- await h.click('tab-backup');
+ assert.equal(h.$('tab-backup'),null);
+ assert.ok(h.window.productivityUI.openSection('backup'));
+ await tick();
  assert.equal(h.$('settings-panel-data').contains(h.$('backup-create')),true);
  assert.equal(h.$('productivity-page').classList.contains('hidden'),true);
  assert.equal(h.$('settings-panel-data').hidden,false);

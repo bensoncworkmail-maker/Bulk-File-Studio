@@ -153,7 +153,7 @@ contextBridge.exposeInMainWorld('textCompareAPI',Object.freeze({
  folder:(side,keepId,lastFolder)=>invoke('text-compare-folder',side,keepId,lastFolder),
  restoreSources:sources=>invoke('text-compare-restore-sources',sources),
  folderFile:(id,name,slot)=>invoke('text-compare-folder-file',id,name,slot),
- usePath:(slot,location)=>invoke('text-compare-path',slot,location),
+ usePath:(slot,location,side,keepId)=>invoke('text-compare-path',slot,location,side,keepId),
  drop:(slots,files)=>invoke('text-compare-drop',slots,files.map(file=>webUtils.getPathForFile(file))),
  readClipboard:()=>invoke('text-compare-read-clipboard'),
  compare:(sources,ignoreEol)=>invoke('text-compare-run',sources,ignoreEol)

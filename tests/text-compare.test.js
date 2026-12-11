@@ -64,6 +64,43 @@ test('literal search tracks both sides and can reveal matching lines hidden by d
  assert.equal($('row-1').querySelector('mark.text-compare-find-mark').textContent,'new right');
 });
 
+test('comparison keeps each chooser location after clearing sources and reopening, until memory is disabled',async()=>{
+ const storage=new Map(),choices=[],key='bfs-text-compare-sources-v1';
+ function start(){
+  const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
+  const window={localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},textCompareAPI:{
+   usePath:async(slot,location,side)=>side==='left'?{id:slot,name:'a.txt',location}:{id:side,directory:location,names:['b.txt']},
+   pick:async(slot,location)=>{choices.push(location);return null;},
+   folder:async(side,keepId,location)=>{choices.push(location);return null;},
+   restoreSources:async()=>{throw Error('Cleared sources must not be reselected');}
+  }};
+  mount(document,window);
+  return {window,$:name=>document.getElementById('text-compare-'+name)};
+ }
+ let {window,$}=start();
+ for(const [side,location] of [['left','/left/a.txt'],['right','/right']]){
+  $('location-'+side).value=location;
+  await $('location-form-'+side).dispatch('submit');
+ }
+ assert.equal($('folder-panel-right').hidden,false);
+ await $('paste-mode-left').dispatch('click');
+ await $('clear').dispatch('click');
+ assert.deepEqual(JSON.parse(storage.get(key)).items,[
+  {file:null,folder:null,location:'/left/a.txt'},{file:null,folder:null,location:'/right'}
+ ]);
+ ({window,$}=start());
+ await window.textCompareUI.activate();
+ assert.equal($('location-left').value,'');
+ assert.match($('remembered-left').textContent,/\/left\/a\.txt/);
+ await $('pick-left').dispatch('click');
+ await $('pick-folder-right').dispatch('click');
+ assert.deepEqual(choices,['/left/a.txt','/right']);
+ $('remember').checked=false;
+ await $('remember').dispatch('change');
+ assert.equal($('remembered-left').hidden,true);
+ assert.deepEqual(JSON.parse(storage.get(key)),{enabled:false,items:[null,null]});
+});
+
 function mount(document,window){
  window.textCompareView=view;
  for(const file of ['text-compare-scroll','text-compare-ui']){
@@ -229,10 +266,10 @@ test('file and directory paths, pasted Unicode, and the larger read-only limit',
  const source=await invoke('text-compare-path','local-1','"'+filename+'"');
  assert.equal(source.location,filename);
  assert.equal(dialogs.length,0);
- pick(null);
- assert.equal(await invoke('text-compare-path','local-2',directory),null);
- assert.equal(dialogs.at(-1).defaultPath,directory);
- assert.ok(dialogs.at(-1).properties.includes('openFile'));
+ const listing=await invoke('text-compare-path','local-2',directory,'right');
+ assert.deepEqual(listing.names,['內容.txt']);
+ assert.equal(listing.directory,directory);
+ assert.equal(dialogs.length,0);
  pick(filename);
  assert.equal((await invoke('text-compare-pick','local-2',directory)).location,filename);
  assert.equal(dialogs.at(-1).defaultPath,directory);
@@ -326,8 +363,11 @@ test('ignoring CRLF, CR and LF keeps raw text and detects a missing final newlin
  fs.writeFileSync(replacement,'文字\r\n');
  pick(replacement);
  const newSource=await invoke('text-compare-pick','local-1',missing);
- assert.equal(dialogs.at(-1).defaultPath,undefined);
+ assert.equal(dialogs.at(-1).defaultPath,root);
  assert.equal(newSource.location,replacement);
+ pick(null);
+ await invoke('text-compare-folder','left',undefined,missing);
+ assert.equal(dialogs.at(-1).defaultPath,root);
  await assert.rejects(invoke('text-compare-path','local-1',missing),/找不到指定/);
  assert.equal((await invoke('text-compare-run',[newSource.id,{text:'文字\n'}],true)).differences.length,0);
  await assert.rejects(invoke('text-compare-run',[newSource.id,{text:'文字\n'}],{}),/選項無效/);

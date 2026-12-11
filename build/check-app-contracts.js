@@ -25,7 +25,8 @@ function inspect(){
  fail(more?.querySelector('summary')?.getAttribute('aria-controls')==='app-nav-more-panel','missing More disclosure');
  fail(JSON.stringify(cards.map(el=>el.id).sort())===JSON.stringify(navigation.COLLAPSED.map(key=>nav[key]?.tab).sort()),'More cards differ from default navigation');
  for(const key of navigation.ORDER)fail(Boolean(navigation.HINTS[key]),'missing navigation hint '+key);
- for(const id of ['workflow-open','toolbox-advanced','tab-productivity','productivity-nav','productivity-back'])fail(!document.getElementById(id),'obsolete toolbox navigation '+id);
+ for(const id of ['workflow-open','toolbox-advanced','tab-productivity','productivity-nav','productivity-back','tab-backup'])fail(!document.getElementById(id),'obsolete toolbox navigation '+id);
+ fail(document.getElementById('productivity-backup')?.closest('#settings-panel-data')?.id==='settings-panel-data','backup must live in the data settings page');
  for(const id of ['rule-source-drop','rule-add-files','rule-add-folders','rule-result-table','rule-select-all']){
   const control=document.getElementById(id);
   fail(control?.closest('#productivity-rules')?.id==='productivity-rules','missing organizing workflow control '+id);
