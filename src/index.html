@@ -57,7 +57,6 @@
                 <button id="tab-text-compare" class="studio-tab" type="button" aria-pressed="false">文字比較</button>
                 <button id="tab-rename" class="studio-tab" aria-pressed="false">↗ 檔案工具</button>
                 <button id="tab-search" class="studio-tab" aria-pressed="false" title="全域搜尋（Ctrl+Shift+F）">⌕ 全域搜尋</button>
-                <button id="tab-backup" class="studio-tab" type="button" aria-pressed="false">備份</button>
                 <button id="tab-repair" class="studio-tab" type="button" aria-pressed="false">批次修復路徑</button>
                 <button id="tab-rules" class="studio-tab" type="button" aria-pressed="false">檔案整理規則</button>
               </div>
@@ -97,11 +96,11 @@
         <header class="zip-update-heading text-compare-heading">
           <h2 id="text-compare-title" tabindex="-1">文字比較</h2>
           <div class="zip-update-actions" role="group" aria-label="比較操作">
-            <label id="text-compare-memory" class="text-compare-memory"><input id="text-compare-remember" type="checkbox" checked>記住來源</label>
+            <label id="text-compare-memory" class="text-compare-memory" title="保留左右來源與上次開啟位置。取消勾選會清除記憶。"><input id="text-compare-remember" type="checkbox" checked>記住來源</label>
             <button id="text-compare-back" type="button" class="btn btn-ghost" hidden>返回 ZIP 更新助手</button>
             <button id="text-compare-settings" type="button" class="btn btn-ghost">比較設定</button>
             <button id="text-compare-toggle-sources" type="button" class="btn btn-ghost" aria-expanded="true" aria-controls="text-compare-sources">隱藏來源</button>
-            <button id="text-compare-clear" type="button" class="btn btn-ghost" disabled>清除來源</button>
+            <button id="text-compare-clear" type="button" class="btn btn-ghost" title="清除目前的比較來源，保留已記住的選檔位置" disabled>清除來源</button>
             <button id="text-compare-swap" type="button" class="btn btn-secondary" disabled>交換左右</button>
             <button id="text-compare-run" type="button" class="btn btn-primary" disabled>比較</button>
           </div>
@@ -139,6 +138,7 @@
                   <strong id="text-compare-left-name">可拖放檔案至此</strong>
                   <p id="text-compare-left-path" dir="ltr" hidden></p>
                 </div>
+                <p id="text-compare-remembered-left" class="notes-hint text-compare-remembered" hidden>上次開啟位置 <bdi dir="ltr"></bdi></p>
               </div>
               <div id="text-compare-paste-left" hidden>
                 <label for="text-compare-text-left">左側文字</label>
@@ -173,6 +173,7 @@
                   <strong id="text-compare-right-name">可拖放檔案至此</strong>
                   <p id="text-compare-right-path" dir="ltr" hidden></p>
                 </div>
+                <p id="text-compare-remembered-right" class="notes-hint text-compare-remembered" hidden>上次開啟位置 <bdi dir="ltr"></bdi></p>
               </div>
               <div id="text-compare-paste-right" hidden>
                 <label for="text-compare-text-right">右側文字</label>

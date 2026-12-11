@@ -28,7 +28,7 @@ function launchTarget(args){
   const [command,kind,id]=args;
   if(args.length===2&&command===PAGE&&typeof kind==='string'){
    const page=normalizeTarget(kind);
-   if(Object.hasOwn(PAGES,page))return {page};
+   if(page==='backup'||Object.hasOwn(PAGES,page))return {page};
   }
   if(args.length===3&&command===ITEM&&kinds.has(kind)&&typeof id==='string'&&ID.test(id))return {kind,id};
   if(args.length===2&&command===TRACKING_TAG){

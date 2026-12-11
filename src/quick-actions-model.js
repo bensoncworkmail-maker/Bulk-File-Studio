@@ -47,7 +47,7 @@
   if(!input||typeof input!=='object'||!ID.test(input.id)||!Object.hasOwn(TYPES,input.type)||typeof input.label!=='string'||!input.label.trim()||input.label.trim().length>30||/[\x00-\x1f\x7f]/.test(input.label))throw new Error('快捷動作名稱或類型無效');
   if(input.enabled!==undefined&&typeof input.enabled!=='boolean'||input.useClipboard!==undefined&&typeof input.useClipboard!=='boolean')throw new Error('快捷動作開關無效');
   // Redirect the toolbox shortcut saved by earlier versions.
-  if(input.type==='open-page'&&['preview','ocr','parameters'].includes(input.page))return entry({...input,type:'open-tool',tool:input.page});
+  if(input.type==='open-page'&&['preview','ocr','parameters','backup'].includes(input.page))return entry({...input,type:'open-tool',tool:input.page});
   if(input.type==='open-tool'&&input.tool==='snippets')return entry({...input,type:'open-page',page:'snippets'});
   // Keep the saved key for compatibility. It controls toolbar visibility.
   const result={id:input.id,type:input.type,label:input.label.trim(),enabled:input.enabled!==false};
