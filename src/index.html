@@ -97,6 +97,7 @@
         <header class="zip-update-heading text-compare-heading">
           <h2 id="text-compare-title" tabindex="-1">文字比較</h2>
           <div class="zip-update-actions" role="group" aria-label="比較操作">
+            <label id="text-compare-memory" class="text-compare-memory"><input id="text-compare-remember" type="checkbox" checked>記住來源</label>
             <button id="text-compare-back" type="button" class="btn btn-ghost" hidden>返回 ZIP 更新助手</button>
             <button id="text-compare-settings" type="button" class="btn btn-ghost">比較設定</button>
             <button id="text-compare-toggle-sources" type="button" class="btn btn-ghost" aria-expanded="true" aria-controls="text-compare-sources">隱藏來源</button>
@@ -199,7 +200,7 @@
                 </select>
                 <button id="text-compare-ignore-eol" type="button" class="btn btn-secondary" aria-pressed="false">忽略換行格式</button>
                 <button id="text-compare-log-summary" type="button" class="btn btn-secondary" aria-pressed="false" disabled>日誌摘要</button>
-                <button id="text-compare-edit" type="button" class="btn btn-secondary" aria-keyshortcuts="Control+E Meta+E" title="編輯比較文字（Ctrl+E）">編輯文字</button>
+                <button id="text-compare-edit" type="button" class="btn btn-secondary" aria-keyshortcuts="Control+E Meta+E" title="編輯比較文字（Ctrl+E）">就地編輯</button>
                 <button id="text-compare-restore" type="button" class="btn btn-ghost" hidden>還原原始來源</button>
                 <button id="text-compare-find-toggle" type="button" class="btn btn-secondary" aria-controls="text-compare-find" aria-expanded="false" title="搜尋左側 Ctrl+F，搜尋右側 Ctrl+Shift+F">搜尋文字</button>
                 <button id="text-compare-wrap" type="button" class="btn btn-secondary" aria-pressed="true">自動換行</button>
@@ -215,6 +216,16 @@
               <div class="text-compare-find-side"><input id="text-compare-find-right" type="search" maxlength="256" aria-label="搜尋右側文字" placeholder="搜尋右側文字"><button id="text-compare-find-prev-right" class="btn btn-ghost" type="button" aria-label="右側上一筆搜尋結果">↑</button><button id="text-compare-find-next-right" class="btn btn-ghost" type="button" aria-label="右側下一筆搜尋結果">↓</button><span id="text-compare-find-count-right" role="status"></span></div>
             </div>
             <p id="text-compare-empty" class="text-compare-empty">比較後會在這裡顯示左右行號與差異。</p>
+<section id="text-compare-editor" class="text-compare-editor" aria-labelledby="text-compare-editor-title" hidden>
+ <form id="text-compare-editor-form">
+  <header class="notes-dialog-header"><div><h2 id="text-compare-editor-title">編輯比較文字</h2><p class="notes-hint">套用後重新比較。使用 Ctrl+Enter 套用，Esc 取消。</p></div><button id="text-compare-editor-close" type="button" class="btn btn-ghost">取消</button></header>
+  <div class="text-compare-editors">
+   <label for="text-compare-edit-left"><span id="text-compare-edit-name-left">左側</span><textarea id="text-compare-edit-left" spellcheck="false" dir="ltr" rows="14"></textarea></label>
+   <label for="text-compare-edit-right"><span id="text-compare-edit-name-right">右側</span><textarea id="text-compare-edit-right" spellcheck="false" dir="ltr" rows="14"></textarea></label>
+  </div>
+  <footer class="notes-dialog-footer"><p id="text-compare-edit-error" role="alert" hidden></p><button id="text-compare-edit-run" type="submit" class="btn btn-primary" aria-keyshortcuts="Control+Enter Meta+Enter">套用並重新比較</button></footer>
+ </form>
+</section>
             <div id="text-compare-stage" class="text-compare-stage" hidden>
               <div id="text-compare-map" class="text-compare-map" role="slider" tabindex="0" aria-orientation="vertical" aria-label="差異位置圖" aria-controls="text-compare-results" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1" title="拖曳以捲動，點選以跳到附近差異，也可用方向鍵" hidden>
                 <div id="text-compare-bands" class="text-compare-bands" aria-hidden="true"></div>
@@ -584,7 +595,6 @@
 </form>
 <div class="productivity-actions"><button id="repair-select" class="btn btn-ghost" disabled>全選可修復項目</button><button id="repair-deselect" class="btn btn-ghost" disabled>取消全選</button><button id="repair-apply" class="btn btn-primary" disabled>確認修復所選連結</button></div>
 <p id="repair-summary" role="status" class="notes-hint"></p><div id="repair-list" class="productivity-list"></div></section>
-          <section id="productivity-backup" class="productivity-panel" hidden><div class="productivity-actions"><h2>備份與還原</h2><button id="backup-open-settings" class="btn btn-ghost" type="button">備份排程設定</button></div><ol class="toolbox-steps"><li>建立備份</li><li>試還原核對</li><li>需要時預覽並還原</li></ol><p>大量匯入或修改前，先建立一份備份。還原會取代目前資料，請先預覽。</p><details class="toolbox-options"><summary>備份會包含什麼？</summary><p>例如：匯入客戶 Excel 前，建立一份完整備份，先試還原核對；之後需要還原時，先預覽資料數量再確認。保存工作區、收藏、提醒、檢視、範本、設定與本頁工具；保留每次備份的歷史版本。草稿檔案自動嘗試封裝，紀錄文件可選封裝；資料夾內容、共享授權、檔案作業歷程與系統登記另行管理。</p></details><details class="toolbox-options"><summary>備份內容（選填設定）</summary><div class="productivity-actions"><label class="check-row"><input id="backup-include-history" type="checkbox" checked> 包含紀錄歷史（草稿一律包含，草稿檔案自動嘗試封裝）</label><label class="check-row"><input id="backup-include-files" type="checkbox"> 另封裝紀錄連結的文件（單檔 8 MB／合計 24 MB；未能封裝項目會列出）</label></div></details><div class="productivity-actions"><button id="backup-create" class="btn btn-primary">建立完整備份</button><button id="backup-import" class="btn btn-secondary">匯入備份，先預覽</button></div><button id="backup-open-folder" class="btn btn-ghost">開啟備份資料夾</button><p id="backup-location" class="notes-hint"></p><details class="toolbox-options"><summary>批次匯出／清理備份</summary><div class="productivity-actions"><label><input id="backup-select-all" type="checkbox"> 選取全部</label><button id="backup-export-selected" class="btn btn-secondary">匯出所選</button><button id="backup-delete-selected" class="btn btn-ghost">刪除所選</button><span id="backup-selection-count" role="status"></span></div></details><div id="backup-list" class="productivity-list"></div><div id="backup-preview" class="productivity-card" hidden><h3>還原預覽</h3><p id="backup-summary"></p><div id="backup-counts"></div><button id="backup-trial-preview" class="btn btn-secondary">試還原並比對</button><button id="backup-restore" class="btn btn-primary">確認還原</button><button id="backup-cancel" class="btn btn-ghost">取消預覽</button></div></section>
           <section id="productivity-rules" class="productivity-panel" hidden>
             <div class="organize-workspace">
               <section class="organize-card organize-source-card" aria-labelledby="rule-source-heading">
@@ -791,8 +801,8 @@
             <span class="notes-sub">主檔與明細 · 全域搜尋</span>
           </div>
           <div class="notes-tools">
-            <button id="productivity-preview" type="button" class="btn btn-ghost" title="選擇或拖入本機文件">選檔預覽</button>
-            <button id="workspace-ocr" type="button" class="btn btn-ghost" aria-haspopup="dialog">離線 OCR</button>
+            <button id="productivity-preview" hidden type="button" class="btn btn-ghost" title="選擇或拖入本機文件">選檔預覽</button>
+            <button id="workspace-ocr" hidden type="button" class="btn btn-ghost" aria-haspopup="dialog">離線 OCR</button>
             <button id="notes-settings-open" class="btn btn-ghost" title="資料工作區設定" aria-label="資料工作區設定">⚙</button>
             <button id="notes-back-search" class="btn btn-ghost" hidden>← 返回搜尋</button>
             <div id="notes-share-quick" class="notes-tools" role="group" aria-label="目前主表的共享操作"><span id="notes-share-current-info" class="notes-hint"></span><button id="notes-share-current-settings" class="btn btn-ghost">此主表共享設定</button><button id="notes-share-quick-check" class="btn btn-ghost" disabled>檢查更新</button><button id="notes-share-quick-publish" class="btn btn-ghost" disabled>發佈快照</button><button id="notes-share-quick-preview" class="btn btn-secondary" hidden>檢視更新</button></div>
@@ -800,6 +810,8 @@
             <details id="notes-tools-menu" class="notes-overflow">
               <summary class="btn btn-secondary">更多操作 ▾</summary>
               <div class="notes-overflow-menu">
+                <button id="notes-menu-preview" type="button" class="btn btn-ghost">選檔預覽</button>
+                <button id="notes-menu-ocr" type="button" class="btn btn-ghost" aria-haspopup="dialog">離線 OCR</button>
                 <button id="notes-template" class="btn btn-secondary">範本庫</button>
                 <button id="notes-new-sheet" class="btn btn-secondary">＋ 主表</button>
                 <button id="notes-add-detail-sheet" class="btn btn-ghost">＋ 明細表</button>
@@ -1331,7 +1343,10 @@
                 </section>
 
               </div>
-              <div id="settings-panel-notes" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-notes" hidden><section class="settings-card"><h2>文件預覽</h2><label class="field"><span>工作區文件開啟方式</span><select id="settings-workspacePreviewMode"><option value="inline">視窗內預覽（PDF 另開視窗）</option><option value="window">獨立預覽視窗</option><option value="system">使用系統預設程式開啟</option></select></label></section>
+              <div id="settings-panel-notes" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-notes" hidden><section class="settings-card"><h2>文件預覽</h2><label class="field"><span>工作區文件開啟方式</span><select id="settings-workspacePreviewMode"><option value="inline">視窗內預覽（PDF 另開視窗）</option><option value="window">獨立預覽視窗</option><option value="system">使用系統預設程式開啟</option></select></label>
+                <label class="check-row"><input id="settings-notes-show-preview" type="checkbox"><span>在工作區標題列顯示「選檔預覽」</span></label>
+                <label class="check-row"><input id="settings-notes-show-ocr" type="checkbox"><span>在工作區標題列顯示「離線 OCR」</span></label>
+                <p class="rule-hint">未勾選時可從工作區的「更多操作」使用。</p></section>
                 <section class="settings-card"><h2>儲存格與鍵盤操作</h2><label class="field"><span>編輯中按 Enter 後</span><select id="settings-notes-grid-enter"><option value="next">儲存並移到右格（列尾移下一列）</option><option value="down">儲存並移到下方同欄</option><option value="stay">儲存並留在原格</option></select></label><label class="check-row"><input id="settings-notes-grid-tab" type="checkbox"><span>Tab 儲存並移到下一格，Shift+Tab 反向</span></label><label class="check-row"><input id="settings-notes-grid-edit-next" type="checkbox"><span>移動後直接編輯下一格</span></label><label class="check-row"><input id="settings-notes-delete-key" type="checkbox"><span>選取工作區紀錄後按 Delete 開啟刪除確認</span></label><p class="rule-hint">沒有修改的儲存格只移動，不重複儲存。驗證失敗保留輸入；最後一筆不會自動建立新列。輸入框與儲存格編輯中的 Delete 仍是刪除文字／清空格，不刪除紀錄。</p></section>
                 <section class="settings-card">
                   <h2>資料工作區版面</h2>
@@ -2000,7 +2015,8 @@
                   <p class="rule-hint">僅 Windows。使用 ES 的本機 IPC，不使用 HTTP／ETP；停用會取消查詢並清除結果，不影響原有收藏與檔案。Everything 自己的更新檢查、網路索引與伺服器需另外關閉；其連線不受 Studio 控制。只接受本機磁碟結果；映射磁碟仍請自行確認為本機。</p>
                 </section>
               </div>
-              <div id="settings-panel-data" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-data" hidden><section class="settings-card"><h2>完整備份排程</h2><label class="field"><span>程式執行時定時建立備份</span><select id="settings-backupIntervalHours"><option value="0">停用</option><option value="1">每小時</option><option value="6">每 6 小時</option><option value="12">每 12 小時</option><option value="24">每日</option><option value="168">每週</option></select></label><p class="rule-hint">程式執行時檢查排程；錯過時會在下次執行補做一次。手動備份、查看備份檔、試還原及還原可從完整備份工具操作。</p><button id="settings-open-backup" class="btn btn-secondary" type="button">開啟備份與還原</button></section>
+              <div id="settings-panel-data" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-data" hidden>
+                <section id="productivity-backup" class="settings-card productivity-panel"><h2 id="backup-title" tabindex="-1">備份與還原</h2><p id="backup-status" class="productivity-status" role="status"></p><ol class="toolbox-steps"><li>建立備份</li><li>試還原核對</li><li>需要時預覽並還原</li></ol><p>大量匯入或修改前，先建立一份備份。還原會取代目前資料，請先預覽。</p><details class="toolbox-options"><summary>備份會包含什麼？</summary><p>例如：匯入客戶 Excel 前，建立一份完整備份，先試還原核對；之後需要還原時，先預覽資料數量再確認。保存工作區、收藏、提醒、檢視、範本、設定與本頁工具；保留每次備份的歷史版本。草稿檔案自動嘗試封裝，紀錄文件可選封裝；資料夾內容、共享授權、檔案作業歷程與系統登記另行管理。</p></details><details class="toolbox-options"><summary>備份內容（選填設定）</summary><div class="productivity-actions"><label class="check-row"><input id="backup-include-history" type="checkbox" checked> 包含紀錄歷史（草稿一律包含，草稿檔案自動嘗試封裝）</label><label class="check-row"><input id="backup-include-files" type="checkbox"> 另封裝紀錄連結的文件（單檔 8 MB／合計 24 MB；未能封裝項目會列出）</label></div></details><div class="productivity-actions"><button id="backup-create" class="btn btn-primary">建立完整備份</button><button id="backup-import" class="btn btn-secondary">匯入備份，先預覽</button></div><button id="backup-open-folder" class="btn btn-ghost">開啟備份資料夾</button><p id="backup-location" class="notes-hint"></p><div class="backup-schedule"><label class="field"><span>程式執行時定時建立備份</span><select id="settings-backupIntervalHours"><option value="0">停用</option><option value="1">每小時</option><option value="6">每 6 小時</option><option value="12">每 12 小時</option><option value="24">每日</option><option value="168">每週</option></select></label><p class="rule-hint">程式執行時檢查排程，錯過時會在下次執行補做一次。</p></div><details class="toolbox-options"><summary>批次匯出／清理備份</summary><div class="productivity-actions"><label><input id="backup-select-all" type="checkbox"> 選取全部</label><button id="backup-export-selected" class="btn btn-secondary">匯出所選</button><button id="backup-delete-selected" class="btn btn-ghost">刪除所選</button><span id="backup-selection-count" role="status"></span></div></details><div id="backup-list" class="productivity-list"></div><div id="backup-preview" class="productivity-card" hidden><h3>還原預覽</h3><p id="backup-summary"></p><div id="backup-counts"></div><button id="backup-trial-preview" class="btn btn-secondary">試還原並比對</button><button id="backup-restore" class="btn btn-primary">確認還原</button><button id="backup-cancel" class="btn btn-ghost">取消預覽</button></div></section>
                 <section class="settings-card">
                   <h2>錯誤紀錄與診斷</h2>
                   <label class="check-row"><input id="settings-diagnostics-enabled" type="checkbox"><span>保留本機診斷紀錄</span></label>
@@ -3391,16 +3407,6 @@
         <button id="notes-history-close" class="btn btn-secondary">關閉</button>
       </div>
     </dialog>
-<dialog id="text-compare-editor" class="modal text-compare-editor" aria-labelledby="text-compare-editor-title">
- <form id="text-compare-editor-form">
-  <header class="notes-dialog-header"><div><h2 id="text-compare-editor-title">編輯比較文字</h2><p class="notes-hint">輸入或貼上任一側的文字，再重新比較。編輯只在此工作階段使用。</p></div><button id="text-compare-editor-close" type="button" class="btn btn-ghost">取消</button></header>
-  <div class="text-compare-editors">
-   <label for="text-compare-edit-left"><span id="text-compare-edit-name-left">左側</span><textarea id="text-compare-edit-left" spellcheck="false" dir="ltr" rows="14"></textarea></label>
-   <label for="text-compare-edit-right"><span id="text-compare-edit-name-right">右側</span><textarea id="text-compare-edit-right" spellcheck="false" dir="ltr" rows="14"></textarea></label>
-  </div>
-  <footer class="notes-dialog-footer"><p id="text-compare-edit-error" role="alert" hidden></p><button id="text-compare-edit-run" type="submit" class="btn btn-primary" aria-keyshortcuts="Control+Enter Meta+Enter">套用並重新比較</button></footer>
- </form>
-</dialog>
 <dialog id="text-compare-log-dialog" class="modal text-compare-log-dialog" aria-labelledby="text-compare-log-title">
   <h2 id="text-compare-log-title">日誌明細</h2>
   <div id="text-compare-log-detail" class="text-compare-log-detail"></div>

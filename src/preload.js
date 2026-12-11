@@ -150,7 +150,8 @@ contextBridge.exposeInMainWorld('workflowAPI',Object.freeze({
 
 contextBridge.exposeInMainWorld('textCompareAPI',Object.freeze({
  pick:(slot,location)=>invoke('text-compare-pick',slot,location),
- folder:(side,keepId)=>invoke('text-compare-folder',side,keepId),
+ folder:(side,keepId,lastFolder)=>invoke('text-compare-folder',side,keepId,lastFolder),
+ restoreSources:sources=>invoke('text-compare-restore-sources',sources),
  folderFile:(id,name,slot)=>invoke('text-compare-folder-file',id,name,slot),
  usePath:(slot,location)=>invoke('text-compare-path',slot,location),
  drop:(slots,files)=>invoke('text-compare-drop',slots,files.map(file=>webUtils.getPathForFile(file))),

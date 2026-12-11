@@ -16,7 +16,14 @@
     const el=node('button',className,text);el.type='button';el.addEventListener('click',handler);return el;
   }
   let navigation;
-  function setView(view) {return navigation?.show(view)||false;}
+  function setView(view) {
+    if(view==='backup'){
+      const opened=window.settingsUI.openCategory('data');
+      if(opened)$('backup-title').focus();
+      return opened;
+    }
+    return navigation?.show(view)||false;
+  }
   function visibleItems() {
     const search=$('favorite-search').value.trim().toLocaleLowerCase(),type=$('favorite-type').value,status=$('favorite-status').value;
     const result=items.filter(item=>(activeTag===null || (activeTag===''?!item.tags.length:item.tags.some(tag=>tag.toLocaleLowerCase()===activeTag))) &&
@@ -357,6 +364,7 @@
         if(active)window.workspaceFavoritesUI?.activate();
         settingsActive=!['rename','favorites'].includes(view);
         closeMenu();
+        if(view==='text-compare')activation=window.textCompareUI?.activate();
         if(view==='zip')window.zipUpdateUI?.activate();else window.zipUpdateUI?.deactivate?.();
         if(view==='home')window.homeUI?.activate();
         if(view==='notes')activation=window.notesUI?.activate();
@@ -365,6 +373,7 @@
         if(view==='prompt-builder')window.promptBuilderUI?.activate();
         if(view==='logs')window.productivityUI?.openLogs();
         if(['settings','info'].includes(view))window.settingsUI.refreshInfo();
+        if(view==='settings'&&window.settingsUI.get().settingsTab==='data')activation=window.productivityUI?.activateBackup();
         if(view==='info')$('info-title').focus();
         $('drop-overlay').querySelector('strong').textContent=active?'放開以收藏位置':'放開以加入檔案';
       }

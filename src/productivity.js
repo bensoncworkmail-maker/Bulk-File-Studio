@@ -23,12 +23,14 @@
   const target=$(id);
   target.textContent=text;target.classList.toggle('error',error);
  }
+ const backupVisible=()=>!$('settings-page').classList.contains('hidden')&&!$('settings-panel-data').hidden;
+ function activateBackup(){if(!loaded||dirty)return run(load);}
  async function run(task,message){
   if(busy||callbacks.isBusy())return;
   const onPlanning=!$('planning-page').classList.contains('hidden');
-  const target=snippetsOpen()?'snippets-status':onPlanning?'planning-status':'productivity-status';
+  const target=backupVisible()?'backup-status':snippetsOpen()?'snippets-status':onPlanning?'planning-status':'productivity-status';
   busy=true;status('處理中…',false,target);
-  const controls=$(snippetsOpen()?'snippets-page':'productivity-page');
+  const controls=$(backupVisible()?'productivity-backup':snippetsOpen()?'snippets-page':'productivity-page');
   const disabled=[...controls.querySelectorAll('button,input,textarea,select')].map(el=>[el,el.disabled]);
   disabled.forEach(([el])=>el.disabled=true);
   try{
@@ -77,6 +79,7 @@
   return true;
  }
  function openSection(tool,{source,snippetId,external,pasteToken}={}){
+  if(tool==='backup')return window.favoritesUI.show('backup');
   if(tool==='worksets')return window.favoritesUI.show('more');
   if(tool==='preview'){if(busy||callbacks.isBusy())return false;void choosePreview();return true;}
   if(tool==='ocr')return window.workflowHub.openModal('ocr',{source});
@@ -95,6 +98,7 @@
   return opened;
  }
  async function activate(view){
+  if(view==='backup')return activateBackup();
   if(view==='planning'||view==='snippets'){
    window.workflowHub?.deactivate?.();
    if(!loaded||dirty)await run(load);
@@ -789,7 +793,7 @@
   $('search-view-global').addEventListener('click',()=>window.favoritesUI.show('search'));
   $('search-view-logs').addEventListener('click',()=>window.favoritesUI.show('logs'));
   $('snippet-parameters').addEventListener('click',()=>openSection('parameters'));
-  $('workspace-ocr').addEventListener('click',()=>openSection('ocr'));
+  for(const id of ['workspace-ocr','notes-menu-ocr'])$(id).addEventListener('click',()=>openSection('ocr'));
   $('tab-snippets').addEventListener('click',()=>window.favoritesUI.show('snippets'));
   for(const [id,kind] of [['planning-overlay','planning'],['snippets-overlay','snippets']]){
    $(id)?.addEventListener('click',()=>window.desktopAPI.openFloatingTool(kind).catch(error=>callbacks.showFailure('無法開啟浮動工具',error)));
@@ -816,7 +820,7 @@
   });
   for(const [zone,input] of [['repair-from','repair-from'],['repair-to','repair-to'],['repair-folder','repair-to'],['repair-folder-from','repair-from'],['rule-folder','rule-folder'],['rule-pick-folder','rule-folder']])drop?.bind(zone,setFolder(input));
   drop?.bind('rule-source-drop',paths=>run(()=>addRuleSources(paths)),()=>!busy);
-  drop?.bind('productivity-preview',paths=>choosePreview(drop.single(paths)));
+  for(const id of ['productivity-preview','notes-menu-preview'])drop?.bind(id,paths=>choosePreview(drop.single(paths)));
   drop?.bind('backup-import',paths=>previewBackup(undefined,drop.single(paths)));
   for(const [side,picker] of [['from','repair-folder-from'],['to','repair-folder']]){
    const id='repair-'+side;
@@ -855,7 +859,6 @@
    const result=await api.repairApply(repair.token,repairKeys(),configuration());
    if(!result.canceled){resetRepair();await load();}return result;
   },result=>result.canceled?'已取消':'已修復 '+result.updated+' 項；修復前備份已保留。'));
-  $('backup-open-settings').addEventListener('click',()=>window.settingsUI.openCategory('data'));
   $('backup-open-folder').addEventListener('click',()=>run(()=>api.backupOpenFolder(),'已開啟備份資料夾。'));
   $('backup-select-all').addEventListener('change',()=>{backupSelection.clear();if($('backup-select-all').checked)for(const item of state.backups)backupSelection.add(item.name);renderBackups();});
   $('backup-export-selected').addEventListener('click',()=>run(()=>api.backupExportMany([...backupSelection]),result=>result.canceled?'已取消':'已匯出 '+result.count+' 份備份'+(result.failures.length?'；'+result.failures.join('；'):'')));
@@ -998,9 +1001,9 @@
    $('document-preview-dialog').close();
    openSection('ocr');
   });
-  $('productivity-preview').addEventListener('click',()=>choosePreview());$('document-preview-close').addEventListener('click',()=>$('document-preview-dialog').close());$('document-preview-dialog').addEventListener('close',()=>$('document-preview-content').replaceChildren());
+  for(const id of ['productivity-preview','notes-menu-preview'])$(id).addEventListener('click',()=>choosePreview());$('document-preview-close').addEventListener('click',()=>$('document-preview-dialog').close());$('document-preview-dialog').addEventListener('close',()=>$('document-preview-content').replaceChildren());
   let logSettings;
-  const backupTick=async()=>{if(busy||callbacks.isBusy()||!api.backupTick)return;try{const value=await api.backupTick(configuration());if(value.created){dirty=true;if(section==='backup'&&!$('productivity-page').classList.contains('hidden'))await run(load,'已完成定時備份。');}}catch(error){status('定時備份未完成：'+String(error.message||error),true);}};
+  const backupTick=async()=>{if(busy||callbacks.isBusy()||!api.backupTick)return;try{const value=await api.backupTick(configuration());if(value.created){dirty=true;if(backupVisible())await run(load,'已完成定時備份。');}}catch(error){status('定時備份未完成：'+String(error.message||error),true,'backup-status');}};
   setInterval(()=>void backupTick(),60000);void backupTick();
   window.desktopAPI.onChanged(({settings})=>{
    if(!settings)return;
@@ -1034,5 +1037,5 @@
  window.productivityUI=Object.freeze({invalidate:()=>{dirty=true;},init,openLogs,snippetPicker,openSnippet,openSection,ruleSources,currentSection:()=>section,workflowReady:()=>{if(!$('productivity-page').classList.contains('hidden'))show(section);},canLeave:view=>{
   if(busy||window.workflowHub?.canLeave?.()===false)return false;
   return !view||!Object.hasOwn(T.pages,view)||T.parent(section)===view||canSwitch(view);
- },activate,previewLink:async(recordId,index)=>showPreview(await run(()=>api.previewLink(recordId,index)))});
+ },activate,activateBackup,previewLink:async(recordId,index)=>showPreview(await run(()=>api.previewLink(recordId,index)))});
 })();

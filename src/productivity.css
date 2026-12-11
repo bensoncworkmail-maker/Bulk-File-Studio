@@ -49,7 +49,10 @@
 .snippet-library {
  display: flex;
  flex-direction: column;
- max-height: clamp(500px, 72vh, 880px);
+ max-height: none;
+ min-height: 0;
+ contain: size;
+ overflow: hidden;
  padding: 0;
 }
 .snippet-filters {
@@ -63,7 +66,8 @@
 .snippet-list-status p { margin: 0; }
 .snippet-filters .btn,.snippet-copy-item { min-height: 28px; padding-inline: 6px; font-size: .86em; }
 .snippet-group-actions { margin-bottom: 6px; }
-#snippet-list { padding: 10px; overflow: auto; min-height: 100px; }
+.snippet-filters { flex: 0 0 auto; }
+#snippet-list { flex: 1 1 auto; padding: 10px; overflow: auto; min-height: 0; }
 .snippet-group + .snippet-group { margin-top: 8px; }
 .snippet-group h3 { margin: 0; font-size: .94rem; }
 .snippet-group-toggle {
@@ -122,7 +126,7 @@
 }
 #snippet-import-sheet { width: auto; }
 @media (max-width: 760px) {
- .snippet-library { max-height: min(420px, 58vh); }
+ .snippet-library { contain: none; max-height: clamp(250px, 65vh, 420px); }
  .snippets-heading { flex-wrap: wrap; }
  .snippet-bulk-actions { gap: 4px; }
 }
@@ -236,3 +240,9 @@
  .organize-condition-row{grid-template-columns:repeat(2,minmax(0,1fr))}
  .organize-condition-row>.btn{justify-self:end}
 }
+
+#backup-status:empty{display:none}
+.backup-schedule{margin-block:12px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.backup-schedule .field{margin:0}
+.backup-schedule select{width:auto}
+#productivity-backup .toolbox-steps{margin-block:8px 12px}

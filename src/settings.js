@@ -22,6 +22,10 @@
       const el=$(id);if(typeof settings[key]==='boolean')el.checked=settings[key];else el.value=settings[key];
     }
     syncComparePreferences();
+    $('productivity-preview').hidden=!settings.notesShowFilePreview;
+    $('notes-menu-preview').hidden=settings.notesShowFilePreview;
+    $('workspace-ocr').hidden=!settings.notesShowOfflineOcr;
+    $('notes-menu-ocr').hidden=settings.notesShowOfflineOcr;
     $('settings-favorite-start-kind').disabled=settings.favoriteRememberLastTab;
     $('settings-notes-sidebar-details').disabled=settings.notesSidebarMode!=='masters';
     $('settings-notes-title-copy').disabled=!settings.notesShowDetailCopy;
@@ -37,6 +41,9 @@
     } catch {saved=false;}
     $('settings-save-status').textContent=saved?'設定已自動儲存':'設定僅於本次生效，無法寫入儲存空間';
     if(changed.includes('textCompareView'))window.textCompareUI?.syncSettings();
+    if(changed.includes('settingsTab')&&settings.settingsTab==='data')void Promise.resolve().then(()=>{
+      if(settings.settingsTab==='data'&&!$('settings-page').classList.contains('hidden'))window.productivityUI?.activateBackup();
+    });
     callbacks?.onChange({...settings},changed);
     if(!skipNative&&changed.some(key=>sharedNativeKeys.includes(key)))window.desktopAPI.configure(Object.fromEntries(sharedNativeKeys.map(key=>[key,settings[key]]))).catch(e=>{$('desktop-settings-status').textContent=String(e.message||e);});
   }
@@ -241,7 +248,6 @@
     });
     $('btn-settings-reset-cancel').addEventListener('click',()=>$('settings-reset-dialog').close());
     $('btn-settings-reset-confirm').addEventListener('click',async()=>{if(callbacks.isBusy())return;const button=$('btn-settings-reset-confirm');button.disabled=true;try{const defaults=await window.desktopAPI.defaults(),nativePatch=catalog.resetPatch('native',resetScope,defaults),rendererPatch=resetScope==='all'?{...DEFAULTS}:catalog.resetPatch('renderer',resetScope,DEFAULTS);if(Object.keys(nativePatch).length){const result=await window.desktopAPI.configure(nativePatch);syncNative(result.settings);$('desktop-settings-status').textContent=result.warning||'此分類原生偏好已還原';}update(rendererPatch,{skipNative:true});$('settings-reset-dialog').close();workbench.clear();}catch(error){callbacks.showFailure('無法還原偏好',error);}finally{button.disabled=false;}});
-    $('settings-open-backup').addEventListener('click',()=>window.productivityUI.openSection('backup'));
     $('btn-settings-export').addEventListener('click',async()=>{
       if(callbacks.isBusy())return;const button=$('btn-settings-export');button.disabled=true;
       try{const configuration=callbacks.getConfiguration();const result=await window.renameAPI.exportSettings({settings:{...settings},shortcuts:window.studioShortcuts.getBindings(),rules:configuration.rules,presets:configuration.presets});

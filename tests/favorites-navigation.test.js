@@ -5,6 +5,14 @@ test('favorites import still navigates after loading rename data, while open dia
  document.addEventListener=(name,fn)=>events.set(name,fn);const window={favoritesAPI:{list:async()=>({items:[item],promptIds:[]}),onChanged(){},contextStatus:async()=>({supported:false,enabled:false}),toRename:async()=>({paths:[item.path]})},favoritesModel:require('../src/favorites-model'),studioPagination:require('../src/list-pagination'),studioNavigation:require('../src/app-navigation'),settingsUI:{get:()=>preferences,refreshInfo(){},openCategory:group=>imports.push(group)},notesUI:{canLeave:()=>true,activate(){}},pathImportUI:{init(){},hasOpenDialog:()=>false},sidebarResize:{init(){}},desktopAPI:{onChanged(){}},movingUI:{hasOpenDialog:()=>false},studioShortcuts:{matches:()=>false},addEventListener(){}};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/favorites.js'),'utf8'),{window,document,setTimeout,clearTimeout},{filename:'favorites.js'});await window.favoritesUI.init({isBusy:()=>false,getSelectedPaths:()=>[],addToRename:result=>imports.push(result.paths),showToast(){},showFailure:(title,error)=>errors.push(String(error.message||error))});
  await document.getElementById('btn-fav-select-all').dispatch('click');await document.getElementById('btn-fav-rename').dispatch('click');assert.deepEqual(JSON.parse(JSON.stringify(imports[0])),[item.path]);assert.equal(document.getElementById('tab-rename').getAttribute('aria-current'),'page');document.getElementById('favorite-edit-dialog').showModal();assert.equal(window.favoritesUI.show('notes'),false);assert.equal(document.getElementById('tab-rename').getAttribute('aria-current'),'page');document.getElementById('favorite-edit-dialog').close();assert.equal(window.favoritesUI.show('notes'),true);assert.equal(document.getElementById('tab-notes').getAttribute('aria-current'),'page');assert.deepEqual(errors,[]);
+ let activated=0;
+ window.productivityUI={activateBackup(){activated++;}};
+ window.settingsUI.openCategory=group=>{preferences.settingsTab=group;return window.favoritesUI.show('settings');};
+ assert.equal(window.favoritesUI.show('backup'),true);
+ assert.equal(preferences.settingsTab,'data');
+ assert.equal(document.getElementById('tab-settings').getAttribute('aria-current'),'page');
+ assert.equal(document.activeElement.id,'backup-title');
+ assert.equal(activated,1);
 });
 
 test('normal startup uses the homepage by default and explicit collection activation still opens favorites',async()=>{

@@ -74,11 +74,8 @@ function register({handle,dialog,clipboard,parent}) {
   const picked=await openFileInput(dialog,parent(),{title:'選擇文字比較檔案',properties:['openFile'],defaultPath});
   return picked?(await remember([slot],[picked]))[0]:null;
  }
- handle('text-compare-folder',async(_,side='left',keepId)=>{
-  if(side!=='left'&&side!=='right')throw Error('無法識別比較欄位。');
-  const chosen=await dialog.showOpenDialog(parent(),{title:'選擇'+(side==='left'?'左側':'右側')+'來源資料夾',properties:['openDirectory']});
-  if(chosen.canceled||!chosen.filePaths?.[0])return null;
-  const directory=path.resolve(assertLocalPath(chosen.filePaths[0]));
+ async function listFolder(location,side,keepId){
+  const directory=path.resolve(assertLocalPath(location));
   const identity=await fs.lstat(directory,{bigint:true});
   if(!identity.isDirectory())throw Error('請選擇一般本機資料夾。');
   const names=[],limit=2000;
@@ -92,6 +89,39 @@ function register({handle,dialog,clipboard,parent}) {
   const replacing=keepId&&listedFolders.get(side)?.id===keepId?(side==='left'?'right':'left'):side;
   listedFolders.set(replacing,{id,directory,identity,names:new Set(names)});
   return {id,directory,names,truncated};
+ }
+ handle('text-compare-folder',async(_,side='left',keepId,lastFolder)=>{
+  if(side!=='left'&&side!=='right')throw Error('無法識別比較欄位。');
+  let defaultPath;
+  if(lastFolder){
+   try{
+    const directory=assertLocalPath(lastFolder);
+    const stat=await fs.lstat(directory);
+    if(stat.isDirectory())defaultPath=directory;
+    else if(stat.isFile())defaultPath=path.dirname(directory);
+   }catch{/* A remembered folder can be unavailable. */}
+  }
+  const chosen=await dialog.showOpenDialog(parent(),{title:'選擇'+(side==='left'?'左側':'右側')+'來源資料夾',properties:['openDirectory'],defaultPath});
+  if(chosen.canceled||!chosen.filePaths?.[0])return null;
+  return listFolder(chosen.filePaths[0],side,keepId);
+ });
+ handle('text-compare-restore-sources',async(_,sources)=>{
+  if(!Array.isArray(sources)||sources.length!==2||sources.some(source=>source!==null&&
+   (!source||typeof source!=='object'||['file','folder'].some(key=>source[key]!==null&&(typeof source[key]!=='string'||source[key].length>4096)))))
+   throw Error('記住的來源格式無效。');
+  return Promise.all(sources.map(async(source,index)=>{
+   const restored={file:null,folder:null,unavailable:false};
+   if(!source)return restored;
+   if(source.folder){
+    try{restored.folder=await listFolder(source.folder,index?'right':'left');}
+    catch{restored.unavailable=true;}
+   }
+   if(source.file){
+    try{[restored.file]=await remember([slots[index]],[source.file]);}
+    catch{restored.unavailable=true;}
+   }
+   return restored;
+  }));
  });
  handle('text-compare-folder-file',async(_,id,name,slot)=>{
   const list=[...listedFolders.values()].find(folder=>folder.id===id);

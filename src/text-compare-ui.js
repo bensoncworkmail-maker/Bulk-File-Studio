@@ -15,7 +15,23 @@
  const scrolling=window.textCompareScroll.create({viewport,body:rowBody,createRow:resultRow,createFold:foldRow,onRange:showMapViewport});
  const field=(name,index)=>$(name+'-'+sides[index]);
  const editor=$('editor');
- let editing=null;
+ const memoryKey='bfs-text-compare-sources-v1';
+ let editing=null,editingRow=0,visibleRow=0,openingZip=false,restoreOnOpen=true;
+ let memory={enabled:true,items:[null,null]};
+ try{
+  const saved=JSON.parse(window.localStorage?.getItem(memoryKey)||'null');
+  if(saved&&Array.isArray(saved.items)&&saved.items.length===2)memory={enabled:saved.enabled!==false,items:saved.items};
+ }catch{/* Storage may be unavailable. */}
+ function saveSources(){
+  if(returnToZip)return;
+  memory.items=memory.enabled?sides.map((_,index)=>{
+   const file=selectedPath(index)||null,folder=folders[index]?.directory||null;
+   return file||folder?{file,folder}:null;
+  }):[null,null];
+  try{window.localStorage?.setItem(memoryKey,JSON.stringify(memory));}
+  catch{/* The current session can continue. */}
+ }
+
  const location=index=>field('location',index);
  const paste=index=>field('text',index);
  const hasSource=index=>Boolean(folders[index]||files[index]||modes[index]==='paste'||location(index).value||paste(index).value);
@@ -35,6 +51,7 @@
 
  function renderControls() {
   root.setAttribute('aria-busy',String(busy));
+  const locked=busy||Boolean(editing);
   files.forEach((source,index)=>{
    const side=sides[index],fileMode=modes[index]==='file';
    const filename=$(side+'-name'),selected=$(side+'-path');
@@ -60,10 +77,10 @@
   $('limits').hidden=Boolean(result);
   $('back').hidden=!returnToZip;
   $('back').disabled=busy;
-  $('run').disabled=busy||!ready();
+  $('run').disabled=locked||!ready();
   $('run').textContent=result?'重新比較':'比較';
-  $('swap').disabled=busy||!ready();
-  $('clear').disabled=busy||!sides.some((_,index)=>hasSource(index));
+  $('swap').disabled=locked||!ready();
+  $('clear').disabled=locked||!sides.some((_,index)=>hasSource(index));
   const last=targets().length-1,label=byBlock()?'處差異':'差異行';
   $('prev').textContent='上一'+label;
   $('next').textContent='下一'+label;
@@ -83,8 +100,13 @@
   map.style.setProperty('--tc-map-active',activeRow===undefined?'transparent':'var(--accent)');
   map.style.setProperty('--tc-map-position',((activeRow||0)*100/Math.max(1,result?.rows.length||0))+'%');
   $('find-toggle').disabled=busy||!result?.rows.length;
-  $('edit').disabled=busy||!result;
-  $('restore').disabled=busy||!ready();
+  $('edit').disabled=busy||!result||Boolean(editing);
+  $('memory').hidden=Boolean(returnToZip);
+  $('remember').checked=memory.enabled;
+  $('remember').disabled=busy;
+  $('comparison').dataset.editing=String(Boolean(editing));
+  $('sources').inert=Boolean(editing);
+  $('restore').disabled=locked||!ready();
   $('restore').hidden=!edits.some(value=>value!==null);
   for(const control of ['edit-run','editor-close'])$(control).disabled=busy;
   for(const index of [0,1])field('edit',index).readOnly=busy;
@@ -186,6 +208,11 @@
     cell.append(mark);
    }
   }else cell.setAttribute('aria-label','無對應行');
+  if(number){
+   gutter.title='雙擊行號就地編輯';
+   gutter.classList.add('text-compare-edit-gutter');
+   gutter.addEventListener('dblclick',()=>openEditor(Number(right),number,Number(row.dataset.index)));
+  }
   row.append(gutter,cell);
  }
 
@@ -251,7 +278,8 @@
   $('table').setAttribute('aria-rowcount',String(indices.length+1));
   $('empty').hidden=indices.length>0;
   $('empty').textContent=!result?'比較後會在這裡顯示左右行號與差異。':rows.length?'目前沒有可顯示的差異。':'兩側都是空白內容。';
-  viewport.hidden=$('stage').hidden=!indices.length;
+  viewport.hidden=!indices.length;
+  $('stage').hidden=viewport.hidden||Boolean(editing);
   map.hidden=!changedLines.length;
   $('result-resize').hidden=$('stage').hidden||$('sources').hidden;
   scrolling.set(rows,indices,{...prefs,wrap,logSummary},anchor);
@@ -341,10 +369,10 @@
 
  function select(index,usePath) {
   return run(async()=>{
-   const picked=await (usePath?api.usePath:api.pick)(slot(index),location(index).value);
+   const picked=await (usePath?api.usePath:api.pick)(slot(index),location(index).value||(!usePath?folders[index]?.directory||'':''));
    if(!picked)return;
    clearFolder(index);
-   setFile(index,picked);
+   setFile(index,picked);saveSources();
    await onFilesSelected();
   });
  }
@@ -359,20 +387,20 @@
  for(const [index] of sides.entries()){
   field('pick',index).addEventListener('click',()=>select(index,false));
   field('pick-folder',index).addEventListener('click',()=>run(async()=>{
-   const picked=await api.folder(sides[index],folders[1-index]?.id);
+   const picked=await api.folder(sides[index],folders[1-index]?.id,folders[index]?.directory||selectedPath(index));
    if(!picked)return;
    clearSide(index,false);
    folders[index]=picked;
-   renderFolder(index);
+   renderFolder(index);saveSources();
    resetResult();
   }));
   field('folder-file',index).addEventListener('change',()=>run(async()=>{
    const picker=field('folder-file',index);
-   if(!picker.value){clearSide(index,false);resetResult();return;}
+   if(!picker.value){clearSide(index,false);saveSources();resetResult();return;}
    let source;
    try{source=await api.folderFile(folders[index].id,picker.value,slot(index));}
    catch(error){picker.value=files[index]?.name||'';throw error;}
-   setFile(index,source);
+   setFile(index,source);saveSources();
    await onFilesSelected();
   }));
   field('location-form',index).addEventListener('submit',event=>{
@@ -406,7 +434,7 @@
  });
  $('clear-left').addEventListener('click',()=>{
   if(busy)return;
-  clearSide(0);
+  clearSide(0);saveSources();
   editInputs(0);
   location(0).focus();
  });
@@ -421,17 +449,18 @@
    input(0).value=input(1).value;
    input(1).value=value;
   }
-  sides.forEach((_,index)=>renderFolder(index));
+  sides.forEach((_,index)=>renderFolder(index));saveSources();
   return compare();
  }));
  $('clear').addEventListener('click',()=>run(()=>{
-  sides.forEach((_,index)=>clearSide(index));
+  sides.forEach((_,index)=>clearSide(index));saveSources();
   showSources(true);
   resetResult();
  }));
  $('back').addEventListener('click',()=>{
   if(returnToZip?.()){
    returnToZip=null;
+   restoreOnOpen=true;
    renderControls();
   }
  });
@@ -445,12 +474,35 @@
  }
  $('toggle-sources').addEventListener('click',()=>showSources($('sources').hidden));
  $('settings').addEventListener('click',()=>window.settingsUI?.openCategory('text-compare'));
+ function activate(){
+  syncSettings();
+  if(openingZip||busy)return;
+  if(returnToZip){returnToZip=null;restoreOnOpen=true;}
+  if(!restoreOnOpen)return;
+  restoreOnOpen=false;
+  if(result||files.some(file=>file?.id&&!file.id.startsWith('local-'))){
+   if(editing)closeEditor(false);
+   sides.forEach((_,index)=>clearSide(index));
+   resetResult();showSources(true);
+  }
+  if(!memory.enabled||!memory.items.some(Boolean)||!api.restoreSources){update();return;}
+  return run(async()=>{
+   const restored=await api.restoreSources(memory.items);
+   for(const [index,{file,folder}] of restored.entries()){
+    setFile(index,file);folders[index]=folder;renderFolder(index);
+   }
+   showSources(true);
+   if(restored.some(item=>item.unavailable))setError(Error('部分記住的來源已移動、刪除或無法開啟，請重新選取。'));
+  });
+ }
  function open() {
   if(!window.favoritesUI.show('text-compare'))return false;
-  syncSettings();
+  activate();
   $('title').focus();
   return true;
  }
+ $('remember').addEventListener('change',()=>{memory.enabled=$('remember').checked;saveSources();});
+
  document.getElementById('tab-text-compare').addEventListener('click',open);
 
  function errorInEditor(error){
@@ -458,8 +510,9 @@
   status.textContent=(error?.message||'').replace(/^Error invoking remote method '[^']+': (?:Error: )?/,'');
   status.hidden=!error;
  }
- function openEditor(){
-  if(busy||!result||editor.open)return;
+ function openEditor(side=0,line=1,anchor=visibleRow){
+  if(busy||!result||editing)return;
+  editingRow=anchor;
   const texts=[[],[]];
   for(const [leftNumber,left,rightNumber,right] of result.rows){
    if(leftNumber)texts[0].push(left);
@@ -470,9 +523,29 @@
    field('edit-name',index).textContent=(index?'右側':'左側')+' · '+label(index);
    input.value=original;
    const endings=new Set(lines.map(line=>line.match(/\r\n|[\r\n]$/)?.[0]).filter(Boolean));
-   return {normalized:original.replace(/\r\n?/g,'\n'),ending:endings.size===1?[...endings][0]:'\n'};
+   const start=index===side?lines.slice(0,line-1).join('').replace(/\r\n?/g,'\n').length:0;
+   return {normalized:original.replace(/\r\n?/g,'\n'),ending:endings.size===1?[...endings][0]:'\n',start};
   });
-  errorInEditor(null);editor.showModal();field('edit',0).focus();
+  errorInEditor(null);editor.hidden=false;
+  $('stage').hidden=true;showFind(false);$('result-resize').hidden=true;
+  update();
+  const input=field('edit',side),start=editing[side].start;
+  input.focus();input.setSelectionRange?.(start,start);
+  if(start){
+   const lineHeight=parseFloat(window.getComputedStyle?.(input).lineHeight)||20;
+   input.scrollTop=Math.max(0,(line-3)*lineHeight);
+  }
+ }
+ function closeEditor(restoreFocus=true){
+  editing=null;editor.hidden=true;
+  for(const index of [0,1])field('edit',index).value='';
+  $('stage').hidden=viewport.hidden;
+  $('result-resize').hidden=$('stage').hidden||$('sources').hidden;
+  update();
+  if(restoreFocus){
+   scrolling.jump(editingRow,true);
+   viewport.focus({preventScroll:true});
+  }
  }
  function commitEdit(event){
   event?.preventDefault();
@@ -481,21 +554,21 @@
    const text=field('edit',index).value.replace(/\r\n?/g,'\n');
    return text===normalized?edits[index]:text.replace(/\n/g,ending);
   });
-  if(next.every((text,index)=>text===edits[index])){editor.close();return;}
+  if(next.every((text,index)=>text===edits[index])){closeEditor();return;}
   errorInEditor(null);
   return run(async()=>{
-   try{await compare(next,true);editor.close();}
+   try{await compare(next,true);closeEditor();}
    catch(error){errorInEditor(error);}
   });
  }
- $('edit').addEventListener('click',openEditor);
+ $('edit').addEventListener('click',()=>openEditor());
  $('restore').addEventListener('click',()=>run(()=>compare([null,null],true)));
  $('editor-form').addEventListener('submit',commitEdit);
- $('editor-close').addEventListener('click',()=>editor.close());
- editor.addEventListener('close',()=>{editing=null;for(const index of [0,1])field('edit',index).value='';$('edit').focus();});
- editor.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+ $('editor-close').addEventListener('click',()=>{if(!busy)closeEditor();});
  editor.addEventListener('keydown',event=>{
-  if(!event.isComposing&&(event.ctrlKey||event.metaKey)&&event.key==='Enter')commitEdit(event);
+  if(event.isComposing)return;
+  if(event.key==='Escape'&&!busy){event.preventDefault();closeEditor();}
+  if((event.ctrlKey||event.metaKey)&&event.key==='Enter')commitEdit(event);
  });
 
  function selectDifference(index) {
@@ -507,6 +580,7 @@
   update();
  }
  function showMapViewport(first,last) {
+  visibleRow=first;
   const total=Math.max(1,result?.rows.length||0),indicator=$('map-window');
   indicator.style.setProperty('top',first*100/total+'%');
   indicator.style.setProperty('height',(last-first+1)*100/total+'%');
@@ -626,7 +700,7 @@
   field('find-next',index).addEventListener('click',()=>findNext(index,1));
  }
  function shortcuts(event){
-  if(busy||!result||event.isComposing||editor.open||$('log-dialog').open||event.defaultPrevented)return;
+  if(busy||!result||event.isComposing||editing||$('log-dialog').open||event.defaultPrevented)return;
   if((event.ctrlKey||event.metaKey)&&!event.shiftKey&&!event.altKey&&event.key.toLowerCase()==='e'){
    event.preventDefault();openEditor();return;
   }
@@ -715,12 +789,13 @@
   if(!hasFiles(event))return;
   event.preventDefault();
   event.stopPropagation();
-  event.dataTransfer.dropEffect=busy?'none':'copy';
+  event.dataTransfer.dropEffect=busy||editing?'none':'copy';
  });
  root.addEventListener('drop',event=>{
   if(!hasFiles(event))return;
   event.preventDefault();
   event.stopPropagation();
+  if(editing)return;
   const dropped=Array.from(event.dataTransfer.files||[]);
   const index=targetSide(event);
   void run(async()=>{
@@ -733,14 +808,17 @@
     clearFolder(index);
     setFile(index,source);
    }else throw Error('請拖入一或兩份文字檔。');
-   await onFilesSelected();
+   saveSources();await onFilesSelected();
   });
  });
 
  window.textCompareUI={
-  open,syncSettings,
+  open,activate,syncSettings,
   openZip(pair,back){
-   if(busy||!open())return false;
+   if(busy)return false;
+   openingZip=true;
+   try{if(!open())return false;}finally{openingZip=false;}
+   if(editing)closeEditor(false);
    sides.forEach((_,index)=>clearFolder(index));
    returnToZip=back;
    void run(()=>{
