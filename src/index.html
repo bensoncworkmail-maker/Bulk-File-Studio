@@ -9,7 +9,7 @@
     <script src="favorites-model.js"></script>
     <script src="search-criteria.js"></script><script src="search-date-presets.js"></script><script src="floating-search-state.js"></script><script src="settings-catalog.js"></script>
     <script src="notes-table-state.js"></script><script src="table-selection.js"></script>
-    <script src="everything-result-columns.js"></script><script src="everything-view-settings.js"></script><script src="zip-update-view.js"></script><script src="text-compare-view.js"></script>
+    <script src="everything-result-columns.js"></script><script src="everything-view-settings.js"></script><script src="zip-update-view.js"></script><script src="text-compare-view.js"></script><script src="text-compare-merge.js"></script>
     <script src="toolbox-model.js"></script><script src="navigation-model.js"></script><script src="snippet-list-model.js"></script><script src="settings-model.js"></script>
     <script src="theme.js"></script>
     <link rel="stylesheet" href="style.css">
@@ -212,6 +212,32 @@
               <span id="text-compare-limits">每側最多 8 MiB、50,000 行</span>
               <p id="text-compare-error" class="error" role="alert" hidden></p>
             </div>
+            <section id="text-compare-review" class="text-compare-review" aria-labelledby="text-compare-review-title" hidden>
+              <div class="text-compare-review-head">
+                <div class="text-compare-review-info">
+                  <h4 id="text-compare-review-title">ZIP 更新 · 逐段審查</h4>
+                  <p id="text-compare-review-path" class="notes-hint"></p>
+                  <p id="text-compare-review-summary" role="status"></p>
+                </div>
+                <div class="zip-update-actions">
+                  <button id="text-compare-review-all-current" class="btn btn-ghost" type="button">全部保留現有</button>
+                  <button id="text-compare-review-all-incoming" class="btn btn-secondary" type="button">全部採用 ZIP</button>
+                  <button id="text-compare-review-reset" class="btn btn-ghost" type="button">重設為未決</button>
+                  <button id="text-compare-review-unstore" class="btn btn-ghost" type="button" hidden>撤銷已暫存審查</button>
+                  <button id="text-compare-review-preview" class="btn btn-primary" type="button" disabled>預覽合併結果</button>
+                </div>
+              </div>
+              <div id="text-compare-review-block" class="text-compare-review-block">
+                <span id="text-compare-review-active" role="status"></span>
+                <div class="zip-update-actions" role="group" aria-label="目前區塊的處理方式">
+                  <button id="text-compare-review-current" class="btn btn-secondary" type="button" aria-pressed="false">保留現有</button>
+                  <button id="text-compare-review-incoming" class="btn btn-secondary" type="button" aria-pressed="false">採用 ZIP</button>
+                  <button id="text-compare-review-both" class="btn btn-secondary" type="button" aria-pressed="false" title="現有區塊在前，ZIP 區塊在後">保留兩者（現有在前）</button>
+                  <button id="text-compare-review-unresolve" class="btn btn-ghost" type="button">設為未決</button>
+                  <button id="text-compare-review-next" class="btn btn-ghost" type="button">下一未決</button>
+                </div>
+              </div>
+            </section>
             <div id="text-compare-find" class="text-compare-find" hidden>
               <div class="text-compare-find-side"><input id="text-compare-find-left" type="search" maxlength="256" aria-label="搜尋左側文字" placeholder="搜尋左側文字"><button id="text-compare-find-prev-left" class="btn btn-ghost" type="button" aria-label="左側上一筆搜尋結果">↑</button><button id="text-compare-find-next-left" class="btn btn-ghost" type="button" aria-label="左側下一筆搜尋結果">↓</button><span id="text-compare-find-count-left" role="status"></span></div>
               <div class="text-compare-find-side"><input id="text-compare-find-right" type="search" maxlength="256" aria-label="搜尋右側文字" placeholder="搜尋右側文字"><button id="text-compare-find-prev-right" class="btn btn-ghost" type="button" aria-label="右側上一筆搜尋結果">↑</button><button id="text-compare-find-next-right" class="btn btn-ghost" type="button" aria-label="右側下一筆搜尋結果">↓</button><span id="text-compare-find-count-right" role="status"></span></div>
@@ -3412,6 +3438,18 @@
   <h2 id="text-compare-log-title">日誌明細</h2>
   <div id="text-compare-log-detail" class="text-compare-log-detail"></div>
   <div class="modal-buttons"><button id="text-compare-log-close" type="button" class="btn btn-secondary">關閉</button></div>
+</dialog>
+<dialog id="text-compare-review-dialog" class="modal text-compare-review-dialog" aria-labelledby="text-compare-review-dialog-title">
+  <h2 id="text-compare-review-dialog-title">合併結果預覽</h2>
+  <p id="text-compare-review-preview-info" class="notes-hint"></p>
+  <p class="notes-hint">可直接修正合併全文。自訂編輯會使用目標的文字編碼及首個換行格式；保留兩者時請核對是否有重複程式碼或設定。</p>
+  <label for="text-compare-review-text">預計寫入目標檔案的內容</label>
+  <textarea id="text-compare-review-text" rows="18" dir="ltr" spellcheck="false"></textarea>
+  <p id="text-compare-review-error" role="alert" class="error" hidden></p>
+  <div class="modal-buttons">
+    <button id="text-compare-review-close" class="btn btn-ghost" type="button">返回審查</button>
+    <button id="text-compare-review-save" class="btn btn-primary" type="button">暫存並返回 ZIP</button>
+  </div>
 </dialog>
 <dialog id="workflow-tool-dialog" class="modal workflow-tool-dialog" aria-labelledby="workflow-heading">
   <div id="productivity-parameters" hidden></div><div id="productivity-ocr" hidden></div>

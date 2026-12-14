@@ -1,6 +1,6 @@
 'use strict';
 const path=require('node:path'),fs=require('node:fs'),{ZipUpdate,MAX_BATCH,within}=require('./zip-update'),{assertLocalPath,assertSafeOpen}=require('./offline-policy');
-const {randomUUID,createHash}=require('node:crypto'),zipCreate=require('./zip-create');
+const {randomUUID}=require('node:crypto'),zipCreate=require('./zip-create');
 function existing(filepath){
  try{return fs.lstatSync(filepath);}catch(error){if(error.code!=='ENOENT')throw error;return null;}
 }
@@ -131,26 +131,16 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
   if(service.busy)throw Error('ZIP 操作仍在執行，請稍候或取消');
   if(action==='text-compare'){
    const token=value?.token,id=value?.id;
-   const {plan,rows:[row]}=service.getPlan(token,[id]);
+   const {plan,rows:[row]}=service.getPlan(token,[id],{allowKept:true});
    if(row.status!=='changed'||!textCompare)throw Error('請選擇有內容差異的檔案。');
-   const {readBytes}=require('./text-compare-ipc');
-   const source=(filename,expected,name,location)=>({
-    name,location,
-    async read(){
-     service.getPlan(token,[id]);
-     const bytes=await readBytes(filename);
-     service.getPlan(token,[id]);
-     if(bytes.length!==expected.size||createHash('sha256').update(bytes).digest('hex')!==expected.hash){
-      throw Error('檔案內容已變更，請返回 ZIP 更新助手重新比較。');
-     }
-     return bytes;
-    }
-   });
+   const review=await service.textReviewState(token,id);
+   service.getPlan(token,[id],{allowKept:true});
    return textCompare.issueZipPair([
-    source(row.stage,row,path.posix.basename(row.name),plan.zipPath+' → '+row.name),
-    source(row.destination,row.before,path.basename(row.destination),row.destination)
+    {name:path.posix.basename(row.name),location:plan.zipPath+' → '+row.name,review,read:()=>service.readTextSource(token,id,0)},
+    {name:path.basename(row.destination),location:row.destination,read:()=>service.readTextSource(token,id,1)}
    ]);
   }
+  if(action==='text-review')return service.stageTextReview(value?.token,value?.id,value);
   if(action==='create-profiles')return createProfiles();
   if(action==='create-source-items')return zipCreate.sourceItems(value,root);
   if(action==='create-choose-source'||action==='create-choose-target'){
@@ -284,19 +274,23 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
   if(action==='preview')return service.preview(value);
   if(action==='apply')return fileOperation(async()=>{
    const {plan,rows}=service.getPlan(value?.token,value?.ids);
+   const revision=plan.revision;
+   if(value.revision!==undefined&&value.revision!==revision)throw Error('審查結果已變更，請重新確認套用。');
    const warning=plan.structureWarning;
+   const merged=rows.filter(row=>row.review?.kind==='merged').length;
+   const unreviewed=rows.filter(row=>row.status==='changed'&&!row.review).length;
    const detail=[
     '目標資料夾：'+plan.target,
     'ZIP 來源層級：'+(plan.sourceRoot?plan.sourceRoot+'/':'保留 ZIP 完整層級'),
     warning,
-    '新增 '+rows.filter(row=>row.status==='added').length+' 個，覆寫 '+rows.filter(row=>row.status==='changed').length+' 個。覆寫前會備份原檔，ZIP 以外的目標檔案會保留。',
-    rows.slice(0,15).map(row=>row.destination).join('\n')+(rows.length>15?'\n…其餘項目已列於預覽。':'')
+    '新增 '+rows.filter(row=>row.status==='added').length+' 個，採用 ZIP 覆寫 '+(rows.filter(row=>row.status==='changed').length-merged)+' 個（其中 '+unreviewed+' 個未逐段審查），套用合併內容 '+merged+' 個。覆寫前會備份原檔，ZIP 以外的目標檔案會保留。',
+    rows.slice(0,15).map(row=>row.destination+(row.review?.kind==='merged'?'（合併內容）':'')).join('\n')+(rows.length>15?'\n…其餘項目已列於預覽。':'')
    ].filter(Boolean).join('\n\n');
    const choice=await dialog.showMessageBox(parent(),{
     type:warning?'warning':'question',title:'確認 ZIP 更新',message:`套用 ${rows.length} 個檔案至所選資料夾？`,detail,
     buttons:[warning?'仍要套用':'確認套用','取消'],defaultId:1,cancelId:1,noLink:true
    });
-   return choice.response===0?service.apply(value.token,value.ids):{canceled:true};
+   return choice.response===0?service.apply(value.token,value.ids,revision):{canceled:true};
   });
   if(action==='undo')return fileOperation(async()=>{const {run}=service.readRun(value),choice=await dialog.showMessageBox(parent(),{type:'warning',title:'還原 ZIP 更新',message:'還原這次更新？',detail:run.target+'\n覆寫檔案會還原備份；這次新增的檔案會移除。更新後再次修改的檔案會保留並列為衝突。',buttons:['確認還原','取消'],defaultId:1,cancelId:1,noLink:true});return choice.response===0?service.undo(value):{canceled:true};});
   if(action==='open-target'){const folder=value?service.readRun(value).run.target:service.selected.target;assertLocalPath(folder);const error=await openPath(folder);if(error)throw Error(error);return {opened:true};}

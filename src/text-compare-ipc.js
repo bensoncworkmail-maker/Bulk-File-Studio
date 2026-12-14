@@ -180,4 +180,4 @@ function register({handle,dialog,clipboard,parent}) {
  };
 }
 
-module.exports={maxBytes,readBytes,register};
+module.exports={maxBytes,readBytes,compareInWorker,register};

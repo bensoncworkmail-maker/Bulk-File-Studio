@@ -65,4 +65,4 @@ if(!isMainThread){
  catch(error){parentPort.postMessage({error:error.message});}
 }
 
-module.exports={compare};
+module.exports={compare,decode};

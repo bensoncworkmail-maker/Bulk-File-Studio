@@ -4,6 +4,7 @@ const {Transform,Writable}=require('node:stream'),{pipeline}=require('node:strea
 const {crc32}=require('node:zlib');
 const JSZip=require('jszip'),{assertLocalPath}=require('./offline-policy');
 const {readStableBytesAsync}=require('./bounded-file-read');
+const {compose,preferredEnding}=require('./text-compare-merge');
 const LIMITS=Object.freeze({archive:128*1024*1024,file:128*1024*1024,total:512*1024*1024,entries:5000});
 const MAX_BATCH=50;
 const ID=/^[a-f0-9-]{36}$/i;
@@ -72,6 +73,18 @@ function passwordError(message){
  const error=Error(message);
  error.code='ZIP_PASSWORD';
  return error;
+}
+function encodeReviewText(text,current,encoding){
+ if(encoding==='utf-16le')return Buffer.concat([Buffer.from([0xff,0xfe]),Buffer.from(text,'utf16le')]);
+ if(encoding==='utf-16be')return Buffer.concat([Buffer.from([0xfe,0xff]),Buffer.from(text,'utf16le').swap16()]);
+ const encoded=Buffer.from(text,'utf8');
+ return current.subarray(0,3).equals(Buffer.from([0xef,0xbb,0xbf]))?
+  Buffer.concat([current.subarray(0,3),encoded]):encoded;
+}
+async function removeReviewFile(filename,recursive=false){
+ if(!filename)return;
+ try{assertLocalPath(filename);await fsp.rm(filename,{recursive,force:true});}
+ catch{/* A stale or inaccessible temporary path is cleared on the next safe session. */}
 }
 class ZipUpdate{
  constructor(root,{limits=LIMITS,progress=()=>{},now=Date.now}={}){
@@ -308,34 +321,112 @@ class ZipUpdate{
  }
  async preview(sourceRoot=''){return this.guard(async()=>{
   this.plan=null;if(!this.files.length||!this.selected.target)throw Error('請先選擇 ZIP 及目標資料夾');if(typeof sourceRoot!=='string'||sourceRoot&&!this.roots.includes(sourceRoot))throw Error('來源根目錄無效');assertLocalPath(this.selected.target);if(!fs.statSync(this.selected.target).isDirectory())throw Error('目標資料夾不存在');
+  const reviewDirectory=path.join(this.sessionDir,'review');
+  assertLocalPath(reviewDirectory);await fsp.rm(reviewDirectory,{recursive:true,force:true});
   const selected=this.files.filter(r=>!sourceRoot||r.name.startsWith(sourceRoot+'/'));const rows=[];
   for(const row of selected){this.check();const relative=sourceRoot?row.name.slice(sourceRoot.length+1):row.name;let before=null,destination='',error='';try{destination=this.destination(relative);before=await fingerprint(destination,()=>this.check(),this.limits.file);}catch(e){if(e.code==='CANCELED')throw e;error=e.message;}
    rows.push({...row,relative,destination,before,status:error?'blocked':before===null?'added':same(before,row)?'same':'changed',error});this.emit('compare',rows.length,selected.length,relative);
   }
   const structureWarning=await this.compareStructure(rows);this.check();
-  this.plan={token:crypto.randomUUID(),at:this.now(),sourceRoot,target:this.selected.target,zipPath:this.selected.zipPath,structureWarning,rows};
+  this.plan={token:crypto.randomUUID(),revision:0,at:this.now(),sourceRoot,target:this.selected.target,zipPath:this.selected.zipPath,structureWarning,rows};
   return {...this.plan,rows:rows.map(({stage,hash,before,...r})=>r)};
  });}
- getPlan(token,ids){const plan=this.plan;if(!plan||plan.token!==token||this.now()-plan.at>30*60*1000)throw Error('預覽已失效，請重新比較');if(!Array.isArray(ids)||!ids.length||ids.length>this.limits.entries||new Set(ids).size!==ids.length)throw Error('請選擇要套用的檔案');const rows=ids.map(id=>plan.rows.find(r=>r.id===id));if(rows.some(r=>!r||!['added','changed'].includes(r.status)))throw Error('選取項目無效或不可套用');return {plan,rows};}
- async apply(token,ids){return this.guard(async()=>{
-  const {plan,rows}=this.getPlan(token,ids);this.plan=null;const id=crypto.randomUUID(),dir=path.join(this.root,'runs',id),manifestPath=path.join(dir,'manifest.json');await fsp.mkdir(dir,{recursive:true});
-  const run={id,date:new Date(this.now()).toISOString(),zipPath:plan.zipPath,target:plan.target,sourceRoot:plan.sourceRoot,status:'running',items:rows.map(r=>({id:r.id,relative:r.relative,before:r.before,after:{hash:r.hash,size:r.size},state:'pending',error:''}))};writeJSON(manifestPath,run);const summary={id,date:run.date,zipPath:run.zipPath,target:run.target,status:'running',count:rows.length};this.history.runs=[summary,...this.history.runs].slice(0,20);this.save();
+ getPlan(token,ids,{allowKept=false}={}){const plan=this.plan;if(!plan||plan.token!==token||this.now()-plan.at>30*60*1000)throw Error('預覽已失效，請重新比較');if(!Array.isArray(ids)||!ids.length||ids.length>this.limits.entries||new Set(ids).size!==ids.length)throw Error('請選擇要套用的檔案');const rows=ids.map(id=>plan.rows.find(r=>r.id===id));if(rows.some(r=>!r||!['added','changed'].includes(r.status)||!allowKept&&r.review?.kind==='current'))throw Error('選取項目無效或不可套用');return {plan,rows};}
+ async readTextSource(token,id,side){
+  const {rows:[row]}=this.getPlan(token,[id],{allowKept:true});
+  if(row.status!=='changed')throw Error('請選擇有內容差異的檔案。');
+  const expected=side===0?row:row.before;
+  const filename=side===0?row.stage:row.destination;
+  const {readBytes}=require('./text-compare-ipc');
+  const bytes=await readBytes(filename);
+  this.getPlan(token,[id],{allowKept:true});
+  if(bytes.length!==expected.size||crypto.createHash('sha256').update(bytes).digest('hex')!==expected.hash)
+   throw Error('檔案內容已變更，請返回 ZIP 更新助手重新比較。');
+  return bytes;
+ }
+ async textReviewState(token,id){
+  const {rows:[row]}=this.getPlan(token,[id],{allowKept:true}),review=row.review;
+  if(!review)return null;
+  const {kind,choices,whole,manual,size}=review;
+  const state={kind,choices,whole,manual,size};
+  if(manual){
+   const {readBytes}=require('./text-compare-ipc');
+   const {decode}=require('./text-compare-engine');
+   const bytes=kind==='merged'?await readBytes(review.stage):await this.readTextSource(token,id,kind==='incoming'?0:1);
+   if(bytes.length!==size||crypto.createHash('sha256').update(bytes).digest('hex')!==review.hash)
+    throw Error('合併暫存已變更，請重新比較。');
+   state.customText=decode(bytes).lines.join('');
+  }
+  return state;
+ }
+ async stageTextReview(token,id,request){return this.guard(async()=>{
+  const {plan,rows:[row]}=this.getPlan(token,[id],{allowKept:true});
+  if(row.status!=='changed')throw Error('請選擇有內容差異的檔案。');
+  if(!request||typeof request!=='object')throw Error('審查選項無效。');
+  const previous=row.review;
+  if(request.reset===true){
+   delete row.review;
+   await removeReviewFile(previous?.stage);
+   return {id,review:null,revision:++plan.revision};
+  }
+  const {maxBytes,compareInWorker}=require('./text-compare-ipc');
+  const {decode}=require('./text-compare-engine');
+  const [incoming,current]=await Promise.all([this.readTextSource(token,id,0),this.readTextSource(token,id,1)]);
+  const result=await compareInWorker([incoming,current,false]);
+  const {choices,whole,customText}=request;
+  const draft=compose(result,choices,whole);
+  const manual=customText!==undefined;
+  if(manual&&(typeof customText!=='string'||customText.length>maxBytes||!customText.isWellFormed()))
+   throw Error('自訂合併文字無效或超過大小上限。');
+  let bytes;
+  if(!manual&&draft.whole)bytes=draft.whole==='current'?current:incoming;
+  else{
+   const text=manual?customText.replace(/\r\n?|\n/g,preferredEnding(result)):draft.text;
+   bytes=encodeReviewText(text,current,result.encodings[1]);
+  }
+  if(bytes.length>Math.min(maxBytes,this.limits.file))throw Error('合併結果超過 8 MiB 上限。');
+  decode(bytes);
+  const kind=bytes.equals(current)?'current':bytes.equals(incoming)?'incoming':'merged';
+  const review={kind,choices:[...choices],whole:choices.length?null:whole,manual,size:bytes.length,hash:crypto.createHash('sha256').update(bytes).digest('hex')};
+  if(kind==='merged'){
+   const total=plan.rows.reduce((sum,item)=>sum+(item!==row&&item.review?.kind==='merged'?item.review.size:0),0);
+   if(total+bytes.length>this.limits.total)throw Error('合併暫存超過總大小上限。');
+   const directory=path.join(this.sessionDir,'review');
+   assertLocalPath(directory);await fsp.mkdir(directory,{recursive:true});assertLocalPath(directory);
+   review.stage=path.join(directory,crypto.randomUUID());
+   try{await fsp.writeFile(review.stage,bytes,{flag:'wx',mode:0o600});this.check();}
+   catch(error){await removeReviewFile(review.stage);throw error;}
+  }else this.check();
+  row.review=review;
+  await removeReviewFile(previous?.stage);
+  return {id,review:{kind,size:review.size,manual},revision:++plan.revision};
+ });}
+ async apply(token,ids,revision){return this.guard(async()=>{
+  const {plan,rows}=this.getPlan(token,ids);
+  if(revision!==undefined&&revision!==plan.revision)throw Error('審查結果已變更，請重新確認套用。');
+  this.plan=null;const id=crypto.randomUUID(),dir=path.join(this.root,'runs',id),manifestPath=path.join(dir,'manifest.json');await fsp.mkdir(dir,{recursive:true});
+  const output=row=>row.review?.kind==='merged'?row.review:row;
+  const run={id,date:new Date(this.now()).toISOString(),zipPath:plan.zipPath,target:plan.target,sourceRoot:plan.sourceRoot,status:'running',items:rows.map(r=>({id:r.id,relative:r.relative,before:r.before,after:{hash:output(r).hash,size:output(r).size},...(r.review?{resolution:r.review.kind}:{}),state:'pending',error:''}))};writeJSON(manifestPath,run);const summary={id,date:run.date,zipPath:run.zipPath,target:run.target,status:'running',count:rows.length};this.history.runs=[summary,...this.history.runs].slice(0,20);this.save();
   for(let i=0;i<rows.length;i++){
    const row=rows[i],item=run.items[i];let temp;
    if(this.canceled)break;
    try{
     const destination=this.destination(row.relative);if(this.selected.target!==plan.target)throw Error('目標已變更，請重新預覽');const actual=await fingerprint(destination,()=>this.check(),this.limits.file);if(!same(actual,row.before)||actual&&actual.mtime!==row.before.mtime)throw Error('目標在預覽後變更，請重新比較');
     if(!same(await fingerprint(row.stage,()=>this.check(),this.limits.file),row))throw Error('來源快照已變更，請重新選擇 ZIP');
+    const payload=output(row);
+    if(payload!==row&&!same(await fingerprint(payload.stage,()=>this.check(),this.limits.file),payload))throw Error('合併暫存已變更，請重新比較');
     if(row.before){const backup=path.join(dir,row.id+'.bak');await fsp.copyFile(destination,backup,fs.constants.COPYFILE_EXCL);if(!same(await fingerprint(backup,()=>this.check(),this.limits.file),row.before))throw Error('備份校驗不一致');}
-    item.state='backed-up';logItem(dir,item);assertLocalPath(destination);await fsp.mkdir(path.dirname(destination),{recursive:true});assertLocalPath(destination);temp=path.join(path.dirname(destination),'.bfs-zip-'+crypto.randomUUID()+'.tmp');await fsp.copyFile(row.stage,temp,fs.constants.COPYFILE_EXCL);if(row.before)await fsp.chmod(temp,row.before.mode&0o777);if(!same(await fingerprint(temp,()=>this.check(),this.limits.file),row))throw Error('寫入校驗不一致');
+    item.state='backed-up';logItem(dir,item);assertLocalPath(destination);await fsp.mkdir(path.dirname(destination),{recursive:true});assertLocalPath(destination);temp=path.join(path.dirname(destination),'.bfs-zip-'+crypto.randomUUID()+'.tmp');await fsp.copyFile(payload.stage,temp,fs.constants.COPYFILE_EXCL);if(row.before)await fsp.chmod(temp,row.before.mode&0o777);if(!same(await fingerprint(temp,()=>this.check(),this.limits.file),payload))throw Error('寫入校驗不一致');
     this.check();if(!same(await fingerprint(destination,()=>this.check(),this.limits.file),row.before))throw Error('目標在套用期間變更');assertLocalPath(destination);item.state='writing';logItem(dir,item);
     if(row.before)await fsp.rename(temp,destination);else{await fsp.link(temp,destination);await fsp.unlink(temp);}temp=null;item.state='applied';logItem(dir,item);
    }catch(e){item.error=e.message;if(item.state!=='writing')item.state='failed';logItem(dir,item);if(e.code==='CANCELED')this.canceled=true;}
    finally{if(temp)await fsp.rm(temp,{force:true});}this.emit('apply',i+1,rows.length,row.relative);
   }
-  run.status=this.canceled?'canceled':run.items.some(r=>r.state!=='applied')?'partial':'completed';writeJSON(manifestPath,run);summary.status=run.status;this.save();return this.result(run,dir);
+  run.status=this.canceled?'canceled':run.items.some(r=>r.state!=='applied')?'partial':'completed';writeJSON(manifestPath,run);summary.status=run.status;this.save();
+  await removeReviewFile(path.join(this.sessionDir,'review'),true);
+  return this.result(run,dir);
  });}
- result(run,dir){return {id:run.id,status:run.status,backupRoot:dir,applied:run.items.filter(r=>r.state==='applied').length,restored:run.items.filter(r=>r.state==='restored').length,rows:run.items.map(({id,relative,state,error})=>({id,relative,state,error}))};}
+ result(run,dir){return {id:run.id,status:run.status,backupRoot:dir,applied:run.items.filter(r=>r.state==='applied').length,restored:run.items.filter(r=>r.state==='restored').length,rows:run.items.map(({id,relative,state,error,resolution})=>({id,relative,state,error,...(resolution?{resolution}:{})}))};}
  readRun(id){if(typeof id!=='string'||!ID.test(id)||!this.history.runs.some(r=>r.id===id))throw Error('更新記錄不存在');const dir=path.join(this.root,'runs',id),file=path.join(dir,'manifest.json'),run=readJSON(file,null);if(!run||run.id!==id||!Array.isArray(run.items)||run.items.length>this.limits.entries)throw Error('更新記錄損壞');assertLocalPath(run.target);const events=path.join(dir,'events.jsonl');if(fs.existsSync(events)){assertLocalPath(events);if(fs.statSync(events).size>32*1024*1024)throw Error('更新記錄過大');const rows=new Map(run.items.map(r=>[r.id,r])),lines=fs.readFileSync(events,'utf8').split('\n');for(let i=0;i<lines.length;i++){if(!lines[i])continue;let event;try{event=JSON.parse(lines[i]);}catch(e){if(i===lines.length-1)break;throw Error('更新記錄損壞');}const row=rows.get(event.id);if(row&&['backed-up','writing','applied','failed','restored'].includes(event.state)){row.state=event.state;row.error=String(event.error||'').slice(0,2000);}}}return {dir,file,run};}
  async undo(id){return this.guard(async()=>{
   const {dir,file,run}=this.readRun(id);

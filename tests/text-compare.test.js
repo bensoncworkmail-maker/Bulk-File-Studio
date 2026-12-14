@@ -12,6 +12,7 @@ const textCompare=require('../src/text-compare-ipc');
 const {register:registerZip}=require('../src/zip-update-ipc');
 const {documentFromHTML}=require('./helpers/dom');
 const view=require('../src/text-compare-view');
+const merge=require('../src/text-compare-merge');
 
 test('editing compared text preserves both original sources and retains the draft when rescanning fails',async()=>{
  const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
@@ -103,10 +104,65 @@ test('comparison keeps each chooser location after clearing sources and reopenin
 
 function mount(document,window){
  window.textCompareView=view;
+ window.textCompareMerge=merge;
  for(const file of ['text-compare-scroll','text-compare-ui']){
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src',file+'.js'),'utf8'),{document,window});
  }
 }
+
+test('ZIP review describes changes from current to incoming, resolves each block and stages only after preview',async()=>{
+ const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
+ const $=name=>document.getElementById('text-compare-'+name),requests=[];
+ const prefix='unchanged\n'.repeat(200);
+ const incoming=prefix+'shared\nnew\nmiddle\nadd\nend\n',current=prefix+'shared\nold\nmiddle\nend\n';
+ let returned=false,fail=true;
+ const window={favoritesUI:{show:()=>true},textCompareAPI:{compare:async()=>compare(incoming,current)}};
+ mount(document,window);
+ const pair=[{id:'zip',name:'script.sql'},{id:'target',name:'script.sql',location:'/target/script.sql'}];
+ assert.equal(window.textCompareUI.openZip(pair,()=>{returned=true;return true;},{
+  path:'/target/script.sql',stage:async request=>{requests.push(request);if(fail)throw Error('預覽已失效');}
+ }),true);
+ await new Promise(setImmediate);
+ assert.match($('review-summary').textContent,/新增 1 行 · 刪除 0 行 · 修改 1 行/);
+ assert.match($('left-column').textContent,/ZIP 新版/);
+ assert.match($('right-column').textContent,/目標現有/);
+ assert.equal($('review-preview').disabled,true);
+ assert.equal($('ignore-eol').disabled,true);
+ assert.equal($('swap').hidden,true);
+ assert.ok($('results').scrollTop>0,'review should open at the first actual difference');
+ assert.equal($('row-201').getAttribute('aria-current'),'true');
+ await $('review-current').dispatch('click');
+ assert.match($('review-active').textContent,/區塊 2／2/);
+ await $('review-incoming').dispatch('click');
+ assert.equal($('review-preview').disabled,false);
+ assert.equal(requests.length,0);
+ await $('review-preview').dispatch('click');
+ assert.equal($('review-text').value,prefix+'shared\nold\nmiddle\nadd\nend\n');
+ $('review-text').value+='manual\n';
+ await $('review-save').dispatch('click');
+ assert.match($('review-error').textContent,/失效/);
+ assert.equal($('review-dialog').open,true);
+ assert.equal(returned,false);
+ fail=false;
+ await $('review-save').dispatch('click');
+ assert.deepEqual(Array.from(requests.at(-1).choices),['current','incoming']);
+ assert.equal(requests.at(-1).customText,prefix+'shared\nold\nmiddle\nadd\nend\nmanual\n');
+ assert.equal(returned,true);
+ assert.equal($('review').hidden,true);
+ assert.equal($('swap').hidden,false);
+});
+
+test('ZIP merge counts line ending changes and preserves full current, incoming and two-sided text',()=>{
+ const changes=compare('one\r\ninsert\nlast','one\nold\nlast');
+ assert.deepEqual(merge.summary(changes).counts,{added:0,removed:0,modified:1,ending:1});
+ const both=compare('new','old');
+ assert.deepEqual(merge.compose(both,['both']),{text:'old\nnew',whole:null});
+ assert.deepEqual(merge.compose(changes,['current']),{text:'one\nold\nlast',whole:'current'});
+ assert.deepEqual(merge.compose(changes,['incoming']),{text:'one\r\ninsert\nlast',whole:'incoming'});
+ const same=compare('same','same');
+ assert.throws(()=>merge.compose(same,[]),/所有差異/);
+ assert.deepEqual(merge.compose(same,[],'incoming'),{text:'same',whole:'incoming'});
+});
 
 test('line comparison preserves blanks, endings, alignment, and text encoding',()=>{
  const left=Buffer.from('相同\r\n\r\n最後');
@@ -209,10 +265,16 @@ test('ZIP rows compare the staged file and checked target while preserving the u
  const ids=sources.map(source=>source.id);
  assert.deepEqual((await invoke('text-compare-run',ids)).rows,[[1,'after\n',1,'before\n',1]]);
  assert.equal(fs.readFileSync(filename,'utf8'),'before\n');
+ const reviewed=await command('text-review',{token:plan.token,id,choices:['both']});
+ assert.equal(reviewed.review.kind,'merged');
+ const reopened=await command('text-compare',{token:plan.token,id});
+ assert.deepEqual(reopened[0].review.choices,['both']);
+ assert.equal(fs.readFileSync(filename,'utf8'),'before\n');
+ await command('text-review',{token:plan.token,id,reset:true});
  fs.writeFileSync(filename,'edited\n');
- await assert.rejects(invoke('text-compare-run',ids),/內容已變更/);
+ await assert.rejects(invoke('text-compare-run',reopened.map(source=>source.id)),/內容已變更/);
  await command('preview','wrapper');
- await assert.rejects(invoke('text-compare-run',ids),/預覽已失效/);
+ await assert.rejects(invoke('text-compare-run',reopened.map(source=>source.id)),/預覽已失效/);
 });
 
 test('the standalone page selects and drops files, scrolls to a difference, and reuses the same view for ZIP',async()=>{
