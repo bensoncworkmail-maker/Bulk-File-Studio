@@ -74,13 +74,6 @@ function passwordError(message){
  error.code='ZIP_PASSWORD';
  return error;
 }
-function encodeReviewText(text,current,encoding){
- if(encoding==='utf-16le')return Buffer.concat([Buffer.from([0xff,0xfe]),Buffer.from(text,'utf16le')]);
- if(encoding==='utf-16be')return Buffer.concat([Buffer.from([0xfe,0xff]),Buffer.from(text,'utf16le').swap16()]);
- const encoded=Buffer.from(text,'utf8');
- return current.subarray(0,3).equals(Buffer.from([0xef,0xbb,0xbf]))?
-  Buffer.concat([current.subarray(0,3),encoded]):encoded;
-}
 async function removeReviewFile(filename,recursive=false){
  if(!filename)return;
  try{assertLocalPath(filename);await fsp.rm(filename,{recursive,force:true});}
@@ -370,7 +363,7 @@ class ZipUpdate{
    return {id,review:null,revision:++plan.revision};
   }
   const {maxBytes,compareInWorker}=require('./text-compare-ipc');
-  const {decode}=require('./text-compare-engine');
+  const {decode,encode}=require('./text-compare-engine');
   const [incoming,current]=await Promise.all([this.readTextSource(token,id,0),this.readTextSource(token,id,1)]);
   const result=await compareInWorker([incoming,current,false]);
   const {choices,whole,customText}=request;
@@ -382,7 +375,7 @@ class ZipUpdate{
   if(!manual&&draft.whole)bytes=draft.whole==='current'?current:incoming;
   else{
    const text=manual?customText.replace(/\r\n?|\n/g,preferredEnding(result)):draft.text;
-   bytes=encodeReviewText(text,current,result.encodings[1]);
+   bytes=encode(text,current,result.encodings[1]);
   }
   if(bytes.length>Math.min(maxBytes,this.limits.file))throw Error('合併結果超過 8 MiB 上限。');
   decode(bytes);

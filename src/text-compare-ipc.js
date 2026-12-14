@@ -6,6 +6,8 @@ const {Worker}=require('node:worker_threads');
 const {assertLocalPath}=require('./offline-policy');
 const {openFileInput}=require('./open-file-input');
 const {readStableBytesAsync}=require('./bounded-file-read');
+const {compose,preferredEnding}=require('./text-compare-merge');
+const {decode,encode}=require('./text-compare-engine');
 
 const maxMiB=8,maxBytes=maxMiB*1024*1024;
 const slots=['local-1','local-2'];
@@ -15,6 +17,71 @@ async function readBytes(filename) {
  const bytes=await readStableBytesAsync(absolute,{maxBytes,label:'比較檔案'});
  assertLocalPath(absolute);
  return bytes;
+}
+
+const identity=stat=>[stat.dev,stat.ino,stat.birthtimeNs,stat.size,stat.mtimeNs,stat.ctimeNs,stat.mode].join(':');
+async function snapshot(entry){
+ const filename=assertLocalPath(entry.source.location);
+ const stat=await fs.lstat(filename,{bigint:true});
+ const bytes=await readBytes(filename);
+ if(identity(await fs.lstat(filename,{bigint:true}))!==identity(stat))throw Error('比較檔案已變更，請重新比較。');
+ const {encoding,lines}=decode(bytes);
+ const lineEnding=lines.find(line=>/[\r\n]$/.test(line))?.match(/(?:\r\n|[\r\n])$/)?.[0];
+ return {entry,filename,bytes,encoding,lineEnding,identity:identity(stat),mode:Number(stat.mode&0o777n)};
+}
+async function verifySnapshot(before){
+ let current;
+ try{current=await snapshot(before.entry);}
+ catch{throw Error('目標檔案在比較後已變更或無法存取，請重新比較。');}
+ if(before.identity!==current.identity||!before.bytes.equals(current.bytes))throw Error('目標檔案在比較後已變更，請重新比較。');
+}
+function outputPath(filename,root){
+ const absolute=path.resolve(assertLocalPath(filename));
+ if(root){
+  const relative=path.relative(root,absolute);
+  if(relative===''||relative!=='..'&&!relative.startsWith('..'+path.sep)&&!path.isAbsolute(relative))
+   throw Error('請選擇應用程式資料以外的檔案位置。');
+ }
+ return absolute;
+}
+async function removeTemp(filename){
+ try{assertLocalPath(filename);await fs.rm(filename,{force:true});}catch{/* Retain inaccessible paths. */}
+}
+async function writeExclusive(filename,bytes){
+ const output=await fs.open(filename,'wx',0o600);
+ try{
+  try{await output.writeFile(bytes);await output.sync();}
+  finally{await output.close();}
+ }catch(error){await removeTemp(filename);throw error;}
+}
+async function writeMergedFile(filename,bytes,before,root){
+ const temporary=path.join(path.dirname(filename),'.bfs-text-merge-'+randomUUID()+'.tmp');
+ let backup,owned=false;
+ try{
+  assertLocalPath(temporary);
+  await writeExclusive(temporary,bytes);owned=true;
+  if(before){
+   await fs.chmod(temporary,before.mode);
+   await verifySnapshot(before);
+   const directory=path.join(root,'text-compare-backups',randomUUID());
+   assertLocalPath(directory);await fs.mkdir(directory,{recursive:true});
+   backup=path.join(directory,path.basename(filename));
+   assertLocalPath(backup);
+   try{await writeExclusive(backup,before.bytes);}
+   catch(error){backup=undefined;throw error;}
+   await verifySnapshot(before);
+   assertLocalPath(temporary);assertLocalPath(filename);
+   await fs.rename(temporary,filename);
+  }else{
+   assertLocalPath(temporary);assertLocalPath(filename);
+   try{await fs.link(temporary,filename);}
+   catch(error){if(error.code==='EEXIST')throw Error('另存新檔的名稱已存在，請選擇其他名稱。');throw error;}
+  }
+  return {path:filename,...(backup?{backup}:{})};
+ }catch(error){
+  if(backup)throw Error((error.message||String(error))+'（原檔備份：'+backup+'）');
+  throw error;
+ }finally{if(owned)await removeTemp(temporary);}
 }
 
 function compareInWorker(sources) {
@@ -34,11 +101,12 @@ function compareInWorker(sources) {
  });
 }
 
-function register({handle,dialog,clipboard,parent}) {
+function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task()}) {
  const local=new Map(),listedFolders=new Map();
- let zipped=new Map(),busy=false;
+ let zipped=new Map(),busy=false,review=null;
  const slotValid=slot=>slots.includes(slot);
  async function remember(ids,paths) {
+  if(busy)throw Error('文字比較仍在執行。');
   if(!Array.isArray(ids)||!Array.isArray(paths)||ids.length!==paths.length||!ids.length||
     ids.length>slots.length||new Set(ids).size!==ids.length||!ids.every(slotValid))throw Error('請選擇一或兩份本機文字檔。');
   const inputs=await Promise.all(paths.map(async(file,index)=>{
@@ -50,6 +118,7 @@ function register({handle,dialog,clipboard,parent}) {
    return {source,read:()=>readBytes(filename)};
   }));
   for(const entry of inputs)local.set(entry.source.id,entry);
+  review=null;
   return inputs.map(entry=>entry.source);
  }
 
@@ -161,18 +230,105 @@ function register({handle,dialog,clipboard,parent}) {
    return {source:{name:'貼上文字'},read:()=>text};
   });
   if(input.some(item=>!item))throw Error('比較來源已失效，請重新選取。');
+  review=null;
   busy=true;
   try{
    const content=await Promise.all(input.map(async item=>{
     try{return await item.read();}
     catch(error){throw Error(item.source.name+'：'+(error.code==='ENOENT'?'找不到原本選取的檔案。':error.message));}
    }));
-   return await compareInWorker([...content,ignoreEol]);
+   const result=await compareInWorker([...content,ignoreEol]);
+   input.forEach((item,index)=>{
+    if(local.get(item.source.id)===item)item.observed=content[index];
+   });
+   return result;
+  }finally{busy=false;}
+ });
+
+ handle('text-compare-review-start',async(_,sources)=>{
+  if(busy)throw Error('文字比較仍在執行。');
+  if(!Array.isArray(sources)||sources.length!==2)throw Error('請指定左右兩側的比較內容。');
+  busy=true;review=null;
+  try{
+   const inputs=await Promise.all(sources.map(async source=>{
+    const pasted=typeof source?.text==='string';
+    const id=typeof source==='string'?source:pasted?source.targetId:undefined;
+    const entry=id===undefined?null:local.get(id);
+    if(id!==undefined&&!entry||!pasted&&!entry)throw Error('比較來源已失效，請重新選取本機檔案。');
+    const before=entry?await snapshot(entry):null;
+    if(pasted&&before&&(!entry.observed||!before.bytes.equals(entry.observed)))
+     throw Error('暫存編輯的原始檔案已變更或尚未核對。請重新讀取原檔，或將暫存內容作為貼上文字比較。');
+    return {content:pasted?checkedText(source.text):before.bytes,before};
+   }));
+   const result=await compareInWorker([...inputs.map(input=>input.content),false]);
+   const token=randomUUID();
+   review={token,result,inputs};
+   const destinations=inputs.map(({before})=>{
+    if(!before||!root)return null;
+    try{return outputPath(before.filename,root);}catch{return null;}
+   });
+   return {token,result,destinations};
+  }finally{busy=false;}
+ });
+ handle('text-compare-review-end',(_,token)=>{
+  if(!busy&&review?.token===token)review=null;
+ });
+ handle('text-compare-review-output',async(_,token,action,request)=>{
+  if(busy)throw Error('文字比較仍在執行。');
+  if(!review||review.token!==token)throw Error('合併審查已失效，請重新比較。');
+  if(!['copy','save-as','left','right'].includes(action)||!request||typeof request!=='object')throw Error('合併輸出選項無效。');
+  const session=review,{result,inputs}=session;
+  const verifySession=()=>{
+   if(review!==session||inputs.some(({before})=>before&&local.get(before.entry.source.id)!==before.entry))
+    throw Error('比較來源已變更，請重新比較。');
+  };
+  busy=true;
+  try{
+   verifySession();
+   const {choices,whole,customText}=request;
+   const draft=compose(result,choices,whole,true);
+   const index=action==='left'?0:action==='right'?1:-1;
+   const before=index>=0?inputs[index].before:null;
+   if(index>=0&&(!before||!root))throw Error('此側沒有可儲存的本機來源檔案。');
+   const manual=customText!==undefined,separator=before?.lineEnding||preferredEnding(result,true);
+   if(manual&&(typeof customText!=='string'||customText.length>maxBytes||!customText.isWellFormed()))
+    throw Error('自訂合併文字無效或超過大小上限。');
+   const text=manual?customText.replace(/\r\n?|\n/g,separator):draft.text;
+   if(!text.isWellFormed())throw Error('合併結果含無效 Unicode 字元。');
+   const bytes=before?encode(text,before.bytes,before.encoding):Buffer.from(text,'utf8');
+   if(bytes.length>maxBytes)throw Error('合併結果超過 8 MiB 上限。');
+   decode(bytes);
+   if(action==='copy'){clipboard.writeText(text);return {copied:true};}
+   return await fileOperation(async()=>{
+    if(before){
+     const filename=outputPath(before.filename,root);
+     await verifySnapshot(before);
+     if(bytes.equals(before.bytes))return {path:filename,unchanged:true};
+     const confirmed=await dialog.showMessageBox(parent(),{type:'warning',title:'儲存合併結果',
+      message:'將合併結果儲存至'+(index?'右側':'左側')+'原始檔案？',
+      detail:filename+(typeof inputs[index].content==='string'?'\n此側比較使用暫存編輯文字。':'')+'\n儲存前會在應用程式資料中的 text-compare-backups 保留原檔備份。',
+      buttons:['取消','儲存並備份'],defaultId:0,cancelId:0,noLink:true});
+     if(confirmed.response!==1)return {canceled:true};
+     verifySession();await verifySnapshot(before);
+     const saved=await writeMergedFile(filename,bytes,before,root);
+     review=null;
+     return saved;
+    }
+    const selected=inputs.find(item=>item.before)?.before?.filename;
+    const parsed=selected?path.parse(selected):null;
+    const chosen=await dialog.showSaveDialog(parent(),{title:'另存合併文字為新檔',buttonLabel:'另存新檔',
+     defaultPath:parsed?path.join(parsed.dir,parsed.name+'-merged'+parsed.ext):'merged.txt'});
+    if(chosen.canceled||!chosen.filePath)return {canceled:true};
+    verifySession();
+    const filename=outputPath(chosen.filePath,root);
+    return writeMergedFile(filename,bytes,null,root);
+   });
   }finally{busy=false;}
  });
 
  return {
   issueZipPair(entries){
+   review=null;
    const items=entries.map(({read,...metadata})=>({source:{...metadata,id:randomUUID()},read}));
    zipped=new Map(items.map(item=>[item.source.id,item]));
    return items.map(item=>item.source);

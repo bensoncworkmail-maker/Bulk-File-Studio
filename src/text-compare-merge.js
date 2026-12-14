@@ -24,21 +24,21 @@
     Array.from(decisions).some(choice=>!choices.includes(choice))||
     (!decisions.length&&!['current','incoming'].includes(whole)))throw Error('請先處理所有差異區塊。');
  }
- function preferredEnding(result){
-  for(const index of [3,1])for(const row of result.rows){
+ function preferredEnding(result,leftFirst=false){
+  for(const index of leftFirst?[1,3]:[3,1])for(const row of result.rows){
    const value=ending(row[index]);
    if(value)return value;
   }
   return '\n';
  }
- function compose(result,decisions,whole){
+ function compose(result,decisions,whole,leftFirst=false){
   validate(result,decisions,whole);
   const all=decisions.length?decisions.every(choice=>choice===decisions[0])?decisions[0]:null:whole;
   if(all==='current'||all==='incoming'){
    const index=all==='current'?3:1;
    return {text:result.rows.map(row=>row[index]).join(''),whole:all};
   }
-  const parts=[],separator=preferredEnding(result);
+  const parts=[],separator=preferredEnding(result,leftFirst);
   function append(part){
    if(!part)return;
    if(parts.length&&!ending(parts.at(-1)))parts.push(separator);
@@ -46,7 +46,7 @@
   }
   for(let index=0;index<result.rows.length;){
    const row=result.rows[index],change=row[4];
-   if(!change){append(row[3]);index++;continue;}
+   if(!change){append(row[leftFirst?1:3]);index++;continue;}
    const current=[],incoming=[];
    while(index<result.rows.length&&result.rows[index][4]===change){
     const entry=result.rows[index++];
@@ -54,8 +54,13 @@
     if(entry[0])incoming.push(entry[1]);
    }
    const choice=decisions[change-1];
-   if(choice!=='incoming')append(current.join(''));
-   if(choice!=='current')append(incoming.join(''));
+   if(leftFirst){
+    if(choice!=='current')append(incoming.join(''));
+    if(choice!=='incoming')append(current.join(''));
+   }else{
+    if(choice!=='incoming')append(current.join(''));
+    if(choice!=='current')append(incoming.join(''));
+   }
   }
   return {text:parts.join(''),whole:null};
  }
