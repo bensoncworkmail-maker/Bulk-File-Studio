@@ -113,7 +113,8 @@ function mount(document,window){
 test('ZIP review describes changes from current to incoming, resolves each block and stages only after preview',async()=>{
  const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
  const $=name=>document.getElementById('text-compare-'+name),requests=[];
- const incoming='shared\nnew\nmiddle\nadd\nend\n',current='shared\nold\nmiddle\nend\n';
+ const prefix='unchanged\n'.repeat(200);
+ const incoming=prefix+'shared\nnew\nmiddle\nadd\nend\n',current=prefix+'shared\nold\nmiddle\nend\n';
  let returned=false,fail=true;
  const window={favoritesUI:{show:()=>true},textCompareAPI:{compare:async()=>compare(incoming,current)}};
  mount(document,window);
@@ -128,13 +129,15 @@ test('ZIP review describes changes from current to incoming, resolves each block
  assert.equal($('review-preview').disabled,true);
  assert.equal($('ignore-eol').disabled,true);
  assert.equal($('swap').hidden,true);
+ assert.ok($('results').scrollTop>0,'review should open at the first actual difference');
+ assert.equal($('row-201').getAttribute('aria-current'),'true');
  await $('review-current').dispatch('click');
  assert.match($('review-active').textContent,/區塊 2／2/);
  await $('review-incoming').dispatch('click');
  assert.equal($('review-preview').disabled,false);
  assert.equal(requests.length,0);
  await $('review-preview').dispatch('click');
- assert.equal($('review-text').value,'shared\nold\nmiddle\nadd\nend\n');
+ assert.equal($('review-text').value,prefix+'shared\nold\nmiddle\nadd\nend\n');
  $('review-text').value+='manual\n';
  await $('review-save').dispatch('click');
  assert.match($('review-error').textContent,/失效/);
@@ -143,7 +146,7 @@ test('ZIP review describes changes from current to incoming, resolves each block
  fail=false;
  await $('review-save').dispatch('click');
  assert.deepEqual(Array.from(requests.at(-1).choices),['current','incoming']);
- assert.equal(requests.at(-1).customText,'shared\nold\nmiddle\nadd\nend\nmanual\n');
+ assert.equal(requests.at(-1).customText,prefix+'shared\nold\nmiddle\nadd\nend\nmanual\n');
  assert.equal(returned,true);
  assert.equal($('review').hidden,true);
  assert.equal($('swap').hidden,false);

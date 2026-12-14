@@ -348,7 +348,7 @@
    const band=element('span');band.dataset.kind=String(kind);return band;
   }));
   if(zipReview||prefs.autoFocusResults)showSources(false);
-  renderResults();
+  renderResults(zipReview?result.differences[0]:undefined);
   $('comparison').scrollIntoView({block:'nearest'});
   if(prefs.autoFocusResults&&document.activeElement===document.body)$('comparison-title').focus({preventScroll:true});
  }
