@@ -357,7 +357,7 @@
     let activation;
     navigation=window.studioNavigation.create({
       document,
-      canNavigate:view=>!window.zipUpdateUI?.isBusy()&&!callbacks.isBusy()&&window.productivityUI?.canLeave?.(view)!==false&&(!window.notesUI||window.notesUI.canLeave())&&!document.querySelector('dialog[open]'),
+      canNavigate:view=>!window.zipUpdateUI?.isBusy()&&!callbacks.isBusy()&&window.productivityUI?.canLeave?.(view)!==false&&(!window.notesUI||window.notesUI.canLeave())&&!document.querySelector('dialog[open]')&&window.textCompareUI?.canLeave?.()!==false,
       onShow:view=>{
         window.everythingTrackingUI?.activate(view==='tracking');
         active=view==='favorites';

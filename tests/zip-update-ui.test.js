@@ -351,11 +351,14 @@ test('normal mode remembers its own column order and independently resized panel
 test('opening text comparison from a ZIP result preserves filtering, scrolling and checked rows on return',async()=>{
  const h=fixture();
  const pair=[{id:'zip',name:'picker.dart'},{id:'target',name:'picker.dart'}];
- let back,opened;
- h.window.textCompareUI={openZip:(sources,onBack)=>{opened=sources;back=onBack;h.$('page').classList.add('hidden');return true;}};
+ let back,opened,review;
+ h.window.textCompareUI={openZip:(sources,onBack,context)=>{opened=sources;back=onBack;review=context;h.$('page').classList.add('hidden');return true;}};
  const command=h.window.zipUpdateAPI.command;
  h.window.zipUpdateAPI.command=(action,value)=>{
   if(action==='text-compare'){h.calls.push([action,value]);return Promise.resolve(pair);}
+  if(action==='text-review'){
+   h.calls.push([action,value]);return Promise.resolve({id:value.id,review:value.reset?null:{kind:value.choices[0]==='current'?'current':'merged',size:12},revision:1});
+  }
   return command(action,value);
  };
  h.window.zipUpdateUI.open();
@@ -381,4 +384,16 @@ test('opening text comparison from a ZIP result preserves filtering, scrolling a
  assert.equal(scroll.scrollTop,180);
  assert.equal(h.check('nested').checked,false);
  assert.equal(h.$('apply').disabled,true);
+ await h.$('rows').querySelector('.zip-text-compare-action').dispatch('click');
+ await review.stage({choices:['current']});assert.equal(back(),true);
+ assert.equal(h.check('nested').disabled,true);
+ assert.match(h.$('rows').textContent,/保留現有/);
+ await h.click('select-all');
+ assert.equal(h.check('nested').checked,false);
+ await h.$('rows').querySelector('.zip-text-compare-action').dispatch('click');
+ await review.stage({choices:['both']});assert.equal(back(),true);
+ assert.equal(h.check('nested').checked,true);
+ assert.match(h.$('rows').textContent,/已暫存合併內容/);
+ await h.click('apply');
+ assert.equal(h.calls.find(([action])=>action==='apply')[1].revision,1);
 });
