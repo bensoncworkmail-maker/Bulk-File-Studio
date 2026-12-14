@@ -16,6 +16,14 @@ function decode(input) {
  return {encoding,lines};
 }
 
+function encode(text,original,encoding){
+ if(encoding==='utf-16le')return Buffer.concat([Buffer.from([0xff,0xfe]),Buffer.from(text,'utf16le')]);
+ if(encoding==='utf-16be')return Buffer.concat([Buffer.from([0xfe,0xff]),Buffer.from(text,'utf16le').swap16()]);
+ const encoded=Buffer.from(text,'utf8');
+ return original.subarray(0,3).equals(Buffer.from([0xef,0xbb,0xbf]))?
+  Buffer.concat([original.subarray(0,3),encoded]):encoded;
+}
+
 function compare(leftBytes,rightBytes,ignoreEol=false) {
  const [left,right]=[leftBytes,rightBytes].map((bytes,index)=>{
   try{return decode(bytes);}
@@ -65,4 +73,4 @@ if(!isMainThread){
  catch(error){parentPort.postMessage({error:error.message});}
 }
 
-module.exports={compare,decode};
+module.exports={compare,decode,encode};

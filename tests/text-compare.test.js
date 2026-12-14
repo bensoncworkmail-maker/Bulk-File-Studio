@@ -162,6 +162,51 @@ test('ZIP merge counts line ending changes and preserves full current, incoming 
  const same=compare('same','same');
  assert.throws(()=>merge.compose(same,[]),/所有差異/);
  assert.deepEqual(merge.compose(same,[],'incoming'),{text:'same',whole:'incoming'});
+ assert.deepEqual(merge.compose(both,['both'],null,true),{text:'new\nold',whole:null});
+});
+
+test('standalone comparison enters shared merge review, retains a manually edited draft and exports pasted sources',async()=>{
+ const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
+ const $=name=>document.getElementById('text-compare-'+name),requests=[];
+ const window={textCompareAPI:{
+  compare:async(sources,ignore)=>compare(sources[0].text,sources[1].text,ignore),
+  startReview:async sources=>({token:'review',result:compare(sources[0].text,sources[1].text),destinations:[null,null]}),
+  endReview:async token=>requests.push(['end',token]),
+  reviewOutput:async(token,action,request)=>{requests.push([token,action,request]);return action==='copy'?{copied:true}:{path:'/merged.txt'};}
+ }};
+ mount(document,window);
+ for(const side of ['left','right'])await $('paste-mode-'+side).dispatch('click');
+ $('text-left').value='same\nleft\nmiddle\nend';$('text-right').value='same\nright\nmiddle\nextra\nend';
+ await $('run').dispatch('click');
+ assert.match($('status').textContent,/右側獨有 1 行/);
+ await $('ignore-eol').dispatch('click');
+ await $('review-start').dispatch('click');
+ assert.match($('review-title').textContent,/逐段審查/);
+ assert.equal($('review-incoming').textContent,'保留左側');
+ assert.equal($('review-current').textContent,'保留右側');
+ assert.equal($('review-preview').disabled,true);
+ await $('review-both').dispatch('click');
+ await $('review-current').dispatch('click');
+ await $('review-preview').dispatch('click');
+ assert.equal($('review-text').value,'same\nleft\nright\nmiddle\nextra\nend');
+ assert.equal($('review-save').hidden,true);
+ assert.equal($('review-save-left').disabled,true);
+ assert.equal($('review-save-right').disabled,true);
+ $('review-text').value+=' manual';
+ await $('review-close').dispatch('click');
+ await $('review-preview').dispatch('click');
+ assert.match($('review-text').value,/end manual$/);
+ await $('review-copy').dispatch('click');
+ assert.equal(requests.at(-1)[1],'copy');
+ assert.equal(requests.at(-1)[2].customText,'same\nleft\nright\nmiddle\nextra\nend manual');
+ assert.match($('review-output-status').textContent,/已複製/);
+ await $('review-save-as').dispatch('click');
+ assert.equal(requests.at(-1)[1],'save-as');
+ await $('review-close').dispatch('click');
+ await $('review-exit').dispatch('click');
+ assert.equal($('review').hidden,true);
+ assert.equal($('ignore-eol').getAttribute('aria-pressed'),'true');
+ assert.equal($('review-start').hidden,false);
 });
 
 test('line comparison preserves blanks, endings, alignment, and text encoding',()=>{
@@ -191,12 +236,73 @@ function fixture(t) {
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const handlers=new Map(),handle=(channel,fn)=>handlers.set(channel,fn);
  const invoke=(channel,...args)=>handlers.get(channel)(null,...args);
- let picked=null,clipboardText='';
+ let picked=null,clipboardText='',savePath=null,confirmation=async()=>({response:1});
  const dialogs=[];
- const dialog={showOpenDialog:async(_,options)=>{dialogs.push(options);return picked?{filePaths:[picked]}:{canceled:true};}};
- const service=textCompare.register({handle,dialog,clipboard:{readText:()=>clipboardText},parent:()=>null});
- return {root,invoke,handle,dialog,dialogs,service,pick:value=>{picked=value;},copy:value=>{clipboardText=value;}};
+ const dialog={showOpenDialog:async(_,options)=>{dialogs.push(options);return picked?{filePaths:[picked]}:{canceled:true};},
+  showSaveDialog:async(_,options)=>{dialogs.push(options);return savePath?{filePath:savePath}:{canceled:true};},
+  showMessageBox:async(_,options)=>{dialogs.push(options);return confirmation();}};
+ const profile=path.join(root,'profile');
+ const service=textCompare.register({handle,dialog,clipboard:{readText:()=>clipboardText,writeText:value=>{clipboardText=value;}},parent:()=>null,root:profile});
+ return {root,profile,invoke,handle,dialog,dialogs,service,pick:value=>{picked=value;},copy:value=>{clipboardText=value;},
+  clipboard:()=>clipboardText,saveAs:value=>{savePath=value;},confirm:callback=>{confirmation=callback;}};
 }
+
+test('standalone merge copies the reviewed snapshot, saves new UTF-8 files and preserves a source encoding with backup',async t=>{
+ const h=fixture(t),left=path.join(h.root,'left.sql'),right=path.join(h.root,'right.sql'),merged=path.join(h.root,'merged.sql');
+ const utf16be=text=>Buffer.concat([Buffer.from([254,255]),Buffer.from(text,'utf16le').swap16()]);
+ const original=utf16be('common\r\nleft');
+ fs.writeFileSync(left,original);fs.writeFileSync(right,'common\r\nright');
+ await h.invoke('text-compare-drop',['local-1','local-2'],[left,right]);
+ const start=await h.invoke('text-compare-review-start',['local-1','local-2']);
+ assert.deepEqual(start.destinations,[left,right]);
+ const output=(action,request={choices:['both']})=>h.invoke('text-compare-review-output',start.token,action,request);
+ await assert.rejects(output('copy',{choices:[null]}),/所有差異/);
+ assert.deepEqual(await output('copy'),{copied:true});
+ assert.equal(h.clipboard(),'common\r\nleft\r\nright');
+ h.saveAs(merged);
+ assert.deepEqual(await output('save-as'),{path:merged});
+ assert.equal(fs.readFileSync(merged,'utf8'),'common\r\nleft\r\nright');
+ h.saveAs(right);
+ await assert.rejects(output('save-as'),/名稱已存在/);
+ assert.equal(fs.readFileSync(right,'utf8'),'common\r\nright');
+ h.confirm(async()=>({response:0}));
+ assert.deepEqual(await output('left'),{canceled:true});
+ assert.deepEqual(fs.readFileSync(left),original);
+ h.confirm(async()=>({response:1}));
+ const saved=await output('left',{choices:['both'],customText:'修訂\nresult'});
+ assert.deepEqual(fs.readFileSync(left),utf16be('修訂\r\nresult'));
+ assert.deepEqual(fs.readFileSync(saved.backup),original);
+ assert.ok(saved.backup.startsWith(path.join(h.profile,'text-compare-backups')));
+ await assert.rejects(output('copy'),/失效/);
+});
+
+test('standalone merge refuses edited targets, protected locations and stale review sessions; pasted or edited sides remain exportable',async t=>{
+ const h=fixture(t),left=path.join(h.root,'a.txt'),right=path.join(h.root,'b.txt');
+ fs.writeFileSync(left,'left\n');fs.writeFileSync(right,'right\r\n');
+ await h.invoke('text-compare-drop',['local-1','local-2'],[left,right]);
+ await h.invoke('text-compare-run',['local-1','local-2']);
+ fs.writeFileSync(left,'external edit\n');
+ await assert.rejects(h.invoke('text-compare-review-start',[{text:'edited\n',targetId:'local-1'},'local-2']),/暫存編輯的原始檔案已變更/);
+ assert.equal(fs.readFileSync(left,'utf8'),'external edit\n');
+ await h.invoke('text-compare-run',['local-1','local-2']);
+ let opened=await h.invoke('text-compare-review-start',[{text:'edited\n',targetId:'local-1'},'local-2']);
+ assert.deepEqual(opened.destinations,[left,right]);
+ const output=(action,request={choices:['both']})=>h.invoke('text-compare-review-output',opened.token,action,request);
+ h.confirm(async()=>{fs.writeFileSync(right,'work in progress');return {response:1};});
+ await assert.rejects(output('right'),/目標檔案.*變更/);
+ assert.equal(fs.readFileSync(right,'utf8'),'work in progress');
+ h.saveAs(path.join(h.profile,'protected.txt'));
+ await assert.rejects(output('save-as'),/應用程式資料/);
+ const old=opened.token;
+ opened=await h.invoke('text-compare-review-start',[{text:'pasted'},{text:'other'}]);
+ assert.deepEqual(opened.destinations,[null,null]);
+ await assert.rejects(output('left'),/本機來源/);
+ await assert.rejects(h.invoke('text-compare-review-output',old,'copy',{choices:['both']}),/失效/);
+ assert.deepEqual(await output('copy'),{copied:true});
+ assert.equal(h.clipboard(),'pasted\nother');
+ await h.invoke('text-compare-review-end',opened.token);
+ await assert.rejects(output('copy'),/失效/);
+});
 
 test('native selection and dropped files are reusable, read-only worker inputs',async t=>{
  const {root,invoke,pick}=fixture(t),left=path.join(root,'本機 A.sql'),right=path.join(root,'local B.sql');

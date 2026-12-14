@@ -202,6 +202,7 @@
                 <button id="text-compare-ignore-eol" type="button" class="btn btn-secondary" aria-pressed="false">忽略換行格式</button>
                 <button id="text-compare-log-summary" type="button" class="btn btn-secondary" aria-pressed="false" disabled>日誌摘要</button>
                 <button id="text-compare-edit" type="button" class="btn btn-secondary" aria-keyshortcuts="Control+E Meta+E" title="編輯比較文字（Ctrl+E）">就地編輯</button>
+                <button id="text-compare-review-start" type="button" class="btn btn-secondary" disabled>逐段合併</button>
                 <button id="text-compare-restore" type="button" class="btn btn-ghost" hidden>還原原始來源</button>
                 <button id="text-compare-find-toggle" type="button" class="btn btn-secondary" aria-controls="text-compare-find" aria-expanded="false" title="搜尋左側 Ctrl+F，搜尋右側 Ctrl+Shift+F">搜尋文字</button>
                 <button id="text-compare-wrap" type="button" class="btn btn-secondary" aria-pressed="true">自動換行</button>
@@ -211,6 +212,7 @@
               <p id="text-compare-status" role="status" aria-live="polite">請設定左右來源後比較。</p>
               <span id="text-compare-limits">每側最多 8 MiB、50,000 行</span>
               <p id="text-compare-error" class="error" role="alert" hidden></p>
+              <p id="text-compare-output-notice" role="status" hidden></p>
             </div>
             <section id="text-compare-review" class="text-compare-review" aria-labelledby="text-compare-review-title" hidden>
               <div class="text-compare-review-head">
@@ -224,6 +226,7 @@
                   <button id="text-compare-review-all-incoming" class="btn btn-secondary" type="button">全部採用 ZIP</button>
                   <button id="text-compare-review-reset" class="btn btn-ghost" type="button">重設為未決</button>
                   <button id="text-compare-review-unstore" class="btn btn-ghost" type="button" hidden>撤銷已暫存審查</button>
+                  <button id="text-compare-review-exit" class="btn btn-ghost" type="button" hidden>結束合併</button>
                   <button id="text-compare-review-preview" class="btn btn-primary" type="button" disabled>預覽合併結果</button>
                 </div>
               </div>
@@ -3442,13 +3445,18 @@
 <dialog id="text-compare-review-dialog" class="modal text-compare-review-dialog" aria-labelledby="text-compare-review-dialog-title">
   <h2 id="text-compare-review-dialog-title">合併結果預覽</h2>
   <p id="text-compare-review-preview-info" class="notes-hint"></p>
-  <p class="notes-hint">可直接修正合併全文。自訂編輯會使用目標的文字編碼及首個換行格式；保留兩者時請核對是否有重複程式碼或設定。</p>
-  <label for="text-compare-review-text">預計寫入目標檔案的內容</label>
+  <p id="text-compare-review-hint" class="notes-hint">可直接修正合併全文。自訂編輯會使用目標的文字編碼及首個換行格式；保留兩者時請核對是否有重複程式碼或設定。</p>
+  <label for="text-compare-review-text">合併文字內容</label>
   <textarea id="text-compare-review-text" rows="18" dir="ltr" spellcheck="false"></textarea>
   <p id="text-compare-review-error" role="alert" class="error" hidden></p>
+  <p id="text-compare-review-output-status" role="status" hidden></p>
   <div class="modal-buttons">
     <button id="text-compare-review-close" class="btn btn-ghost" type="button">返回審查</button>
     <button id="text-compare-review-save" class="btn btn-primary" type="button">暫存並返回 ZIP</button>
+    <button id="text-compare-review-copy" class="btn btn-secondary" type="button" hidden>複製合併文字</button>
+    <button id="text-compare-review-save-left" class="btn btn-secondary" type="button" hidden>儲存至左側</button>
+    <button id="text-compare-review-save-right" class="btn btn-secondary" type="button" hidden>儲存至右側</button>
+    <button id="text-compare-review-save-as" class="btn btn-primary" type="button" hidden>另存新檔</button>
   </div>
 </dialog>
 <dialog id="workflow-tool-dialog" class="modal workflow-tool-dialog" aria-labelledby="workflow-heading">

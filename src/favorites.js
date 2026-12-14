@@ -357,14 +357,14 @@
     let activation;
     navigation=window.studioNavigation.create({
       document,
-      canNavigate:view=>!window.zipUpdateUI?.isBusy()&&!callbacks.isBusy()&&window.productivityUI?.canLeave?.(view)!==false&&(!window.notesUI||window.notesUI.canLeave())&&!document.querySelector('dialog[open]')&&window.textCompareUI?.canLeave?.()!==false,
+      canNavigate:view=>!window.zipUpdateUI?.isBusy()&&!callbacks.isBusy()&&window.productivityUI?.canLeave?.(view)!==false&&(!window.notesUI||window.notesUI.canLeave())&&!document.querySelector('dialog[open]')&&window.textCompareUI?.canLeave?.(view)!==false,
       onShow:view=>{
         window.everythingTrackingUI?.activate(view==='tracking');
         active=view==='favorites';
         if(active)window.workspaceFavoritesUI?.activate();
         settingsActive=!['rename','favorites'].includes(view);
         closeMenu();
-        if(view==='text-compare')activation=window.textCompareUI?.activate();
+        if(view==='text-compare')activation=window.textCompareUI?.activate();else window.textCompareUI?.deactivate?.();
         if(view==='zip')window.zipUpdateUI?.activate();else window.zipUpdateUI?.deactivate?.();
         if(view==='home')window.homeUI?.activate();
         if(view==='notes')activation=window.notesUI?.activate();

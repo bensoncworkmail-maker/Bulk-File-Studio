@@ -7,7 +7,9 @@
  const sides=['left','right'];
  const files=[null,null],modes=['file','file'],folders=[null,null],edits=[null,null];
  let result=null,busy=false,activeChange=-1,returnToZip=null,logSummary=false;
- let zipReview=null;
+ let reviewSession=null,differenceSummary=null,refreshAfterReview=false;
+ const isZipReview=()=>reviewSession?.kind==='zip';
+ const reviewLabels=()=>isZipReview()?merge.labels:{incoming:'保留左側',current:'保留右側',both:'保留兩者'};
  let changedLines=[],ignoreEol=false;
  const expandedGaps=new Set();
  const searches=sides.map(()=>({query:'',pattern:null,hits:[],active:-1}));
@@ -89,9 +91,9 @@
   $('limits').hidden=Boolean(result);
   $('back').hidden=!returnToZip;
   $('back').disabled=busy;
-  root.dataset.zipReview=String(Boolean(zipReview));
-  $('toggle-sources').hidden=$('swap').hidden=$('clear').hidden=Boolean(zipReview);
-  $('run').hidden=Boolean(zipReview&&result);
+  root.dataset.zipReview=String(isZipReview());
+  $('toggle-sources').hidden=$('swap').hidden=$('clear').hidden=Boolean(reviewSession);
+  $('run').hidden=Boolean(reviewSession&&result);
   $('run').disabled=locked||!ready();
   $('run').textContent=result?'重新比較':'比較';
   $('swap').disabled=locked||!ready();
@@ -116,18 +118,20 @@
   map.style.setProperty('--tc-map-position',((activeRow||0)*100/Math.max(1,result?.rows.length||0))+'%');
   $('find-toggle').disabled=busy||!result?.rows.length;
   $('edit').disabled=busy||!result||Boolean(editing);
-  $('edit').hidden=Boolean(zipReview);
+  $('edit').hidden=Boolean(reviewSession);
+  $('review-start').hidden=Boolean(reviewSession||returnToZip);
+  $('review-start').disabled=locked||!result||!ready()||!api.startReview;
   $('memory').hidden=Boolean(returnToZip);
   $('remember').checked=memory.enabled;
   $('remember').disabled=busy;
   $('comparison').dataset.editing=String(Boolean(editing));
-  $('sources').inert=Boolean(editing);
+  $('sources').inert=Boolean(editing||reviewSession);
   $('restore').disabled=locked||!ready();
-  $('restore').hidden=!edits.some(value=>value!==null);
+  $('restore').hidden=Boolean(reviewSession)||!edits.some(value=>value!==null);
   for(const control of ['edit-run','editor-close'])$(control).disabled=busy;
   for(const index of [0,1])field('edit',index).readOnly=busy;
   $('display').disabled=busy||!result?.rows.length;
-  $('ignore-eol').disabled=busy||Boolean(zipReview);
+  $('ignore-eol').disabled=busy||Boolean(reviewSession);
   $('ignore-eol').setAttribute('aria-pressed',String(ignoreEol));
   $('wrap').disabled=busy;
   $('wrap').setAttribute('aria-pressed',String(wrap));
@@ -146,8 +150,9 @@
   if(result){
    const count=result.differences.length;
    const summary=count?'共 '+count+' 處差異，'+changedLines.length+' 個差異行。':'兩側的文字內容相同。';
+   const stats=!reviewSession&&!returnToZip&&differenceSummary&&count?' '+reviewCounts(differenceSummary.counts)+'。':'';
    const encodings=result.encodings.map((encoding,index)=>edits[index]!==null?'暫存編輯':encoding?encoding.toUpperCase():'貼上文字');
-   return summary+' '+sideTitle(0)+' '+encodings[0]+'，'+sideTitle(1)+' '+encodings[1]+'。';
+   return summary+stats+' '+sideTitle(0)+' '+encodings[0]+'，'+sideTitle(1)+' '+encodings[1]+'。';
   }
   if(files.some((_,index)=>pendingPath(index)))return '請按「使用路徑」載入輸入的位置。';
   return ready()?'來源已就緒。請按「比較」。':'請設定左右來源後比較。';
@@ -166,7 +171,7 @@
  };
  const stripEnding=line=>line.replace(/[\r\n]+$/,'');
  const ending=line=>line.endsWith('\r\n')?'CRLF':line.endsWith('\n')?'LF':line.endsWith('\r')?'CR':'無換行';
- const sideTitle=index=>zipReview?(index?'右側 · 目標現有':'左側 · ZIP 新版'):(index?'右側':'左側');
+ const sideTitle=index=>isZipReview()?(index?'右側 · 目標現有':'左側 · ZIP 新版'):(index?'右側':'左側');
 
  function showLogDetail(row,left,right) {
   const root=$('log-detail');
@@ -185,7 +190,7 @@
   $('log-dialog').showModal();
  }
  function appendLine(row,number,line,changed,right,showEnding,single,segments,onDetail) {
-  const added=zipReview?!right:right;
+  const added=isZipReview()?!right:right;
   const gutter=element('td',number?(changed?(added?'+ ':'− '):'')+number:'');
   const cell=element('td'),search=searches[Number(right)],hit=search.hits[search.active]===Number(row.dataset.index);
   if(changed)cell.className=!number?'text-compare-gap':single?(added?'text-compare-insert':'text-compare-delete'):'text-compare-change';
@@ -227,11 +232,11 @@
     cell.append(mark);
    }
   }else cell.setAttribute('aria-label','無對應行');
-  if(number&&zipReview&&changed){
+  if(number&&reviewSession&&changed){
    gutter.title='選取此差異區塊';
    gutter.classList.add('text-compare-edit-gutter');
    gutter.addEventListener('click',()=>selectDifference(byBlock()?changed-1:changedLines.indexOf(Number(row.dataset.index))));
-  }else if(number&&!zipReview){
+  }else if(number&&!reviewSession){
    gutter.title='雙擊行號就地編輯';
    gutter.classList.add('text-compare-edit-gutter');
    gutter.addEventListener('dblclick',()=>openEditor(Number(right),number,Number(row.dataset.index)));
@@ -245,11 +250,11 @@
   const current=block?result.rows[index][4]===block:index===selected;
   row.classList.toggle('text-compare-current',current);
   row.setAttribute('aria-current',String(current));
-  if(zipReview&&result?.rows[index]?.[4]){
+  if(reviewSession&&result?.rows[index]?.[4]){
    const change=result.rows[index][4];
-   const decision=zipReview.decisions?.[change-1];
+   const decision=reviewSession.decisions?.[change-1];
    row.dataset.reviewChoice=decision||'';
-   row.title='區塊 '+change+' · '+(merge.labels[decision]||'未決');
+   row.title='區塊 '+change+' · '+(reviewLabels()[decision]||'未決');
   }
  }
 
@@ -316,6 +321,7 @@
 
  function resetResult() {
   result=null;
+  differenceSummary=null;
   changedLines=[];
   expandedGaps.clear();
   activeChange=-1;
@@ -332,31 +338,40 @@
   try{comparison=await api.compare(sources,ignoreEol);}
   catch(error){if(!preserve)showSources(true);throw error;}
   if(preserve)resetResult();
+  installComparison(comparison,next);
+ }
+ function installComparison(comparison,next=edits){
   result=comparison;
   edits[0]=next[0];edits[1]=next[1];
   result.rows.forEach((row,index)=>{if(row[4])changedLines.push(index);});
-  if(zipReview){
-   const saved=zipReview.saved;
-   zipReview.summary=merge.summary(result);
-   zipReview.decisions=saved?.choices?.length===result.differences.length?[...saved.choices]:result.differences.map(()=>null);
-   zipReview.whole=saved?.whole||null;
-   zipReview.customText=saved?.manual?saved.customText:undefined;
+  differenceSummary=merge?.summary(result)||null;
+  if(reviewSession){
+   const saved=reviewSession.saved;
+   reviewSession.summary=differenceSummary;
+   reviewSession.decisions=saved?.choices?.length===result.differences.length?[...saved.choices]:result.differences.map(()=>null);
+   reviewSession.whole=saved?.whole||null;
+   reviewSession.customText=saved?.manual?saved.customText:undefined;
    if(result.differences.length)activeChange=0;
   }
   const bands=view.differenceMap(result.rows,changedLines);
   $('bands').replaceChildren(...Array.from(bands,kind=>{
    const band=element('span');band.dataset.kind=String(kind);return band;
   }));
-  if(zipReview||prefs.autoFocusResults)showSources(false);
-  renderResults(zipReview?result.differences[0]:undefined);
+  if(reviewSession||prefs.autoFocusResults)showSources(false);
+  renderResults(reviewSession?result.differences[0]:undefined);
   $('comparison').scrollIntoView({block:'nearest'});
   if(prefs.autoFocusResults&&document.activeElement===document.body)$('comparison-title').focus({preventScroll:true});
  }
 
+ function setNotice(text=''){
+  $('output-notice').textContent=text;
+  $('output-notice').hidden=!text;
+ }
  async function run(task) {
   if(busy)return;
   busy=true;
   setError(null);
+  setNotice();
   update();
   try{await task();}
   catch(error){setError(error);}
@@ -501,13 +516,54 @@
   showSources(true);
   resetResult();
  }));
- function endReview(){
-  if(!zipReview)return;
-  $('unit').value=zipReview.previousUnit;
-  ignoreEol=zipReview.previousIgnoreEol;
-  logSummary=zipReview.previousLogSummary;
-  zipReview=null;
+ function beginReview(options){
+  reviewSession={...options,previousUnit:$('unit').value,previousIgnoreEol:ignoreEol,
+   previousLogSummary:logSummary,previousDisplay:$('display').value,previousSources:!$('sources').hidden,decisions:[]};
+  $('unit').value='block';
+  $('display').value='all';
+  ignoreEol=false;
+  logSummary=false;
+  for(const prefix of ['review-all-','review-']){
+   const first=$(prefix+(isZipReview()?'current':'incoming')),second=$(prefix+(isZipReview()?'incoming':'current'));
+   first.parentElement.insertBefore(first,second);
+  }
+  showSources(false);
  }
+ function endReview(){
+  if(!reviewSession)return;
+  const standalone=reviewSession.kind==='standalone';
+  if(standalone&&reviewSession.token)void api.endReview?.(reviewSession.token)?.catch(()=>{});
+  $('unit').value=reviewSession.previousUnit;
+  ignoreEol=reviewSession.previousIgnoreEol;
+  logSummary=reviewSession.previousLogSummary;
+  if(standalone){
+   $('display').value=reviewSession.previousDisplay;
+   showSources(reviewSession.previousSources);
+  }
+  reviewSession=null;
+ }
+ function canDiscardReview(){
+  return !reviewSession?.dirty||typeof window.confirm!=='function'||window.confirm('本次合併選擇或文字尚未'+(isZipReview()?'暫存':'輸出')+'，離開後會捨棄這些變更。要繼續嗎？');
+ }
+ function startStandaloneReview(){
+  if(busy||editing||returnToZip||reviewSession||!result||!ready()||!api.startReview)return;
+  return run(async()=>{
+   const sources=files.map((file,index)=>{
+    if(edits[index]!==null)return {text:edits[index],...(modes[index]==='file'&&file?{targetId:file.id}:{})};
+    return modes[index]==='paste'?{text:paste(index).value}:file.id;
+   });
+   const opened=await api.startReview(sources);
+   beginReview({kind:'standalone',token:opened.token,destinations:opened.destinations});
+   resetResult();
+   installComparison(opened.result);
+  });
+ }
+ $('review-start').addEventListener('click',startStandaloneReview);
+ $('review-exit').addEventListener('click',()=>{
+  if(busy||!reviewSession||isZipReview()||!canDiscardReview())return;
+  endReview();
+  return run(()=>compare());
+ });
  function leaveZip(){
   if(returnToZip?.()){
    returnToZip=null;
@@ -531,6 +587,10 @@
   syncSettings();
   if(openingZip||busy)return;
   if(returnToZip){returnToZip=null;endReview();restoreOnOpen=true;}
+  if(refreshAfterReview){
+   refreshAfterReview=false;
+   if(ready())return run(()=>compare());
+  }
   if(!restoreOnOpen)return;
   restoreOnOpen=false;
   if(result||files.some(file=>file?.id&&!file.id.startsWith('local-'))){
@@ -564,65 +624,85 @@
  document.getElementById('tab-text-compare').addEventListener('click',open);
 
  const reviewRange=range=>range.length?range[0]===range[1]?String(range[0]):range[0]+'–'+range[1]:'無對應行';
- const reviewCounts=counts=>['新增 '+counts.added+' 行','刪除 '+counts.removed+' 行','修改 '+counts.modified+' 行',...(counts.ending?['換行 '+counts.ending+' 行']:[])].join(' · ');
+ const reviewCounts=counts=>[(isZipReview()?'新增':'左側獨有')+' '+counts.added+' 行',(isZipReview()?'刪除':'右側獨有')+' '+counts.removed+' 行','修改 '+counts.modified+' 行',...(counts.ending?['換行 '+counts.ending+' 行']:[])].join(' · ');
  const reviewBlock=()=>result?.rows[targets()[activeChange]]?.[4]-1;
  function reviewReady(){
-  return Boolean(zipReview&&result&&(zipReview.decisions.length?zipReview.decisions.every(Boolean):zipReview.whole));
+  return Boolean(reviewSession&&result&&(reviewSession.decisions.length?reviewSession.decisions.every(Boolean):reviewSession.whole));
  }
  function renderReview(){
-  $('review').hidden=!zipReview;
-  if(!zipReview)return;
-  const available=Boolean(result&&zipReview.summary),summary=zipReview.summary;
-  const remaining=zipReview.decisions.filter(choice=>!choice).length;
-  $('review-path').textContent=zipReview.path||files[1]?.location||'';
-  const progress=zipReview.decisions.length?'未決 '+remaining+'／'+zipReview.decisions.length+' 區塊':zipReview.whole?merge.labels[zipReview.whole]:'請選擇保留現有或採用 ZIP';
-  $('review-summary').textContent=available?(summary.blocks.length?'ZIP 變更：'+reviewCounts(summary.counts):'文字相同，檔案位元組可能因編碼或 BOM 而不同。')+' · '+progress+(zipReview.dirty?' · 尚未暫存':zipReview.saved?' · 已暫存審查':''):'讀取原始比較內容…';
-  const index=reviewBlock(),block=available?summary.blocks[index]:null,choice=zipReview.decisions[index];
+  $('review').hidden=!reviewSession;
+  if(!reviewSession)return;
+  const zip=isZipReview(),labels=reviewLabels();
+  const available=Boolean(result&&reviewSession.summary),summary=reviewSession.summary;
+  const remaining=reviewSession.decisions.filter(choice=>!choice).length;
+  $('review-title').textContent=zip?'ZIP 更新 · 逐段審查':'逐段審查與合併';
+  $('review-path').textContent=zip?reviewSession.path||files[1]?.location||'':sides.map((_,index)=>sideTitle(index)+'：'+(modes[index]==='file'?files[index]?.location||label(index):'貼上文字')).join(' · ');
+  const progress=reviewSession.decisions.length?'未決 '+remaining+'／'+reviewSession.decisions.length+' 區塊':reviewSession.whole?labels[reviewSession.whole]:'請選擇要保留的來源';
+  $('review-summary').textContent=available?(summary.blocks.length?(zip?'ZIP 變更：':'')+reviewCounts(summary.counts):zip?'文字相同，檔案位元組可能因編碼或 BOM 而不同。':'文字相同，仍可選擇來源輸出。')+' · '+progress+(reviewSession.dirty?' · 尚未'+(zip?'暫存':'輸出'):reviewSession.saved?' · 已暫存審查':reviewSession.exported?' · 已輸出':''):'讀取原始比較內容…';
+  if(!zip&&reviewSession.customText!==undefined)$('review-summary').textContent+=' · 已自訂全文（更改區塊會重建）';
+  const index=reviewBlock(),block=available?summary.blocks[index]:null,choice=reviewSession.decisions[index];
   $('review-block').hidden=!available||!summary.blocks.length;
-  $('review-active').textContent=block?'區塊 '+(index+1)+'／'+summary.blocks.length+' · ZIP 行號 '+reviewRange(block.incoming)+' · 現有行號 '+reviewRange(block.current)+' · '+(merge.labels[choice]||'未決')+' · '+reviewCounts(block.counts):'選取差異區塊';
+  $('review-active').textContent=block?'區塊 '+(index+1)+'／'+summary.blocks.length+' · '+(zip?'ZIP':'左側')+'行號 '+reviewRange(block.incoming)+' · '+(zip?'現有':'右側')+'行號 '+reviewRange(block.current)+' · '+(labels[choice]||'未決')+' · '+reviewCounts(block.counts):'選取差異區塊';
   for(const action of ['current','incoming','both']){
+   $('review-'+action).textContent=labels[action]+(action==='both'?(zip?'（現有在前）':'（左側在前）'):'');
    $('review-'+action).disabled=busy||!block;
    $('review-'+action).setAttribute('aria-pressed',String(choice===action));
   }
   $('review-unresolve').disabled=busy||!block||!choice;
   $('review-next').disabled=busy||!remaining;
+  $('review-both').title=zip?'現有區塊在前，ZIP 區塊在後':'左側區塊在前，右側區塊在後';
+  $('review-all-current').textContent='全部'+labels.current;
+  $('review-all-incoming').textContent='全部'+labels.incoming;
   $('review-all-current').disabled=$('review-all-incoming').disabled=$('review-reset').disabled=busy||!available;
-  $('review-unstore').hidden=!zipReview.saved;
+  $('review-unstore').hidden=!zip||!reviewSession.saved;
   $('review-unstore').disabled=busy;
+  $('review-exit').hidden=zip;
+  $('review-exit').disabled=busy;
   $('review-preview').disabled=busy||!reviewReady();
+  $('review-save').hidden=!zip;
   $('review-save').disabled=$('review-close').disabled=busy;
+  for(const action of ['copy','save-as']) {
+   $('review-'+action).hidden=zip;
+   $('review-'+action).disabled=busy;
+  }
+  for(const [index,side] of sides.entries()){
+   const button=$('review-save-'+side),destination=reviewSession.destinations?.[index];
+   button.hidden=zip;
+   button.disabled=busy||!destination;
+   button.title=destination||'此側沒有可儲存的本機來源檔案';
+  }
   $('review-text').readOnly=busy;
  }
  function jumpUnresolved(after){
-  const decisions=zipReview.decisions;
+  const decisions=reviewSession.decisions;
   let next=decisions.findIndex((choice,index)=>!choice&&index>after);
   if(next<0)next=decisions.indexOf(null);
   if(next>=0)selectDifference(byBlock()?next:changedLines.indexOf(result.differences[next]));
  }
  function reviewChanged(){
-  zipReview.customText=undefined;
-  zipReview.dirty=true;
+  reviewSession.customText=undefined;
+  reviewSession.dirty=true;
   highlight();update();
  }
  function chooseBlock(choice){
   const index=reviewBlock();
-  if(busy||!zipReview?.summary?.blocks[index])return;
-  if(zipReview.decisions[index]!==choice){
-   zipReview.decisions[index]=choice;
+  if(busy||!reviewSession?.summary?.blocks[index])return;
+  if(reviewSession.decisions[index]!==choice){
+   reviewSession.decisions[index]=choice;
    reviewChanged();
   }
   if(choice)jumpUnresolved(index);
  }
  function chooseAll(choice){
-  if(busy||!zipReview||!result)return;
-  zipReview.decisions=zipReview.decisions.map(()=>choice);
-  zipReview.whole=zipReview.decisions.length?null:choice;
+  if(busy||!reviewSession||!result)return;
+  reviewSession.decisions=reviewSession.decisions.map(()=>choice);
+  reviewSession.whole=reviewSession.decisions.length?null:choice;
   reviewChanged();
-  if(!choice&&zipReview.decisions.length)jumpUnresolved(-1);
+  if(!choice&&reviewSession.decisions.length)jumpUnresolved(-1);
  }
  for(const choice of ['current','incoming','both'])$('review-'+choice).addEventListener('click',()=>chooseBlock(choice));
  $('review-unresolve').addEventListener('click',()=>chooseBlock(null));
- $('review-next').addEventListener('click',()=>{if(!busy&&zipReview)jumpUnresolved(reviewBlock());});
+ $('review-next').addEventListener('click',()=>{if(!busy&&reviewSession)jumpUnresolved(reviewBlock());});
  $('review-all-current').addEventListener('click',()=>chooseAll('current'));
  $('review-all-incoming').addEventListener('click',()=>chooseAll('incoming'));
  $('review-reset').addEventListener('click',()=>chooseAll(null));
@@ -632,39 +712,81 @@
  }
  function openReviewPreview(){
   if(busy||!reviewReady())return;
-  const draft=merge.compose(result,zipReview.decisions,zipReview.whole),text=zipReview.customText??draft.text;
+  const zip=isZipReview(),labels=reviewLabels();
+  const draft=merge.compose(result,reviewSession.decisions,reviewSession.whole,!zip),text=reviewSession.customText??draft.text;
   $('review-text').value=text;
-  zipReview.previewText=$('review-text').value;
-  const decisions=zipReview.decisions.reduce((counts,choice)=>{counts[choice]++;return counts;},{current:0,incoming:0,both:0});
-  const description=draft.whole?merge.labels[draft.whole]:'逐段合併（保留現有 '+decisions.current+'、採用 ZIP '+decisions.incoming+'、保留兩者 '+decisions.both+' 個區塊）';
-  $('review-preview-info').textContent=(zipReview.path||files[1].location)+' · '+description+(zipReview.customText!==undefined?' · 已自訂全文':'')+'。暫存後仍須返回 ZIP 更新助手確認套用。';
+  reviewSession.previewText=$('review-text').value;
+  const decisions=reviewSession.decisions.reduce((counts,choice)=>{counts[choice]++;return counts;},{current:0,incoming:0,both:0});
+  const description=draft.whole?labels[draft.whole]:'逐段合併（'+labels.incoming+' '+decisions.incoming+'、'+labels.current+' '+decisions.current+'、保留兩者 '+decisions.both+' 個區塊）';
+  $('review-preview-info').textContent=(zip?(reviewSession.path||files[1].location)+' · ':'')+description+(reviewSession.customText!==undefined?' · 已自訂全文':'')+(zip?'。暫存後仍須返回 ZIP 更新助手確認套用。':'。選擇下方輸出方式。');
+  $('review-hint').textContent=zip?'可直接修正合併全文。自訂編輯會使用目標的文字編碼及首個換行格式；保留兩者時請核對是否有重複程式碼或設定。':'可直接修正合併全文。另存新檔使用 UTF-8；儲存至指定側保留該檔編碼及 BOM，寫入前確認並備份。手動編輯的換行依指定側或左側優先調整。';
   reviewError(null);
+  reviewOutputStatus();
   $('review-dialog').showModal();
  }
  $('review-preview').addEventListener('click',openReviewPreview);
  $('review-close').addEventListener('click',()=>{if(!busy)$('review-dialog').close();});
  $('review-dialog').addEventListener('cancel',event=>{if(busy)event.preventDefault();});
- $('review-dialog').addEventListener('close',()=>{$('review-text').value='';reviewError(null);});
+ $('review-dialog').addEventListener('close',()=>{
+  if(reviewSession?.kind==='standalone'&&$('review-text').value!==reviewSession.previewText){
+   reviewSession.customText=$('review-text').value;reviewSession.dirty=true;update();
+  }
+  $('review-text').value='';reviewError(null);reviewOutputStatus();
+ });
  $('review-save').addEventListener('click',async()=>{
-  if(busy||!reviewReady())return;
+  if(busy||!reviewReady()||!isZipReview())return;
   let saved=false;
   await run(async()=>{
    const text=$('review-text').value;
-   const customText=text===zipReview.previewText?zipReview.customText:text;
+   const customText=text===reviewSession.previewText?reviewSession.customText:text;
    try{
-    await zipReview.stage({choices:zipReview.decisions,whole:zipReview.whole,...(customText===undefined?{}:{customText})});
-    zipReview.dirty=false;
+    await reviewSession.stage({choices:reviewSession.decisions,whole:reviewSession.whole,...(customText===undefined?{}:{customText})});
+    reviewSession.dirty=false;
     $('review-dialog').close();saved=true;
    }catch(error){reviewError(error);}
   });
   if(saved)leaveZip();
  });
  $('review-unstore').addEventListener('click',async()=>{
-  if(busy||!zipReview?.saved)return;
+  if(busy||!reviewSession?.saved)return;
   let saved=false;
-  await run(async()=>{await zipReview.stage({reset:true});zipReview.dirty=false;saved=true;});
+  await run(async()=>{await reviewSession.stage({reset:true});reviewSession.dirty=false;saved=true;});
   if(saved)leaveZip();
  });
+ function reviewOutputStatus(message=''){
+  $('review-output-status').textContent=message;
+  $('review-output-status').hidden=!message;
+ }
+ $('review-text').addEventListener('input',()=>{
+  if(reviewSession?.kind==='standalone'){reviewSession.dirty=true;reviewOutputStatus();}
+ });
+ async function outputReview(action){
+  if(busy||!reviewReady()||isZipReview())return;
+  return run(async()=>{
+   const text=$('review-text').value;
+   const customText=text===reviewSession.previewText?reviewSession.customText:text;
+   let saved;
+   reviewError(null);reviewOutputStatus();
+   try{
+    saved=await api.reviewOutput(reviewSession.token,action,{choices:reviewSession.decisions,whole:reviewSession.whole,...(customText===undefined?{}:{customText})});
+   }catch(error){reviewError(error);return;}
+   if(saved.canceled)return;
+   reviewSession.customText=customText;
+   reviewSession.previewText=text;
+   reviewSession.dirty=false;reviewSession.exported=true;
+   const message=saved.copied?'已複製合併文字。':(saved.unchanged?'檔案內容相同：':'已儲存：')+saved.path+(saved.backup?'\n原檔備份：'+saved.backup:'');
+   setNotice(message);
+   if(action==='left'||action==='right'){
+    const index=action==='left'?0:1;
+    edits[index]=null;
+    const next=[...edits];
+    endReview();$('review-dialog').close();
+    await compare(next);
+   }else reviewOutputStatus(message);
+  });
+ }
+ for(const [id,action] of [['copy','copy'],['save-as','save-as'],['save-left','left'],['save-right','right']])
+  $('review-'+id).addEventListener('click',()=>outputReview(action));
 
  function errorInEditor(error){
   const status=$('edit-error');
@@ -672,7 +794,7 @@
   status.hidden=!error;
  }
  function openEditor(side=0,line=1,anchor=visibleRow){
-  if(zipReview){openReviewPreview();return;}
+  if(reviewSession){openReviewPreview();return;}
   if(busy||!result||editing)return;
   editingRow=anchor;
   const texts=[[],[]];
@@ -951,13 +1073,13 @@
   if(!hasFiles(event))return;
   event.preventDefault();
   event.stopPropagation();
-  event.dataTransfer.dropEffect=busy||editing||zipReview?'none':'copy';
+  event.dataTransfer.dropEffect=busy||editing||reviewSession?'none':'copy';
  });
  root.addEventListener('drop',event=>{
   if(!hasFiles(event))return;
   event.preventDefault();
   event.stopPropagation();
-  if(editing||zipReview)return;
+  if(editing||reviewSession)return;
   const dropped=Array.from(event.dataTransfer.files||[]);
   const index=targetSide(event);
   void run(async()=>{
@@ -976,10 +1098,16 @@
 
  window.textCompareUI={
   open,activate,syncSettings,
-  canLeave(){
-   if(!zipReview||root.classList.contains('hidden'))return true;
+  canLeave(view){
+   if(root.classList.contains('hidden'))return true;
    if(busy)return false;
-   return !zipReview.dirty||typeof window.confirm!=='function'||window.confirm('本次區塊選擇尚未暫存，離開後會捨棄這些選擇。要繼續嗎？');
+   if(!reviewSession)return true;
+   if(view==='text-compare'&&!isZipReview()&&!openingZip)return true;
+   return canDiscardReview();
+  },
+  deactivate(){
+   if(reviewSession?.kind!=='standalone')return;
+   endReview();resetResult();refreshAfterReview=true;update();
   },
   openZip(pair,back,review){
    if(busy)return false;
@@ -987,15 +1115,11 @@
    try{if(!open())return false;}finally{openingZip=false;}
    if(editing)closeEditor(false);
    endReview();
+   refreshAfterReview=false;
    sides.forEach((_,index)=>clearFolder(index));
    returnToZip=back;
    if(review&&merge){
-    zipReview={...review,saved:pair[0].review,previousUnit:$('unit').value,previousIgnoreEol:ignoreEol,previousLogSummary:logSummary,decisions:[]};
-    $('unit').value='block';
-    $('display').value='all';
-    ignoreEol=false;
-    logSummary=false;
-    showSources(false);
+    beginReview({...review,kind:'zip',saved:pair[0].review});
    }
    void run(()=>{
     pair.forEach((source,index)=>{
