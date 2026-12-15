@@ -68,7 +68,16 @@ class FileCompare{
  rowData(row){return {id:row.id,relativePath:row.relative,status:row.status,error:row.error,decision:row.decision,left:summarize(row.left),right:summarize(row.right),canReview:row.status==='different'&&row.left?.kind==='file'&&row.right?.kind==='file'&&row.left.size<=maxBytes&&row.right.size<=maxBytes};}
  filtered(p,{query='',status='all',scope='',tree=false}={}){
   if(typeof query!=='string'||query.length>1000||typeof scope!=='string'||scope.length>1000||!['all','changes','same','different','left-only','right-only','type-conflict','blocked','unverified'].includes(status)||typeof tree!=='boolean')throw Error('比較篩選選項無效');
-  const filter=query.toLowerCase();return p.rows.filter(r=>(status==='all'||status==='changes'&&r.status!=='same'||r.status===status)&&(!filter||r.relative.toLowerCase().includes(filter))&&(!scope||r.relative===scope||r.relative.startsWith(scope+'/'))&&(!tree||this.mode==='file'||filter||r.relative.split('/').slice(0,-1).join('/')===scope));
+  const filter=query.toLowerCase(),matches=r=>status==='all'||status==='changes'&&r.status!=='same'||r.status===status;
+  const scoped=p.rows.filter(r=>(!filter||r.relative.toLowerCase().includes(filter))&&(!scope||r.relative===scope||r.relative.startsWith(scope+'/')));
+  if(!tree||this.mode==='file'||filter)return scoped.filter(matches);
+  // Keep the navigable folder on the current level when a matching row is deeper in its subtree.
+  const prefix=scope?scope+'/':'',ancestors=new Set();
+  for(const row of scoped)if(matches(row)&&row.relative.startsWith(prefix)){
+   const relative=row.relative.slice(prefix.length),slash=relative.indexOf('/');
+   if(slash!==-1)ancestors.add(prefix+relative.slice(0,slash));
+  }
+  return scoped.filter(r=>r.relative.split('/').slice(0,-1).join('/')===scope&&(matches(r)||ancestors.has(r.relative)&&r.status!=='type-conflict'&&(r.left?.kind==='folder'||r.right?.kind==='folder')));
  }
  list({token,query='',status='all',sort='name',direction='asc',page=0,scope='',tree=false}){
   const p=this.get(token);if(!['name','status','left','right'].includes(sort)||!['asc','desc'].includes(direction))throw Error('比較清單選項無效');

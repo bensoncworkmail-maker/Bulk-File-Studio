@@ -63,3 +63,23 @@ test('cancellation stops subsequent writes, preserves completed recovery records
 test('batch decisions require exact revision and limit changes to the confirmed filter across pages',async t=>{
  const {left,right,write,compare,run}=await fixture(t);for(let i=0;i<105;i++){await write(left,'code-'+i+'.txt','L');await write(right,'code-'+i+'.txt','R');}await write(left,'other.sql','L');await write(right,'other.sql','R');const p=await run();assert.equal(p.rows.length,100);assert.throws(()=>compare.decide({token:p.token,ids:[p.rows[0].id],choice:'left'}),/版本/);const result=compare.decide({token:p.token,revision:p.revision,choice:'left',filter:{query:'.txt',status:'different'}});assert.equal(result.accepted,105);assert.equal(result.selected,105);assert.throws(()=>compare.decide({token:p.token,revision:p.revision,choice:'right',ids:[p.rows[0].id]}),/失效|變更/);const sql=compare.list({token:p.token,query:'.sql'});assert.equal(sql.rows[0].decision,'skip');
 });
+
+test('filtered tree preserves matching descendants through shared ancestors without expanding the batch scope',async t=>{
+ const {left,right,write,compare,run}=await fixture(t);
+ for(const dir of [left,right]){await write(dir,'shared/deep/equal.txt','same');await write(dir,'unchanged/same.txt','same');}
+ await write(left,'shared/deep/changed.txt','L');await write(right,'shared/deep/changed.txt','R');await write(left,'shared/only.txt','L');
+ await write(left,'direct.txt','L');await write(right,'direct.txt','R');
+ const p=await run(),list=options=>compare.list({token:p.token,tree:true,...options}),names=options=>list(options).rows.map(r=>r.relativePath);
+ for(const status of ['changes','different']){
+  assert.deepEqual(names({status}),['direct.txt','shared']);assert.equal(list({status}).rows[1].status,'same');
+  assert.deepEqual(names({status,scope:'shared'}),status==='changes'?['shared/deep','shared/only.txt']:['shared/deep']);
+  assert.deepEqual(names({status,scope:'shared/deep'}),['shared/deep/changed.txt']);
+ }
+ assert.deepEqual(names({status:'left-only'}),['shared']);assert.deepEqual(names({status:'left-only',scope:'shared'}),['shared/only.txt']);
+ assert.deepEqual(names({status:'different',query:'changed'}),['shared/deep/changed.txt']);
+ assert.deepEqual(compare.list({token:p.token,status:'different'}).rows.map(r=>r.relativePath),['direct.txt','shared/deep/changed.txt']);
+ const decision=compare.decide({token:p.token,revision:p.revision,choice:'left',filter:{tree:true,status:'different'}});
+ assert.equal(decision.accepted,1);assert.equal(decision.skipped,1);
+ assert.equal(list({status:'different',scope:'shared/deep'}).rows[0].decision,'skip');
+ assert.equal(list({status:'different'}).rows.find(r=>r.relativePath==='direct.txt').decision,'left');
+});
