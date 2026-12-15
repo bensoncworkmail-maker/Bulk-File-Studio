@@ -232,7 +232,9 @@ test('creating ZIP can switch just its named output location and remembers it wi
  await $('zip-create-preview-button').dispatch('click');
  assert.equal($('zip-create-preview-panel').hidden,false);
  const quick=$('zip-create-quick-target');
- quick.value='0';await quick.dispatch('change');
+ assert.equal(quick.value,'');assert.notEqual(quick.parentElement,$('zip-create-run').parentElement);
+ assert.equal(quick.parentElement.parentElement,$('zip-create-output-fields'));
+ quick.value='0';await quick.dispatch('change');assert.equal(quick.value,'');
  assert.equal($('zip-create-target-path').textContent,source);
  assert.equal($('zip-create-source-path').textContent,profile.source);
  assert.equal($('zip-create-include').value,profile.include);

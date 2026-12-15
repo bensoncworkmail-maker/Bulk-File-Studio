@@ -83,9 +83,8 @@
     function renderTargets() {
       const field=$('quick-target'),name=folder=>locations.targetDetails.find(item=>item.path===folder)?.name;
       const option=(label,value)=>{const entry=node('option',label);entry.value=value;return entry;};
-      field.replaceChildren(option('常用目標',''),...locations.savedTargets.map((folder,index)=>option((name(folder)?name(folder)+' · ':'')+folder,String(index))));
-      const index=locations.savedTargets.indexOf(target);
-      field.value=index>=0?String(index):'';
+      field.replaceChildren(option('選擇常用輸出位置',''),...locations.savedTargets.map((folder,index)=>option((name(folder)?name(folder)+' · ':'')+folder+(folder===target?'（目前）':''),String(index))));
+      field.value='';field.title=target?'目前輸出：'+target:'選擇常用輸出位置';
       $('target-name').value=name(target)||'';
     }
     function renderPaths() {
@@ -253,11 +252,13 @@
       clearPreview();
       renderPaths();
     });
-    $('quick-target').addEventListener('change',()=>runTask(async()=>{
-      if($('quick-target').value==='')return;
-      const picked=await api.command('create-select-target',Number($('quick-target').value));
+    $('quick-target').addEventListener('change',()=>{
+      const value=$('quick-target').value;$('quick-target').value='';
+      if(value===''||locations.savedTargets[Number(value)]===target)return;
+      return runTask(async()=>{
+      const picked=await api.command('create-select-target',Number(value));
       target=picked.folder;clearPreview();renderPaths();status('已切換 ZIP 輸出位置；打包規則未變更。');
-    }));
+    });});
     on('save-target',async()=>{
       locations=await api.command('create-save-target',{folder:target,name:$('target-name').value});
       renderTargets();status('已儲存常用輸出位置。');

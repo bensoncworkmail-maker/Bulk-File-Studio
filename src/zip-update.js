@@ -82,7 +82,7 @@ async function removeReviewFile(filename,recursive=false){
 class ZipUpdate{
  constructor(root,{limits=LIMITS,progress=()=>{},now=Date.now}={}){
   this.root=path.resolve(root);assertLocalPath(this.root);fs.mkdirSync(this.root,{recursive:true});this.limits=limits;this.progress=progress;this.now=now;this.index=path.join(this.root,'history.json');this.history=readJSON(this.index,{sourceFolders:[],targetFolders:[],runs:[]});
-  for(const key of ['sourceFolders','targetFolders','savedTargets'])this.history[key]=(Array.isArray(this.history[key])?this.history[key]:[]).filter(v=>typeof v==='string'&&v.length<2000).slice(0,key==='savedTargets'?50:10);
+  for(const key of ['sourceFolders','targetFolders','savedTargets','batchSourceFolders'])this.history[key]=(Array.isArray(this.history[key])?this.history[key]:[]).filter(v=>typeof v==='string'&&v.length<2000).slice(0,key==='savedTargets'?50:10);
   this.history.targetDetails=(Array.isArray(this.history.targetDetails)?this.history.targetDetails:[]).filter(item=>item&&typeof item.path==='string'&&typeof item.name==='string'&&item.name.length<=80&&this.history.savedTargets.includes(item.path)).slice(0,50);
   this.history.runs=(Array.isArray(this.history.runs)?this.history.runs:[]).filter(r=>r&&ID.test(r.id)).slice(0,20);
   this.work=path.join(this.root,'work');assertLocalPath(this.work);fs.rmSync(this.work,{recursive:true,force:true});fs.mkdirSync(this.work,{recursive:true});this.selected={zipPath:'',target:''};this.files=[];this.roots=[];

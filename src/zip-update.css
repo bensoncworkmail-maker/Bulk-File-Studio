@@ -226,7 +226,15 @@
 #zip-update-page .zip-update-footer>p { min-width:0; flex:1 1 0; overflow-wrap:anywhere; max-height:3em; overflow:auto; }
 #zip-update-page .zip-update-primary-actions { flex:0 1 auto; min-width:0; width:auto; flex-wrap:nowrap; gap:6px; }
 #zip-update-page .zip-update-primary-actions>.btn { flex:0 0 auto; white-space:nowrap; }
-#zip-update-page .zip-update-primary-actions>select.btn { flex:0 1 150px; min-width:90px; max-width:180px; text-overflow:ellipsis; }
+#zip-update-page .zip-update-primary-actions>select.btn { flex:0 0 auto; width:calc(var(--zip-quick-width,124px) * var(--font-scale,1)); min-width:0; max-width:100%; text-overflow:clip; }
+#zip-update-page .zip-create-quick-profile { --zip-quick-width:154px; }
+.zip-batch-folder-browser .zip-normal-inline { flex-wrap:wrap; }
+.zip-batch-folder-browser .zip-normal-inline input { flex:1; min-width:100px; }
+.zip-batch-folder-table { height:auto; min-height:90px; max-height:185px; }
+.zip-batch-folder-table td:first-child { width:34px; min-width:0; text-align:center; }
+.zip-batch-folder-table td:nth-child(2) { width:52%; }
+.zip-batch-folder-table [data-zip-batch-folder-sort] { display:block; width:100%; font:inherit; font-weight:650; border:0; background:transparent; color:inherit; cursor:pointer; text-align:start; }
+.zip-batch-folder-browser .zip-browser-pager { flex-wrap:wrap; }
 #zip-create-readiness { max-width:18ch; overflow-wrap:anywhere; }
 #zip-update-target-name,#zip-batch-target-name,#zip-create-target-name,#zip-batch-set-name { min-width:120px; flex:1; width:auto; }
 @media(max-width:900px) {

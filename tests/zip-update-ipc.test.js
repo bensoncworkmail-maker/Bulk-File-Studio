@@ -255,3 +255,22 @@ test('remembered batch sources and named targets survive restart without restori
  assert.deepEqual((await call('batch-state')).sourceSets,[]);
  const stored=fs.readFileSync(path.join(root,'zip-updates','history.json'),'utf8');assert.doesNotMatch(stored,/password|token/i);
 });
+
+
+test('batch folder chooser remembers locations, browses fresh ZIPs safely, and preserves independent queues and compare location',async t=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-batch-folders-'));t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+ const root=path.join(temp,'profile'),source=path.join(temp,'archives'),child=path.join(source,'nested'),other=path.join(temp,'other');
+ for(const folder of [child,other])fs.mkdirSync(folder,{recursive:true});
+ const archive=path.join(source,'a.zip'),newZip=path.join(source,'b.zip');fs.writeFileSync(archive,'zip');fs.writeFileSync(path.join(source,'note.txt'),'ignore');fs.writeFileSync(path.join(child,'child.zip'),'zip');
+ let picked={filePaths:[source]},options;
+ function start(){let invoke;register({handle:(_,handler)=>invoke=(action,value)=>handler({},action,value),root,downloads:temp,parent:()=>null,dialog:{showOpenDialog:async(_,input)=>{options=input;return picked;}},fileOperation:task=>task()});return invoke;}
+ let call=start();let state=await call('batch-choose-folder');assert.deepEqual(options.properties,['openDirectory']);assert.deepEqual(state.sourceFolders,[source]);assert.deepEqual(state.sourceBrowser.rows.map(r=>r.name),['nested','a.zip']);
+ let id=state.sourceBrowser.rows[1].id;assert.equal((await call('batch-source-add',[id])).rows[0].path,archive);
+ await call('batch-remember-sources',{paths:[archive]});fs.writeFileSync(newZip,'zip');state=await call('batch-source-refresh');assert.deepEqual(state.sourceBrowser.rows.map(r=>r.name),['nested','a.zip','b.zip']);await assert.rejects(call('batch-source-add',[id]),/清單已變更/);
+ state=await call('batch-source-enter',state.sourceBrowser.rows[0].id);assert.equal(state.sourceBrowser.folder,child);assert.equal(state.sourceBrowser.canUp,true);
+ await call('batch-save-folder');state=await call('batch-source-up');assert.equal(state.sourceBrowser.folder,source);assert.deepEqual(state.sourceFolders,[child,source]);
+ picked={filePaths:[other]};await call('batch-choose-folder');call=start();state=await call('batch-state');assert.equal(state.sourceBrowser.folder,other);assert.deepEqual(state.sourceFolders,[other,child,source]);
+ assert.equal((await call('batch-load-source-set',null)).rows[0].path,archive);assert.equal((await call('state')).browsers.source.folder,'');
+ state=await call('batch-browse-folder',2);assert.equal(state.sourceBrowser.folder,source);state=await call('batch-forget-folder',2);assert.deepEqual(state.sourceFolders,[other,child]);assert.equal(fs.existsSync(archive),true);
+ picked={filePaths:[root]};await assert.rejects(call('batch-choose-folder'),/應用程式資料/);picked={canceled:true};assert.deepEqual(await call('batch-choose-folder'),{canceled:true});
+});

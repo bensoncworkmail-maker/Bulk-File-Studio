@@ -6,6 +6,7 @@ function existing(filepath){
 }
 function register({handle,root,downloads,dialog,parent,fileOperation,progress,openPath,locate,pickMenu,trash,onTrashed,tracking,textCompare}){
  const service=new ZipUpdate(path.join(root,'zip-updates'),{progress}),{FolderBrowser}=require('./zip-update-browser'),browsers={source:new FolderBrowser('source'),target:new FolderBrowser('target',{forbiddenRoot:service.root})};
+ let batchBrowser=new FolderBrowser('source',{forbiddenRoot:root});
  let lockedZip,batchTarget='',lastBatchTarget='';
  let lastCreatedZip='';
  const createProfiles=()=>Array.isArray(service.history.createProfiles)?service.history.createProfiles:[];
@@ -23,8 +24,22 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
    const remembered=service.history.batchTarget;
    if(remembered)try{validateBatchTarget(remembered);batchTarget=remembered;}catch{}
   }
-  return {target:batchTarget,...targetState(),batchLimit:MAX_BATCH,sourceFolder:service.history.batchSourceFolder||'',sourceSets:sourceSets().map(({name,paths})=>({name,count:paths.length})),recentCount:rememberedPaths(service.history.batchRecentSources).length};
+  return {target:batchTarget,...targetState(),batchLimit:MAX_BATCH,sourceFolder:service.history.batchSourceFolder||'',sourceFolders:[...service.history.batchSourceFolders],sourceBrowser:batchBrowser.snapshot(),sourceSets:sourceSets().map(({name,paths})=>({name,count:paths.length})),recentCount:rememberedPaths(service.history.batchRecentSources).length};
  };
+ async function browseBatchFolder(folder,{keepRoot=false,save=false,remember=true}={}){
+  const next=new FolderBrowser('source',{forbiddenRoot:root});
+  next.root=batchBrowser.root;
+  next.select(folder,{keepRoot});await next.read();
+  if(remember){service.history.batchSourceFolder=next.folder;if(save)service.remember('batchSourceFolders',next.folder);else service.save();}
+  batchBrowser=next;return batchTargetState();
+ }
+ async function refreshBatchFolder(){
+  if(batchBrowser.folder)try{await batchBrowser.read();return batchTargetState();}catch{batchBrowser.clear();}
+  for(const folder of new Set([service.history.batchSourceFolder,...service.history.batchSourceFolders].filter(Boolean))){
+   try{return await browseBatchFolder(folder,{remember:false});}catch{}
+  }
+  return batchTargetState();
+ }
  function validateBatchTarget(folder){
   assertLocalPath(folder);
   if(within(root,folder)||!fs.statSync(folder).isDirectory())throw Error('請選擇應用程式資料以外的目標資料夾');
@@ -76,6 +91,7 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
  }
  const index=(rows,value)=>{if(!Number.isInteger(value)||value<0||value>=rows.length)throw Error('常用位置已變更，請重新選擇');const folder=rows[value];assertLocalPath(folder);if(!fs.statSync(folder).isDirectory())throw Error('常用資料夾已不存在，請重新選擇');return folder;};
  const choose=async options=>dialog.showOpenDialog(parent(),options);
+ const batchDefaultPath=()=>{for(const folder of [batchBrowser.folder,service.history.batchSourceFolder,downloads]){if(!folder)continue;try{batchBrowser.check(folder);return folder;}catch{}}};
  const open=async filepath=>{const error=await openPath(filepath);if(error)throw Error(error);return {opened:true};};
  function menuEntry(value){
   const {panel,id,kind,folder,sourceRoot='',target:expectedTarget}=value||{};
@@ -215,7 +231,28 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
    return loadZip(filename,listing,value);
   }
   if(action==='skip-zip-password'){lockedZip=null;return {canceled:true};}
-  if(action==='batch-state')return batchTargetState();
+  if(action==='batch-state')return refreshBatchFolder();
+  if(action==='batch-choose-folder'){
+   const defaultPath=batchDefaultPath();
+   const picked=await choose({title:'選擇 ZIP 來源資料夾',defaultPath,properties:['openDirectory']});
+   return picked.canceled?{canceled:true}:browseBatchFolder(picked.filePaths[0],{save:true});
+  }
+  if(action==='batch-browse-folder')return browseBatchFolder(index(service.history.batchSourceFolders,value));
+  if(action==='batch-source-enter')return browseBatchFolder(batchBrowser.resolve(value,'folder'),{keepRoot:true});
+  if(action==='batch-source-up')return browseBatchFolder(batchBrowser.parent(),{keepRoot:true});
+  if(action==='batch-source-refresh'){await batchBrowser.read();return batchTargetState();}
+  if(action==='batch-save-folder'){
+   batchBrowser.check(batchBrowser.folder);service.remember('batchSourceFolders',batchBrowser.folder);return batchTargetState();
+  }
+  if(action==='batch-forget-folder'){
+   const locations=service.history.batchSourceFolders;
+   if(!Number.isInteger(value)||value<0||value>=locations.length)throw Error('來源位置已變更，請重新選擇');
+   service.history.batchSourceFolders=locations.filter((_,index)=>index!==value);service.save();return batchTargetState();
+  }
+  if(action==='batch-source-add'){
+   if(!Array.isArray(value)||!value.length||value.length>MAX_BATCH||new Set(value).size!==value.length)throw Error('請勾選要加入的 ZIP');
+   return batchSources(value.map(id=>batchBrowser.resolve(id,'zip')));
+  }
   if(action==='batch-remember-sources'||action==='batch-save-source-set'){
    const paths=rememberedPaths(value?.paths);
    if(!Array.isArray(value?.paths)||paths.length!==value.paths.length)throw Error('ZIP 來源清單無效');
@@ -239,7 +276,7 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
    service.history.batchSourceSets=sourceSets().filter(item=>item.name!==value);service.save();return batchTargetState();
   }
   if(action==='batch-choose-files'){
-   const picked=await choose({title:'選擇要解壓的 ZIP',defaultPath:(()=>{try{const folder=service.history.batchSourceFolder;if(folder&&fs.statSync(assertLocalPath(folder)).isDirectory())return folder;}catch{}return downloads;})(),properties:['openFile','multiSelections'],filters:[{name:'ZIP 壓縮檔',extensions:['zip']}]});
+   const picked=await choose({title:'選擇要解壓的 ZIP',defaultPath:batchDefaultPath(),properties:['openFile','multiSelections'],filters:[{name:'ZIP 壓縮檔',extensions:['zip']}]});
    if(picked.canceled)return {canceled:true};
    const result=batchSources(picked.filePaths);
    if(result.rows.length){service.history.batchSourceFolder=path.dirname(result.rows[0].path);service.save();}
