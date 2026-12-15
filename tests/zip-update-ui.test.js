@@ -55,7 +55,7 @@ test('footer quick switch lists saved locations and rebuilds the comparison for 
  assert.equal(h.$('apply').disabled,true);
  h.finish();await flush();
  assert.equal(h.$('apply').disabled,false);
- assert.equal(quick.value,'1');
+ assert.equal(quick.value,'');assert.equal(quick.title,'目前目標：C:\\learning');
  assert.match(quick.textContent,/C:\\learning（目前）/);
  await h.click('forget-target');
  assert.equal(quick.disabled,true);
@@ -141,9 +141,12 @@ test('ZIP drop notice is visible only during an external file drag',async()=>{
 
 function batchFixture(rows,preferences={},encrypted=(archive,index)=>index===0){
  const h=fixture({zipStartMode:'normal',...preferences}),api=h.window.zipUpdateAPI;
- let trackingRows=rows,token='snapshot';
+ let trackingRows=rows,token='snapshot',folder='';
+ const listings={'/zip':[{id:'nested',name:'nested',kind:'folder'},{id:'a',name:'a.zip',kind:'zip',size:10},{id:'b',name:'b.zip',kind:'zip',size:20}],'/zip/nested':[{id:'c',name:'c.zip',kind:'zip',size:30}]};
+ let sourceFolders=[];const batchState=()=>({target:'/out',savedTargets:['/out'],batchLimit:50,sourceFolders,sourceBrowser:{root:'/zip',folder,canUp:folder==='/zip/nested',rows:listings[folder]||[]}});
  const trackingList=async()=>({queries:[{id:preferences.queryId||'query',name:'下載資料夾',enabled:true,snapshot:{token,rows:trackingRows}}]});
  Object.assign(h.window,{
+  tableSelection:require('../src/table-selection'),
   everythingResultColumns:require('../src/everything-result-columns'),
   everythingViewSettings:require('../src/everything-view-settings'),
   everythingTrackingView:require('../src/everything-tracking-view'),
@@ -153,7 +156,15 @@ function batchFixture(rows,preferences={},encrypted=(archive,index)=>index===0){
  api.command=async(action,value)=>{
   if(!action.startsWith('batch-'))return compareCommand(action,value);
   h.calls.push([action,value]);
-  if(action==='batch-state')return {target:'/out',savedTargets:['/out'],batchLimit:50};
+  if(action==='batch-state'||action==='batch-remember-sources')return batchState();
+  if(action==='batch-choose-folder'){folder='/zip';sourceFolders=['/zip'];return batchState();}
+  if(action==='batch-browse-folder'){folder=sourceFolders[value];return batchState();}
+  if(action==='batch-source-enter'){folder='/zip/nested';return batchState();}
+  if(action==='batch-source-up'){folder='/zip';return batchState();}
+  if(action==='batch-source-add')return {rows:value.map(id=>({path:folder+'/'+id+'.zip',name:id+'.zip',type:'file',size:10})),errors:[]};
+  if(action==='batch-save-folder'){sourceFolders=[folder,...sourceFolders];return batchState();}
+  if(action==='batch-forget-folder'){sourceFolders=sourceFolders.filter((_,i)=>i!==value);return batchState();}
+  if(action==='batch-select-target')return batchState();
   if(action==='batch-add-tracking')return {rows:value.indices.map(i=>trackingRows[i]),errors:[]};
   if(action==='batch-add-paths')return {rows:value.map(path=>({path,name:path.split('/').at(-1),type:'file'})),errors:[]};
   if(action==='batch-preview')return {token:'plan',rows:value.paths.map((archive,index)=>({id:'zip'+index,archive,outputs:[{path:'/out/output',directory:true}],encrypted:encrypted(archive,index)}))};
@@ -396,4 +407,23 @@ test('opening text comparison from a ZIP result preserves filtering, scrolling a
  assert.match(h.$('rows').textContent,/已暫存合併內容/);
  await h.click('apply');
  assert.equal(h.calls.find(([action])=>action==='apply')[1].revision,1);
+});
+
+
+test('batch folder browsing multi-selects ZIPs across locations without replacing the extraction queue',async()=>{
+ const h=batchFixture([]);h.window.zipUpdateUI.open();await flush();const b=h.batch;
+ await b('pick-folder').dispatch('click');await flush();
+ assert.equal(b('source-location').textContent,'/zip');assert.equal(b('folders').value,'0');
+ assert.equal(b('folder-rows').querySelectorAll('input').length,2);
+ const checks=b('folder-rows').querySelectorAll('input');for(const check of checks){check.checked=true;await check.dispatch('change');}
+ assert.equal(b('folder-add').disabled,false);await b('folder-add').dispatch('click');await flush();
+ assert.match(b('sources').textContent,/a\.zip.*b\.zip/);assert.equal(b('folder-add').disabled,true);
+ await b('folder-rows').querySelector('button').dispatch('click');await flush();
+ assert.equal(b('source-location').textContent,'/zip/nested');assert.equal(b('folder-up').disabled,false);
+ await b('save-folder').dispatch('click');await flush();assert.equal(b('folders').value,'0');
+ const check=b('folder-rows').querySelector('input');check.checked=true;await check.dispatch('change');
+ await b('folder-add').dispatch('click');await flush();assert.match(b('sources').textContent,/a\.zip.*b\.zip.*c\.zip/);
+ await b('folder-up').dispatch('click');await flush();assert.equal(b('source-location').textContent,'/zip');
+ b('quick-target').value='0';await b('quick-target').dispatch('change');await flush();assert.equal(b('quick-target').value,'');
+ assert.equal(h.calls.filter(([action])=>action==='batch-source-add').length,2);
 });

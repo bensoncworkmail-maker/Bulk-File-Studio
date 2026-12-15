@@ -9,13 +9,16 @@
   const button=(text,action)=>{const value=node('button',text);value.type='button';value.className='btn btn-ghost';value.addEventListener('click',action);return value;};
   const key=path=>/^[a-z]:[\\/]/i.test(path)?path.toLowerCase():path;
   const sourceSelection=window.tableSelection?.create({changed:()=>controls(batchBusy),isBusy:()=>batchBusy});
+  const folderSelection=window.tableSelection?.create({changed:()=>controls(batchBusy),isBusy:()=>batchBusy,limit:50});
   const sources=new Map(),selected=new Set(),visibleRows=new Map(),passwordFields=new Map();
+  let folderBrowser={rows:[]},folderLocations=[],folderPage=0,folderSort={key:'name',direction:'asc'};
   let target='',limit=50,preview,result,recycled=new Map(),batchBusy=false,recentCount=0,setCount=0,targetCount=0,targetName='';
   let queries=[],queryId='',page=0,anchor=null,rangeBase=null,trackingLoaded=false,cachedOrder;
   const pageSize=75;
   const query=()=>queries.find(item=>item.id===queryId);
   const trackingHeaders=[...$('tracking').querySelectorAll('[data-zip-batch-sort]')];
   const sourceHeaders=[...$('source-table').querySelectorAll('[data-zip-batch-source-sort]')];
+  const folderHeaders=[...$('folder-table').querySelectorAll('[data-zip-batch-folder-sort]')];
   const columns=()=>window.everythingResultColumns;
   const sort=()=>window.everythingViewSettings.effective(settings().everythingSortStates?.[queryId],columns().DEFAULT_COLUMNS);
   const sourceSort=()=>window.everythingViewSettings.effective(settings().zipBatchSourceSort,columns().DEFAULT_COLUMNS);
@@ -68,6 +71,16 @@
    $('remove-set').disabled=$('load-set').disabled;
    $('save-set').disabled=busy||!sources.size||!$('set-name').value.trim();
    $('quick-target').disabled=busy||!targetCount;
+   $('folders').disabled=busy||!folderLocations.length;
+   $('save-folder').disabled=busy||!folderBrowser.folder||folderLocations.includes(folderBrowser.folder);
+   $('forget-folder').disabled=busy||!folderLocations.includes(folderBrowser.folder);
+   $('folder-up').disabled=busy||!folderBrowser.canUp;
+   $('folder-refresh').disabled=busy||!folderBrowser.folder;
+   $('folder-query').disabled=busy||!folderBrowser.folder;
+   $('folder-prev').disabled=busy||folderPage===0;
+   $('folder-next').disabled=busy||(folderPage+1)*pageSize>=folderRows().length;
+   $('folder-add').disabled=busy||!folderSelection?.selected.size||sources.size>=limit;
+   folderSummary();
    $('preview-button').disabled=busy||!sources.size||!target;
    $('run').disabled=$('preview-button').disabled||Boolean(preview&&!preview.rows.some(row=>!row.error&&(!row.encrypted||passwordFor(row.id))));
    $('open').disabled=busy||!result?.rows.some(row=>['completed','partial'].includes(row.status));
@@ -126,7 +139,6 @@
   async function rememberSources(){const value=await api.command('batch-remember-sources',{paths:sourcePaths()});if(value&&!value.canceled)syncTarget(value);}
   function syncSourceSets(value){
    recentCount=value.recentCount||0;const sets=value.sourceSets||[];setCount=sets.length;
-   $('source-location').textContent=value.sourceFolder?'上次選檔位置：'+value.sourceFolder:'選檔時會記住上次來源資料夾。';
    const previous=$('source-sets').value,empty=node('option','常用來源清單');empty.value='';
    $('source-sets').replaceChildren(empty,...sets.map(item=>{const option=node('option',item.name+'（'+item.count+' 個 ZIP）');option.value=item.name;return option;}));
    $('source-sets').value=sets.some(item=>item.name===previous)?previous:'';
@@ -135,17 +147,57 @@
    if(value.canceled)return;
    if(target!==value.target)invalidate();
    target=value.target;limit=value.batchLimit;
-   syncSourceSets(value);
+   syncSourceSets(value);syncFolder(value);
    const name=folder=>(value.targetDetails||[]).find(item=>item.path===folder)?.name;
    targetCount=value.savedTargets.length;targetName=name(target)||'';$('target-name').value=targetName;
-   const options=()=>value.savedTargets.map((folder,index)=>{const option=node('option',(name(folder)?name(folder)+' · ':'')+folder);option.value=String(index);return option;});
+   const options=()=>value.savedTargets.map((folder,index)=>{const option=node('option',(name(folder)?name(folder)+' · ':'')+folder+(folder===target?'（目前）':''));option.value=String(index);return option;});
    const empty=node('option','選擇已儲存的資料夾');empty.value='';
    const index=value.savedTargets.indexOf(target);
    $('targets').replaceChildren(empty,...options());$('targets').value=index<0?'':String(index);
    const quickEmpty=node('option','常用目標');quickEmpty.value='';
-   $('quick-target').replaceChildren(quickEmpty,...options());$('quick-target').value=$('targets').value;
+   quickEmpty.disabled=true;$('quick-target').replaceChildren(quickEmpty,...options());$('quick-target').value='';$('quick-target').title=target?'目前目標：'+target:'切換常用解壓目標';
    $('target-path').textContent=target||'尚未選擇目標資料夾';
    controls(batchBusy);
+  }
+  function folderRows(){
+   const query=$('folder-query').value.trim().toLowerCase(),rows=(folderBrowser.rows||[]).filter(row=>!query||row.name.toLowerCase().includes(query));
+   const sort=window.zipUpdateView.browserRows(rows,folderSort);
+   return sort.sort((a,b)=>(a.kind==='folder'?0:1)-(b.kind==='folder'?0:1));
+  }
+  function folderSummary(){
+   const rows=folderRows(),zipCount=rows.filter(row=>row.kind==='zip').length,totalPages=Math.max(1,Math.ceil(rows.length/pageSize));
+   $('folder-summary').textContent=folderBrowser.folder?zipCount+' 個 ZIP · '+(folderPage+1)+'／'+totalPages+' 頁'+(folderSelection?.selected.size?' · 已選 '+folderSelection.selected.size+' 個':'')+(folderBrowser.truncated?' · 清單已達上限，請使用較精確的資料夾':''):'尚未選擇來源';
+  }
+  function renderFolder(){
+   const rows=folderRows(),valid=folderBrowser.rows.filter(row=>row.kind==='zip').map(row=>row.id);
+   folderPage=Math.min(folderPage,Math.max(0,Math.ceil(rows.length/pageSize)-1));
+   folderSelection?.begin(rows.filter(row=>row.kind==='zip').map(row=>row.id),valid);
+   $('folder-rows').replaceChildren(...rows.slice(folderPage*pageSize,(folderPage+1)*pageSize).map(item=>{
+    const row=node('tr'),cell=node('td'),name=node('td');
+    cell.className='table-select-cell';
+    if(item.kind==='zip'&&folderSelection){const check=node('input');check.type='checkbox';check.setAttribute('aria-label','選取 '+item.name);cell.append(check);folderSelection.bind(row,item.id,check);}
+    if(item.kind==='folder'){
+     const open=button('📁 '+item.name,()=>void runTask(async()=>syncTarget(await api.command('batch-source-enter',item.id))));
+     open.className='zip-browser-item';open.title='開啟子資料夾 '+item.name;name.append(open);
+    }else{name.textContent=item.name;name.title=item.error||item.name;}
+    const bytes=item.kind==='zip'?columns().display({size:item.size},'size',{sizeUnit:settings().everythingSizeUnit}):'—';
+    row.append(cell,name,node('td',bytes),node('td',item.modified?new Date(item.modified).toLocaleString('zh-Hant'):'—'));
+    if(item.kind==='blocked')row.classList.add('zip-update-state-blocked');
+    return row;
+   }));
+   for(const header of folderHeaders){const column=header.getAttribute('data-zip-batch-folder-sort'),active=column===folderSort.key;header.parentElement.setAttribute('aria-sort',active?(folderSort.direction==='asc'?'ascending':'descending'):'none');header.textContent=({name:'名稱',size:'大小',modified:'修改時間'})[column]+(active?(folderSort.direction==='asc'?' ▲':' ▼'):'');}
+   if(folderSelection)folderSelection.paint();else controls(batchBusy);
+  }
+  function syncFolder(value){
+   if(!value.sourceBrowser)return;
+   const next=value.sourceBrowser;
+   if(next.folder!==folderBrowser.folder){folderPage=0;$('folder-query').value='';}
+   folderBrowser=next;folderLocations=value.sourceFolders||[];
+   const empty=node('option','常用來源位置');empty.value='';
+   $('folders').replaceChildren(empty,...folderLocations.map((folder,index)=>{const option=node('option',folder+(folder===next.folder?'（目前）':''));option.value=String(index);return option;}));
+   const index=folderLocations.indexOf(next.folder);$('folders').value=index<0?'':String(index);
+   $('source-location').textContent=next.folder||'選擇資料夾後，可勾選 ZIP 加入待解壓清單。';$('source-location').title=next.folder||'';
+   renderFolder();
   }
   function resetSelection(index=null){anchor=index;rangeBase=null;}
   function rememberSelection(){
@@ -323,6 +375,18 @@
   }
   const on=(id,task)=>$(id).addEventListener('click',()=>void runTask(task));
   on('pick',async()=>addSources(await api.command('batch-choose-files')));
+  const folderCommand=async(action,value)=>{const next=await api.command(action,value);if(!next.canceled)syncTarget(next);};
+  on('pick-folder',()=>folderCommand('batch-choose-folder'));
+  $('folders').addEventListener('change',()=>{const {value}=$('folders');if(value!=='')void runTask(()=>folderCommand('batch-browse-folder',Number(value)));});
+  on('save-folder',()=>folderCommand('batch-save-folder'));
+  on('forget-folder',()=>folderCommand('batch-forget-folder',folderLocations.indexOf(folderBrowser.folder)));
+  on('folder-up',()=>folderCommand('batch-source-up'));
+  on('folder-refresh',()=>folderCommand('batch-source-refresh'));
+  $('folder-query').addEventListener('input',()=>{folderPage=0;renderFolder();});
+  $('folder-prev').addEventListener('click',()=>{folderPage--;renderFolder();});
+  $('folder-next').addEventListener('click',()=>{folderPage++;renderFolder();});
+  for(const header of folderHeaders)header.addEventListener('click',()=>{const key=header.getAttribute('data-zip-batch-folder-sort');folderSort={key,direction:folderSort.key===key&&folderSort.direction==='asc'?'desc':'asc'};folderPage=0;renderFolder();});
+  on('folder-add',async()=>{await addSources(await api.command('batch-source-add',[...folderSelection.selected]));folderSelection.clear();});
   $('paths').addEventListener('input',()=>controls(batchBusy));
   on('add',async()=>{
    const paths=$('paths').value.split(/\r?\n/).map(line=>line.trim().replace(/^"(.*)"$/,'$1')).filter(Boolean);
@@ -349,7 +413,8 @@
   $('target-name').addEventListener('input',()=>controls(batchBusy));
   on('save-target',async()=>{syncTarget(await api.command('batch-save-target',$('target-name').value));status('已儲存目前的解壓位置。');});
   for(const id of ['targets','quick-target'])$(id).addEventListener('change',()=>{
-   if($(id).value!=='')void runTask(async()=>syncTarget(await api.command('batch-select-target',Number($(id).value))));
+   const {value}=$(id);if(id==='quick-target')$(id).value='';
+   if(value!=='')void runTask(async()=>syncTarget(await api.command('batch-select-target',Number(value))));
   });
   function describeMode(){
    $('extract-hint').textContent=$('extract-mode').value==='flat'

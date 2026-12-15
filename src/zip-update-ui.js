@@ -104,8 +104,8 @@
    const option=node('option',index===saved?label(folder)+'（目前）':label(folder));
    option.value=String(index);quick.append(option);
   });
-  quick.value=saved>=0?String(saved):'';
-  quick.title=savedTargets.length?'切換已儲存的目標資料夾':'可在「目標資料夾」儲存常用位置';
+  quick.value='';
+  quick.title=data.selected.target?'目前目標：'+data.selected.target:'切換已儲存的目標資料夾';
  }
  function invalidate(){plan=null;selected.clear();compareAnchor=null;page=0;lastResult=null;treeKey='';expanded.clear();}
  function options(field,values,placeholder){const old=field.value;field.replaceChildren();const empty=node('option',placeholder);empty.value='';field.append(empty);values.forEach((text,i)=>{const option=node('option',text);option.value=String(i);field.append(option);});field.value=old;}
@@ -352,7 +352,7 @@
   const [kind,index]=$('targets').value.split(':');void switchTarget(kind,Number(index));
  });
  $('quick-target').addEventListener('change',()=>{
-  const {value}=$('quick-target');
+  const {value}=$('quick-target');$('quick-target').value='';
   if(value!==''&&data.savedTargets[Number(value)]!==data.selected.target)void switchTarget('saved',Number(value));
  });
  $('target-name').addEventListener('input',controls);
