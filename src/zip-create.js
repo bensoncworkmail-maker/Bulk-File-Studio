@@ -263,4 +263,4 @@ async function create(value, protectedRoot, service) {
   }
 }
 
-module.exports = { create, preview, settings, folder, sourceItems, profileLimit };
+module.exports = { create, preview, settings, folder, sourceItems, profileLimit, rules };

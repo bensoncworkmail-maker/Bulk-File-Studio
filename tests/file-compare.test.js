@@ -1,0 +1,85 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),fsp=fs.promises,path=require('node:path'),os=require('node:os');
+const {FileCompare}=require('../src/file-compare-core'),{LIMITS}=require('../src/file-compare-source');
+async function fixture(t,options={}){
+ const temp=await fsp.mkdtemp(path.join(os.tmpdir(),'bfs-filecompare-'));t.after(()=>fsp.rm(temp,{recursive:true,force:true}));
+ const root=path.join(temp,'profile'),left=path.join(temp,'left'),right=path.join(temp,'right'),output=path.join(temp,'output');for(const dir of [left,right,output])await fsp.mkdir(dir);
+ const write=async(dir,relative,content)=>{const file=path.join(dir,relative);await fsp.mkdir(path.dirname(file),{recursive:true});await fsp.writeFile(file,content);return file;};
+ const compare=new FileCompare(root,options);await compare.setPair([left,right]);
+ const run=async(exclude='')=>{const plan=await compare.compare(exclude);return compare.list({token:plan.token});};
+ const choose=(plan,ids,choice)=>compare.decide({token:plan.token,revision:plan.revision,ids,choice});
+ return {temp,root,left,right,output,write,compare,run,choose};
+}
+test('P0 pairs identical, same-size different binary content, one-sided files, folders, and exclusions',async t=>{
+ const {left,right,write,run}=await fixture(t);
+ await write(left,'same.txt','same');await write(right,'same.txt','same');const l=await write(left,'different.bin',Buffer.from([0,2,3]));const r=await write(right,'different.bin',Buffer.from([0,2,4]));const time=new Date(1700000000000);fs.utimesSync(l,time,time);fs.utimesSync(r,time,time);
+ await write(left,'only-left.txt','L');await write(right,'only-right.txt','R');await fsp.mkdir(path.join(left,'empty'));await write(left,'build/out.txt','ignored');await write(right,'build/old.txt','ignored');
+ const plan=await run('build');assert.equal(plan.complete,true);assert.equal(plan.excluded,2);const states=Object.fromEntries(plan.rows.map(row=>[row.relativePath,row.status]));assert.deepEqual(states,{'different.bin':'different',empty:'left-only','only-left.txt':'left-only','only-right.txt':'right-only','same.txt':'same'});assert.equal(plan.selected,0);assert.ok(plan.rows.every(r=>r.decision==='skip'&&!r.left?.file&&!r.right?.hash));
+});
+test('shared updater previews, backs up, applies only chosen files and restores across restart',async t=>{
+ const {left,right,root,write,run,compare,choose}=await fixture(t);await write(left,'a.txt','new');await write(right,'a.txt','old');await write(left,'sub/new.txt','new file');await write(right,'extra.txt','keep');
+ let p=await run();p=choose(p,p.rows.map(r=>r.id),'left');const preview=await compare.preview(p);assert.equal(preview.total,2);assert.equal(preview.backupBytes,3);assert.equal(await fsp.readFile(path.join(right,'a.txt'),'utf8'),'old');
+ const result=await compare.apply(preview.token);assert.equal(result.applied,2);assert.equal(await fsp.readFile(path.join(right,'a.txt'),'utf8'),'new');assert.equal(await fsp.readFile(path.join(right,'extra.txt'),'utf8'),'keep');assert.equal(fs.existsSync(path.join(right,'sub/new.txt')),true);
+ const reopened=new FileCompare(root);assert.equal(reopened.state().runs[0].id,result.id);const restored=await reopened.undo(result.id);assert.equal(restored.restored,2);assert.equal(await fsp.readFile(path.join(right,'a.txt'),'utf8'),'old');assert.equal(fs.existsSync(path.join(right,'sub/new.txt')),false);assert.equal(await fsp.readFile(path.join(right,'extra.txt'),'utf8'),'keep');
+});
+test('new differences output never overwrites existing files or source paths',async t=>{
+ const {left,right,output,write,compare,run,choose}=await fixture(t);await write(left,'a.txt','left');await write(right,'a.txt','right');await write(right,'right.txt','right only');let p=await run();p=choose(p,[p.rows.find(x=>x.relativePath==='right.txt').id],'right');await compare.setOutput('new',output);let preview=await compare.preview(p);assert.equal(preview.total,1);await compare.apply(preview.token);assert.equal(await fsp.readFile(path.join(output,'right.txt'),'utf8'),'right only');assert.equal(await fsp.readFile(path.join(left,'a.txt'),'utf8'),'left');
+ p=await run();p=choose(p,[p.rows.find(x=>x.relativePath==='right.txt').id],'right');await assert.rejects(compare.preview(p),/已存在/);await compare.setOutput('new',left);await assert.rejects(compare.preview(p),/重疊/);
+});
+test('single files with different names support both output directions and explicitly preview the destination name',async t=>{
+ const {left,right,write,compare}=await fixture(t);const a=await write(left,'first.pdf',Buffer.from([0,1])),b=await write(right,'second.pdf',Buffer.from([0,2]));await compare.setPair([a,b]);let p=await compare.compare('');let rows=compare.list({token:p.token}).rows;assert.equal(rows.length,1);assert.equal(rows[0].status,'different');p=compare.decide({token:p.token,revision:p.revision,ids:[rows[0].id],choice:'right'});await compare.setOutput('left');const preview=await compare.preview(p);assert.equal(preview.operations[0].destination,a);await compare.apply(preview.token);assert.deepEqual(await fsp.readFile(a),await fsp.readFile(b));
+});
+test('stale source, destination, decisions, swap and expiry block writes; independent external changes are preserved',async t=>{
+ let clock=Date.now();const {left,right,write,run,choose,compare}=await fixture(t,{now:()=>clock});await write(left,'a.txt','new');await write(right,'a.txt','old');let p=await run();p=choose(p,p.rows.map(r=>r.id),'left');let preview=await compare.preview(p);await write(right,'a.txt','external');let result=await compare.apply(preview.token);assert.equal(result.applied,0);assert.equal(await fsp.readFile(path.join(right,'a.txt'),'utf8'),'external');
+ p=await run();p=choose(p,p.rows.map(r=>r.id),'left');preview=await compare.preview(p);await write(left,'a.txt','modified source');result=await compare.apply(preview.token);assert.equal(result.applied,0);assert.equal(await fsp.readFile(path.join(right,'a.txt'),'utf8'),'external');
+ p=await run();p=choose(p,p.rows.map(r=>r.id),'left');preview=await compare.preview(p);compare.swap();await assert.rejects(compare.apply(preview.token),/失效/);p=await run();p=choose(p,p.rows.map(r=>r.id),'left');clock+=31*60*1000;await assert.rejects(compare.preview(p),/失效/);
+});
+test('scan limits, hardlinks, symlinks, type/case conflicts, protected and overlapping roots are rejected safely',async t=>{
+ const {left,right,root,write,run,compare,choose}=await fixture(t,{limits:{...LIMITS,entries:10}});await write(left,'collision','file');await write(right,'collision/sub.txt','child');let p=await run();assert.equal(p.rows.find(x=>x.relativePath==='collision').status,'type-conflict');assert.equal(p.rows.find(x=>x.relativePath==='collision/sub.txt').status,'blocked');await write(left,'Case.txt','a');await write(right,'case.txt','b');p=await run();assert.equal(p.rows.find(x=>x.relativePath==='Case.txt').status,'type-conflict');
+ await fsp.symlink(path.join(right,'collision'),path.join(left,'linked'),'dir');p=await run();assert.equal(p.complete,false);assert.equal(p.rows.find(x=>x.relativePath==='linked').status,'blocked');await assert.rejects(compare.preview(p),/不完整/);await fsp.unlink(path.join(left,'linked'));
+ const file=await write(left,'link-original.txt','data');await fsp.link(file,path.join(left,'hard.txt'));p=await run();assert.equal(p.complete,false);await fsp.unlink(path.join(left,'hard.txt'));
+ for(let i=0;i<12;i++)await write(left,'x'+i+'.txt','x');p=await run();assert.equal(p.complete,false);assert.ok(p.rows.filter(x=>x.status==='left-only'||x.status==='right-only').length===0);await assert.rejects(compare.setSource(0,root),/應用程式資料/);await compare.setPair([right,path.join(right,'collision')]);await assert.rejects(compare.compare(''),/不得互相包含/);
+});
+test('undo preserves externally modified files and detects a damaged backup',async t=>{
+ const {left,right,write,compare,run,choose}=await fixture(t);for(const name of ['a','b']){await write(left,name,'new');await write(right,name,'old');}let p=await run();p=choose(p,p.rows.map(r=>r.id),'left');const pre=await compare.preview(p);const result=await compare.apply(pre.token);await write(right,'a','external');const b=result.rows.find(x=>x.relative==='b');await fsp.writeFile(path.join(result.backupRoot,b.id+'.bak'),'bad');const restore=await compare.undo(result.id);assert.equal(restore.restored,0);assert.match(restore.rows.map(x=>x.error).join(' '),/備份/);assert.equal(await fsp.readFile(path.join(right,'a'),'utf8'),'external');assert.equal(await fsp.readFile(path.join(right,'b'),'utf8'),'new');
+});
+test('staged text review reuses the comparison worker, preserves target encoding, and does not write until apply',async t=>{
+ const {left,right,write,compare,run}=await fixture(t);await write(left,'text.txt','left\r\n');const target=await write(right,'text.txt',Buffer.concat([Buffer.from([0xff,0xfe]),Buffer.from('right\r\n','utf16le')]));let p=await run();const row=p.rows[0],before=await fsp.readFile(target);let reviewed=await compare.stageReview({token:p.token,revision:p.revision,id:row.id,choices:['both'],customText:'left\nright\n'});assert.equal(reviewed.selected,1);assert.deepEqual(await fsp.readFile(target),before);const preview=await compare.preview(reviewed);assert.equal(preview.total,1);const result=await compare.apply(preview.token);assert.equal(result.applied,1);assert.deepEqual(await fsp.readFile(target),Buffer.concat([Buffer.from([0xff,0xfe]),Buffer.from('left\r\nright\r\n','utf16le')]));
+});
+test('profiles and recent comparisons persist configuration only, not decisions, snapshots or merge content',async t=>{
+ const {left,right,root,write,compare,run,choose}=await fixture(t);await write(left,'a','L');await write(right,'a','R');let p=await run();choose(p,[p.rows[0].id],'left');compare.saveProfile('app','.git');const reopened=new FileCompare(root);assert.equal(reopened.state().plan,null);await reopened.loadProfile('app');assert.equal(reopened.state().exclude,'.git');assert.deepEqual(reopened.state().sources.map(x=>x.path),[left,right]);assert.equal(reopened.recent().length,1);const data=await fsp.readFile(path.join(root,'file-compare-updates','history.json'),'utf8');assert.doesNotMatch(data,/decision|token|password|review/);
+});
+test('read-only target and case collision in a new output are forbidden before any write',async t=>{
+ const {left,right,output,write,compare,run,choose}=await fixture(t);await write(left,'a.txt','left');const dest=await write(right,'a.txt','right');await fsp.chmod(dest,0o444);let p=await run();p=choose(p,p.rows.map(r=>r.id),'left');await assert.rejects(compare.preview(p),/唯讀/);assert.equal(await fsp.readFile(dest,'utf8'),'right');await fsp.chmod(dest,0o644);p=await run();p=choose(p,p.rows.map(r=>r.id),'left');await write(output,'A.txt','keep');await compare.setOutput('new',output);await assert.rejects(compare.preview(p),/衝突/);assert.equal(await fsp.readFile(path.join(output,'A.txt'),'utf8'),'keep');
+});
+
+test('cancellation stops subsequent writes, preserves completed recovery records, and backup failure does not overwrite',async t=>{
+ let compare;const fixtureResult=await fixture(t,{progress:value=>{if(value.phase==='apply'&&value.current===1)compare.cancel();}});compare=fixtureResult.compare;
+ const {left,right,write,run,choose}=fixtureResult;for(const name of ['a.txt','b.txt']){await write(left,name,'new');await write(right,name,'old');}
+ let p=await run();p=choose(p,p.rows.map(row=>row.id),'left');const pre=await compare.preview(p);const result=await compare.apply(pre.token);assert.equal(result.status,'canceled');assert.equal(result.applied,1);const restored=await compare.undo(result.id);assert.equal(restored.restored,1);assert.equal(await fsp.readFile(path.join(right,'a.txt'),'utf8'),'old');assert.equal(await fsp.readFile(path.join(right,'b.txt'),'utf8'),'old');
+ p=await run();p=choose(p,p.rows.map(row=>row.id),'left');const next=await compare.preview(p);const runs=path.join(compare.update.root,'runs');await fsp.rename(runs,runs+'-backup');await fsp.writeFile(runs,'blocked directory');await assert.rejects(compare.apply(next.token));assert.equal(await fsp.readFile(path.join(right,'a.txt'),'utf8'),'old');assert.equal(await fsp.readFile(path.join(right,'b.txt'),'utf8'),'old');
+});
+
+test('batch decisions require exact revision and limit changes to the confirmed filter across pages',async t=>{
+ const {left,right,write,compare,run}=await fixture(t);for(let i=0;i<105;i++){await write(left,'code-'+i+'.txt','L');await write(right,'code-'+i+'.txt','R');}await write(left,'other.sql','L');await write(right,'other.sql','R');const p=await run();assert.equal(p.rows.length,100);assert.throws(()=>compare.decide({token:p.token,ids:[p.rows[0].id],choice:'left'}),/版本/);const result=compare.decide({token:p.token,revision:p.revision,choice:'left',filter:{query:'.txt',status:'different'}});assert.equal(result.accepted,105);assert.equal(result.selected,105);assert.throws(()=>compare.decide({token:p.token,revision:p.revision,choice:'right',ids:[p.rows[0].id]}),/失效|變更/);const sql=compare.list({token:p.token,query:'.sql'});assert.equal(sql.rows[0].decision,'skip');
+});
+
+test('filtered tree preserves matching descendants through shared ancestors without expanding the batch scope',async t=>{
+ const {left,right,write,compare,run}=await fixture(t);
+ for(const dir of [left,right]){await write(dir,'shared/deep/equal.txt','same');await write(dir,'unchanged/same.txt','same');}
+ await write(left,'shared/deep/changed.txt','L');await write(right,'shared/deep/changed.txt','R');await write(left,'shared/only.txt','L');
+ await write(left,'direct.txt','L');await write(right,'direct.txt','R');
+ const p=await run(),list=options=>compare.list({token:p.token,tree:true,...options}),names=options=>list(options).rows.map(r=>r.relativePath);
+ for(const status of ['changes','different']){
+  assert.deepEqual(names({status}),['direct.txt','shared']);assert.equal(list({status}).rows[1].status,'same');
+  assert.deepEqual(names({status,scope:'shared'}),status==='changes'?['shared/deep','shared/only.txt']:['shared/deep']);
+  assert.deepEqual(names({status,scope:'shared/deep'}),['shared/deep/changed.txt']);
+ }
+ assert.deepEqual(names({status:'left-only'}),['shared']);assert.deepEqual(names({status:'left-only',scope:'shared'}),['shared/only.txt']);
+ assert.deepEqual(names({status:'different',query:'changed'}),['shared/deep/changed.txt']);
+ assert.deepEqual(compare.list({token:p.token,status:'different'}).rows.map(r=>r.relativePath),['direct.txt','shared/deep/changed.txt']);
+ const decision=compare.decide({token:p.token,revision:p.revision,choice:'left',filter:{tree:true,status:'different'}});
+ assert.equal(decision.accepted,1);assert.equal(decision.skipped,1);
+ assert.equal(list({status:'different',scope:'shared/deep'}).rows[0].decision,'skip');
+ assert.equal(list({status:'different'}).rows.find(r=>r.relativePath==='direct.txt').decision,'left');
+});

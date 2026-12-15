@@ -145,7 +145,7 @@ async function openLaunchTarget(target) {
     if (target.error) throw new Error(target.error);
     const blocked = busy || window.notesUI.isBusy() || window.notesUI.canLeave()===false ||
       window.productivityUI?.canLeave?.()===false || window.everythingTrackingUI?.canLeave?.()===false ||
-      window.zipUpdateUI?.isBusy() || document.querySelector('dialog[open]');
+      window.fileCompareUI?.isBusy() || window.zipUpdateUI?.isBusy() || document.querySelector('dialog[open]');
     if (blocked) throw new Error('請先完成目前操作，再執行開啟指令。');
     let opened;
     if (target.page) opened = window.favoritesUI.show(target.page);

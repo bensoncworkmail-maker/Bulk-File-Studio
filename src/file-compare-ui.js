@@ -1,0 +1,112 @@
+'use strict';
+(()=>{
+ const $=id=>document.getElementById('file-compare-'+id),root=$('page'),api=window.fileCompareAPI;if(!root||!api)return;
+ const sides=['left','right'],labels={same:'相同',different:'不同','left-only':'僅左側','right-only':'僅右側','type-conflict':'類型衝突',blocked:'無法處理',unverified:'未確認'},choiceLabels={skip:'跳過',left:'保留左側',right:'保留右側',merge:'已暫存合併'};
+ let model={mode:'folder',sources:[null,null],profiles:[],recent:[],locations:[],runs:[],output:'right'},plan=null,listing=null,preview=null,previewPage=0,busy=false,page=0,tree=false,scope='',sort='name',direction='asc';
+ const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+ const button=(label,task)=>{const n=node('button',label);n.type='button';n.className='btn btn-ghost';n.addEventListener('click',task);return n;};
+ const option=(label,value)=>{const n=node('option',label);n.value=value;return n;};
+ const size=n=>window.everythingResultColumns?.formatSize(n)||n+' B';
+ let pendingImport=null,listSequence=0,returnScroll=null,activeDifference='';
+ const selection=window.tableSelection.create({isBusy:()=>busy,changed:control});
+ function status(message,error=false){$('status').textContent=message;$('status').classList.toggle('error',error);}
+ function clearPreview(){preview=null;$('preview-panel').hidden=true;control();}
+ function reset(){activeDifference='';plan=null;listing=null;page=0;scope='';selection.clear();clearPreview();renderRows();}
+ function control(){
+  for(const field of root.querySelectorAll('button,input,select,textarea'))field.disabled=busy||field.dataset?.permanentDisabled==='true';
+  const ready=model.sources.every(Boolean),hasPlan=Boolean(plan),allowed=Boolean(plan?.complete),selected=selection.selected.size;
+  $('run').disabled=$('rerun').disabled=busy||!ready;$('swap').disabled=busy||!ready;
+  $('save-profile').disabled=busy||!ready||!$('profile-name').value.trim();$('remove-profile').disabled=busy||!$('profiles').value;
+  $('all').disabled=busy||!listing?.rows.length;$('filtered-action').disabled=busy||!listing?.filtered||!plan?.complete;for(const id of ['left','right','skip','none'])$(id).disabled=busy||!selected||(id!=='none'&&id!=='skip'&&!allowed);
+  $('preview').disabled=busy||!allowed||!plan?.selected;$('apply').disabled=busy||!preview?.total;$('cancel').hidden=!busy;$('cancel').disabled=false;
+  $('prev-diff').disabled=$('next-diff').disabled=busy||!listing||!Object.entries(plan?.counts||{}).some(([key,count])=>key!=='same'&&count);
+  $('prev').disabled=busy||!listing||page===0;$('next').disabled=busy||!listing||page>=listing.last;
+  $('preview-prev').disabled=busy||!preview||previewPage===0;$('preview-next').disabled=busy||!preview||(previewPage+1)*100>=preview.total;
+  $('up').hidden=!tree||!scope;$('up').disabled=busy;$('tree').disabled=busy||!hasPlan||model.mode!=='folder';
+  $('pick-output').hidden=model.output!=='new';
+  for(const side of sides){$('location-'+side).disabled=busy||model.mode!=='folder'||!model.locations?.length;$('save-location-'+side).disabled=busy||model.mode!=='folder'||!model.sources[sides.indexOf(side)];$('use-'+side).disabled=busy||!$('path-'+side).value.trim();}
+  $('selection').textContent=selected?'已選 '+selected+' 列（與保留決定分開）':'選取列與保留決定分開';
+ }
+ async function task(fn){if(busy)return;busy=true;control();try{return await fn();}catch(error){status(String(error.message||error),true);}finally{busy=false;control();}}
+ function sync(value,{keep=false}={}){
+  if(!value||value.canceled)return;
+  model=value;if(!keep||!value.plan)reset();else if(value.plan)plan=value.plan;
+  for(const [index,side] of sides.entries()){
+   $('path-'+side).value=model.sources[index]?.path||'';$('current-'+side).textContent=model.sources[index]?.path||'尚未選擇';$('choose-'+side).textContent=model.mode==='folder'?'選擇資料夾':'選擇檔案';
+   $('location-'+side).replaceChildren(option('常用來源／目標位置',''),...(model.locations||[]).map((x,i)=>option((x.name?x.name+' · ':'')+x.path,String(i))));$('location-'+side).value='';
+  }
+  for(const mode of ['folder','file'])$(mode).setAttribute('aria-pressed',String(mode===model.mode));
+  $('source-summary').textContent=model.sources.filter(Boolean).map((x,i)=>(i===0?'左：':'右：')+x.path).join(' · ');$('exclude').value=model.exclude||'';
+  const prof=$('profiles').value;$('profiles').replaceChildren(option('選擇比較範本',''),...(model.profiles||[]).map(x=>option(x.name,x.name)));$('profiles').value=model.profiles?.some(x=>x.name===prof)?prof:'';
+  $('recent').replaceChildren(option('選擇最近比較',''),...(model.recent||[]).map((x,i)=>option(x.paths.join(' ↔ '),String(i))));$('recent').value='';$('output').value=model.output||'right';$('output').title=model.outputFolder||'選擇輸出位置';
+  renderHistory();control();
+ }
+ async function updateState(action,value){const next=await api.command(action,value);if(next&&!next.canceled)sync(next);return next;}
+ function renderHistory(){
+  $('history').replaceChildren(...(model.runs||[]).map(run=>{const a=node('article');a.append(node('strong',new Date(run.date).toLocaleString('zh-Hant')+' · '+run.status+' · '+run.count+' 個檔案'),node('p',run.target),button('查看結果',()=>void task(async()=>showResult(await api.command('history',run.id)))),button('還原',()=>void task(async()=>{const value=await api.command('undo',run.id);if(!value.canceled){sync(await api.command('state'));showResult(value);}})));return a;}));
+ }
+ function showResult(value){$('history-panel').open=true;$('history-panel').scrollIntoView({block:'nearest'});$('history-result').textContent='更新 '+value.applied+' · 還原 '+value.restored+' · '+value.status+'\n'+value.rows.map(r=>r.relative+' · '+r.state+(r.error?' · '+r.error:'')).join('\n');status('操作完成：'+value.status,value.status!=='completed'&&value.status!=='restored');}
+ function renderCounts(){
+  $('counts').textContent=plan?Object.entries(labels).map(([key,label])=>label+' '+(plan.counts[key]||0)).join(' · ')+' · 排除 '+plan.excluded+' · 已決定 '+plan.selected:'尚未比較';
+  $('errors').hidden=!plan||plan.complete;$('errors').textContent=plan&&!plan.complete?'掃描不完整，禁止執行更新。\n'+plan.errors.join('\n'):'';
+ }
+ function allowed(row,side){return plan?.complete&&['different','left-only','right-only'].includes(row.status)&&row[side]?.kind==='file';}
+ function renderRows(){
+  renderCounts();const rows=listing?.rows||[];selection.begin(rows.map(r=>r.id),[...new Set([...selection.selected,...rows.map(r=>r.id)])]);
+  $('rows').replaceChildren(...rows.map(row=>{
+   const tr=node('tr'),cell=node('td'),check=node('input');tr.dataset.compareRow=row.id;tr.classList.toggle('file-compare-active-diff',activeDifference===row.id);check.type='checkbox';check.setAttribute('aria-label','選取 '+row.relativePath);cell.append(check);selection.bind(tr,row.id,check);
+   const name=node('td'),isFolder=row.left?.kind==='folder'||row.right?.kind==='folder';
+   if(tree&&isFolder&&row.status!=='type-conflict'){const b=button('📁 '+row.relativePath,()=>void task(async()=>{scope=row.relativePath;page=0;await refresh();}));b.className='zip-browser-item';name.append(b);}else{name.textContent=row.relativePath;name.title=row.relativePath;}
+   const field=side=>{const entry=row[side],td=node('td',entry?entry.kind==='folder'?'資料夾':entry.kind==='blocked'?'無法存取':size(entry.size):'—');if(entry?.mtime)td.title=new Date(entry.mtime).toLocaleString('zh-Hant');return td;};
+   const state=node('td',isFolder&&row.status==='same'?'兩側皆有資料夾':labels[row.status]||row.status);if(row.status==='different')state.className='zip-update-state-changed';else if(row.status==='left-only')state.className='zip-update-state-added';if(row.error){state.append(node('p',row.error));state.className='zip-update-state-blocked';}
+   const decision=node('td'),select=node('select');select.setAttribute('aria-label','保留 '+row.relativePath);select.append(option(choiceLabels.skip,'skip'));for(const side of sides)if(allowed(row,side))select.append(option(choiceLabels[side],side));if(row.decision==='merge')select.append(option(choiceLabels.merge,'merge'));select.value=row.decision;const unavailable=!plan?.complete||!['different','left-only','right-only'].includes(row.status)||isFolder;select.disabled=busy||unavailable;select.dataset.permanentDisabled=String(unavailable);select.addEventListener('change',()=>void task(()=>decide([row.id],select.value)));if(unavailable)decision.append(node('span',isFolder?'資料夾（僅檢視）':row.status==='same'?'無須處理':'不可處理'));else decision.append(select);
+   if(row.canReview&&plan?.complete){const review=button(row.decision==='merge'?'檢視暫存合併':'查看文字差異',()=>void openReview(row));review.className='btn btn-ghost';decision.append(review);}
+   tr.append(cell,name,field('left'),state,field('right'),decision);tr.addEventListener('contextmenu',event=>{event.preventDefault();if(busy)return;const items=[];for(const side of sides)if(row[side]?.kind==='file'){const title=side==='left'?'左側':'右側';items.push({label:'預覽'+title+'文件',run:()=>void task(()=>api.command('document',{token:plan.token,id:row.id,side,action:'preview'}))},{label:'定位'+title+'檔案',run:()=>void task(()=>api.command('document',{token:plan.token,id:row.id,side,action:'locate'}))});}if(items.length)window.favoritesUI.showMenu?.(event,items);});return tr;
+  }));
+  $('page-status').textContent=listing?`${listing.filtered} 項 · ${listing.page+1}／${listing.last+1} 頁`:'沒有比較結果';$('scope').textContent=tree?(scope||'根目錄'):'';for(const header of root.querySelectorAll('[data-file-compare-sort]')){const key=header.getAttribute('data-file-compare-sort'),active=key===sort;header.textContent=({name:'相對路徑',left:'左側',right:'右側',status:'狀態'})[key]+(active?(direction==='asc'?' ▲':' ▼'):'');header.parentElement.setAttribute('aria-sort',active?(direction==='asc'?'ascending':'descending'):'none');}selection.paint();
+ }
+ async function refresh(){if(!plan)return;const sequence=++listSequence,token=plan.token;const next=await api.command('list',{token:plan.token,query:$('query').value,status:$('status-filter').value,page,sort,direction,scope,tree});if(sequence!==listSequence||plan?.token!==token)return;listing=next;plan=listing;page=listing.page;renderRows();}
+ async function compare(){reset();plan=await api.command('compare',{exclude:$('exclude').value});await refresh();$('sources').open=false;status(plan.complete?'內容比較完成；預設不選擇寫入。':'掃描不完整，請修正來源後重新比較。',!plan.complete);const next=await api.command('state');model.recent=next.recent;$('recent').replaceChildren(option('選擇最近比較',''),...(model.recent||[]).map((x,i)=>option(x.paths.join(' ↔ '),String(i))));}
+ async function jumpDifference(delta){
+  if(!listing)return;let start=listing.rows.findIndex(row=>row.id===activeDifference);if(start<0)start=delta>0?-1:listing.rows.length;
+  for(;;){
+   for(let i=start+delta;i>=0&&i<listing.rows.length;i+=delta){const row=listing.rows[i];if(row.status==='same')continue;activeDifference=row.id;renderRows();const target=[...$('rows').children].find(tr=>tr.dataset.compareRow===row.id);target?.focus();target?.scrollIntoView({block:'nearest'});return;}
+   if(delta>0?page>=listing.last:page===0)break;page+=delta;await refresh();start=delta>0?-1:listing.rows.length;
+  }status('目前篩選範圍內沒有更多差異。');
+ }
+ async function decide(ids,choice){if(choice==='merge')return;const result=await api.command('decide',{token:plan.token,revision:plan.revision,ids,choice});plan=result;clearPreview();await refresh();status('已設定 '+result.accepted+' 個；略過 '+result.skipped+' 個不適用項目。');}
+ async function openReview(row){
+  if(busy||!plan)return;const token=plan.token,revision=plan.revision,position=$('scroll').scrollTop,tablePosition=$('table-wrap').scrollTop;
+  const pair=await task(()=>api.command('review',{token,revision,id:row.id}));if(!pair)return;
+  window.textCompareUI?.openZip(pair,()=>{
+   const shown=window.favoritesUI.show('file-compare');if(shown){returnScroll={position,tablePosition};$('scroll').scrollTop=position;$('table-wrap').scrollTop=tablePosition;}return shown;
+  },{kind:'file',path:row.relativePath,async stage(request){plan=await api.command('stage-review',{token,revision:plan.revision,id:row.id,...request});clearPreview();}});
+ }
+ function renderPreview(operations){$('preview-rows').replaceChildren(...operations.map(item=>{const tr=node('tr');tr.append(node('td',item.action),node('td',item.destination),node('td',size(item.size)));return tr;}));$('preview-page').textContent=preview?`${preview.total} 個 · ${previewPage+1}／${Math.max(1,Math.ceil(preview.total/100))} 頁`:'';control();}
+ const on=(id,fn)=>$(id).addEventListener('click',()=>void task(fn));
+ for(const [index,side] of sides.entries()){
+  on('choose-'+side,()=>updateState('choose',index));on('use-'+side,()=>updateState('source',{side:index,path:$('path-'+side).value.trim().replace(/^"(.*)"$/,'$1')}));$('path-'+side).addEventListener('input',control);$('path-'+side).addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();void task(()=>updateState('source',{side:index,path:$('path-'+side).value.trim()}));}});
+  on('save-location-'+side,async()=>{sync(await api.command('location-save',index),{keep:true});status('已儲存至共用常用位置。');});
+  $('location-'+side).addEventListener('change',()=>{const value=$('location-'+side).value;if(value!=='')void task(()=>updateState('location',{side:index,index:Number(value)}));});
+  const area=$('side-'+side);area.addEventListener('dragover',event=>{if(Array.from(event.dataTransfer?.types||[]).includes('Files'))event.preventDefault();});area.addEventListener('drop',event=>{event.preventDefault();event.stopPropagation();const files=[...event.dataTransfer.files];if(files.length===1)void task(async()=>sync(await api.drop(index,files[0])));else status('每側只接受一個檔案或資料夾',true);});
+ }
+ for(const mode of ['folder','file'])on(mode,()=>model.mode===mode?null:updateState('mode',mode));$('zip').addEventListener('click',()=>window.zipUpdateUI?.openCompare());$('zip-history').addEventListener('click',()=>window.zipUpdateUI?.openCompare());$('text').addEventListener('click',()=>window.textCompareUI?.open());
+ on('swap',()=>updateState('swap'));on('run',compare);on('rerun',compare);
+ $('exclude').addEventListener('input',()=>{if(plan)reset();});for(const [id,value] of [['exclude-flutter','.git\n.dart_tool\n.fvm\nbuild\ncoverage'],['exclude-dotnet','.git\n**/bin\n**/obj\n.vs']])$(id).addEventListener('click',()=>{$('exclude').value=value;if(plan)reset();});
+ for(const id of ['query','status-filter'])$(id).addEventListener(id==='query'?'input':'change',()=>{if(busy)return;page=0;selection.clear();void refresh().catch(error=>status(error.message,true));});
+ for(const header of root.querySelectorAll('[data-file-compare-sort]'))header.addEventListener('click',()=>{const key=header.getAttribute('data-file-compare-sort');direction=sort===key&&direction==='asc'?'desc':'asc';sort=key;page=0;void task(refresh);});
+ on('tree',async()=>{tree=!tree;scope='';page=0;$('tree').setAttribute('aria-pressed',String(tree));$('tree').textContent=tree?'平面檢視':'樹狀瀏覽';await refresh();});on('up',async()=>{scope=scope.split('/').slice(0,-1).join('/');page=0;await refresh();});
+ on('prev-diff',()=>jumpDifference(-1));on('next-diff',()=>jumpDifference(1));
+ on('prev',async()=>{page--;await refresh();});on('next',async()=>{page++;await refresh();});$('all').addEventListener('click',()=>{listing?.rows.forEach(row=>selection.selected.add(row.id));selection.paint();});$('none').addEventListener('click',()=>selection.clear());for(const side of ['left','right','skip'])on(side,()=>decide([...selection.selected],side));
+ $('filtered-action').addEventListener('change',()=>{const choice=$('filtered-action').value;$('filtered-action').value='';if(!choice||!listing||!window.confirm('對目前篩選的 '+listing.filtered+' 項設定「'+choiceLabels[choice]+'」？不會立即寫入。'))return;void task(async()=>{const result=await api.command('decide',{token:plan.token,revision:plan.revision,choice,filter:{query:$('query').value,status:$('status-filter').value,scope,tree}});plan=result;clearPreview();await refresh();status('已設定 '+result.accepted+' 個；略過 '+result.skipped+' 個不適用項目。');});});
+ $('profile-name').addEventListener('input',control);$('profiles').addEventListener('change',()=>{const value=$('profiles').value;$('profile-name').value=value;if(value)void task(()=>updateState('profile-load',value));else control();});$('recent').addEventListener('change',()=>{const value=$('recent').value;if(value!=='')void task(()=>updateState('recent-load',Number(value)));});
+ on('save-profile',async()=>{const name=$('profile-name').value.trim();if(model.profiles.some(p=>p.name===name)&&!window.confirm('取代同名比較範本？'))return;sync(await api.command('profile-save',{name,exclude:$('exclude').value}),{keep:true});$('profiles').value=name;status('已儲存比較範本。');});on('remove-profile',async()=>{if(window.confirm('移除範本？不會移除實體檔案。'))sync(await api.command('profile-remove',$('profiles').value),{keep:true});});
+ const output=async(value)=>{const next=await api.command('output',value);if(!next.canceled){model.output=next.output;model.outputFolder=next.outputFolder;clearPreview();status(next.outputFolder?'新輸出：'+next.outputFolder:'已變更輸出方向，請重新預覽。');}else $('output').value=model.output;};
+ $('output').addEventListener('change',()=>void task(()=>output($('output').value)));on('pick-output',()=>output('new'));
+ on('preview',async()=>{preview=await api.command('preview',{token:plan.token,revision:plan.revision});previewPage=0;$('preview-panel').hidden=false;$('preview-summary').textContent=preview.target+'\n'+preview.total+' 個檔案 · 預計寫入 '+size(preview.writeBytes)+' · 備份 '+size(preview.backupBytes)+'；不刪除額外檔案。';renderPreview(preview.operations);$('preview-panel').scrollIntoView({block:'nearest'});status('核對操作預覽後才可確認套用。');});
+ for(const [id,delta] of [['preview-prev',-1],['preview-next',1]])on(id,async()=>{const next=await api.command('preview-page',{token:preview.token,page:previewPage+delta});previewPage=next.page;renderPreview(next.operations);});
+ on('apply',async()=>{const value=await api.command('apply',preview.token);if(value.canceled)return;sync(await api.command('state'));showResult(value);});$('cancel').addEventListener('click',()=>void api.command('cancel').catch(error=>status(error.message,true)));
+ api.onProgress?.(value=>status((value.phase==='scan'?'掃描比較':value.phase==='apply'?'更新寫入':'還原')+' '+value.current+'／'+value.total+' · '+value.name));
+ window.fileCompareUI={open:()=>window.favoritesUI.show('file-compare'),isBusy:()=>busy,activate:()=>task(async()=>{const pending=pendingImport;pendingImport=null;const next=pending?await api.command(pending.action,pending.value):await api.command('state');sync(next,{keep:!pending&&Boolean(next.plan)});if(next.plan)await refresh();if(returnScroll){$('scroll').scrollTop=returnScroll.position;$('table-wrap').scrollTop=returnScroll.tablePosition;returnScroll=null;}}),fromFavorites(ids){pendingImport={action:'favorites',value:ids};if(!window.favoritesUI.show('file-compare'))pendingImport=null;},fromTracking(value){pendingImport={action:'tracking',value};if(!window.favoritesUI.show('file-compare'))pendingImport=null;}};
+ document.getElementById('zip-update-file-compare')?.addEventListener('click',()=>window.fileCompareUI.open());document.getElementById('file-compare-rules-link')?.addEventListener('click',()=>window.favoritesUI.show('rules'));control();
+})();

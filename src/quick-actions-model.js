@@ -28,7 +28,7 @@
  const MENU_ITEMS=Object.freeze({main:'在主視窗顯示此分類',copy:'複製此篩選結果全部路徑',batchOpen:'批次開啟檔案／資料夾',batchLocations:'批次開啟所在資料夾'});
  const toolbox=typeof module!=='undefined'&&module.exports?require('./toolbox-model'):window.toolboxModel;
  const navigation=typeof module!=='undefined'&&module.exports?require('./navigation-model'):window.studioNavigationModel;
- const PAGES=Object.freeze({...navigation.PAGES,logs:'查看紀錄',[navigation.MORE]:'更多頁面',settings:'設定',info:'資訊與更新紀錄'});
+ const PAGES=Object.freeze({...navigation.PAGES,'file-compare':'檔案比較','text-compare':'文字比較',logs:'查看紀錄',[navigation.MORE]:'更多頁面',settings:'設定',info:'資訊與更新紀錄'});
  const TOOLS=toolbox.tools;
  const FLOATING_TOOLS=(typeof module!=='undefined'&&module.exports?require('./floating-tool-layout'):window.floatingToolLayout).TOOLS;
  const TYPE_GROUPS=[

@@ -451,7 +451,7 @@ app.whenReady().then(() => {
   if(fs.existsSync(path.join(app.getPath('userData'),'profile-transaction.json')))require('./profile-service').recoverProfile(app.getPath('userData'),notesStore());
   desktop=new DesktopState(path.join(app.getPath('userData'),'desktop-state.json'));
   const textCompare=require('./text-compare-ipc').register({handle,dialog,clipboard,parent:()=>win,root:app.getPath('userData'),fileOperation});
-  require('./zip-update-ipc').register({handle,textCompare,root:app.getPath('userData'),downloads:app.getPath('downloads'),dialog,parent:()=>win,fileOperation,
+  const zipUpdate=require('./zip-update-ipc').register({handle,textCompare,root:app.getPath('userData'),downloads:app.getPath('downloads'),dialog,parent:()=>win,fileOperation,
     progress:value=>send(win,'zip-update-progress',value),tracking:()=>everythingTracking,trash:filepath=>nativeShell.trashItem(filepath),
     onTrashed:paths=>{everythingTracking.removePaths(paths);notifyFavorites({trashedPaths:paths});trackingChanged();},
     openPath:filepath=>shell.openPath(filepath),locate:filepath=>shell.showItemInFolder(filepath),
@@ -459,6 +459,7 @@ app.whenReady().then(() => {
       const menu=Menu.buildFromTemplate(items.map(({id,...item})=>({...item,click:()=>resolve(id)})));
       menu.popup({window:win,callback:()=>setImmediate(()=>resolve(null))});
     })});
+  require('./file-compare-ipc').register({handle,textCompare,zipUpdate,root:app.getPath('userData'),dialog,parent:()=>win,fileOperation,progress:value=>send(win,'file-compare-progress',value),previewDocument:filepath=>productivity.previewFile(filepath,'window'),locate:filepath=>shell.showItemInFolder(filepath),favorites:()=>favorites,tracking:()=>everythingTracking});
   promptBuilder=require('./prompt-builder').register({
    handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipboard,settings:()=>desktop.settings,desktop,mainWindow:()=>win,
    showPage:target=>{

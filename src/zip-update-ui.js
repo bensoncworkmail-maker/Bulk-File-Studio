@@ -4,6 +4,7 @@
  const labels={added:'新增',changed:'內容不同',same:'內容相同',blocked:'無法處理',source:'待比較',completed:'已完成',partial:'部分完成',canceled:'已停止',running:'未完成，可檢查／還原',restored:'已還原','partial-undo':'部分還原'};
  const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
  let data={files:[],sourceFolders:[],targetFolders:[],savedTargets:[],roots:[],runs:[],selected:{},browsers:{}},plan=null,selected=new Set(),page=0,busy=false,lastResult=null,expanded=new Set(),tree,treeKey='';
+ let targetOnly=null,targetOnlyToken=null;
  let mode='compare',configuredMode,compareAnchor=null,returningFromTextCompare=false,openingReview=false;
  const tableSelection=window.tableSelection;
  const browserSelection=Object.fromEntries(['source','target'].map(kind=>[kind,tableSelection?.create({isBusy:()=>busy})]));
@@ -107,14 +108,23 @@
   quick.value='';
   quick.title=data.selected.target?'目前目標：'+data.selected.target:'切換已儲存的目標資料夾';
  }
- function invalidate(){plan=null;selected.clear();compareAnchor=null;page=0;lastResult=null;treeKey='';expanded.clear();}
+ function invalidate(){plan=null;targetOnly=null;targetOnlyToken=null;renderTargetOnly();selected.clear();compareAnchor=null;page=0;lastResult=null;treeKey='';expanded.clear();}
  function options(field,values,placeholder){const old=field.value;field.replaceChildren();const empty=node('option',placeholder);empty.value='';field.append(empty);values.forEach((text,i)=>{const option=node('option',text);option.value=String(i);field.append(option);});field.value=old;}
  function sync(next){for(const kind of ['source','target'])if(next.browsers?.[kind]?.folder!==data.browsers?.[kind]?.folder){browserPages[kind]=0;browserSelection[kind]?.clear();$(kind+'-browser-query').value='';}data=next;options($('sources'),data.sourceFolders,'選擇最近來源位置');renderTargetOptions();const old=$('root').value;$('root').replaceChildren();for(const text of ['',...data.roots]){const option=node('option',text?text+'／內的檔案':'保留 ZIP 完整層級');option.value=text;$('root').append(option);}$('root').value=data.roots.includes(old)?old:'';$('source-path').textContent=data.selected.zipPath||'尚未選擇 ZIP';$('target-path').textContent=data.selected.target||'尚未選擇目標';const sourceIndex=data.sourceFolders.indexOf(data.browsers?.source?.root);$('sources').value=sourceIndex>=0?String(sourceIndex):'';render();}
  function currentRows(){const query=$('query').value.toLowerCase(),filter=$('filter').value,sourceRoot=$('root').value;return (plan?.rows||data.files.filter(r=>!sourceRoot||r.name.startsWith(sourceRoot+'/')).map(r=>({...r,relative:sourceRoot?r.name.slice(sourceRoot.length+1):r.name,status:'source',destination:''}))).filter(r=>(!plan||filter==='all'||filter==='changes'&&r.status!=='same'||filter===r.status)&&(!query||(r.relative||r.name).toLowerCase().includes(query)||(r.destination||'').toLowerCase().includes(query)));}
  function makeTree(){const rows=currentRows(),key=JSON.stringify([plan?.token||data.selected.zipPath,$('filter').value,$('query').value,rows.map(r=>r.id)]);tree=window.zipUpdateTree.build(rows,prefs.sorts.compare);if(key!==treeKey){treeKey=key;page=0;expanded=new Set([...tree.folders.keys()].filter(path=>$('query').value||prefs.expandAll||prefs.expanded.includes(path)));}}
  function members(path){return tree?.folders.get(path)?.members.filter(eligible)||[];}
+ function renderTargetOnly(){
+  if(!$('target-only-rows'))return;
+  $('target-only-rows').replaceChildren(...(targetOnly?.rows||[]).map(item=>{const tr=node('tr');tr.append(node('td',item.relative),node('td',size(item.size)));return tr;}));
+  $('target-only-status').textContent=targetOnly?targetOnly.complete?targetOnly.total+' 個目標獨有檔案（不會更新或刪除）':'掃描不完整，無法確認獨有項目：'+targetOnly.errors.join('；'):plan?'按讀取列出目前目標獨有檔案。':'先完成比較。';
+  $('target-only-page').textContent=targetOnly?(targetOnly.page+1)+'／'+(targetOnly.last+1)+' 頁':'';
+ }
+ async function readTargetOnly(page=0,refresh=false){if(!plan)return;const token=plan.token;const value=await api.command('target-only',{token,page,refresh});if(plan?.token!==token)return;targetOnly=value;targetOnlyToken=token;renderTargetOnly();}
  function controls(){for(const field of root.querySelectorAll('button,input,select,textarea'))field.disabled=busy;$('cancel').disabled=false;$('cancel').hidden=!busy;$('cancel').textContent=mode==='create'?'停止打包':'停止後續項目';if(mode==='create'){creator?.controls(busy);return;}if(mode==='normal'){batch?.controls(busy);return;}$('apply').disabled=busy||!plan||!selected.size;$('apply').textContent='確認套用'+(selected.size?'（'+selected.size+' 個）':'');$('preview').disabled=busy||!data.files.length||!data.selected.target;$('latest').disabled=busy||!data.browsers?.source?.folder||!data.selected.target;$('open-target').disabled=busy||!data.selected.target;$('save-target').disabled=busy||!data.selected.target||((data.savedTargets||[]).includes(data.selected.target)&&$('target-name').value.trim()===((data.targetDetails||[]).find(item=>item.path===data.selected.target)?.name||''));$('save-target').textContent=(data.savedTargets||[]).includes(data.selected.target)?($('save-target').disabled?'★ 已儲存':'更新位置名稱'):'☆ 儲存目前位置';$('forget-target').disabled=busy||!$('targets').value;$('select-all').disabled=$('select-none').disabled=busy||!plan;
   $('quick-target').disabled=busy||!data.savedTargets?.length;
+  if(targetOnlyToken&&targetOnlyToken!==plan?.token){targetOnly=null;targetOnlyToken=null;}if(!targetOnly)renderTargetOnly();
+  $('target-only-refresh').disabled=busy||!plan;$('target-only-prev').disabled=busy||!targetOnly||targetOnly.page===0;$('target-only-next').disabled=busy||!targetOnly||targetOnly.page>=targetOnly.last;
   const p=tree?.page(expanded,page);$('prev').disabled=busy||!p||p.index===0;$('next').disabled=busy||!p||p.index>=p.last;
   for(const input of $('rows').querySelectorAll('input')){const rows=input.dataset.folder?members(input.dataset.folder):[plan?.rows.find(r=>r.id===input.dataset.id)].filter(Boolean);const allowed=rows.filter(eligible);input.disabled=busy||!plan||!allowed.length;const count=allowed.filter(r=>selected.has(r.id)).length;input.checked=Boolean(allowed.length)&&count===allowed.length;input.indeterminate=count>0&&count<allowed.length;input.closest('tr')?.classList.toggle('zip-checked',input.checked);}
   for(const kind of ['source','target']){const state=data.browsers?.[kind],count=browserRows(kind).length;$(kind+'-up').disabled=busy||!state?.canUp;$(kind+'-prev').disabled=busy||browserPages[kind]===0;$(kind+'-next').disabled=busy||browserPages[kind]>=Math.ceil(count/100)-1;}
@@ -363,6 +373,7 @@
   else status('選好目標後會自動比較目前的來源層級。');
  }));
  on('preview',()=>compare());
+ on('target-only-refresh',()=>readTargetOnly(0,true));on('target-only-prev',()=>readTargetOnly(targetOnly.page-1));on('target-only-next',()=>readTargetOnly(targetOnly.page+1));
  on('apply',async()=>{const value=await api.command('apply',{token:plan.token,ids:[...selected],revision:plan.revision});if(!value.canceled){invalidate();lastResult=value;if(data.selected.target)sync(await api.command('refresh-browser','target'));else await refresh();report(value);if(value.rows.some(r=>r.error)){$('history-panel').open=true;jump('history-panel');}else jump('comparison');}});
  on('open-target',()=>api.command('open-target'));on('select-all',()=>{for(const row of currentRows())if(eligible(row))selected.add(row.id);});on('select-none',()=>{selected.clear();compareAnchor=null;});
  for(const kind of ['source','target']){on(kind+'-up',async()=>{const value=await api.command(kind+'-up');if(kind==='target')await compareSelection(value,{reveal:false});else{sync(value);status('已返回來源上層。');}});$(kind+'-browser-query').addEventListener('input',()=>{browserPages[kind]=0;renderBrowser(kind);controls();});for(const [suffix,delta]of [['prev',-1],['next',1]])$(kind+'-'+suffix).addEventListener('click',()=>{browserPages[kind]+=delta;renderBrowser(kind);controls();});}
@@ -404,6 +415,7 @@
    void runTask(activateMode);
   },
   open:()=>window.favoritesUI.show('zip'),
+  openCompare:()=>{if(busy)return false;configuredMode=window.settingsUI?.get()?.zipStartMode||'compare';showMode('compare');return window.favoritesUI.show('zip');},
   deactivate:()=>batch?.clearPasswords(),
   isBusy:()=>busy
  };
