@@ -41,3 +41,29 @@ test('new quick assignments preserve existing controls and compose quoted name, 
  text.value='*';term.value='bad" | *';await find(h.root,'加入檔名／路徑條件').dispatch('click');assert.equal(text.value,'*');assert.match(h.root.querySelector('[role="status"]').textContent,/雙引號/);
  text.value='x'.repeat(4090);await find(h.root,'＋ 唯讀項目').dispatch('click');assert.equal(text.value,'x'.repeat(4090));assert.match(h.root.querySelector('[role="status"]').textContent,/4096/);
 });
+
+test('multiple native folder selections compose an OR group and preserve the original raw query',async()=>{
+ const h=setup(),text=h.$('everything-rule-text');
+ h.window.everythingAPI.chooseFolders=async()=>({paths:['C:\\Work Projects','D:\\API']});
+ text.value='dm:30days | ext:html';
+ await find(h.root,'選擇資料夾…').dispatch('click');await flush();
+ const multi=h.root.querySelector('[aria-label="多個搜尋資料夾"]');
+ assert.equal(multi.value,'C:\\Work Projects\nD:\\API');
+ await find(h.root,'包含位置（OR）').dispatch('click');
+ assert.equal(text.value,'<dm:30days | ext:html> <"C:\\Work Projects\\" | "D:\\API\\">');
+ text.value='*';await find(h.root,'排除位置（AND）').dispatch('click');
+ assert.equal(text.value,'<*> !"C:\\Work Projects\\" !"D:\\API\\"');
+ multi.value='C:\\Bad" | *';await find(h.root,'包含位置（OR）').dispatch('click');
+ assert.match(h.root.querySelector('[role="status"]').textContent,/完整/);
+ assert.equal(text.value,'<*> !"C:\\Work Projects\\" !"D:\\API\\"');
+});
+
+test('custom date and size controls generate validated native search syntax',async()=>{
+ const h=setup(),text=h.$('everything-rule-text'),field=label=>h.root.querySelector('[aria-label="'+label+'"]');
+ text.value='*';field('日期類型').value='dc';field('時間範圍').value='custom';field('開始日期').value='2026-12-01';field('結束日期').value='2026-12-15';
+ await find(h.root,'加入日期條件').dispatch('click');
+ assert.equal(text.value,'<*> dc:2026-12-01..2026-12-15');
+ field('檔案大小條件').value='range';field('檔案大小').value='20';field('最大檔案大小').value='50';field('大小單位').value='mb';
+ await find(h.root,'加入大小條件').dispatch('click');assert.match(text.value,/size:20mb\.\.50mb$/);
+ const before=text.value;field('最大檔案大小').value='10';await find(h.root,'加入大小條件').dispatch('click');assert.equal(text.value,before);assert.match(h.root.querySelector('[role="status"]').textContent,/最大值/);
+});

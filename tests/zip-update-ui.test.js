@@ -55,7 +55,7 @@ test('footer quick switch lists saved locations and rebuilds the comparison for 
  assert.equal(h.$('apply').disabled,true);
  h.finish();await flush();
  assert.equal(h.$('apply').disabled,false);
- assert.equal(quick.value,'');
+ assert.equal(quick.value,'1');
  assert.match(quick.textContent,/C:\\learning（目前）/);
  await h.click('forget-target');
  assert.equal(quick.disabled,true);
@@ -240,7 +240,7 @@ test('Everything ZIP picker sorts persistently and supports ctrl toggles and shi
  await row('b').dispatch('keydown',{key:' '});
  assert.deepEqual(picked(),['c.zip','a.zip']);
  await h.batch('add-tracking').dispatch('click');await flush();
- assert.deepEqual(Array.from(h.calls.at(-1)[1].indices),[1,0]);
+ assert.deepEqual(Array.from(h.calls.findLast(call=>call[0]==='batch-add-tracking')[1].indices),[1,0]);
  assert.match(h.batch('sources').textContent,/a\.zip.*c\.zip/);
 });
 
@@ -287,7 +287,7 @@ test('plain row click replaces Ctrl+A and checked paths survive a reordered snap
  await reopened.track();
  assert.deepEqual(picked(reopened),['選取 b.zip']);
  await h.batch('add-tracking').dispatch('click');await flush();
- assert.deepEqual(Array.from(h.calls.at(-1)[1].indices),[1]);
+ assert.deepEqual(Array.from(h.calls.findLast(call=>call[0]==='batch-add-tracking')[1].indices),[1]);
  assert.deepEqual(picked(h),['選取 b.zip']);
 });
 

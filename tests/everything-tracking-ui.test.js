@@ -544,3 +544,21 @@ test('Everything restores selected paths across refresh, reordered indices and a
  await fresh.$('everything-tracking-copy').dispatch('click');await flush();
  assert.deepEqual(fresh.actions.at(-1).paths,[files[1]]);
 });
+
+test('editor previews without saving, copies the complete expression and discards unsaved edits',async t=>{
+ const h=fixture(t);await flush();h.window.everythingQuery=require('../src/everything-query');
+ h.window.everythingTrackingUI.activate(true);await flush();
+ let previewed,copied;
+ h.api.trackingPreview=async input=>{previewed=input;return {rows:[{name:'index.html',path:'C:\\Project\\index.html'}],truncated:false};};
+ h.api.copyExpression=async input=>{copied=input;return {copied:1};};
+ await h.$('everything-tracking-edit').dispatch('click');
+ const before=h.service.list().queries[0].text;
+ h.$('everything-rule-text').value='dm:today';
+ await h.$('everything-rule-text').dispatch('input');
+ await h.$('everything-rule-preview').dispatch('click');await flush();
+ assert.equal(previewed.text,'dm:today');
+ assert.match(h.$('everything-rule-preview-rows').textContent,/index\.html/);
+ assert.equal(h.service.list().queries[0].text,before);
+ await h.$('everything-rule-copy').dispatch('click');await flush();assert.equal(copied.text,'dm:today');
+ await h.$('everything-rule-cancel').dispatch('click');assert.equal(h.service.list().queries[0].text,before);
+});

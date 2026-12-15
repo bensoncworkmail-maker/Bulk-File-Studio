@@ -6,7 +6,8 @@
   const frame=window.requestAnimationFrame?.bind(window)||(callback=>callback());
   let rows=[],indices=[],prefs=view.normalize(),width=0,geometry='',scheduled=false;
   let offsets=new Float64Array(1),measured=new Map(),first=-1,last=-1;
-  const height=()=>Math.max(1,(viewport.clientHeight||prefs.layout.resultHeight)-30);
+  const headerHeight=()=>body.previousElementSibling?.getBoundingClientRect?.().height||30;
+  const height=()=>Math.max(1,(viewport.clientHeight||prefs.layout.resultHeight)-headerHeight());
   const scroll=()=>viewport.scrollTop||0;
 
   function estimate(index) {
@@ -42,20 +43,20 @@
    frame(()=>{
     scheduled=false;
     if(viewport.clientWidth&&width!==viewport.clientWidth)configure(prefs);
-    else render(scroll());
+    else render(scroll(),false,viewport.scrollHeight>viewport.clientHeight&&viewport.scrollHeight-viewport.clientHeight-scroll()<=2);
    });
   }
 
-  function render(top,move=false) {
+  function render(top,move=false,atEnd=false) {
    if(!indices.length){body.replaceChildren();return;}
    const limit=Math.max(0,offsets.at(-1)-height());
-   top=Math.max(0,Math.min(top,limit));
+   top=atEnd?limit:Math.max(0,Math.min(top,limit));
    const [start,end]=view.visibleRange(offsets,top,height());
    const rowIndex=(position,endOfEntry)=>typeof indices[position]==='number'?indices[position]:
     endOfEntry?indices[position].end-1:indices[position].start;
    onRange?.(rowIndex(view.rowAt(offsets,top),false),rowIndex(view.rowAt(offsets,top+height()),true));
    if(start===first&&end===last){
-    if(move)viewport.scrollTop=top;
+    if(move||atEnd)viewport.scrollTop=atEnd&&Number.isFinite(viewport.scrollHeight)?viewport.scrollHeight:top;
     return;
    }
    first=start;last=end;
@@ -93,8 +94,8 @@
     setSpacers();
     top=offsets[anchor]+Math.min(inset,Math.max(0,offsets[anchor+1]-offsets[anchor]-1));
    }
-   if(move||changed)viewport.scrollTop=top;
-   if(changed&&end<indices.length&&offsets[end]<scroll()+height())schedule();
+   if(move||changed||atEnd)viewport.scrollTop=atEnd&&Number.isFinite(viewport.scrollHeight)?viewport.scrollHeight:top;
+   if(changed&&(atEnd||end<indices.length&&offsets[end]<scroll()+height()))schedule();
   }
 
   function configure(next,position) {
@@ -125,7 +126,7 @@
    jump(index,nearest=false){
     if(!nearest){
      const position=indices.indexOf(index);
-     if(position>=0)render(offsets[position],true);
+     if(position>=0)render(offsets[position],true,position===indices.length-1);
      return;
     }
     if(!indices.length)return;
@@ -136,7 +137,7 @@
     }
     const preceding=indices[low-1];
     const position=preceding?.end>index?low-1:Math.min(low,indices.length-1);
-    render(offsets[position],true);
+    render(offsets[position],true,position===indices.length-1);
    }
   };
  }

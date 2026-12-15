@@ -16,7 +16,7 @@
       if (text !== undefined) element.textContent = text;
       return element;
     };
-    let profiles;
+    let profiles,locations={savedTargets:[],targetDetails:[]};
     let id = '', source = '', target = '', busy = false, result, preview, page = 0, rows = [], filteredRows = [];
     let sourceTotal = 0, sourceError = '';
     const sourceChecks = new Map();
@@ -44,6 +44,8 @@
       $('save').disabled = busy || !ready || !$('name').value.trim();
       $('remove').disabled = busy || !id;
       $('quick-profile').disabled = busy || !profiles?.length;
+      $('quick-target').disabled=busy||!locations.savedTargets.length;
+      $('save-target').disabled=busy||!target;
       $('source-refresh').disabled = busy || !source;
       $('source-query').disabled = busy || !sourceChecks.size;
       $('preview-button').disabled = busy || !ready;
@@ -78,7 +80,16 @@
       quick.title = profiles.length ? '切換已儲存的打包設定' : '儲存打包設定後可在此切換';
     }
 
+    function renderTargets() {
+      const field=$('quick-target'),name=folder=>locations.targetDetails.find(item=>item.path===folder)?.name;
+      const option=(label,value)=>{const entry=node('option',label);entry.value=value;return entry;};
+      field.replaceChildren(option('常用目標',''),...locations.savedTargets.map((folder,index)=>option((name(folder)?name(folder)+' · ':'')+folder,String(index))));
+      const index=locations.savedTargets.indexOf(target);
+      field.value=index>=0?String(index):'';
+      $('target-name').value=name(target)||'';
+    }
     function renderPaths() {
+      renderTargets();
       $('source-path').textContent = source || '尚未選擇來源';
       $('target-path').textContent = target || '尚未選擇輸出';
     }
@@ -199,7 +210,7 @@
     }
 
     const on = (id, task) => $(id).addEventListener('click', () => runTask(task));
-    $('profiles').addEventListener('change', () => runTask(() => select(profiles.find(profile => profile.id === $('profiles').value))));
+    $('profiles').addEventListener('change', () => runTask(async()=>{await select(profiles.find(profile => profile.id === $('profiles').value));if(target)await api.command('create-remember-target',target);}));
     $('quick-profile').addEventListener('change', () => {
       const quick = $('quick-profile');
       const profile = profiles?.find(item => item.id === quick.value);
@@ -207,6 +218,7 @@
       if (!profile || profile.id === id) return;
       return runTask(async () => {
         await select(profile);
+        if(target)await api.command('create-remember-target',target);
         status('已載入打包設定「' + profile.name + '」。');
       });
     });
@@ -240,6 +252,15 @@
       target = picked.folder;
       clearPreview();
       renderPaths();
+    });
+    $('quick-target').addEventListener('change',()=>runTask(async()=>{
+      if($('quick-target').value==='')return;
+      const picked=await api.command('create-select-target',Number($('quick-target').value));
+      target=picked.folder;clearPreview();renderPaths();status('已切換 ZIP 輸出位置；打包規則未變更。');
+    }));
+    on('save-target',async()=>{
+      locations=await api.command('create-save-target',{folder:target,name:$('target-name').value});
+      renderTargets();status('已儲存常用輸出位置。');
     });
     on('save', async () => {
       const saved = await api.command('create-save-profile', config());
@@ -298,10 +319,17 @@
     return {
       controls,
       async activate() {
+        const state=await api.command('target-state');
+        if(state)locations=state;
         if (!profiles) {
           profiles = await api.command('create-profiles');
           await select(profiles[0]);
+          if(locations.createTarget){
+            try{target=(await api.command('create-remember-target',locations.createTarget)).folder;}
+            catch{status('上次輸出資料夾已不存在，請重新選擇。',true);}
+          }
         }
+        renderPaths();controls();
       }
     };
   }

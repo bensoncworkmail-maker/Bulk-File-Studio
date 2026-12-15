@@ -10,7 +10,7 @@
   const key=path=>/^[a-z]:[\\/]/i.test(path)?path.toLowerCase():path;
   const sourceSelection=window.tableSelection?.create({changed:()=>controls(batchBusy),isBusy:()=>batchBusy});
   const sources=new Map(),selected=new Set(),visibleRows=new Map(),passwordFields=new Map();
-  let target='',limit=50,preview,result,recycled=new Map(),batchBusy=false;
+  let target='',limit=50,preview,result,recycled=new Map(),batchBusy=false,recentCount=0,setCount=0,targetCount=0,targetName='';
   let queries=[],queryId='',page=0,anchor=null,rangeBase=null,trackingLoaded=false,cachedOrder;
   const pageSize=75;
   const query=()=>queries.find(item=>item.id===queryId);
@@ -62,7 +62,12 @@
    $('clear').disabled=busy||!sources.size;
    $('remove-selected').disabled=busy||!sourceSelection?.selected.size;
    $('add').disabled=busy||!$('paths').value.trim();
-   $('save-target').disabled=busy||!target||$('targets').value!=='';
+   $('save-target').disabled=busy||!target||($('targets').value!==''&&$('target-name').value.trim()===targetName);
+   $('recent').disabled=busy||!recentCount;
+   $('load-set').disabled=busy||!setCount||!$('source-sets').value;
+   $('remove-set').disabled=$('load-set').disabled;
+   $('save-set').disabled=busy||!sources.size||!$('set-name').value.trim();
+   $('quick-target').disabled=busy||!targetCount;
    $('preview-button').disabled=busy||!sources.size||!target;
    $('run').disabled=$('preview-button').disabled||Boolean(preview&&!preview.rows.some(row=>!row.error&&(!row.encrypted||passwordFor(row.id))));
    $('open').disabled=busy||!result?.rows.some(row=>['completed','partial'].includes(row.status));
@@ -88,7 +93,7 @@
      const check=node('input');check.type='checkbox';check.setAttribute('aria-label','選取 '+item.name);
      cell.append(check);sourceSelection.bind(row,key(item.path),check);
     }
-    const remove=button('移除',()=>{sources.delete(key(item.path));invalidate();renderSources();});
+    const remove=button('移除',()=>void runTask(async()=>{sources.delete(key(item.path));invalidate();renderSources();await rememberSources();}));
     remove.setAttribute('aria-label','移除 '+item.name);
     action.append(remove);
     row.append(cell,...DEFAULT_COLUMNS.map(column=>fileCell(item,column,display)),action);
@@ -104,7 +109,7 @@
    if(column==='name'||column==='location')cell.title=column==='name'?item.name:cell.textContent;
    return cell;
   }
-  function addSources(value){
+  async function addSources(value,{remember=true}={}){
    if(value.canceled)return;
    const rejected=[...value.errors];
    let added=0;
@@ -114,17 +119,31 @@
     if(sources.size>=limit){rejected.push('清單已達 '+limit+' 個 ZIP 上限。');break;}
     sources.set(id,item);added++;
    }
-   if(added){invalidate();renderSources();}
+   if(added){invalidate();renderSources();if(remember)await rememberSources();}
    status('已加入 '+added+' 個 ZIP。'+(rejected.length?' '+rejected.join('；'):''),Boolean(rejected.length));
+  }
+  const sourcePaths=()=>[...sources.values()].map(item=>item.path);
+  async function rememberSources(){const value=await api.command('batch-remember-sources',{paths:sourcePaths()});if(value&&!value.canceled)syncTarget(value);}
+  function syncSourceSets(value){
+   recentCount=value.recentCount||0;const sets=value.sourceSets||[];setCount=sets.length;
+   $('source-location').textContent=value.sourceFolder?'上次選檔位置：'+value.sourceFolder:'選檔時會記住上次來源資料夾。';
+   const previous=$('source-sets').value,empty=node('option','常用來源清單');empty.value='';
+   $('source-sets').replaceChildren(empty,...sets.map(item=>{const option=node('option',item.name+'（'+item.count+' 個 ZIP）');option.value=item.name;return option;}));
+   $('source-sets').value=sets.some(item=>item.name===previous)?previous:'';
   }
   function syncTarget(value){
    if(value.canceled)return;
    if(target!==value.target)invalidate();
    target=value.target;limit=value.batchLimit;
-   const options=value.savedTargets.map((folder,index)=>{const option=node('option',folder);option.value=String(index);return option;});
+   syncSourceSets(value);
+   const name=folder=>(value.targetDetails||[]).find(item=>item.path===folder)?.name;
+   targetCount=value.savedTargets.length;targetName=name(target)||'';$('target-name').value=targetName;
+   const options=()=>value.savedTargets.map((folder,index)=>{const option=node('option',(name(folder)?name(folder)+' · ':'')+folder);option.value=String(index);return option;});
    const empty=node('option','選擇已儲存的資料夾');empty.value='';
    const index=value.savedTargets.indexOf(target);
-   $('targets').replaceChildren(empty,...options);$('targets').value=index<0?'':String(index);
+   $('targets').replaceChildren(empty,...options());$('targets').value=index<0?'':String(index);
+   const quickEmpty=node('option','常用目標');quickEmpty.value='';
+   $('quick-target').replaceChildren(quickEmpty,...options());$('quick-target').value=$('targets').value;
    $('target-path').textContent=target||'尚未選擇目標資料夾';
    controls(batchBusy);
   }
@@ -308,17 +327,29 @@
   on('add',async()=>{
    const paths=$('paths').value.split(/\r?\n/).map(line=>line.trim().replace(/^"(.*)"$/,'$1')).filter(Boolean);
    const value=await api.command('batch-add-paths',[...new Set(paths)]);
-   addSources(value);if(!value.errors.length)$('paths').value='';
+   await addSources(value);if(!value.errors.length)$('paths').value='';
   });
-  on('clear',()=>{sources.clear();invalidate();renderSources();});
-  on('remove-selected',()=>{
+  on('clear',async()=>{sources.clear();invalidate();renderSources();await rememberSources();});
+  $('source-sets').addEventListener('change',()=>{$('set-name').value=$('source-sets').value;controls(batchBusy);});
+  $('set-name').addEventListener('input',()=>controls(batchBusy));
+  async function loadSet(name){const value=await api.command('batch-load-source-set',name);if(value.canceled)return;sources.clear();invalidate();renderSources();await addSources(value);}
+  on('recent',()=>loadSet(null));
+  on('load-set',()=>loadSet($('source-sets').value));
+  on('save-set',async()=>{
+   const name=$('set-name').value.trim();
+   if([...$('source-sets').querySelectorAll('option')].some(option=>option.value===name)&&!window.confirm('取代已儲存的來源清單「'+name+'」？'))return;
+   syncTarget(await api.command('batch-save-source-set',{name,paths:sourcePaths()}));$('source-sets').value=name;status('已儲存來源清單。');
+  });
+  on('remove-set',async()=>{const name=$('source-sets').value;if(name&&window.confirm('移除來源清單「'+name+'」？ZIP 檔案不會刪除。'))syncTarget(await api.command('batch-remove-source-set',name));});
+  on('remove-selected',async()=>{
    for(const id of sourceSelection?.selected||[])sources.delete(id);
-   invalidate();renderSources();
+   invalidate();renderSources();await rememberSources();
   });
   on('pick-target',async()=>syncTarget(await api.command('batch-choose-target')));
-  on('save-target',async()=>{syncTarget(await api.command('batch-save-target'));status('已儲存目前的解壓位置。');});
-  $('targets').addEventListener('change',()=>{
-   if($('targets').value!=='')void runTask(async()=>syncTarget(await api.command('batch-select-target',Number($('targets').value))));
+  $('target-name').addEventListener('input',()=>controls(batchBusy));
+  on('save-target',async()=>{syncTarget(await api.command('batch-save-target',$('target-name').value));status('已儲存目前的解壓位置。');});
+  for(const id of ['targets','quick-target'])$(id).addEventListener('change',()=>{
+   if($(id).value!=='')void runTask(async()=>syncTarget(await api.command('batch-select-target',Number($(id).value))));
   });
   function describeMode(){
    $('extract-hint').textContent=$('extract-mode').value==='flat'
@@ -347,7 +378,7 @@
   $('next').addEventListener('click',()=>{page++;renderTracking();});
   on('add-tracking',async()=>{
    const value=await api.command('batch-add-tracking',{id:queryId,token:query()?.snapshot?.token,indices:[...selected]});
-   addSources(value);
+   await addSources(value);
   });
   for(const header of trackingHeaders)header.addEventListener('click',()=>{
    const states=settings().everythingSortStates||{},key=header.getAttribute('data-zip-batch-sort');
@@ -400,7 +431,7 @@
   on('retry',async()=>{
    const paths=result.rows.filter(row=>row.status!=='completed').map(row=>row.archive);
    const value=await api.command('batch-add-paths',paths);
-   addSources(value);
+   await addSources(value);
    const accepted=value.rows.filter(item=>sources.has(key(item.path))).map(item=>item.path);
    if(accepted.length)await previewSources({paths:accepted});
   });

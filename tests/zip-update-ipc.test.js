@@ -218,3 +218,40 @@ test('flat extraction predicts and writes unique file names without creating arc
  }
  assert.equal(fs.readdirSync(target).length,4);
 });
+
+test('remembered batch sources and named targets survive restart without restoring a preview or passwords',async t=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-zip-saved-'));
+ t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+ const root=path.join(temp,'profile'),source=path.join(temp,'archives'),out=path.join(temp,'extract'),build=path.join(temp,'build');
+ for(const folder of [source,out,build])fs.mkdirSync(folder,{recursive:true});
+ const archive=path.join(source,'patch.zip');fs.writeFileSync(archive,await new JSZip().file('file.txt','content').generateAsync({type:'nodebuffer'}));
+ let replies=[],options=[];
+ function start(){let invoke;register({handle:(_,handler)=>invoke=(action,value)=>handler({},action,value),root,downloads:temp,parent:()=>null,dialog:{showOpenDialog:async(_,value)=>{options.push(value);return replies.shift()||{canceled:true};}},fileOperation:task=>task()});return invoke;}
+ let call=start();
+ replies.push({filePaths:[archive]});await call('batch-choose-files');
+ await call('batch-remember-sources',{paths:[archive]});
+ await call('batch-save-source-set',{name:'前端',paths:[archive]});
+ replies.push({filePaths:[out]});await call('batch-choose-target');await call('batch-save-target','解壓輸出');
+ replies.push({filePaths:[build]});await call('create-choose-target');await call('create-save-target',{folder:build,name:'打包輸出'});
+ call=start();
+ const state=await call('batch-state');
+ assert.equal(state.target,out);
+ assert.equal(state.sourceFolder,source);
+ assert.equal(state.recentCount,1);
+ assert.deepEqual(state.sourceSets,[{name:'前端',count:1}]);
+ assert.equal(state.createTarget,build);
+ assert.deepEqual(state.targetDetails,[{path:out,name:'解壓輸出'},{path:build,name:'打包輸出'}]);
+ await call('batch-choose-files');assert.equal(options.at(-1).defaultPath,source);
+ assert.equal((await call('batch-load-source-set',null)).rows[0].path,archive);
+ assert.equal((await call('batch-load-source-set','前端')).rows[0].path,archive);
+ assert.equal((await call('create-select-target',state.savedTargets.indexOf(out))).folder,out);
+ assert.equal((await call('batch-state')).target,out);
+ assert.equal((await call('state')).selected.target,'');
+ await assert.rejects(call('batch-save-source-set',{name:'x',paths:[path.join(root,'unsafe.zip')]}),/ZIP/);
+ fs.unlinkSync(archive);
+ const missing=await call('batch-load-source-set','前端');
+ assert.equal(missing.rows.length,0);assert.match(missing.errors[0],/找不到 ZIP/);
+ await call('batch-remove-source-set','前端');
+ assert.deepEqual((await call('batch-state')).sourceSets,[]);
+ const stored=fs.readFileSync(path.join(root,'zip-updates','history.json'),'utf8');assert.doesNotMatch(stored,/password|token/i);
+});

@@ -221,3 +221,24 @@ test('ZIP creation quick profiles sync with saved settings and switching invalid
   assert.equal(quick.disabled, true);
   assert.deepEqual(choices(), ['常用打包設定']);
 });
+
+test('creating ZIP can switch just its named output location and remembers it without changing profile rules',async t=>{
+ const {config,source,target,start}=fixture(t);
+ const {invoke}=start();
+ const {profile}=await invoke('create-save-profile',config);
+ await invoke('create-save-target',{folder:target,name:'補丁'});
+ await invoke('create-save-target',{folder:source,name:'其他位置'});
+ const $=await openCreate(invoke);
+ await $('zip-create-preview-button').dispatch('click');
+ assert.equal($('zip-create-preview-panel').hidden,false);
+ const quick=$('zip-create-quick-target');
+ quick.value='0';await quick.dispatch('change');
+ assert.equal($('zip-create-target-path').textContent,source);
+ assert.equal($('zip-create-source-path').textContent,profile.source);
+ assert.equal($('zip-create-include').value,profile.include);
+ assert.equal($('zip-create-filename').value,profile.filename);
+ assert.equal($('zip-create-preview-panel').hidden,true);
+ assert.deepEqual(await invoke('create-profiles'),[profile]);
+ const reopened=await openCreate(start().invoke);
+ assert.equal(reopened('zip-create-target-path').textContent,source);
+});

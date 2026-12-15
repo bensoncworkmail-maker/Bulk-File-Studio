@@ -348,12 +348,30 @@
   finally{busy=false;if(inline){input.disabled=false;if(failed&&renaming===target)input.focus();}else for(const id of ['everything-item-rename-name','everything-item-rename-save','everything-item-rename-cancel'])$(id).disabled=false;renderControls();}
  }
 
+ const editorQuery=()=>({...window.everythingWorkbench?.get('everything-rule'),text:$('everything-rule-text').value,mode:$('everything-rule-mode').value,type:$('everything-rule-type').value});
+ function renderExpression(){
+  try{$('everything-rule-expression').textContent=window.everythingQuery.searchExpression(editorQuery());}
+  catch{$('everything-rule-expression').textContent='請輸入有效搜尋條件';}
+  $('everything-rule-preview-rows').replaceChildren();$('everything-rule-preview-status').textContent='預覽最多 50 筆；不變更已儲存的追蹤。';
+ }
+ async function previewEditor(){
+  if(busy||!editing)return;
+  busy=true;const controls=$('everything-tracking-dialog').querySelectorAll('input,textarea,select,button');
+  for(const control of controls)control.disabled=true;
+  $('everything-rule-preview-status').textContent='搜尋中…';$('everything-rule-preview-rows').replaceChildren();
+  try{
+   const value=await api.trackingPreview(editorQuery());
+   $('everything-rule-preview-rows').replaceChildren(...value.rows.map(item=>{const row=node('tr'),cell=node('td');cell.append(node('strong',item.name),node('div',item.path,'notes-hint'));row.append(cell);return row;}));
+   $('everything-rule-preview-status').textContent='顯示 '+value.rows.length+' 筆'+(value.truncated?'（另有更多結果）':'')+(value.skipped?'；略過 '+value.skipped+' 筆':'');
+  }catch(error){$('everything-rule-preview-status').textContent=String(error.message||error);}
+  finally{busy=false;for(const control of controls)control.disabled=false;render();}
+ }
  function editor(query=null,initialText=''){
   if(busy||editing||document.querySelector('dialog[open]'))return false;
   editing={id:query?.id||null};$('everything-rule-title').textContent=query?'編輯追蹤搜尋':'追蹤 Everything 搜尋';
   for(const name of ['name','text','mode','type'])$('everything-rule-'+name).value=query?.[name]||(name==='mode'?'syntax':name==='type'?'all':'');
   if(initialText)$('everything-rule-text').value=initialText;
-  window.everythingWorkbench?.set('everything-rule',query);$('everything-rule-tags').value=query?.tags.join(', ')||'';$('everything-rule-enabled').checked=query?.enabled!==false;$('everything-rule-error').textContent='';$('everything-tracking-dialog').showModal();$('everything-rule-name').focus();
+  window.everythingWorkbench?.set('everything-rule',query);$('everything-rule-tags').value=query?.tags.join(', ')||'';$('everything-rule-enabled').checked=query?.enabled!==false;$('everything-rule-error').textContent='';$('everything-rule-duplicate').hidden=!query;renderExpression();$('everything-tracking-dialog').showModal();$('everything-rule-name').focus();
   return true;
  }
  async function save(){
@@ -385,7 +403,7 @@
   if(run){event.preventDefault();event.stopPropagation();void run();}
  }
  function init(options){
-  callbacks=options;tag=window.settingsUI?.get().everythingSelectedTag??null;window.everythingWorkbench?.setup({key:'everything-rule',text:'everything-rule-text',mode:'everything-rule-mode',type:'everything-rule-type',blocked:()=>busy});window.everythingLayout?.init();$('everything-tracking-new').addEventListener('click',()=>editor());$('everything-tracking-edit').addEventListener('click',()=>editor(current()));$('everything-tracking-delete').addEventListener('click',remove);$('everything-tracking-refresh').addEventListener('click',refresh);
+  callbacks=options;tag=window.settingsUI?.get().everythingSelectedTag??null;window.everythingWorkbench?.setup({key:'everything-rule',text:'everything-rule-text',mode:'everything-rule-mode',type:'everything-rule-type',blocked:()=>busy,changed:renderExpression});window.everythingLayout?.init();$('everything-tracking-new').addEventListener('click',()=>editor());$('everything-tracking-edit').addEventListener('click',()=>editor(current()));$('everything-tracking-delete').addEventListener('click',remove);$('everything-tracking-refresh').addEventListener('click',refresh);
   for(const name of ['all','none','invert'])$('everything-tracking-select-'+name).addEventListener('click',()=>selectResults(name));
   for(const name of ['copy','copy-names','copy-folders','copy-table','favorite','rename','move','bulk-open','bulk-locations','trash'])$('everything-tracking-'+name).addEventListener('click',()=>action(name));
   $('everything-tracking-toggle-tools').addEventListener('click',()=>{if(callbacks?.isBusy?.())return;updateView({everythingToolsExpanded:window.settingsUI?.get().everythingToolsExpanded===false},true);});
@@ -414,6 +432,11 @@
   document.addEventListener?.('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='f')keydown(event);});
   for(const key of Object.keys(columns.COLUMNS))$('everything-tracking-sort-'+key).addEventListener('click',()=>changeSort(key));
   for(const name of ['everything-tracking-interval','settings-everything-tracking-refresh'])$(name).addEventListener('change',()=>interval($(name)));
+  for(const id of ['text','mode','type']){const field=$('everything-rule-'+id);field.addEventListener('input',renderExpression);field.addEventListener('change',renderExpression);}
+  $('everything-rule-preview').addEventListener('click',()=>void previewEditor());
+  $('everything-rule-copy').addEventListener('click',async()=>{try{await api.copyExpression(editorQuery());$('everything-rule-preview-status').textContent='已複製完整搜尋式。';}catch(error){$('everything-rule-preview-status').textContent=String(error.message||error);}});
+  $('everything-rule-clear').addEventListener('click',()=>{$('everything-rule-text').value='';$('everything-rule-mode').value='syntax';$('everything-rule-type').value='all';window.everythingWorkbench?.set('everything-rule',null);renderExpression();});
+  $('everything-rule-duplicate').addEventListener('click',()=>{if(!editing||busy)return;editing={id:null};$('everything-rule-name').value+='（副本）';$('everything-rule-title').textContent='新增追蹤搜尋';$('everything-rule-duplicate').hidden=true;$('everything-rule-name').focus();});
   $('everything-rule-form').addEventListener('submit',event=>{event.preventDefault();void save();});$('everything-rule-cancel').addEventListener('click',()=>{if(!busy)$('everything-tracking-dialog').close();});$('everything-tracking-dialog').addEventListener('cancel',event=>{if(busy)event.preventDefault();});$('everything-tracking-dialog').addEventListener('close',()=>{editing=null;});
   $('everything-tracking-pause').addEventListener('click',toggleTracking);
   $('everything-tag-form').addEventListener('submit',event=>{event.preventDefault();void saveTag();});

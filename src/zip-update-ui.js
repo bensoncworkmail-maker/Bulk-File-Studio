@@ -87,21 +87,24 @@
  function renderTargetOptions(){
   const field=$('targets'),quick=$('quick-target'),savedTargets=data.savedTargets||[];
   const saved=savedTargets.indexOf(data.selected.target),recent=data.targetFolders.indexOf(data.selected.target);
+  const name=folder=>(data.targetDetails||[]).find(item=>item.path===folder)?.name;
+  const label=folder=>name(folder)?name(folder)+' · '+folder:folder;
+  $('target-name').value=name(data.selected.target)||'';
   const empty=node('option','選擇目的地');empty.value='';field.replaceChildren(empty);
   for(const [kind,rows,title] of [['saved',savedTargets,'已儲存的常用位置'],['recent',data.targetFolders,'最近使用']]){
    if(!rows.length)continue;
    const group=node('optgroup');group.label=title;
-   rows.forEach((folder,index)=>{const option=node('option',folder);option.value=kind+':'+index;group.append(option);});
+   rows.forEach((folder,index)=>{const option=node('option',label(folder));option.value=kind+':'+index;group.append(option);});
    field.append(group);
   }
   field.value=saved>=0?'saved:'+saved:recent>=0?'recent:'+recent:'';
   const placeholder=node('option','常用目標');placeholder.value='';placeholder.disabled=true;
   quick.replaceChildren(placeholder);
   savedTargets.forEach((folder,index)=>{
-   const option=node('option',index===saved?folder+'（目前）':folder);
+   const option=node('option',index===saved?label(folder)+'（目前）':label(folder));
    option.value=String(index);quick.append(option);
   });
-  quick.value='';
+  quick.value=saved>=0?String(saved):'';
   quick.title=savedTargets.length?'切換已儲存的目標資料夾':'可在「目標資料夾」儲存常用位置';
  }
  function invalidate(){plan=null;selected.clear();compareAnchor=null;page=0;lastResult=null;treeKey='';expanded.clear();}
@@ -110,7 +113,7 @@
  function currentRows(){const query=$('query').value.toLowerCase(),filter=$('filter').value,sourceRoot=$('root').value;return (plan?.rows||data.files.filter(r=>!sourceRoot||r.name.startsWith(sourceRoot+'/')).map(r=>({...r,relative:sourceRoot?r.name.slice(sourceRoot.length+1):r.name,status:'source',destination:''}))).filter(r=>(!plan||filter==='all'||filter==='changes'&&r.status!=='same'||filter===r.status)&&(!query||(r.relative||r.name).toLowerCase().includes(query)||(r.destination||'').toLowerCase().includes(query)));}
  function makeTree(){const rows=currentRows(),key=JSON.stringify([plan?.token||data.selected.zipPath,$('filter').value,$('query').value,rows.map(r=>r.id)]);tree=window.zipUpdateTree.build(rows,prefs.sorts.compare);if(key!==treeKey){treeKey=key;page=0;expanded=new Set([...tree.folders.keys()].filter(path=>$('query').value||prefs.expandAll||prefs.expanded.includes(path)));}}
  function members(path){return tree?.folders.get(path)?.members.filter(eligible)||[];}
- function controls(){for(const field of root.querySelectorAll('button,input,select,textarea'))field.disabled=busy;$('cancel').disabled=false;$('cancel').hidden=!busy;$('cancel').textContent=mode==='create'?'停止打包':'停止後續項目';if(mode==='create'){creator?.controls(busy);return;}if(mode==='normal'){batch?.controls(busy);return;}$('apply').disabled=busy||!plan||!selected.size;$('apply').textContent='確認套用'+(selected.size?'（'+selected.size+' 個）':'');$('preview').disabled=busy||!data.files.length||!data.selected.target;$('latest').disabled=busy||!data.browsers?.source?.folder||!data.selected.target;$('open-target').disabled=busy||!data.selected.target;$('save-target').disabled=busy||!data.selected.target||(data.savedTargets||[]).includes(data.selected.target);$('save-target').textContent=(data.savedTargets||[]).includes(data.selected.target)?'★ 已儲存':'☆ 儲存目前位置';$('forget-target').disabled=busy||!$('targets').value;$('select-all').disabled=$('select-none').disabled=busy||!plan;
+ function controls(){for(const field of root.querySelectorAll('button,input,select,textarea'))field.disabled=busy;$('cancel').disabled=false;$('cancel').hidden=!busy;$('cancel').textContent=mode==='create'?'停止打包':'停止後續項目';if(mode==='create'){creator?.controls(busy);return;}if(mode==='normal'){batch?.controls(busy);return;}$('apply').disabled=busy||!plan||!selected.size;$('apply').textContent='確認套用'+(selected.size?'（'+selected.size+' 個）':'');$('preview').disabled=busy||!data.files.length||!data.selected.target;$('latest').disabled=busy||!data.browsers?.source?.folder||!data.selected.target;$('open-target').disabled=busy||!data.selected.target;$('save-target').disabled=busy||!data.selected.target||((data.savedTargets||[]).includes(data.selected.target)&&$('target-name').value.trim()===((data.targetDetails||[]).find(item=>item.path===data.selected.target)?.name||''));$('save-target').textContent=(data.savedTargets||[]).includes(data.selected.target)?($('save-target').disabled?'★ 已儲存':'更新位置名稱'):'☆ 儲存目前位置';$('forget-target').disabled=busy||!$('targets').value;$('select-all').disabled=$('select-none').disabled=busy||!plan;
   $('quick-target').disabled=busy||!data.savedTargets?.length;
   const p=tree?.page(expanded,page);$('prev').disabled=busy||!p||p.index===0;$('next').disabled=busy||!p||p.index>=p.last;
   for(const input of $('rows').querySelectorAll('input')){const rows=input.dataset.folder?members(input.dataset.folder):[plan?.rows.find(r=>r.id===input.dataset.id)].filter(Boolean);const allowed=rows.filter(eligible);input.disabled=busy||!plan||!allowed.length;const count=allowed.filter(r=>selected.has(r.id)).length;input.checked=Boolean(allowed.length)&&count===allowed.length;input.indeterminate=count>0&&count<allowed.length;input.closest('tr')?.classList.toggle('zip-checked',input.checked);}
@@ -349,10 +352,11 @@
   const [kind,index]=$('targets').value.split(':');void switchTarget(kind,Number(index));
  });
  $('quick-target').addEventListener('change',()=>{
-  const {value}=$('quick-target');$('quick-target').value='';
+  const {value}=$('quick-target');
   if(value!==''&&data.savedTargets[Number(value)]!==data.selected.target)void switchTarget('saved',Number(value));
  });
- on('save-target',async()=>{sync(await api.command('save-target'));status('目前目標已儲存為常用位置；之後可從清單選取或移除。');});
+ $('target-name').addEventListener('input',controls);
+ on('save-target',async()=>{sync(await api.command('save-target',$('target-name').value));status('目前目標已儲存為常用位置；之後可從清單選取或移除。');});
  on('forget-target',async()=>{const [kind,index]=$('targets').value.split(':');sync(await api.command('forget-target',{kind,index:Number(index)}));status('已從位置清單移除；目前目標及實體資料夾保留。');});
  $('root').addEventListener('change',()=>void runTask(async()=>{
   if(data.files.length&&data.selected.target)await compare();

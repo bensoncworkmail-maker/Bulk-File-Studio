@@ -83,7 +83,7 @@ Bulk File Studio 是繁體中文 Windows 桌面工具，將檔案收藏、標籤
 | 查看紀錄 | 依表格、主紀錄、日期及欄位值瀏覽。可在「設定 → 資料工作區 → 查看紀錄」指定可瀏覽表格、版面及排序 |
 | 浮動工具 | 快速開啟收藏、全域搜尋、工作區、日曆、片段或自訂快捷動作 |
 | 檔案工具 | 使用文字取代、正規表示式、範本及流水編號批次改名。搬移支援本機跨磁碟及完整資料夾。確認前可預覽並檢查衝突 |
-| 更多 | 以卡片開啟工作集、ZIP 更新助手、整理規則、備份及其他未放在頂部的頁面。可在導覽設定調整位置和順序 |
+| 更多 | 以卡片開啟工作集、ZIP 工具、整理規則、備份及其他未放在頂部的頁面。可在導覽設定調整位置和順序 |
 
 ## 安裝與更新
 
@@ -112,7 +112,7 @@ start "" "C:\Tools\Bulk File Studio.exe" --open-page tracking
 start "" "C:\Tools\Bulk File Studio.exe" --open-item record 11111111-2222-3333-4444-555555555555
 ```
 
-- `--open-page <頁面代碼>` 可用 `home`（首頁）、`notes`（資料工作區）、`favorites`（我的收藏）、`tracking`（Everything 追蹤）、`snippets`（常用文字片段）、`zip`（ZIP 更新助手）、`rename`（檔案工具）、`search`（全域搜尋）、`planning`（日曆／看板）、`logs`（查看紀錄）、`more`（更多頁面，舊 `productivity` 參數仍可用）、`settings`（設定）、`info`（資訊與更新紀錄）。
+- `--open-page <頁面代碼>` 可用 `home`（首頁）、`notes`（資料工作區）、`favorites`（我的收藏）、`tracking`（Everything 追蹤）、`snippets`（常用文字片段）、`zip`（ZIP 工具）、`rename`（檔案工具）、`search`（全域搜尋）、`planning`（日曆／看板）、`logs`（查看紀錄）、`more`（更多頁面，舊 `productivity` 參數仍可用）、`settings`（設定）、`info`（資訊與更新紀錄）。
 - `--open-item <類型> <UUID>` 支援 `record`（工作區紀錄）、`sheet`（工作區資料表）、`favorite`（檔案／資料夾收藏）、`tracking`（已儲存的追蹤搜尋）、`snippet`（文字片段）。
 - 可在紀錄詳情、資料表右鍵選單、收藏右鍵選單、追蹤搜尋右鍵選單或已儲存的片段編輯區，按「複製啟動參數」，貼在 EXE 路徑後方。Windows 捷徑的目標可直接填入引號內的 EXE 路徑和參數。
 

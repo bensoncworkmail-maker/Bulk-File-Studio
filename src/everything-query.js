@@ -48,5 +48,10 @@
   return (query.type==='file'?'file: ':query.type==='folder'?'folder: ':'')+query.text.split(/\s+/).map(word=>'"'+word+'"').join(' ');
  }
  function searchExpression(input){const query=normalizeQuery(input),text=buildQuery(query);return query.mode==='syntax'&&['file','folder'].includes(query.type)?query.type+': <'+text+'>':text;}
- const api={searchExpression,normalizeQuery,buildQuery,MAX_QUERY,FILE_TYPES,normalizeExtensions};if(typeof module!=='undefined'&&module.exports)module.exports=api;else window.everythingQuery=Object.freeze(api);
+ function folderToken(input){
+  const value=String(input).trim().replace(/^"|"$/g,'');
+  if(value.length>2000||!/^(?:[a-z]:\\|\\\\)/i.test(value)||/["\x00-\x1f<>|]/.test(value))throw Error('請輸入完整的 Windows 資料夾路徑');
+  return '"'+value.replace(/\\?$/,'\\')+'"';
+ }
+ const api={searchExpression,normalizeQuery,buildQuery,MAX_QUERY,FILE_TYPES,normalizeExtensions,folderToken};if(typeof module!=='undefined'&&module.exports)module.exports=api;else window.everythingQuery=Object.freeze(api);
 })();

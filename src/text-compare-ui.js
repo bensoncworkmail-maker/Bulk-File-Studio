@@ -718,7 +718,7 @@
   reviewSession.previewText=$('review-text').value;
   const decisions=reviewSession.decisions.reduce((counts,choice)=>{counts[choice]++;return counts;},{current:0,incoming:0,both:0});
   const description=draft.whole?labels[draft.whole]:'逐段合併（'+labels.incoming+' '+decisions.incoming+'、'+labels.current+' '+decisions.current+'、保留兩者 '+decisions.both+' 個區塊）';
-  $('review-preview-info').textContent=(zip?(reviewSession.path||files[1].location)+' · ':'')+description+(reviewSession.customText!==undefined?' · 已自訂全文':'')+(zip?'。暫存後仍須返回 ZIP 更新助手確認套用。':'。選擇下方輸出方式。');
+  $('review-preview-info').textContent=(zip?(reviewSession.path||files[1].location)+' · ':'')+description+(reviewSession.customText!==undefined?' · 已自訂全文':'')+(zip?'。暫存後仍須返回 ZIP 工具確認套用。':'。選擇下方輸出方式。');
   $('review-hint').textContent=zip?'可直接修正合併全文。自訂編輯會使用目標的文字編碼及首個換行格式；保留兩者時請核對是否有重複程式碼或設定。':'可直接修正合併全文。另存新檔使用 UTF-8；儲存至指定側保留該檔編碼及 BOM，寫入前確認並備份。手動編輯的換行依指定側或左側優先調整。';
   reviewError(null);
   reviewOutputStatus();
