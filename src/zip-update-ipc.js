@@ -15,12 +15,15 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
   try{service.save();}catch(error){service.history.createProfiles=previous;throw error;}
   return profiles;
  }
+ const rememberedPaths=value=>Array.isArray(value)?[...new Set(value.filter(item=>typeof item==='string'&&item.length<2000))].slice(0,MAX_BATCH):[];
+ const sourceSets=()=> (Array.isArray(service.history.batchSourceSets)?service.history.batchSourceSets:[]).filter(item=>item&&typeof item.name==='string'&&item.name.length<=80).slice(0,50).map(item=>({name:item.name,paths:rememberedPaths(item.paths)}));
+ const targetState=()=>({savedTargets:[...service.history.savedTargets],targetDetails:service.history.targetDetails.map(item=>({...item})),createTarget:service.history.createTarget||''});
  const batchTargetState=()=>{
   if(!batchTarget){
    const remembered=service.history.batchTarget;
    if(remembered)try{validateBatchTarget(remembered);batchTarget=remembered;}catch{}
   }
-  return {target:batchTarget,savedTargets:[...service.history.savedTargets],batchLimit:MAX_BATCH};
+  return {target:batchTarget,...targetState(),batchLimit:MAX_BATCH,sourceFolder:service.history.batchSourceFolder||'',sourceSets:sourceSets().map(({name,paths})=>({name,count:paths.length})),recentCount:rememberedPaths(service.history.batchRecentSources).length};
  };
  function validateBatchTarget(folder){
   assertLocalPath(folder);
@@ -142,13 +145,27 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
   }
   if(action==='text-review')return service.stageTextReview(value?.token,value?.id,value);
   if(action==='create-profiles')return createProfiles();
+  if(action==='target-state')return targetState();
+  if(action==='create-select-target'){
+   const folder=zipCreate.folder(index(service.history.savedTargets,value),root);
+   service.history.createTarget=folder;service.save();return {folder};
+  }
+  if(action==='create-save-target'){
+   const folder=zipCreate.folder(value?.folder,root);service.saveTarget(folder,value?.name);return targetState();
+  }
+  if(action==='create-remember-target'){
+   const folder=zipCreate.folder(value,root);service.history.createTarget=folder;service.save();return {folder};
+  }
   if(action==='create-source-items')return zipCreate.sourceItems(value,root);
   if(action==='create-choose-source'||action==='create-choose-target'){
    const source=action==='create-choose-source';
    const picked=await choose({title:source?'選擇來源資料夾':'選擇 ZIP 輸出資料夾',
     defaultPath:value?assertLocalPath(value):source?undefined:downloads,
     properties:source?['openDirectory']:['openDirectory','createDirectory']});
-   return picked.canceled?{canceled:true}:{folder:zipCreate.folder(picked.filePaths[0],root)};
+   if(picked.canceled)return {canceled:true};
+   const folder=zipCreate.folder(picked.filePaths[0],root);
+   if(!source){service.history.createTarget=folder;service.save();}
+   return {folder};
   }
   if(action==='create-save-profile'){
    const profiles=createProfiles(),id=value?.id,name=typeof value?.name==='string'?value.name.trim():'';
@@ -199,9 +216,34 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
   }
   if(action==='skip-zip-password'){lockedZip=null;return {canceled:true};}
   if(action==='batch-state')return batchTargetState();
+  if(action==='batch-remember-sources'||action==='batch-save-source-set'){
+   const paths=rememberedPaths(value?.paths);
+   if(!Array.isArray(value?.paths)||paths.length!==value.paths.length)throw Error('ZIP 來源清單無效');
+   if(paths.length){const checked=batchSources(paths);if(checked.errors.length)throw Error(checked.errors.join('；'));}
+   if(action==='batch-remember-sources'){service.history.batchRecentSources=paths;if(paths.length&&!service.history.batchSourceFolder)service.history.batchSourceFolder=path.dirname(paths.at(-1));}
+   else {
+    const name=typeof value.name==='string'?value.name.trim():'';
+    if(!name||name.length>80||!paths.length)throw Error('請輸入 1–80 字的名稱並加入 ZIP');
+    const sets=sourceSets();
+    if(sets.length>=50&&!sets.some(item=>item.name===name))throw Error('最多儲存 50 個來源清單');
+    service.history.batchSourceSets=[{name,paths},...sets.filter(item=>item.name!==name)];
+   }
+   service.save();return batchTargetState();
+  }
+  if(action==='batch-load-source-set'){
+   const paths=value===null?rememberedPaths(service.history.batchRecentSources):sourceSets().find(item=>item.name===value)?.paths;
+   if(!paths?.length)throw Error('來源清單不存在或為空');
+   return batchSources(paths);
+  }
+  if(action==='batch-remove-source-set'){
+   service.history.batchSourceSets=sourceSets().filter(item=>item.name!==value);service.save();return batchTargetState();
+  }
   if(action==='batch-choose-files'){
-   const picked=await choose({title:'選擇要解壓的 ZIP',defaultPath:browsers.source.folder||downloads,properties:['openFile','multiSelections'],filters:[{name:'ZIP 壓縮檔',extensions:['zip']}]});
-   return picked.canceled?{canceled:true}:batchSources(picked.filePaths);
+   const picked=await choose({title:'選擇要解壓的 ZIP',defaultPath:(()=>{try{const folder=service.history.batchSourceFolder;if(folder&&fs.statSync(assertLocalPath(folder)).isDirectory())return folder;}catch{}return downloads;})(),properties:['openFile','multiSelections'],filters:[{name:'ZIP 壓縮檔',extensions:['zip']}]});
+   if(picked.canceled)return {canceled:true};
+   const result=batchSources(picked.filePaths);
+   if(result.rows.length){service.history.batchSourceFolder=path.dirname(result.rows[0].path);service.save();}
+   return result;
   }
   if(action==='batch-add-paths')return batchSources(value);
   if(action==='batch-add-tracking'){
@@ -213,7 +255,7 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
    return picked.canceled?{canceled:true}:setBatchTarget(picked.filePaths[0]);
   }
   if(action==='batch-select-target')return setBatchTarget(index(service.history.savedTargets,value));
-  if(action==='batch-save-target'){service.saveTarget(validateBatchTarget(batchTarget));return batchTargetState();}
+  if(action==='batch-save-target'){service.saveTarget(validateBatchTarget(batchTarget),value);return batchTargetState();}
   if(action==='batch-preview'){
    const {rows,errors}=batchSources(value?.paths);
    if(errors.length)throw Error(errors.join('\n'));
@@ -245,7 +287,7 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
   });
   if(action==='choose-source-folder'){const r=await choose({title:'加入常用 ZIP 來源資料夾',defaultPath:service.history.sourceFolders[0],properties:['openDirectory']});if(r.canceled)return {canceled:true};const next=await readLocation('source',r.filePaths[0]);service.rememberSource(r.filePaths[0]);browsers.source=next;return state();}
   if(action==='choose-target'){const r=await choose({title:'選擇接收更新的資料夾',defaultPath:service.selected.target||service.history.targetFolders[0],properties:['openDirectory']});return r.canceled?{canceled:true}:target(r.filePaths[0]);}
-  if(action==='save-target'){service.saveTarget();return state();}
+  if(action==='save-target'){service.saveTarget(undefined,value);return state();}
   if(action==='forget-target'){service.forgetTarget(value?.kind,value?.index);return state();}
   if(action==='select-saved-target')return target(index(service.history.savedTargets,value));
   if(action==='select-target')return target(index(service.history.targetFolders,value));

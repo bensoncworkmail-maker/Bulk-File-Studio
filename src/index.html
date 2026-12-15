@@ -53,7 +53,7 @@
               <h2 id="app-nav-more-title">更多頁面</h2>
               <div class="app-nav-menu">
                 <button id="tab-prompt-builder" class="studio-tab" type="button" aria-pressed="false">提示詞產生器</button>
-                <button id="tab-zip" class="studio-tab" type="button" aria-pressed="false">ZIP 更新助手</button>
+                <button id="tab-zip" class="studio-tab" type="button" aria-pressed="false">ZIP 工具</button>
                 <button id="tab-text-compare" class="studio-tab" type="button" aria-pressed="false">文字比較</button>
                 <button id="tab-rename" class="studio-tab" aria-pressed="false">↗ 檔案工具</button>
                 <button id="tab-search" class="studio-tab" aria-pressed="false" title="全域搜尋（Ctrl+Shift+F）">⌕ 全域搜尋</button>
@@ -97,7 +97,7 @@
           <h2 id="text-compare-title" tabindex="-1">文字比較</h2>
           <div class="zip-update-actions" role="group" aria-label="比較操作">
             <label id="text-compare-memory" class="text-compare-memory" title="保留左右來源與上次開啟位置。取消勾選會清除記憶。"><input id="text-compare-remember" type="checkbox" checked>記住來源</label>
-            <button id="text-compare-back" type="button" class="btn btn-ghost" hidden>返回 ZIP 更新助手</button>
+            <button id="text-compare-back" type="button" class="btn btn-ghost" hidden>返回 ZIP 工具</button>
             <button id="text-compare-settings" type="button" class="btn btn-ghost">比較設定</button>
             <button id="text-compare-toggle-sources" type="button" class="btn btn-ghost" aria-expanded="true" aria-controls="text-compare-sources">隱藏來源</button>
             <button id="text-compare-clear" type="button" class="btn btn-ghost" title="清除目前的比較來源，保留已記住的選檔位置" disabled>清除來源</button>
@@ -274,7 +274,7 @@
         </div>
       </section>
     <section id="zip-update-page" class="zip-update-page hidden" aria-labelledby="zip-update-title">
-      <header class="zip-update-heading"><div><h2 id="zip-update-title">ZIP 更新助手</h2></div><div class="zip-update-actions" role="group" aria-label="ZIP 助手模式">
+      <header class="zip-update-heading"><div><h2 id="zip-update-title">ZIP 工具</h2></div><div class="zip-update-actions zip-mode-switch" role="group" aria-label="ZIP 工具模式">
         <button id="zip-update-mode-compare" class="btn btn-secondary" type="button" aria-pressed="true">比較更新</button>
         <button id="zip-update-mode-normal" class="btn btn-secondary" type="button" aria-pressed="false">一般解壓</button>
         <button id="zip-update-mode-create" class="btn btn-secondary" type="button" aria-pressed="false">建立 ZIP</button>
@@ -285,7 +285,7 @@
         <details id="zip-update-setup" class="zip-update-setup" open><summary>來源與目標位置 <span id="zip-update-setup-summary"></span></summary><div id="zip-update-source-target-panels" class="zip-update-sources">
           <section id="zip-update-source-panel"><div class="zip-update-section-heading"><h3>1. ZIP 來源</h3><div class="zip-update-actions"><button id="zip-update-choose" class="btn btn-secondary">選擇 ZIP</button><button id="zip-update-add-source" class="btn btn-ghost">選擇來源資料夾（記住）</button></div></div><label>常用 ZIP 來源位置<select id="zip-update-sources"><option value="">最近使用的來源位置</option></select></label><p id="zip-update-source-path" class="zip-update-path">尚未選擇 ZIP</p><div class="zip-browser"><div class="zip-browser-heading"><strong>來源位置的 ZIP 與資料夾</strong><div class="zip-update-actions"><button id="zip-update-source-up" type="button" class="btn btn-ghost">上層</button></div></div><p id="zip-update-source-folder-path" class="zip-update-path"></p><input id="zip-update-source-browser-query" type="search" aria-label="搜尋來源位置的 ZIP 與資料夾" placeholder="篩選名稱…"><div class="zip-browser-scroll"><table><thead><tr><th scope="col" class="table-select-heading" aria-label="選取"></th><th><button type="button" data-zip-sort="source:name">名稱</button></th><th><button type="button" data-zip-sort="source:size">大小</button></th><th><button type="button" data-zip-sort="source:modified">修改時間</button></th></tr></thead><tbody id="zip-update-source-browser-rows"></tbody></table></div><div class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整ZIP 來源清單高度" aria-controls="zip-update-source-panel" data-zip-resize="source" title="調整ZIP 來源清單高度，按兩下還原預設"></div><div class="zip-browser-pager"><button id="zip-update-source-prev" type="button" class="btn btn-ghost">‹</button><span id="zip-update-source-browser-status"></span><button id="zip-update-source-next" type="button" class="btn btn-ghost">›</button></div></div><label>ZIP 來源根目錄<select id="zip-update-root"><option value="">保留 ZIP 完整層級</option></select></label><p class="notes-hint">目標已位於 ZIP 的同名資料夾時，可選 ZIP 內該資料夾，避免重複多加一層。</p></section>
           <div class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="調整來源與目標寬度" aria-controls="zip-update-source-target-panels" data-zip-resize="split" title="調整來源與目標寬度，按兩下還原預設"></div>
-          <section id="zip-update-target-panel"><div class="zip-update-section-heading"><h3>2. 目標資料夾</h3><div class="zip-update-actions"><button id="zip-update-target" class="btn btn-secondary">選擇目標資料夾</button><button id="zip-update-open-target" class="btn btn-ghost">開啟目標</button></div></div><div class="zip-update-location-row"><label>常用／最近目的地<select id="zip-update-targets"><option value="">選擇目的地</option></select></label><button id="zip-update-save-target" type="button" class="btn btn-ghost">☆ 儲存目前位置</button><button id="zip-update-forget-target" type="button" class="btn btn-ghost">移除所選位置</button></div><p id="zip-update-target-path" class="zip-update-path">尚未選擇目標</p><div class="zip-browser"><div class="zip-browser-heading"><strong>目標資料夾內容</strong><button id="zip-update-target-up" type="button" class="btn btn-ghost">上層</button></div><p id="zip-update-target-folder-path" class="zip-update-path"></p><input id="zip-update-target-browser-query" type="search" aria-label="搜尋目標資料夾內容" placeholder="篩選名稱…"><div class="zip-browser-scroll"><table><thead><tr><th scope="col" class="table-select-heading" aria-label="選取"></th><th><button type="button" data-zip-sort="target:name">名稱</button></th><th><button type="button" data-zip-sort="target:size">大小</button></th><th><button type="button" data-zip-sort="target:modified">修改時間</button></th></tr></thead><tbody id="zip-update-target-browser-rows"></tbody></table></div><div class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整目標資料夾清單高度" aria-controls="zip-update-target-panel" data-zip-resize="target" title="調整目標資料夾清單高度，按兩下還原預設"></div><div class="zip-browser-pager"><button id="zip-update-target-prev" type="button" class="btn btn-ghost">‹</button><span id="zip-update-target-browser-status"></span><button id="zip-update-target-next" type="button" class="btn btn-ghost">›</button></div></div><p class="notes-hint">只處理勾選的新增／覆寫檔案。目標內其餘檔案保留。</p></section>
+          <section id="zip-update-target-panel"><div class="zip-update-section-heading"><h3>2. 目標資料夾</h3><div class="zip-update-actions"><button id="zip-update-target" class="btn btn-secondary">選擇目標資料夾</button><button id="zip-update-open-target" class="btn btn-ghost">開啟目標</button></div></div><div class="zip-update-location-row"><label>常用／最近目的地<select id="zip-update-targets"><option value="">選擇目的地</option></select></label><input id="zip-update-target-name" maxlength="80" placeholder="常用位置名稱（選填）" aria-label="常用位置名稱"><button id="zip-update-save-target" type="button" class="btn btn-ghost">☆ 儲存目前位置</button><button id="zip-update-forget-target" type="button" class="btn btn-ghost">移除所選位置</button></div><p id="zip-update-target-path" class="zip-update-path">尚未選擇目標</p><div class="zip-browser"><div class="zip-browser-heading"><strong>目標資料夾內容</strong><button id="zip-update-target-up" type="button" class="btn btn-ghost">上層</button></div><p id="zip-update-target-folder-path" class="zip-update-path"></p><input id="zip-update-target-browser-query" type="search" aria-label="搜尋目標資料夾內容" placeholder="篩選名稱…"><div class="zip-browser-scroll"><table><thead><tr><th scope="col" class="table-select-heading" aria-label="選取"></th><th><button type="button" data-zip-sort="target:name">名稱</button></th><th><button type="button" data-zip-sort="target:size">大小</button></th><th><button type="button" data-zip-sort="target:modified">修改時間</button></th></tr></thead><tbody id="zip-update-target-browser-rows"></tbody></table></div><div class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整目標資料夾清單高度" aria-controls="zip-update-target-panel" data-zip-resize="target" title="調整目標資料夾清單高度，按兩下還原預設"></div><div class="zip-browser-pager"><button id="zip-update-target-prev" type="button" class="btn btn-ghost">‹</button><span id="zip-update-target-browser-status"></span><button id="zip-update-target-next" type="button" class="btn btn-ghost">›</button></div></div><p class="notes-hint">只處理勾選的新增／覆寫檔案。目標內其餘檔案保留。</p></section>
         </div></details>
         <section id="zip-update-comparison" class="zip-update-comparison"><div class="zip-update-toolbar"><h3>3. 比較與套用</h3><label>篩選<select id="zip-update-filter"><option value="changes">新增／不同／無法處理</option><option value="all">全部</option><option value="added">新增</option><option value="changed">內容不同</option><option value="same">內容相同</option><option value="blocked">無法處理</option></select></label><input id="zip-update-query" type="search" aria-label="搜尋 ZIP 路徑" placeholder="搜尋路徑…"><button id="zip-update-expand-all" type="button" class="btn btn-ghost">全部展開</button><button id="zip-update-collapse-all" type="button" class="btn btn-ghost">全部收合</button><button id="zip-update-select-all" class="btn btn-ghost">勾選可更新項目</button><button id="zip-update-select-none" class="btn btn-ghost">取消全選</button></div>
         <div class="zip-update-compare-location">
@@ -302,6 +302,9 @@
           <div id="zip-batch-layout" class="zip-normal-layout">
             <section class="zip-normal-card">
               <div class="zip-update-section-heading"><h3>ZIP 來源</h3><button id="zip-batch-pick" class="btn btn-secondary" type="button">選擇 ZIP 檔案</button></div>
+              <div class="zip-normal-inline"><select id="zip-batch-source-sets" aria-label="常用 ZIP 來源清單"><option value="">常用來源清單</option></select><button id="zip-batch-load-set" class="btn btn-ghost" type="button">帶入清單</button><button id="zip-batch-recent" class="btn btn-ghost" type="button">帶入上次清單</button></div>
+              <div class="zip-normal-inline"><input id="zip-batch-set-name" maxlength="80" placeholder="來源清單名稱" aria-label="來源清單名稱"><button id="zip-batch-save-set" class="btn btn-ghost" type="button">儲存清單</button><button id="zip-batch-remove-set" class="btn btn-ghost" type="button">移除清單</button></div>
+              <p id="zip-batch-source-location" class="notes-hint zip-update-path">選檔時會記住上次來源資料夾。</p>
               <label for="zip-batch-paths">批次輸入 ZIP 完整路徑</label>
               <div class="zip-normal-inline"><textarea id="zip-batch-paths" rows="2" placeholder="每行一個 ZIP 路徑，也可直接拖放檔案"></textarea><button id="zip-batch-add" class="btn btn-ghost" type="button">加入清單</button></div>
               <div class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整路徑輸入高度" aria-controls="zip-batch-paths" data-zip-resize="batch-paths" title="調整路徑輸入高度，按兩下還原預設"></div>
@@ -325,7 +328,7 @@
               <h3>目標位置</h3>
               <div id="zip-batch-target-controls">
               <label>常用解壓位置<select id="zip-batch-targets"></select></label>
-              <div class="zip-update-actions"><button id="zip-batch-pick-target" class="btn btn-secondary" type="button">選擇資料夾</button><button id="zip-batch-save-target" class="btn btn-ghost" type="button">儲存為常用</button></div>
+              <div class="zip-update-actions"><button id="zip-batch-pick-target" class="btn btn-secondary" type="button">選擇資料夾</button><input id="zip-batch-target-name" maxlength="80" placeholder="常用位置名稱（選填）" aria-label="常用解壓位置名稱"><button id="zip-batch-save-target" class="btn btn-ghost" type="button">儲存為常用</button></div>
               <p id="zip-batch-target-path" class="zip-update-path"></p>
               <label>解壓方式<select id="zip-batch-extract-mode"><option value="direct">解壓到目標根目錄（/）</option><option value="folder">解壓至各自的 ZIP 同名資料夾</option><option value="flat">只取檔案，平鋪於目標資料夾</option></select></label>
               <label class="check-row"><input id="zip-batch-remember-mode" type="checkbox"> 記住解壓方式</label>
@@ -405,6 +408,7 @@
               <section class="zip-normal-card" aria-labelledby="zip-create-output-title">
                 <div class="zip-update-section-heading"><h3 id="zip-create-output-title">ZIP 輸出</h3><button id="zip-create-target" class="btn btn-secondary" type="button">選擇輸出資料夾</button></div>
                 <div id="zip-create-output-fields">
+                  <div class="zip-normal-inline"><input id="zip-create-target-name" maxlength="80" placeholder="常用位置名稱（選填）" aria-label="常用輸出位置名稱"><button id="zip-create-save-target" type="button" class="btn btn-ghost">儲存常用目標</button></div>
                   <p id="zip-create-target-path" class="zip-update-path">尚未選擇輸出</p>
                   <label>ZIP 檔名<input id="zip-create-filename" type="text" maxlength="124" placeholder="例如 HR_Flutter_Web_latest" spellcheck="false"></label>
                   <label class="check-row"><input id="zip-create-timestamp" type="checkbox"> 在檔名加入日期與時間</label>
@@ -461,11 +465,13 @@
           <button id="zip-update-apply" type="button" class="btn btn-primary" disabled>確認套用</button>
         </div>
         <div id="zip-update-normal-actions" class="zip-update-actions zip-update-primary-actions" role="group" aria-label="一般解壓操作" hidden>
+          <select id="zip-batch-quick-target" class="btn btn-ghost zip-update-quick-target" aria-label="切換常用解壓目標"><option value="">常用目標</option></select>
           <button id="zip-batch-preview-button" class="btn btn-secondary" type="button">預覽解壓</button>
           <button id="zip-batch-run" class="btn btn-primary" type="button" disabled>開始解壓</button>
         </div>
         <div id="zip-update-create-actions" class="zip-update-actions zip-update-primary-actions" role="group" aria-label="建立 ZIP 操作" hidden>
           <span id="zip-create-readiness" class="notes-hint"></span>
+          <select id="zip-create-quick-target" class="btn btn-ghost zip-update-quick-target" aria-label="切換常用輸出目標"><option value="">常用目標</option></select>
           <select id="zip-create-quick-profile" class="btn btn-ghost zip-create-quick-profile" aria-label="切換已儲存的打包設定" disabled><option value="" disabled selected>常用打包設定</option></select>
           <button id="zip-create-preview-button" class="btn btn-secondary" type="button">預覽打包</button>
           <button id="zip-create-run" class="btn btn-primary" type="button">建立 ZIP</button>
@@ -1211,7 +1217,7 @@
               </div>
               <div id="settings-panel-workspace" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-workspace" hidden>
                 <section class="settings-card">
-                  <h2>ZIP 更新助手</h2>
+                  <h2>ZIP 工具</h2>
                   <label class="field"><span>開啟時的模式</span><select id="settings-zip-start-mode"><option value="compare">比較更新</option><option value="normal">一般解壓</option><option value="create">建立 ZIP</option></select></label>
                   <label class="field"><span>預設解壓方式</span><select id="settings-zip-extract-mode"><option value="direct">解壓到目標根目錄（/）</option><option value="folder">解壓至各自的 ZIP 同名資料夾</option><option value="flat">只取檔案，平鋪於目標資料夾</option></select></label>
                   <label class="check-row"><input id="settings-zip-remember-mode" type="checkbox"><span>記住一般解壓最後使用的方式</span></label>
@@ -2935,14 +2941,22 @@
       </form>
     </dialog>
     <dialog id="everything-tracking-dialog" class="modal everything-rule-dialog" aria-labelledby="everything-rule-title">
-      <form id="everything-rule-form"><h2 id="everything-rule-title">追蹤 Everything 搜尋</h2>
+      <form id="everything-rule-form">
+        <header class="everything-editor-heading"><h2 id="everything-rule-title">追蹤 Everything 搜尋</h2><div class="modal-buttons"><button id="everything-rule-cancel" type="button" class="btn btn-ghost">取消</button><button id="everything-rule-save" type="submit" class="btn btn-primary">儲存追蹤</button></div></header>
+        <div class="everything-editor-grid"><section class="everything-editor-conditions"><h3>搜尋條件</h3>
         <label class="field"><span>名稱</span><input id="everything-rule-name" maxlength="100" required></label>
-        <label class="field"><span>搜尋條件（單行）</span><textarea id="everything-rule-text" maxlength="4096" rows="3" required spellcheck="false" placeholder="dm:last7days !C:\Temp\ size:>200mb"></textarea></label>
         <div class="everything-rule-options"><label class="field"><span>語法模式</span><select id="everything-rule-mode"><option value="syntax">Everything 語法（含 regex:）</option><option value="simple">檔名關鍵字</option></select></label><label class="field"><span>類型</span><select id="everything-rule-type"><option value="all">檔案及資料夾</option><option value="file">只有檔案</option><option value="folder">只有資料夾</option><option value="audio">音訊（MP3、FLAC、WAV…）</option><option value="compressed">壓縮檔（ZIP、RAR、7Z…）</option><option value="document">文件（PDF、Word、Excel…）</option><option value="executable">執行檔（EXE、MSI、BAT…）</option><option value="picture">圖片（JPG、PNG、HEIC…）</option><option value="video">影片（MP4、MKV、AVI…）</option><option value="pdf">PDF 文件</option><option value="spreadsheet">試算表（Excel、CSV、ODS…）</option><option value="presentation">簡報（PowerPoint、Keynote…）</option><option value="text">純文字與設定（TXT、JSON、YAML…）</option><option value="code">程式碼（JS、Python、C++…）</option><option value="ebook">電子書（EPUB、MOBI…）</option><option value="database">資料庫（SQLite、Access…）</option><option value="font">字型（TTF、OTF、WOFF…）</option><option value="diskimage">磁碟映像／虛擬磁碟</option><option value="subtitle">字幕（SRT、ASS、VTT…）</option><option value="design">設計／CAD／3D</option><option value="custom">自訂副檔名…</option></select></label></div>
         <label class="field"><span>標籤（逗號分隔）</span><input id="everything-rule-tags" maxlength="700" placeholder="工作, 大型檔案"></label>
         <label class="check-row"><input id="everything-rule-enabled" type="checkbox" checked>啟用追蹤</label>
         <p class="rule-hint">檔案類型依副檔名篩選，可與日期、大小、路徑排除及 regex: 混用；如只要指定副檔名，可選「只有檔案」並輸入 ext:mp4;mkv。相對日期會隨每次查詢更新。</p>
-        <p id="everything-rule-error" role="status"></p><div class="modal-buttons"><button id="everything-rule-cancel" type="button" class="btn btn-ghost">取消</button><button id="everything-rule-save" type="submit" class="btn btn-primary">儲存追蹤</button></div>
+        </section><section class="everything-editor-preview"><h3>搜尋式與預覽</h3>
+        <label class="field"><span>搜尋條件（單行）</span><textarea id="everything-rule-text" maxlength="4096" rows="3" required spellcheck="false" placeholder="dm:last7days !C:\Temp\ size:>200mb"></textarea></label>
+        <p class="rule-hint">可直接修改搜尋語法。快速條件以 AND 加入，原有 OR 與 Regex 分組保留。</p>
+        <label class="field"><span>實際搜尋式（含類型）</span><pre id="everything-rule-expression" class="everything-editor-expression"></pre></label>
+        <div class="everything-preset-tools"><button id="everything-rule-preview" class="btn btn-secondary" type="button">預覽搜尋</button><button id="everything-rule-copy" class="btn btn-ghost" type="button">複製搜尋式</button><button id="everything-rule-clear" class="btn btn-ghost" type="button">清除條件</button><button id="everything-rule-duplicate" class="btn btn-ghost" type="button">另存為新追蹤</button></div>
+        <p id="everything-rule-preview-status" role="status">預覽最多 50 筆；不變更已儲存的追蹤。</p>
+        <div class="everything-editor-results"><table><thead><tr><th>檔名與位置</th></tr></thead><tbody id="everything-rule-preview-rows"></tbody></table></div>
+        <p id="everything-rule-error" role="status"></p></section></div>
       </form>
     </dialog>
     <dialog id="everything-dialog" class="modal everything-dialog" aria-labelledby="everything-title">

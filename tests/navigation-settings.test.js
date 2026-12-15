@@ -19,7 +19,7 @@ test('navigation editor persists placement, order and reset through the normal s
  await select.dispatch('change');
  assert.equal(searchPlacement().value,'top');
  assert.equal(S.normalize(JSON.parse(JSON.stringify(settings))).navigation.collapsed.includes('search'),false);
- const zipRow=()=>rowFor('ZIP 更新助手');
+ const zipRow=()=>rowFor('ZIP 工具');
  const zipPlacement=zipRow().querySelector('select');
  zipPlacement.value='top';
  await zipPlacement.dispatch('change');

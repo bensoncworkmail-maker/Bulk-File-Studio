@@ -726,3 +726,24 @@ test('log summary keeps original diff rows and opens formatted JSON next to non-
  await $('log-close').dispatch('click');
  assert.equal($('log-detail').children.length,0);
 });
+
+test('virtual text scrolling keeps the actual bottom after mixed-height row measurement',async()=>{
+ const document=documentFromHTML('<html><body><div id="viewport"><table><thead></thead><tbody id="body"></tbody></table></div></body></html>');
+ const viewport=document.getElementById('viewport'),body=document.getElementById('body');
+ viewport.clientHeight=160;viewport.clientWidth=800;
+ const header=34;Object.defineProperty(body,'previousElementSibling',{value:{getBoundingClientRect:()=>({height:header})}});
+ const originalCreate=document.createElement.bind(document);
+ document.createElement=tag=>{const node=originalCreate(tag);node.style.setProperty=(name,value)=>{if(name==='height')node.measuredHeight=parseFloat(value);};return node;};
+ Object.defineProperty(viewport,'scrollHeight',{get:()=>header+body.children.reduce((sum,row)=>sum+(row.className==='text-compare-spacer'?(row.children[0].measuredHeight||0):row.actualHeight),0)});
+ let top=0;Object.defineProperty(viewport,'scrollTop',{get:()=>Math.min(top,Math.max(0,viewport.scrollHeight-viewport.clientHeight)),set:value=>{top=Math.max(0,Math.min(value,Math.max(0,viewport.scrollHeight-viewport.clientHeight)));}});
+ const window={textCompareView:view,requestAnimationFrame:callback=>callback()};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/text-compare-scroll.js'),'utf8'),{window,document});
+ const rows=Array.from({length:200},(_,index)=>[index+1,'short',index+1,'short']);
+ const scroll=window.textCompareScroll.create({viewport,body,createFold:()=>{throw Error('unexpected fold');},createRow:(_,index)=>{const row=document.createElement('tr');row.actualHeight=index>180?100:24;row.getBoundingClientRect=()=>({height:row.actualHeight});return row;}});
+ scroll.set(rows,rows.map((_,i)=>i),{...view.normalize(),wrap:true});
+ viewport.scrollTop=viewport.scrollHeight;await viewport.dispatch('scroll');
+ assert.ok(viewport.scrollHeight-viewport.clientHeight-viewport.scrollTop<=2);
+ assert.ok(body.children.some(row=>row.getAttribute('aria-rowindex')==='201'));
+ viewport.scrollTop-=100;await viewport.dispatch('scroll');
+ assert.ok(viewport.scrollTop<viewport.scrollHeight-viewport.clientHeight-5);
+});

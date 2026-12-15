@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
  const toolbox=typeof module!=='undefined'&&module.exports?require('./toolbox-model'):window.toolboxModel;
- const PAGES=Object.freeze({home:'首頁',notes:'資料工作區',favorites:'我的收藏',tracking:'Everything 追蹤',planning:'日曆／看板',snippets:'常用文字片段','prompt-builder':'提示詞產生器',zip:'ZIP 更新助手','text-compare':'文字比較',rename:'檔案工具',search:'全域搜尋',...toolbox.pages});
+ const PAGES=Object.freeze({home:'首頁',notes:'資料工作區',favorites:'我的收藏',tracking:'Everything 追蹤',planning:'日曆／看板',snippets:'常用文字片段','prompt-builder':'提示詞產生器',zip:'ZIP 工具','text-compare':'文字比較',rename:'檔案工具',search:'全域搜尋',...toolbox.pages});
  const MORE='more';
  const ORDER=Object.freeze(Object.keys(PAGES)),COLLAPSED=Object.freeze(['prompt-builder','zip','text-compare','rename','search',...Object.keys(toolbox.pages)]);
  const HINTS=Object.freeze({

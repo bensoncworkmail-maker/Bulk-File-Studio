@@ -137,7 +137,7 @@ async function scan(value, protectedRoot, service) {
         const size = Number(stat.size);
         totalSize += size;
         if (size > service.limits.file || totalSize > service.limits.total) {
-          throw Error('來源檔案超過 ZIP 更新助手支援的大小：' + archivePath);
+          throw Error('來源檔案超過 ZIP 工具支援的大小：' + archivePath);
         }
         files.push({ name: archivePath, absolute, size, stat: identity(stat) });
       }
@@ -197,7 +197,7 @@ async function writeArchive(temp, plan, service) {
   const meter = new Transform({
     transform(chunk, encoding, callback) {
       size += chunk.length;
-      if (size > service.limits.archive) return callback(Error('ZIP 超過 ZIP 更新助手支援的壓縮檔大小'));
+      if (size > service.limits.archive) return callback(Error('ZIP 超過 ZIP 工具支援的壓縮檔大小'));
       callback(null, chunk);
     }
   });

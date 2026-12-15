@@ -905,6 +905,18 @@ app.whenReady().then(() => {
   handle('everything-copy-query',(_,id)=>{clipboard.writeText(require('./everything-query').searchExpression(everythingTracking.query(id)));return {copied:1};});
   handle('workflow-operation-cancel',()=>{if(!relocationJob)return {canceled:false};relocationJob.cancel();return {requested:true};});
   handle('everything-tracking-list',()=>everythingTracking.list());
+  handle('everything-choose-folders',async(_,defaultPath)=>{
+    const selected=await dialog.showOpenDialog(win,{title:'選擇 Everything 搜尋資料夾',...(typeof defaultPath==='string'&&path.win32.isAbsolute(defaultPath)?{defaultPath}:{}),properties:['openDirectory','multiSelections']});
+    if(selected.canceled)return {canceled:true};
+    const {folderToken}=require('./everything-query');
+    if(selected.filePaths.length>50)throw Error('最多選擇 50 個資料夾');
+    selected.filePaths.forEach(folderToken);return {paths:selected.filePaths};
+  });
+  handle('everything-tracking-preview',async(_,input)=>{
+    const {rows,truncated,skipped}=await everything.search(input,{publish:false,offset:0,pageSize:50});
+    return {rows,truncated,skipped};
+  });
+  handle('everything-copy-expression',(_,input)=>{clipboard.writeText(require('./everything-query').searchExpression(input));return {copied:1};});
   handle('everything-tracking-manage-tag',(_,input)=>{const result=everythingTracking.manageTag(input);trackingChanged();return result;});
   handle('everything-tracking-save',(_,input)=>{const value=everythingTracking.save(input);trackingChanged();return value;});
   handle('everything-tracking-remove',(_,id)=>{everythingTracking.remove(id);trackingChanged();return everythingTracking.list();});
