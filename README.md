@@ -10,6 +10,8 @@ Bulk File Studio 是繁體中文 Windows 桌面工具，將檔案收藏、標籤
 
 ## 近期更新
 
+- **檔案比較（v1.193.0）**：以單一入口進入資料夾／一般檔案內容比較、文字差異及 ZIP 更新模式。可逐項保留、暫存文字合併、預覽指定輸出並安全更新及還原，不自動刪除額外檔案。[操作及安全界線](docs/file-compare-p0-zh-Hant.md)。
+
 - **工作集與浮動工具**。工作集改為工具箱主入口，提供檔案和資料夾選擇器。查看紀錄可逐筆釘選成桌面便條。文字片段選擇窗支援方向鍵及 Enter。一般解壓的 Everything 表格可雙擊開啟或定位 ZIP。
 
 - **工作區貼圖與 ZIP 操作改善（v1.137.0）**：工作區筆記支援貼圖與縮圖；ZIP 表格記住排序、資料夾預設收合並記憶，常用目標可儲存／移除，主要操作固定顯示。[ZIP 說明](docs/zip-update-assistant-zh-Hant.md) · [工作區貼圖](docs/workspace-images-zh-Hant.md)。
@@ -112,7 +114,7 @@ start "" "C:\Tools\Bulk File Studio.exe" --open-page tracking
 start "" "C:\Tools\Bulk File Studio.exe" --open-item record 11111111-2222-3333-4444-555555555555
 ```
 
-- `--open-page <頁面代碼>` 可用 `home`（首頁）、`notes`（資料工作區）、`favorites`（我的收藏）、`tracking`（Everything 追蹤）、`snippets`（常用文字片段）、`zip`（ZIP 工具）、`rename`（檔案工具）、`search`（全域搜尋）、`planning`（日曆／看板）、`logs`（查看紀錄）、`more`（更多頁面，舊 `productivity` 參數仍可用）、`settings`（設定）、`info`（資訊與更新紀錄）。
+- `--open-page <頁面代碼>` 可用 `home`（首頁）、`notes`（資料工作區）、`favorites`（我的收藏）、`tracking`（Everything 追蹤）、`snippets`（常用文字片段）、`zip`（ZIP 工具）、`file-compare`（檔案比較）、`text-compare`（文字模式）、`rename`（檔案工具）、`search`（全域搜尋）、`planning`（日曆／看板）、`logs`（查看紀錄）、`more`（更多頁面，舊 `productivity` 參數仍可用）、`settings`（設定）、`info`（資訊與更新紀錄）。
 - `--open-item <類型> <UUID>` 支援 `record`（工作區紀錄）、`sheet`（工作區資料表）、`favorite`（檔案／資料夾收藏）、`tracking`（已儲存的追蹤搜尋）、`snippet`（文字片段）。
 - 可在紀錄詳情、資料表右鍵選單、收藏右鍵選單、追蹤搜尋右鍵選單或已儲存的片段編輯區，按「複製啟動參數」，貼在 EXE 路徑後方。Windows 捷徑的目標可直接填入引號內的 EXE 路徑和參數。
 

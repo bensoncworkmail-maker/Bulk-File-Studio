@@ -80,8 +80,8 @@ async function removeReviewFile(filename,recursive=false){
  catch{/* A stale or inaccessible temporary path is cleared on the next safe session. */}
 }
 class ZipUpdate{
- constructor(root,{limits=LIMITS,progress=()=>{},now=Date.now}={}){
-  this.root=path.resolve(root);assertLocalPath(this.root);fs.mkdirSync(this.root,{recursive:true});this.limits=limits;this.progress=progress;this.now=now;this.index=path.join(this.root,'history.json');this.history=readJSON(this.index,{sourceFolders:[],targetFolders:[],runs:[]});
+ constructor(root,{limits=LIMITS,progress=()=>{},now=Date.now,protectedRoot=root}={}){
+  this.root=path.resolve(root);this.protectedRoot=path.resolve(protectedRoot);assertLocalPath(this.root);fs.mkdirSync(this.root,{recursive:true});this.limits=limits;this.progress=progress;this.now=now;this.index=path.join(this.root,'history.json');this.history=readJSON(this.index,{sourceFolders:[],targetFolders:[],runs:[]});
   for(const key of ['sourceFolders','targetFolders','savedTargets','batchSourceFolders'])this.history[key]=(Array.isArray(this.history[key])?this.history[key]:[]).filter(v=>typeof v==='string'&&v.length<2000).slice(0,key==='savedTargets'?50:10);
   this.history.targetDetails=(Array.isArray(this.history.targetDetails)?this.history.targetDetails:[]).filter(item=>item&&typeof item.path==='string'&&typeof item.name==='string'&&item.name.length<=80&&this.history.savedTargets.includes(item.path)).slice(0,50);
   this.history.runs=(Array.isArray(this.history.runs)?this.history.runs:[]).filter(r=>r&&ID.test(r.id)).slice(0,20);
@@ -93,7 +93,7 @@ class ZipUpdate{
  rememberSource(folder){if(this.busy)throw Error('請等待目前操作完成');this.remember('sourceFolders',folder);return this.state();}
  saveTarget(folder=this.selected.target,name){if(this.busy)throw Error('請等待目前操作完成');if(!folder)throw Error('請先選擇目標資料夾');assertLocalPath(folder);if(!fs.statSync(folder).isDirectory())throw Error('目標資料夾不存在');if(this.history.savedTargets.length>=50&&!this.history.savedTargets.some(p=>p.toLowerCase()===folder.toLowerCase()))throw Error('最多儲存 50 個常用目標位置');if(name!==undefined&&(typeof name!=='string'||name.trim().length>80))throw Error('常用位置名稱最多 80 字');const previous=this.history.targetDetails.find(item=>item.path.toLowerCase()===folder.toLowerCase());this.history.savedTargets=[folder,...this.history.savedTargets.filter(p=>p.toLowerCase()!==folder.toLowerCase())];this.history.targetDetails=this.history.targetDetails.filter(item=>item.path.toLowerCase()!==folder.toLowerCase());const label=name===undefined?previous?.name:name.trim();if(label)this.history.targetDetails.push({path:folder,name:label});this.save();return this.state();}
  forgetTarget(kind,index){if(this.busy)throw Error('請等待目前操作完成');const key=kind==='saved'?'savedTargets':kind==='recent'?'targetFolders':'';if(!key||!Number.isInteger(index)||index<0||index>=this.history[key].length)throw Error('位置清單已變更，請重新選擇');const folder=this.history[key][index];for(const list of ['savedTargets','targetFolders'])this.history[list]=this.history[list].filter(p=>p.toLowerCase()!==folder.toLowerCase());this.history.targetDetails=this.history.targetDetails.filter(item=>item.path.toLowerCase()!==folder.toLowerCase());this.save();return this.state();}
- setTarget(folder){if(this.busy)throw Error('請等待目前操作完成');assertLocalPath(folder);if(!fs.statSync(folder).isDirectory())throw Error('目標資料夾不存在');if(within(this.root,folder))throw Error('請選擇應用程式資料以外的目標資料夾');this.remember('targetFolders',folder);this.selected.target=path.resolve(folder);this.plan=null;return this.state();}
+ setTarget(folder){if(this.busy)throw Error('請等待目前操作完成');assertLocalPath(folder);if(!fs.statSync(folder).isDirectory())throw Error('目標資料夾不存在');if(within(this.protectedRoot,folder))throw Error('請選擇應用程式資料以外的目標資料夾');this.remember('targetFolders',folder);this.selected.target=path.resolve(folder);this.plan=null;return this.state();}
  check(){if(this.canceled){const e=Error('操作已取消');e.code='CANCELED';throw e;}}
  cancel(){if(this.busy)this.canceled=true;return {requested:Boolean(this.busy)};}
  async guard(task){if(this.busy)throw Error('另一項 ZIP 操作仍在執行');this.busy=true;this.canceled=false;try{return await task();}finally{this.busy=false;}}
@@ -299,7 +299,7 @@ class ZipUpdate{
   }
   return results;
  });}
- destination(relative){const target=this.selected.target,file=path.resolve(target,...relative.split('/'));if(!target||!within(target,file)||file===target||within(this.root,file))throw Error('目的地超出選定範圍');assertLocalPath(file);return file;}
+ destination(relative){const target=this.selected.target,file=path.resolve(target,...relative.split('/'));if(!target||!within(target,file)||file===target||within(this.protectedRoot,file))throw Error('目的地超出選定範圍');assertLocalPath(file);return file;}
  async compareStructure(rows){
   const parents=new Set(rows.map(row=>path.posix.dirname(row.relative)).filter(parent=>parent!=='.'));
   let missing=0;
@@ -315,15 +315,29 @@ class ZipUpdate{
  }
  async preview(sourceRoot=''){return this.guard(async()=>{
   this.plan=null;if(!this.files.length||!this.selected.target)throw Error('請先選擇 ZIP 及目標資料夾');if(typeof sourceRoot!=='string'||sourceRoot&&!this.roots.includes(sourceRoot))throw Error('來源根目錄無效');assertLocalPath(this.selected.target);if(!fs.statSync(this.selected.target).isDirectory())throw Error('目標資料夾不存在');
+  const targetIdentity=directoryIdentity(this.selected.target);
   const reviewDirectory=path.join(this.sessionDir,'review');
   assertLocalPath(reviewDirectory);await fsp.rm(reviewDirectory,{recursive:true,force:true});
   const selected=this.files.filter(r=>!sourceRoot||r.name.startsWith(sourceRoot+'/'));const rows=[];
   for(const row of selected){this.check();const relative=sourceRoot?row.name.slice(sourceRoot.length+1):row.name;let before=null,destination='',error='';try{destination=this.destination(relative);before=await fingerprint(destination,()=>this.check(),this.limits.file);}catch(e){if(e.code==='CANCELED')throw e;error=e.message;}
    rows.push({...row,relative,destination,before,status:error?'blocked':before===null?'added':same(before,row)?'same':'changed',error});this.emit('compare',rows.length,selected.length,relative);
   }
-  const structureWarning=await this.compareStructure(rows);this.check();
-  this.plan={token:crypto.randomUUID(),revision:0,at:this.now(),sourceRoot,target:this.selected.target,zipPath:this.selected.zipPath,structureWarning,rows};
-  return {...this.plan,rows:rows.map(({stage,hash,before,...r})=>r)};
+  const structureWarning=await this.compareStructure(rows);this.check();if(directoryIdentity(this.selected.target)!==targetIdentity)throw Error('目標資料夾已變更，請重新比較');
+  this.plan={token:crypto.randomUUID(),revision:0,at:this.now(),sourceRoot,target:this.selected.target,targetIdentity,zipPath:this.selected.zipPath,structureWarning,rows};
+  const {targetIdentity:_identity,...summary}=this.plan;return {...summary,rows:rows.map(({stage,hash,before,...r})=>r)};
+ });}
+ async targetOnly(token,page=0,refresh=false){return this.guard(async()=>{
+  const plan=this.plan;if(!plan||plan.token!==token||this.now()-plan.at>30*60*1000)throw Error('預覽已失效，請重新比較');
+  if(directoryIdentity(plan.target)!==plan.targetIdentity)throw Error('目標資料夾已變更，請重新比較');
+  if(!plan.targetOnly||refresh){
+   const source=require('./file-compare-source'),target=await source.inspect(plan.target,'folder',this.protectedRoot);
+   const scanned=await source.scan(target,this.protectedRoot,'',()=>this.check(),source.LIMITS,{metadataOnly:true});
+   const known=new Set(plan.rows.map(row=>zipNameKey(row.relative)));
+   const extras=scanned.complete?[...scanned.entries.entries()].filter(([key,item])=>item.kind==='file'&&!known.has(key)).map(([,item])=>({relative:item.relative,size:item.size})):[];
+   extras.sort((a,b)=>a.relative.localeCompare(b.relative,'zh-Hant',{numeric:true}));plan.targetOnly={complete:scanned.complete,errors:scanned.errors,rows:extras};
+  }
+  const value=plan.targetOnly,last=Math.max(0,Math.ceil(value.rows.length/100)-1),index=Math.min(last,Math.max(0,Number.isInteger(page)?page:0));
+  return {complete:value.complete,errors:value.errors,total:value.rows.length,page:index,last,rows:value.rows.slice(index*100,index*100+100)};
  });}
  getPlan(token,ids,{allowKept=false}={}){const plan=this.plan;if(!plan||plan.token!==token||this.now()-plan.at>30*60*1000)throw Error('預覽已失效，請重新比較');if(!Array.isArray(ids)||!ids.length||ids.length>this.limits.entries||new Set(ids).size!==ids.length)throw Error('請選擇要套用的檔案');const rows=ids.map(id=>plan.rows.find(r=>r.id===id));if(rows.some(r=>!r||!['added','changed'].includes(r.status)||!allowKept&&r.review?.kind==='current'))throw Error('選取項目無效或不可套用');return {plan,rows};}
  async readTextSource(token,id,side){
@@ -400,24 +414,24 @@ class ZipUpdate{
   if(revision!==undefined&&revision!==plan.revision)throw Error('審查結果已變更，請重新確認套用。');
   this.plan=null;const id=crypto.randomUUID(),dir=path.join(this.root,'runs',id),manifestPath=path.join(dir,'manifest.json');await fsp.mkdir(dir,{recursive:true});
   const output=row=>row.review?.kind==='merged'?row.review:row;
-  const run={id,date:new Date(this.now()).toISOString(),zipPath:plan.zipPath,target:plan.target,sourceRoot:plan.sourceRoot,status:'running',items:rows.map(r=>({id:r.id,relative:r.relative,before:r.before,after:{hash:output(r).hash,size:output(r).size},...(r.review?{resolution:r.review.kind}:{}),state:'pending',error:''}))};writeJSON(manifestPath,run);const summary={id,date:run.date,zipPath:run.zipPath,target:run.target,status:'running',count:rows.length};this.history.runs=[summary,...this.history.runs].slice(0,20);this.save();
+  const run={id,date:new Date(this.now()).toISOString(),zipPath:plan.zipPath,target:plan.target,sourceRoot:plan.sourceRoot,...(plan.targetIdentity?{targetIdentity:plan.targetIdentity}:{}),...(plan.kind?{kind:plan.kind}:{}),status:'running',items:rows.map(r=>({id:r.id,relative:r.relative,before:r.before,after:{hash:output(r).hash,size:output(r).size},...(r.review?{resolution:r.review.kind}:{}),state:'pending',error:''}))};writeJSON(manifestPath,run);const summary={id,date:run.date,zipPath:run.zipPath,target:run.target,status:'running',count:rows.length};this.history.runs=[summary,...this.history.runs].slice(0,20);this.save();
   for(let i=0;i<rows.length;i++){
    const row=rows[i],item=run.items[i];let temp;
    if(this.canceled)break;
    try{
-    const destination=this.destination(row.relative);if(this.selected.target!==plan.target)throw Error('目標已變更，請重新預覽');const actual=await fingerprint(destination,()=>this.check(),this.limits.file);if(!same(actual,row.before)||actual&&actual.mtime!==row.before.mtime)throw Error('目標在預覽後變更，請重新比較');
+    const destination=this.destination(row.relative);if(plan.targetIdentity&&directoryIdentity(plan.target)!==plan.targetIdentity)throw Error('目標資料夾身分已變更');if(plan.validate)await plan.validate(row,destination);if(this.selected.target!==plan.target)throw Error('目標已變更，請重新預覽');const actual=await fingerprint(destination,()=>this.check(),this.limits.file);if(!same(actual,row.before)||actual&&actual.mtime!==row.before.mtime)throw Error('目標在預覽後變更，請重新比較');
     if(!same(await fingerprint(row.stage,()=>this.check(),this.limits.file),row))throw Error('來源快照已變更，請重新選擇 ZIP');
     const payload=output(row);
     if(payload!==row&&!same(await fingerprint(payload.stage,()=>this.check(),this.limits.file),payload))throw Error('合併暫存已變更，請重新比較');
     if(row.before){const backup=path.join(dir,row.id+'.bak');await fsp.copyFile(destination,backup,fs.constants.COPYFILE_EXCL);if(!same(await fingerprint(backup,()=>this.check(),this.limits.file),row.before))throw Error('備份校驗不一致');}
     item.state='backed-up';logItem(dir,item);assertLocalPath(destination);await fsp.mkdir(path.dirname(destination),{recursive:true});assertLocalPath(destination);temp=path.join(path.dirname(destination),'.bfs-zip-'+crypto.randomUUID()+'.tmp');await fsp.copyFile(payload.stage,temp,fs.constants.COPYFILE_EXCL);if(row.before)await fsp.chmod(temp,row.before.mode&0o777);if(!same(await fingerprint(temp,()=>this.check(),this.limits.file),payload))throw Error('寫入校驗不一致');
-    this.check();if(!same(await fingerprint(destination,()=>this.check(),this.limits.file),row.before))throw Error('目標在套用期間變更');assertLocalPath(destination);item.state='writing';logItem(dir,item);
+    this.check();if(plan.targetIdentity&&directoryIdentity(plan.target)!==plan.targetIdentity)throw Error('目標資料夾身分已變更');if(plan.validate)await plan.validate(row,destination);if(!same(await fingerprint(destination,()=>this.check(),this.limits.file),row.before))throw Error('目標在套用期間變更');assertLocalPath(destination);item.state='writing';logItem(dir,item);
     if(row.before)await fsp.rename(temp,destination);else{await fsp.link(temp,destination);await fsp.unlink(temp);}temp=null;item.state='applied';logItem(dir,item);
    }catch(e){item.error=e.message;if(item.state!=='writing')item.state='failed';logItem(dir,item);if(e.code==='CANCELED')this.canceled=true;}
    finally{if(temp)await fsp.rm(temp,{force:true});}this.emit('apply',i+1,rows.length,row.relative);
   }
   run.status=this.canceled?'canceled':run.items.some(r=>r.state!=='applied')?'partial':'completed';writeJSON(manifestPath,run);summary.status=run.status;this.save();
-  await removeReviewFile(path.join(this.sessionDir,'review'),true);
+  if(this.sessionDir)await removeReviewFile(path.join(this.sessionDir,'review'),true);
   return this.result(run,dir);
  });}
  result(run,dir){return {id:run.id,status:run.status,backupRoot:dir,applied:run.items.filter(r=>r.state==='applied').length,restored:run.items.filter(r=>r.state==='restored').length,rows:run.items.map(({id,relative,state,error,resolution})=>({id,relative,state,error,...(resolution?{resolution}:{})}))};}
@@ -425,7 +439,7 @@ class ZipUpdate{
  async undo(id){return this.guard(async()=>{
   const {dir,file,run}=this.readRun(id);
   for(let i=run.items.length-1;i>=0;i--){if(this.canceled)break;const item=run.items[i];if(!['applied','writing'].includes(item.state))continue;let temp;
-   try{const relative=entryPath(item.relative),dest=path.resolve(run.target,...relative.split('/'));if(!within(run.target,dest)||within(this.root,dest)||!ID.test(item.id))throw Error('還原路徑無效');assertLocalPath(dest);const actual=await fingerprint(dest,()=>this.check(),this.limits.file);if(same(actual,item.before)){item.state='restored';item.error='';continue;}if(!same(actual,item.after))throw Error('檔案在更新後已變更或不存在，已保留目前版本');
+   try{if(run.targetIdentity&&directoryIdentity(run.target)!==run.targetIdentity)throw Error('還原目標資料夾身分已變更');const relative=entryPath(item.relative),dest=path.resolve(run.target,...relative.split('/'));if(!within(run.target,dest)||within(this.protectedRoot,dest)||!ID.test(item.id))throw Error('還原路徑無效');assertLocalPath(dest);const actual=await fingerprint(dest,()=>this.check(),this.limits.file);if(run.kind==='local'&&actual&&(fs.lstatSync(dest).nlink>1||(actual.mode&0o222)===0))throw Error('還原目標為硬連結或唯讀檔案');if(same(actual,item.before)){item.state='restored';item.error='';continue;}if(!same(actual,item.after))throw Error('檔案在更新後已變更或不存在，已保留目前版本');
     if(item.before){const backup=path.join(dir,item.id+'.bak');if(!same(await fingerprint(backup,()=>this.check(),this.limits.file),item.before))throw Error('備份遺失或已變更');temp=path.join(path.dirname(dest),'.bfs-undo-'+crypto.randomUUID()+'.tmp');await fsp.copyFile(backup,temp,fs.constants.COPYFILE_EXCL);await fsp.chmod(temp,item.before.mode&0o777);if(!same(await fingerprint(temp,()=>this.check(),this.limits.file),item.before))throw Error('還原校驗不一致');}
     this.check();if(!same(await fingerprint(dest,()=>this.check(),this.limits.file),item.after))throw Error('檔案在還原期間變更');assertLocalPath(dest);if(temp){await fsp.rename(temp,dest);temp=null;}else await fsp.unlink(dest);item.state='restored';item.error='';
    }catch(e){if(e.code==='CANCELED')this.canceled=true;item.error=e.message;}finally{if(temp)await fsp.rm(temp,{force:true});logItem(dir,item);}this.emit('undo',run.items.length-i,run.items.length,item.relative);

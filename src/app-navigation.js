@@ -12,6 +12,7 @@
   notes:{tab:'tab-notes',sections:['notes-page']},
   search:{tab:'tab-search',sections:['search-page','search-content']},
   zip:{tab:'tab-zip',sections:['zip-update-page']},
+  'file-compare':{tab:'tab-text-compare',sections:['file-compare-page']},
   'text-compare':{tab:'tab-text-compare',sections:['text-compare-page']},
   planning:{tab:'tab-planning',sections:['planning-page']},
   logs:{tab:'tab-search',sections:['search-page','logs-page']},
@@ -58,9 +59,9 @@
   });
 
   function updateMore(){
-   const active=menu.contains(tabs.get(current==='logs'?'search':current));
+   const active=menu.contains(tabs.get(current==='logs'?'search':current==='file-compare'?'text-compare':current));
    toggle.classList.toggle('active',active);
-   toggle.setAttribute('aria-label',active?'更多頁面，目前頁面：'+(current==='logs'?'查看紀錄':model.PAGES[current]):'更多頁面');
+   toggle.setAttribute('aria-label',active?'更多頁面，目前頁面：'+(current==='logs'?'查看紀錄':current==='file-compare'?'檔案比較':model.PAGES[current]):'更多頁面');
   }
   function configure(value){
    const {order,collapsed}=model.normalize(value);

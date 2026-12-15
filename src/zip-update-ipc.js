@@ -5,7 +5,7 @@ function existing(filepath){
  try{return fs.lstatSync(filepath);}catch(error){if(error.code!=='ENOENT')throw error;return null;}
 }
 function register({handle,root,downloads,dialog,parent,fileOperation,progress,openPath,locate,pickMenu,trash,onTrashed,tracking,textCompare}){
- const service=new ZipUpdate(path.join(root,'zip-updates'),{progress}),{FolderBrowser}=require('./zip-update-browser'),browsers={source:new FolderBrowser('source'),target:new FolderBrowser('target',{forbiddenRoot:service.root})};
+ const service=new ZipUpdate(path.join(root,'zip-updates'),{progress,protectedRoot:root}),{FolderBrowser}=require('./zip-update-browser'),browsers={source:new FolderBrowser('source'),target:new FolderBrowser('target',{forbiddenRoot:root})};
  let batchBrowser=new FolderBrowser('source',{forbiddenRoot:root});
  let lockedZip,batchTarget='',lastBatchTarget='';
  let lastCreatedZip='';
@@ -351,6 +351,7 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
    throw Error('項目已變更或不可直接開啟');
   }
   if(action==='preview')return service.preview(value);
+  if(action==='target-only')return service.targetOnly(value?.token,value?.page,value?.refresh===true);
   if(action==='apply')return fileOperation(async()=>{
    const {plan,rows}=service.getPlan(value?.token,value?.ids);
    const revision=plan.revision;

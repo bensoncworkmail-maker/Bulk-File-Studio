@@ -256,6 +256,7 @@
      callbacks.showToast('已釘選桌面便條');
     }catch(error){callbacks.showFailure('無法釘選桌面便條',error);}
    }}]:[]),
+   ...(window.fileCompareUI?[{label:'帶入檔案比較',disabled:count>2||!token,run:()=>window.fileCompareUI.fromTracking({id:query.id,token,indices:[...selected]})}]:[]),
    {label:'複製完整路徑 · Ctrl+C',run:()=>action('copy')},{label:'複製檔名 · Ctrl+Shift+C',run:()=>action('copy-names')},{label:'複製所在資料夾',run:()=>action('copy-folders')},{label:'複製所選表格（可貼到試算表）',run:()=>action('copy-table')},
    {label:'重新命名… · F2',disabled:!one,run:renameItem},{label:'批次改名…',run:()=>action('rename')},{label:'批次搬移… · Ctrl+Shift+M',run:()=>action('move')},{label:'保留為一般收藏',run:()=>action('favorite')},{label:'移至資源回收筒… · Delete',run:()=>action('trash')},
    {label:'全選結果 · Ctrl+A',run:()=>selectResults('all')},{label:'取消選取 · Esc',run:()=>selectResults('none')},{label:'複製搜尋條件',run:copyQuery},{label:'編輯搜尋／標籤',run:()=>editor(current())}];

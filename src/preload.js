@@ -162,6 +162,12 @@ contextBridge.exposeInMainWorld('textCompareAPI',Object.freeze({
  reviewOutput:(token,action,request)=>invoke('text-compare-review-output',token,action,request)
 }));
 
+contextBridge.exposeInMainWorld('fileCompareAPI',Object.freeze({
+ command:(action,value)=>invoke('file-compare',action,value),
+ drop:(side,file)=>invoke('file-compare','source',{side,path:webUtils.getPathForFile(file)}),
+ onProgress:callback=>{const listener=(_,value)=>callback(value);ipcRenderer.on('file-compare-progress',listener);return ()=>ipcRenderer.removeListener('file-compare-progress',listener);}
+}));
+
 contextBridge.exposeInMainWorld('zipUpdateAPI',Object.freeze({
  command:(action,value)=>invoke('zip-update',action,value),
  drop:file=>invoke('zip-update','drop-zip',webUtils.getPathForFile(file)),

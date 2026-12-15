@@ -1,0 +1,98 @@
+'use strict';
+const fs=require('node:fs'),fsp=fs.promises,path=require('node:path');
+const {assertLocalPath}=require('./offline-policy');
+const {entryPath,fingerprint,within,zipNameKey}=require('./zip-update');
+const {rules}=require('./zip-create');
+const LIMITS=Object.freeze({entries:20000,file:512*1024*1024,total:4*1024*1024*1024,scanMs:120000});
+const identity=stat=>[stat.dev,stat.ino,stat.birthtimeNs,stat.size,stat.mtimeNs,stat.ctimeNs,stat.mode,stat.nlink].join(':');
+const directoryIdentity=stat=>[stat.dev,stat.ino,stat.birthtimeNs].join(':');
+const same=(a,b)=>a===null?b===null:b!==null&&a.size===b.size&&a.hash===b.hash;
+function safePath(value,root){
+ if(typeof value!=='string'||value.length>4096)throw Error('請輸入本機完整路徑');
+ const file=path.resolve(assertLocalPath(value));
+ if(within(root,file))throw Error('不接受應用程式資料內的位置');
+ return file;
+}
+async function inspect(value,kind,root){
+ const file=safePath(value,root),stat=await fsp.lstat(file,{bigint:true});
+ if(kind==='folder'?!stat.isDirectory():!stat.isFile())throw Error(kind==='folder'?'請選擇本機資料夾':'請選擇本機一般檔案');
+ if(kind==='file'&&stat.nlink>1n)throw Error('不接受硬連結檔案');
+ return {kind,path:file,identity:kind==='folder'?directoryIdentity(stat):identity(stat)};
+}
+async function verifiedFile(file,root,check=()=>{},max=LIMITS.file){
+ file=safePath(file,root);
+ const before=await fsp.lstat(file,{bigint:true});
+ if(!before.isFile()||before.nlink>1n)throw Error('非一般檔案或硬連結');
+ const value=await fingerprint(file,check,max);
+ const after=await fsp.lstat(file,{bigint:true});
+ if(!value||identity(before)!==identity(after))throw Error('檔案在讀取期間變更');
+ return {...value,identity:identity(after),file};
+}
+async function verifyDestination(root,destination,protectedRoot,check=()=>{},cache){
+ const relative=path.relative(root,destination);if(!relative||!within(root,destination))throw Error('輸出超出指定位置');
+ let current=root;for(const part of relative.split(path.sep)){
+  check();safePath(current,protectedRoot);let listing=cache?.get(current);
+  if(!listing){
+   try{
+    const stat=await fsp.lstat(current);if(!stat.isDirectory()||(stat.mode&0o222)===0)throw Error('輸出資料夾不可寫入');
+    listing=new Map();let count=0;for await(const entry of await fsp.opendir(current)){
+     check();if(++count>LIMITS.entries)throw Error('輸出資料夾項目超過安全驗證上限');const key=zipNameKey(entry.name),names=listing.get(key)||[];names.push(entry.name);listing.set(key,names);
+    }
+    if(cache&&cache.size<32)cache.set(current,listing);
+   }catch(error){if(error.code==='ENOENT')break;throw error;}
+  }
+  const matches=listing.get(zipNameKey(part))||[];if(matches.length>1||matches.length&&matches[0]!==part)throw Error('輸出位置存在大小寫或正規表示衝突：'+part);
+  current=path.join(current,part);
+ }
+ return safePath(destination,protectedRoot);
+}
+async function verifyFile(entry,root,check){
+ const actual=await verifiedFile(entry.file,root,check);
+ if(actual.identity!==entry.identity||!same(actual,entry))throw Error('來源或目標在比較後變更，請重新比較：'+path.basename(entry.file));
+ return actual;
+}
+async function scan(source,root,exclude,check=()=>{},limits=LIMITS,{metadataOnly=false}={}){
+ const entries=new Map(),errors=[],started=Date.now(),patterns=rules(exclude),directories=[];
+ let count=0,total=0,excluded=0,complete=true;
+ const stop=()=>{check();if(Date.now()-started>limits.scanMs)throw Error('掃描逾時');};
+ const failure=(relative,error)=>{complete=false;if(errors.length<100)errors.push(relative+'：'+(error.message||error));};
+ const add=async(file,relative,stat)=>{
+  const key=zipNameKey(relative);let row={relative,kind:stat.isDirectory()?'folder':'file'};
+  try{
+   if(entryPath(relative)!==relative)throw Error('不安全或不相容的相對路徑');
+   safePath(file,root);
+   if(!stat.isFile()&&!stat.isDirectory())throw Error('連結或特殊項目');
+   if(stat.isFile()){
+    if(metadataOnly){row={...row,size:Number(stat.size),mtime:Number(stat.mtimeMs)};}else{
+     if(stat.size>BigInt(limits.file))throw Error('檔案超過比較大小限制');
+     const amount=Number(stat.size);total+=amount;if(total>limits.total)throw Error('掃描總大小超過上限');
+     const verified=await verifiedFile(file,root,stop,limits.file);total+=verified.size-amount;if(total>limits.total)throw Error('掃描總大小超過上限');row={...row,...verified};
+    }
+   }else row={...row,file,identity:directoryIdentity(stat),size:0};
+  }catch(error){if(error.code==='CANCELED')throw error;row={relative,kind:'blocked',error:error.message};failure(relative,error);}
+  if(entries.has(key)){const previous=entries.get(key);row={relative:previous.relative,kind:'blocked',error:'同一側有重複或大小寫衝突：'+relative};failure(relative,Error(row.error));}
+  entries.set(key,row);return row;
+ };
+ async function walk(directory,relative=''){
+  stop();const directoryBefore=await fsp.lstat(directory,{bigint:true});
+  if(!directoryBefore.isDirectory())throw Error('資料夾已變更');
+  directories.push({file:directory,identity:directoryIdentity(directoryBefore),mtime:directoryBefore.mtimeNs.toString()});
+  for await(const item of await fsp.opendir(directory)){
+   stop();if(++count>limits.entries)throw Error('掃描項目超過 '+limits.entries+' 個');
+   const name=relative?relative+'/'+item.name:item.name;
+   if(patterns.some(rule=>rule.matches(name))){excluded++;continue;}
+   const file=path.join(directory,item.name);
+   try{const row=await add(file,name,await fsp.lstat(file,{bigint:true}));if(row.kind==='folder')await walk(file,name);}
+   catch(error){if(error.code==='CANCELED'||count>limits.entries||Date.now()-started>limits.scanMs)throw error;failure(name,error);entries.set(zipNameKey(name),{relative:name,kind:'blocked',error:error.message});}
+  }
+ }
+ try{
+  const actual=await inspect(source.path,source.kind,root);if(actual.identity!==source.identity)throw Error('來源已變更，請重新選擇');
+  if(source.kind==='file')await add(source.path,path.basename(source.path),await fsp.lstat(source.path,{bigint:true}));
+  else await walk(source.path);
+  // A changed directory makes the absence/presence claims unreliable.
+  for(const dir of directories){stop();const stat=await fsp.lstat(dir.file,{bigint:true});if(!stat.isDirectory()||directoryIdentity(stat)!==dir.identity||stat.mtimeNs.toString()!==dir.mtime)throw Error('掃描期間資料夾內容已變更');}
+ }catch(error){if(error.code==='CANCELED')throw error;failure(source.path,error);}
+ return {entries,complete,errors,excluded,count,total};
+}
+module.exports={LIMITS,identity,directoryIdentity,same,safePath,inspect,verifiedFile,verifyFile,verifyDestination,scan};

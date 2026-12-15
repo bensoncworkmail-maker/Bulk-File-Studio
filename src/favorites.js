@@ -305,6 +305,7 @@
     const ids=selected.has(item.id)?[...selected]:[item.id];
     menuAt(event,[
       {label:'開啟',disabled:item.status!=='ready',run:()=>open(item)},
+      ...(window.fileCompareUI?[{label:'帶入檔案比較',disabled:ids.length>2,run:()=>window.fileCompareUI.fromFavorites(ids)}]:[]),
       {label:'顯示所在位置',disabled:item.status!=='ready',run:()=>run(()=>api.show(item.id))},
       ...(window.stickerSettingsUI?.enabled('favorites')?[{label:'釘選為桌面便條',run:()=>run(async()=>{
        await window.stickerSettingsUI.pin('favorites',{id:item.id,kind:'favorite'});
@@ -357,13 +358,14 @@
     let activation;
     navigation=window.studioNavigation.create({
       document,
-      canNavigate:view=>!window.zipUpdateUI?.isBusy()&&!callbacks.isBusy()&&window.productivityUI?.canLeave?.(view)!==false&&(!window.notesUI||window.notesUI.canLeave())&&!document.querySelector('dialog[open]')&&window.textCompareUI?.canLeave?.(view)!==false,
+      canNavigate:view=>!window.fileCompareUI?.isBusy()&&!window.zipUpdateUI?.isBusy()&&!callbacks.isBusy()&&window.productivityUI?.canLeave?.(view)!==false&&(!window.notesUI||window.notesUI.canLeave())&&!document.querySelector('dialog[open]')&&window.textCompareUI?.canLeave?.(view)!==false,
       onShow:view=>{
         window.everythingTrackingUI?.activate(view==='tracking');
         active=view==='favorites';
         if(active)window.workspaceFavoritesUI?.activate();
         settingsActive=!['rename','favorites'].includes(view);
         closeMenu();
+        if(view==='file-compare')activation=window.fileCompareUI?.activate();
         if(view==='text-compare')activation=window.textCompareUI?.activate();else window.textCompareUI?.deactivate?.();
         if(view==='zip')window.zipUpdateUI?.activate();else window.zipUpdateUI?.deactivate?.();
         if(view==='home')window.homeUI?.activate();

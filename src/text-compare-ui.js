@@ -9,6 +9,7 @@
  let result=null,busy=false,activeChange=-1,returnToZip=null,logSummary=false;
  let reviewSession=null,differenceSummary=null,refreshAfterReview=false;
  const isZipReview=()=>reviewSession?.kind==='zip';
+ const isStagedReview=()=>['zip','file'].includes(reviewSession?.kind);
  const reviewLabels=()=>isZipReview()?merge.labels:{incoming:'保留左側',current:'保留右側',both:'保留兩者'};
  let changedLines=[],ignoreEol=false;
  const expandedGaps=new Set();
@@ -89,7 +90,8 @@
   summary.disabled=busy||!result?.rows.length;
   summary.setAttribute('aria-pressed',String(logSummary));
   $('limits').hidden=Boolean(result);
-  $('back').hidden=!returnToZip;
+  $('back').hidden=!returnToZip;$('back').textContent=reviewSession?.kind==='file'?'返回檔案比較':'返回 ZIP 工具';
+  const compareHome=$('compare-home');if(compareHome)compareHome.hidden=Boolean(returnToZip||reviewSession);
   $('back').disabled=busy;
   root.dataset.zipReview=String(isZipReview());
   $('toggle-sources').hidden=$('swap').hidden=$('clear').hidden=Boolean(reviewSession);
@@ -543,7 +545,7 @@
   reviewSession=null;
  }
  function canDiscardReview(){
-  return !reviewSession?.dirty||typeof window.confirm!=='function'||window.confirm('本次合併選擇或文字尚未'+(isZipReview()?'暫存':'輸出')+'，離開後會捨棄這些變更。要繼續嗎？');
+  return !reviewSession?.dirty||typeof window.confirm!=='function'||window.confirm('本次合併選擇或文字尚未'+(isStagedReview()?'暫存':'輸出')+'，離開後會捨棄這些變更。要繼續嗎？');
  }
  function startStandaloneReview(){
   if(busy||editing||returnToZip||reviewSession||!result||!ready()||!api.startReview)return;
@@ -560,7 +562,7 @@
  }
  $('review-start').addEventListener('click',startStandaloneReview);
  $('review-exit').addEventListener('click',()=>{
-  if(busy||!reviewSession||isZipReview()||!canDiscardReview())return;
+  if(busy||!reviewSession||isStagedReview()||!canDiscardReview())return;
   endReview();
   return run(()=>compare());
  });
@@ -621,7 +623,8 @@
   renderControls();
  });
 
- document.getElementById('tab-text-compare').addEventListener('click',open);
+ document.getElementById('tab-text-compare').addEventListener('click',()=>window.fileCompareUI?window.fileCompareUI.open():open());
+ $('compare-home')?.addEventListener('click',()=>window.fileCompareUI?.open());
 
  const reviewRange=range=>range.length?range[0]===range[1]?String(range[0]):range[0]+'–'+range[1]:'無對應行';
  const reviewCounts=counts=>[(isZipReview()?'新增':'左側獨有')+' '+counts.added+' 行',(isZipReview()?'刪除':'右側獨有')+' '+counts.removed+' 行','修改 '+counts.modified+' 行',...(counts.ending?['換行 '+counts.ending+' 行']:[])].join(' · ');
@@ -632,13 +635,13 @@
  function renderReview(){
   $('review').hidden=!reviewSession;
   if(!reviewSession)return;
-  const zip=isZipReview(),labels=reviewLabels();
+  const zip=isZipReview(),staged=isStagedReview(),labels=reviewLabels();
   const available=Boolean(result&&reviewSession.summary),summary=reviewSession.summary;
   const remaining=reviewSession.decisions.filter(choice=>!choice).length;
   $('review-title').textContent=zip?'ZIP 更新 · 逐段審查':'逐段審查與合併';
   $('review-path').textContent=zip?reviewSession.path||files[1]?.location||'':sides.map((_,index)=>sideTitle(index)+'：'+(modes[index]==='file'?files[index]?.location||label(index):'貼上文字')).join(' · ');
   const progress=reviewSession.decisions.length?'未決 '+remaining+'／'+reviewSession.decisions.length+' 區塊':reviewSession.whole?labels[reviewSession.whole]:'請選擇要保留的來源';
-  $('review-summary').textContent=available?(summary.blocks.length?(zip?'ZIP 變更：':'')+reviewCounts(summary.counts):zip?'文字相同，檔案位元組可能因編碼或 BOM 而不同。':'文字相同，仍可選擇來源輸出。')+' · '+progress+(reviewSession.dirty?' · 尚未'+(zip?'暫存':'輸出'):reviewSession.saved?' · 已暫存審查':reviewSession.exported?' · 已輸出':''):'讀取原始比較內容…';
+  $('review-summary').textContent=available?(summary.blocks.length?(zip?'ZIP 變更：':'')+reviewCounts(summary.counts):zip?'文字相同，檔案位元組可能因編碼或 BOM 而不同。':'文字相同，仍可選擇來源輸出。')+' · '+progress+(reviewSession.dirty?' · 尚未'+(staged?'暫存':'輸出'):reviewSession.saved?' · 已暫存審查':reviewSession.exported?' · 已輸出':''):'讀取原始比較內容…';
   if(!zip&&reviewSession.customText!==undefined)$('review-summary').textContent+=' · 已自訂全文（更改區塊會重建）';
   const index=reviewBlock(),block=available?summary.blocks[index]:null,choice=reviewSession.decisions[index];
   $('review-block').hidden=!available||!summary.blocks.length;
@@ -654,20 +657,20 @@
   $('review-all-current').textContent='全部'+labels.current;
   $('review-all-incoming').textContent='全部'+labels.incoming;
   $('review-all-current').disabled=$('review-all-incoming').disabled=$('review-reset').disabled=busy||!available;
-  $('review-unstore').hidden=!zip||!reviewSession.saved;
+  $('review-unstore').hidden=!staged||!reviewSession.saved;
   $('review-unstore').disabled=busy;
-  $('review-exit').hidden=zip;
+  $('review-exit').hidden=staged;
   $('review-exit').disabled=busy;
   $('review-preview').disabled=busy||!reviewReady();
-  $('review-save').hidden=!zip;
+  $('review-save').hidden=!staged;$('review-save').textContent=zip?'暫存並返回 ZIP':'暫存並返回檔案比較';
   $('review-save').disabled=$('review-close').disabled=busy;
   for(const action of ['copy','save-as']) {
-   $('review-'+action).hidden=zip;
+   $('review-'+action).hidden=staged;
    $('review-'+action).disabled=busy;
   }
   for(const [index,side] of sides.entries()){
    const button=$('review-save-'+side),destination=reviewSession.destinations?.[index];
-   button.hidden=zip;
+   button.hidden=staged;
    button.disabled=busy||!destination;
    button.title=destination||'此側沒有可儲存的本機來源檔案';
   }
@@ -712,14 +715,14 @@
  }
  function openReviewPreview(){
   if(busy||!reviewReady())return;
-  const zip=isZipReview(),labels=reviewLabels();
+  const zip=isZipReview(),staged=isStagedReview(),labels=reviewLabels();
   const draft=merge.compose(result,reviewSession.decisions,reviewSession.whole,!zip),text=reviewSession.customText??draft.text;
   $('review-text').value=text;
   reviewSession.previewText=$('review-text').value;
   const decisions=reviewSession.decisions.reduce((counts,choice)=>{counts[choice]++;return counts;},{current:0,incoming:0,both:0});
   const description=draft.whole?labels[draft.whole]:'逐段合併（'+labels.incoming+' '+decisions.incoming+'、'+labels.current+' '+decisions.current+'、保留兩者 '+decisions.both+' 個區塊）';
-  $('review-preview-info').textContent=(zip?(reviewSession.path||files[1].location)+' · ':'')+description+(reviewSession.customText!==undefined?' · 已自訂全文':'')+(zip?'。暫存後仍須返回 ZIP 工具確認套用。':'。選擇下方輸出方式。');
-  $('review-hint').textContent=zip?'可直接修正合併全文。自訂編輯會使用目標的文字編碼及首個換行格式；保留兩者時請核對是否有重複程式碼或設定。':'可直接修正合併全文。另存新檔使用 UTF-8；儲存至指定側保留該檔編碼及 BOM，寫入前確認並備份。手動編輯的換行依指定側或左側優先調整。';
+  $('review-preview-info').textContent=(zip?(reviewSession.path||files[1].location)+' · ':'')+description+(reviewSession.customText!==undefined?' · 已自訂全文':'')+(staged?'。暫存後仍須返回'+(zip?' ZIP 工具':'檔案比較')+'確認套用。':'。選擇下方輸出方式。');
+  $('review-hint').textContent=staged?'可直接修正合併全文。暫存不寫入原檔，輸出時保留選定目標的編碼及首個換行格式；保留兩者時請核對是否有重複程式碼或設定。':'可直接修正合併全文。另存新檔使用 UTF-8；儲存至指定側保留該檔編碼及 BOM，寫入前確認並備份。手動編輯的換行依指定側或左側優先調整。';
   reviewError(null);
   reviewOutputStatus();
   $('review-dialog').showModal();
@@ -734,7 +737,7 @@
   $('review-text').value='';reviewError(null);reviewOutputStatus();
  });
  $('review-save').addEventListener('click',async()=>{
-  if(busy||!reviewReady()||!isZipReview())return;
+  if(busy||!reviewReady()||!isStagedReview())return;
   let saved=false;
   await run(async()=>{
    const text=$('review-text').value;
@@ -761,7 +764,7 @@
   if(reviewSession?.kind==='standalone'){reviewSession.dirty=true;reviewOutputStatus();}
  });
  async function outputReview(action){
-  if(busy||!reviewReady()||isZipReview())return;
+  if(busy||!reviewReady()||isStagedReview())return;
   return run(async()=>{
    const text=$('review-text').value;
    const customText=text===reviewSession.previewText?reviewSession.customText:text;
@@ -1102,7 +1105,7 @@
    if(root.classList.contains('hidden'))return true;
    if(busy)return false;
    if(!reviewSession)return true;
-   if(view==='text-compare'&&!isZipReview()&&!openingZip)return true;
+   if(view==='text-compare'&&!isStagedReview()&&!openingZip)return true;
    return canDiscardReview();
   },
   deactivate(){
@@ -1119,7 +1122,7 @@
    sides.forEach((_,index)=>clearFolder(index));
    returnToZip=back;
    if(review&&merge){
-    beginReview({...review,kind:'zip',saved:pair[0].review});
+    beginReview({...review,kind:review.kind==='file'?'file':'zip',saved:pair[0].review});
    }
    void run(()=>{
     pair.forEach((source,index)=>{
