@@ -98,17 +98,17 @@ class ZipUpdate{
  cancel(){if(this.busy)this.canceled=true;return {requested:Boolean(this.busy)};}
  async guard(task){if(this.busy)throw Error('另一項 ZIP 操作仍在執行');this.busy=true;this.canceled=false;try{return await task();}finally{this.busy=false;}}
  emit(phase,current,total,name=''){this.progress({phase,current,total,name});}
- async readArchive(filename,limits=this.limits){
+ async readArchive(filename,limits=this.limits,check=()=>this.check()){
   assertLocalPath(filename);
   if(!/\.zip$/i.test(filename))throw Error('請選擇 ZIP 檔案');
   const identity=archiveIdentity(filename);
   const buffer=await readStableBytesAsync(filename,{maxBytes:this.limits.archive,label:'ZIP'});
-  this.check();
+  check();
   if(archiveIdentity(filename)!==identity)throw Error('ZIP 已變更，請重新預覽');
   return {buffer,identity,central:inspectArchive(buffer,limits)};
  }
  async stageArchive(filename,password='',expectedIdentity,{limits=this.limits,check=()=>this.check()}={}){
-  const {buffer,identity,central}=await this.readArchive(filename,limits);
+  const {buffer,identity,central}=await this.readArchive(filename,limits,check);
   if(expectedIdentity&&identity!==expectedIdentity)throw Error('ZIP 在預覽後變更，請重新預覽');
   const encrypted=central.some(row=>row.encrypted);
   if(encrypted&&!password)throw passwordError('請輸入此 ZIP 的密碼');

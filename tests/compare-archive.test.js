@@ -123,3 +123,13 @@ test('tampered private ZIP member cannot be previewed or used for review',async 
  await assert.rejects(service.readReview(p.token,row.id,'left'),/暫存/);
  assert.deepEqual(await fs.readdir(out),[]);
 });
+test('archive reads use the current comparison cancellation after a stopped ZIP operation',async t=>{
+ const {service}=await setup(t);
+ await service.update.guard(async()=>{service.update.cancel();});
+ assert.equal(service.update.canceled,true);
+ assert.equal((await service.compare('',opts)).counts.different,1);
+ service.progress=()=>service.cancel();
+ await assert.rejects(service.compare('',opts),{code:'CANCELED'});
+ service.progress=()=>{};
+ assert.equal((await service.compare('',opts)).counts.different,1);
+});
