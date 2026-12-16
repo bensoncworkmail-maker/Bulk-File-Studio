@@ -46,7 +46,7 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
   switch(action){
    case 'settings-preview':{
     idle();
-    const picked=await dialog.showOpenDialog(parent(),{title:'選擇設定匯出或完整備份（只讀取比較設定）',properties:['openFile'],filters:[{name:'JSON',extensions:['json']}]});
+    const picked=await dialog.showOpenDialog(parent(),{title:'選擇設定匯出或完整備份（只讀取比較設定）',properties:['openFile'],filters:[{name:'設定或完整備份',extensions:['json','bfsbackup']}]});
     if(picked.canceled)return {canceled:true};
     return settingsImport.preview(picked.filePaths[0]);
    }
