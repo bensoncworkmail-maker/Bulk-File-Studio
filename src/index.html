@@ -97,7 +97,13 @@
           <button id="file-compare-folder" class="btn btn-secondary" type="button" aria-pressed="true">資料夾</button><button id="file-compare-file" class="btn btn-secondary" type="button" aria-pressed="false">檔案</button><button id="file-compare-zip" class="btn btn-secondary" type="button">ZIP 更新</button><button id="file-compare-text" class="btn btn-secondary" type="button">文字</button>
         </div></header>
         <div id="file-compare-scroll" class="zip-update-scroll file-compare-scroll">
-          <details id="file-compare-sources" class="zip-update-setup" open><summary>左右比較來源與範本 <span id="file-compare-source-summary"></span></summary>
+                    <details class="file-compare-results"><summary>共用位置與比較偏好</summary>
+          <div class="zip-update-toolbar"><select id="file-compare-role" aria-label="位置類別"><option value="">全部位置</option><option value="savedTargets">常用</option><option value="sourceFolders">ZIP 來源</option><option value="batchSourceFolders">解壓來源</option><option value="targetFolders">最近目標</option></select>
+          <select id="file-compare-place" aria-label="管理位置"></select>
+          <input id="file-compare-place-name" maxlength="80" placeholder="常用名稱" aria-label="常用名稱"><button class="btn btn-ghost" id="file-compare-rename-place">命名並加入常用</button><button class="btn btn-ghost" id="file-compare-forget-place">移除記憶</button><button class="btn btn-ghost" id="file-compare-use-output">設為差異輸出</button></div>
+          <div class="zip-update-toolbar"><label>路徑欄寬 <input type="range" min="20" max="50" id="file-compare-width"></label>
+          <button class="btn btn-ghost" id="file-compare-snapshot">備份範本至設定</button><button class="btn btn-ghost" id="file-compare-recover">從設定補回範本</button></div></details>
+<details id="file-compare-sources" class="zip-update-setup" open><summary>左右比較來源與範本 <span id="file-compare-source-summary"></span></summary>
             <div class="file-compare-presets zip-update-actions"><label>最近比較<select id="file-compare-recent" aria-label="最近比較"></select></label><label>常用比較範本<select id="file-compare-profiles" aria-label="常用比較範本"></select></label><input type="text" id="file-compare-profile-name" placeholder="範本名稱" maxlength="80" aria-label="範本名稱"><button id="file-compare-save-profile" type="button" class="btn btn-ghost">儲存範本</button><button id="file-compare-remove-profile" type="button" class="btn btn-ghost">移除範本</button></div>
             <div class="file-compare-sides">
               <section id="file-compare-side-left" class="file-compare-side" aria-label="左側來源"><div class="zip-update-section-heading"><h3>左側來源 A</h3><button type="button" id="file-compare-choose-left" class="btn btn-secondary">選擇位置</button></div><div class="zip-normal-inline"><input id="file-compare-path-left" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="輸入完整路徑或拖放" aria-label="左側完整路徑"><button id="file-compare-use-left" type="button" class="btn btn-ghost">使用路徑</button></div><div class="zip-normal-inline"><select id="file-compare-location-left" aria-label="左側常用位置"><option value="">常用來源／目標位置</option></select><button id="file-compare-save-location-left" type="button" class="btn btn-ghost">儲存常用位置</button></div><p id="file-compare-current-left" class="zip-update-path">尚未選擇</p></section>
@@ -112,7 +118,12 @@
             <div class="zip-browser-pager"><button id="file-compare-prev" type="button" class="btn btn-ghost">上一頁</button><span id="file-compare-page-status"></span><button id="file-compare-next" type="button" class="btn btn-ghost">下一頁</button></div>
           </section>
           <section id="file-compare-preview-panel" class="file-compare-results" hidden><h3>操作預覽</h3><p id="file-compare-preview-summary" class="zip-update-path"></p><div class="zip-update-table-wrap"><table class="zip-update-table"><thead><tr><th>動作</th><th>目的地</th><th>大小</th></tr></thead><tbody id="file-compare-preview-rows"></tbody></table></div><div class="zip-browser-pager"><button id="file-compare-preview-prev" type="button" class="btn btn-ghost">上一頁</button><span id="file-compare-preview-page"></span><button id="file-compare-preview-next" type="button" class="btn btn-ghost">下一頁</button></div></section>
-          <details id="file-compare-history-panel" class="zip-update-history"><summary>檔案比較更新與還原記錄</summary><p class="notes-hint">ZIP 原有備份由 ZIP 更新模式查看；本區保留一般檔案及資料夾更新記錄。<button type="button" id="file-compare-zip-history" class="btn btn-ghost">開啟 ZIP 更新記錄</button></p><div id="file-compare-history"></div><div id="file-compare-history-result" class="zip-update-path"></div></details>
+                    <details class="file-compare-results"><summary>匯出差異 ZIP 與人工核對清單</summary>
+           <p>只匯出保留新版及已合併的檔案。舊版獨有且跳過的檔案只列入人工核對清單，不會刪除。範圍涵蓋全部頁面。</p>
+           <div class="zip-update-toolbar"><select id="file-compare-from" aria-label="新版來源"><option value="left">左側為新版</option><option value="right">右側為新版</option></select><select id="file-compare-format" aria-label="交付格式"><option value="zip">差異 ZIP ＋兩份清單</option><option value="reports">只匯出兩份清單</option></select><button class="btn btn-secondary" id="file-compare-delivery-preview">選擇位置並預覽</button></div>
+           <section id="file-compare-delivery-review" hidden><p id="file-compare-delivery-summary"></p><pre id="file-compare-delivery-list"></pre>
+           <div class="zip-update-toolbar"><button class="btn btn-ghost" id="file-compare-delivery-prev">上一頁</button><span id="file-compare-delivery-page"></span><button class="btn btn-ghost" id="file-compare-delivery-next">下一頁</button><button class="btn btn-primary" id="file-compare-delivery-apply">確認匯出</button></div></section></details>
+<details id="file-compare-history-panel" class="zip-update-history"><summary>檔案比較更新與還原記錄</summary><p class="notes-hint">文字備份只提供定位，請手動核對原檔。<button type="button" id="file-compare-zip-history" class="btn btn-ghost">開啟 ZIP 更新記錄</button></p><div class="zip-update-toolbar"><select id="file-compare-history-mode" aria-label="記錄類別"><option value="">全部類別</option><option>比較</option><option>交付</option><option>ZIP</option><option>文字</option></select><select id="file-compare-history-state" aria-label="處理狀態"><option value="">全部狀態</option><option value="completed">完成</option><option value="partial">部分完成</option><option value="failed">失敗</option><option value="restored">已還原</option><option value="canceled">已取消</option><option>備份</option></select><input id="file-compare-history-query" aria-label="搜尋記錄" placeholder="日期、路徑或狀態"></div><div id="file-compare-history"></div><div id="file-compare-history-result" class="zip-update-path"></div></details>
         </div>
         <footer class="zip-update-footer file-compare-footer"><p id="file-compare-status" role="status" aria-live="polite">先選擇左右來源，不會自動寫入檔案。</p><div class="zip-update-actions zip-update-primary-actions"><label>輸出<select id="file-compare-output" aria-label="輸出位置"><option value="right">右側</option><option value="left">左側</option><option value="new">新資料夾（差異）</option></select></label><button id="file-compare-pick-output" type="button" class="btn btn-ghost" hidden>變更位置</button><button id="file-compare-preview" class="btn btn-secondary" type="button">預覽操作</button><button id="file-compare-apply" class="btn btn-primary" type="button" disabled>確認套用</button><button id="file-compare-cancel" class="btn btn-ghost" type="button" hidden>停止</button></div></footer>
       </section>
@@ -151,7 +162,7 @@
                   <div class="zip-update-actions">
                     <button id="text-compare-use-left" type="submit" class="btn btn-secondary" disabled>使用路徑</button>
                     <button id="text-compare-pick-left" type="button" class="btn btn-ghost">選擇檔案</button>
-                    <button id="text-compare-pick-folder-left" type="button" class="btn btn-ghost">選擇資料夾</button>
+                    <select id="text-compare-common-left" aria-label="共用位置開啟資料夾選擇器" style="max-width:150px"><option value="">常用位置…</option></select><button id="text-compare-pick-folder-left" type="button" class="btn btn-ghost">選擇資料夾</button>
                   </div>
                 </form>
                 <div id="text-compare-folder-panel-left" class="text-compare-folder" hidden>
@@ -186,7 +197,7 @@
                   <div class="zip-update-actions">
                     <button id="text-compare-use-right" type="submit" class="btn btn-secondary" disabled>使用路徑</button>
                     <button id="text-compare-pick-right" type="button" class="btn btn-ghost">選擇檔案</button>
-                    <button id="text-compare-pick-folder-right" type="button" class="btn btn-ghost">選擇資料夾</button>
+                    <select id="text-compare-common-right" aria-label="共用位置開啟資料夾選擇器" style="max-width:150px"><option value="">常用位置…</option></select><button id="text-compare-pick-folder-right" type="button" class="btn btn-ghost">選擇資料夾</button>
                   </div>
                 </form>
                 <div id="text-compare-folder-panel-right" class="text-compare-folder" hidden>

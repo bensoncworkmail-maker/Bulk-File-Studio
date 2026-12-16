@@ -163,6 +163,7 @@ async function addFile(writer, file, service) {
   assertLocalPath(file.absolute);
   const handle = await fsp.open(file.absolute, 'r');
   let crc = 0;
+  const digest = file.hash ? require('node:crypto').createHash('sha256') : null;
   let length = 0;
   try {
     const initial = await handle.stat({ bigint: true });
@@ -172,6 +173,7 @@ async function addFile(writer, file, service) {
         service.check();
         length += chunk.length;
         if (length > file.size) throw Error('來源檔案在打包期間變更：' + file.name);
+        digest?.update(chunk);
         crc = crc32(chunk, crc);
         yield chunk;
       }
@@ -182,7 +184,7 @@ async function addFile(writer, file, service) {
     await writer.add(file.name, input, {
       lastModDate: new Date(Number(initial.mtimeMs)), level: 5
     });
-    if (length !== file.size || identity(await fsp.lstat(file.absolute, { bigint: true })) !== file.stat) {
+    if ((digest && digest.digest('hex') !== file.hash) || length !== file.size || identity(await fsp.lstat(file.absolute, { bigint: true })) !== file.stat) {
       throw Error('來源檔案在打包期間變更：' + file.name);
     }
     assertLocalPath(file.absolute);
@@ -263,4 +265,4 @@ async function create(value, protectedRoot, service) {
   }
 }
 
-module.exports = { create, preview, settings, folder, sourceItems, profileLimit, rules };
+module.exports = { create, preview, settings, folder, sourceItems, profileLimit, rules, identity, writeArchive };

@@ -1,5 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
+const delivery=require('./compare-delivery'),{assertLocalPath}=require('./offline-policy');
 const {FileCompare}=require('./file-compare-core');
 const {safePath}=require('./file-compare-source');
 function register({handle,root,dialog,parent,fileOperation,textCompare,progress,favorites,tracking,zipUpdate,previewDocument,locate}){
@@ -7,11 +8,31 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
  function locations(){
   // Read the existing ZIP location records without rewriting or migrating their roles.
   const value=zipUpdate?.history||{};
-  const results=[];for(const role of ['sourceFolders','batchSourceFolders','targetFolders','savedTargets'])for(const folder of Array.isArray(value[role])?value[role]:[]){
-   if(typeof folder!=='string'||results.some(x=>x.path===folder))continue;
+  const results=[];for(const role of ['savedTargets','sourceFolders','batchSourceFolders','targetFolders'])for(const folder of Array.isArray(value[role])?value[role]:[]){
+   if(typeof folder!=='string')continue;
    try{const checked=safePath(folder,root);if(!fs.lstatSync(checked).isDirectory())continue;results.push({path:checked,name:(value.targetDetails||[]).find?.(x=>x?.path===folder)?.name||'',role});}catch{}
   }
-  return results.slice(0,80);
+  return results.slice(0,250);
+ }
+ function location(value){
+  const entry=locations().find(x=>x.path===value?.path&&x.role===value.role);
+  if(!entry)throw Error('常用位置已變更，請重新整理');return entry;
+ }
+ async function backups(){
+  const base=path.join(root,'text-compare-backups'),items=[];
+  assertLocalPath(base);
+  if(!fs.existsSync(base))return items;
+  for(const dir of await fs.promises.readdir(base,{withFileTypes:true})){
+   if(!dir.isDirectory()||!/^[a-f0-9-]{36}$/i.test(dir.name))continue;
+   const folder=path.join(base,dir.name);assertLocalPath(folder);
+   for(const file of await fs.promises.readdir(folder,{withFileTypes:true})){
+    if(!file.isFile())continue;
+    const name=file.name,full=path.join(folder,name);assertLocalPath(full);
+    const stat=await fs.promises.lstat(full);
+    if(stat.isFile()&&stat.nlink===1)items.push({id:dir.name,name,date:stat.mtime.toISOString()});
+   }
+  }
+  return items;
  }
  const state=()=>({...service.state(),locations:locations()});
  const idle=()=>service.assertIdle();
@@ -22,11 +43,58 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
  };
  handle('file-compare',async(_,action,value)=>{
   switch(action){
+   case 'delivery-preview':{
+    idle();const picked=await dialog.showOpenDialog(parent(),{title:'選擇獨立交付資料夾',properties:['openDirectory','createDirectory']});
+    if(picked.canceled)return {canceled:true};
+    return service.guard(()=>delivery.prepare(service,value,picked.filePaths[0]));
+   }
+   case 'delivery-page':{
+    const d=delivery.get(service,value?.token),page=value?.page;
+    if(!Number.isInteger(page)||page<0||page*100>=d.total)throw Error('頁碼無效');
+    return d.items.slice(page*100,page*100+100);
+   }
+   case 'delivery-apply':{
+    idle();const d=delivery.get(service,value);
+    const answer=await dialog.showMessageBox(parent(),{type:'warning',title:'確認差異交付',message:'新增 '+d.names.join('、')+'？',detail:d.target.path+'\n新版在'+(d.from==='left'?'左':'右')+'側，變更 '+d.count+' 個，人工核對 '+d.candidates.length+' 個。只列出相對路徑，不刪除檔案。',buttons:['取消','確認匯出'],defaultId:0,cancelId:0});
+    if(answer.response!==1)return {canceled:true};
+    return fileOperation(()=>service.guard(()=>delivery.apply(service,value)));
+   }
+   case 'locations':return locations().filter(x=>x.role==='savedTargets');
+   case 'library':return {zip:zipUpdate.history.runs,text:await backups()};
+   case 'locate-backup':{
+    const item=(await backups()).find(x=>x.id===value);
+    if(!item)throw Error('備份已失效');
+    const file=path.join(root,'text-compare-backups',item.id,item.name);
+    assertLocalPath(file);locate(file);return true;
+   }
+   case 'location-name':{
+    idle();const entry=location(value);zipUpdate.saveTarget(entry.path,value.name);return state();
+   }
+   case 'location-forget':{
+    idle();const entry=location(value),list=zipUpdate.history[entry.role];
+    if(!list.includes(entry.path))throw Error('位置已變更');
+    zipUpdate.history[entry.role]=list.filter(x=>x!==entry.path);
+    if(entry.role==='savedTargets')zipUpdate.history.targetDetails=zipUpdate.history.targetDetails.filter(x=>x.path!==entry.path);
+    zipUpdate.save();return state();
+   }
+   case 'location-output':await service.setOutput('new',location(value).path);return state();
+   case 'profile-import':{
+    idle();if(!Array.isArray(value)||!value.length||value.length>50)throw Error('範本清單無效');
+    const next=service.profiles().slice();
+    for(const item of value){
+     if(!['folder','file'].includes(item?.mode)||typeof item.name!=='string'||!item.name.trim()||item.name.length>80||!Array.isArray(item.paths)||item.paths.length!==2)throw Error('範本格式無效');
+     const paths=item.paths.map(x=>safePath(x,root));require('./zip-create').rules(item.exclude);
+     if(next.some(x=>x.name===item.name))continue;
+     next.push({name:item.name,mode:item.mode,paths,exclude:item.exclude,...(['left','right'].includes(item.output)?{output:item.output}:{})});
+    }
+    if(next.length>50)throw Error('合併後超過 50 個範本');
+    service.update.history.compareProfiles=next;service.update.save();return state();
+   }
    case 'state':return state();case 'cancel':return service.cancel();case 'mode':service.setMode(value);return state();
    case 'choose':if(![0,1].includes(value))throw Error('無效來源欄位');return select(value,service.mode);
    case 'source':await service.setSource(value?.side,value?.path);return state();
    case 'location-save':{idle();const item=service.sources[value];if(!item||item.kind!=='folder'||!zipUpdate)throw Error('請選擇資料夾');const checked=safePath(item.path,root);zipUpdate.saveTarget(checked);return state();}
-   case 'location':{const entry=locations()[value?.index];if(!entry||service.mode!=='folder')throw Error('常用位置已變更');await service.setSource(value.side,entry.path);return state();}
+   case 'location':{const entry=location(value);if(!entry||service.mode!=='folder')throw Error('常用位置已變更');await service.setSource(value.side,entry.path);return state();}
    case 'favorites':{if(!Array.isArray(value)||!value.length||value.length>2)throw Error('請選擇一或兩筆收藏');const store=favorites(),items=store.selection(store.read(),value);for(const item of items){safePath(item.path,root);const checked=store.state(item);if(checked.status!=='ready')throw Error('收藏位置已變更，請重新連結後使用');}await service.setPair(items.map(x=>x.path));return state();}
    case 'tracking':{if(!Array.isArray(value?.indices)||!value.indices.length||value.indices.length>2)throw Error('請選擇一或兩筆追蹤項目');await service.setPair(tracking().selection(value.id,value.token,value.indices).paths);return state();}
    case 'swap':service.swap();return state();
