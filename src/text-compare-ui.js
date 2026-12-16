@@ -81,6 +81,7 @@
    for(const control of ['file-mode','paste-mode','location','text','pick'])field(control,index).disabled=busy;
    field('use',index).disabled=busy||!location(index).value.trim();
    field('pick-folder',index).disabled=busy;
+   if(field('common',index))field('common',index).disabled=busy||isStagedReview();
    field('folder-file',index).disabled=busy||!folders[index]?.names.length;
   });
   $('clipboard-left').disabled=busy;
@@ -449,6 +450,21 @@
  }
 
  for(const [index] of sides.entries()){
+  const common=field('common',index);
+  if(common&&window.fileCompareAPI){
+   common.addEventListener('focus',async()=>{
+    try{
+     const locations=await window.fileCompareAPI.command('locations');
+     common.replaceChildren(new Option('常用位置…',''),...locations.map(x=>new Option((x.name?x.name+' · ':'')+x.path,x.path)));
+    }catch{common.value='';}
+   });
+   common.addEventListener('change',()=>run(async()=>{
+    const folder=common.value;common.value='';
+    if(!folder||isStagedReview())return;
+    const picked=await api.folder(sides[index],folders[1-index]?.id,folder);
+    if(picked)selectFolder(index,picked);
+   }));
+  }
   field('pick',index).addEventListener('click',()=>select(index,false));
   field('pick-folder',index).addEventListener('click',()=>run(async()=>{
    const picked=await api.folder(sides[index],folders[1-index]?.id,folders[index]?.directory||selectedPath(index)||storedLocation(index));
