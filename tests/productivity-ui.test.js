@@ -59,7 +59,7 @@ test('tool shortcuts and direct navigation open the same independent pages',asyn
 });
 test('repair UI sends only checked valid rows and invalidates preview when roots change',async()=>{const h=harness();await h.load();h.$('repair-from').value='/old';h.$('repair-to').value='/new';await h.submit('repair-form');const checks=h.$('repair-list').querySelectorAll('input');assert.equal(checks[0].checked,true);assert.equal(checks[1].disabled,true);await h.click('repair-apply');assert.deepEqual(Array.from(h.calls.find(value=>value[0]==='repair')[2]),['a']);await h.submit('repair-form');h.$('repair-to').value='/other';await h.$('repair-to').dispatch('input');assert.equal(h.$('repair-apply').disabled,true);});
 test('backup UI shows restore counts and restores persisted interface settings before reload',async()=>{const h=harness();await h.load();await h.click('backup-create');assert.match(h.$('backup-list').textContent,/new.bfsbackup/);await h.click('backup-import');assert.equal(h.$('backup-preview').hidden,false);assert.match(h.$('backup-counts').textContent,/1 → 3/);h.setRestore({settings:{theme:'light'},shortcuts:{x:'F1'},naming:{presets:[],activeRules:{prefix:'R_'}}});await h.click('backup-restore');assert.equal(JSON.parse(h.storage.get('brs-settings-v1')).theme,'light');assert.equal(JSON.parse(h.storage.get('brs-rules-v1')).prefix,'R_');assert.equal(h.reloaded(),1);assert.equal(h.failure(),null);});
-test('rule editor uses its own prefix field and forwards move target and rename prefix',async()=>{const h=harness();await h.load();await h.click('tab-rules');h.$('rule-name').value='文件';h.$('rule-extensions').value='txt';h.$('organize-prefix').value='P_';h.$('rule-tags').value='文件';await h.submit('rule-form');assert.equal(h.state.data.rules[0].prefix,'P_');assert.equal(h.$('rule-prefix').value,'');await h.click('rule-add-files');await h.listeners['rule-source-drop'](['/data/folder','/data/a.txt']);await tick();assert.match(h.$('rule-source-count').textContent,/2 個位置/);await h.click('rule-preview');assert.equal(h.$('rule-result-table').hidden,false);await h.click('rule-move');const move=h.calls.find(value=>value[0]==='move-ui');assert.equal(move[2].targetFolder,'/new');await h.click('rule-rename');assert.equal(h.calls.find(value=>value[0]==='rename-ui')[2],'P_');assert.equal(h.failure(),null);});
+test('rule editor uses its own prefix field and forwards move target and rename prefix',async()=>{const h=harness();await h.load();await h.click('tab-rules');h.$('rule-name').value='文件';h.$('rule-extensions').value='txt';h.$('organize-prefix').value='P_';h.$('rule-tags').value='文件';await h.submit('rule-form');assert.equal(h.state.data.rules[0].prefix,'P_');assert.equal(h.$('rule-prefix').value,'');await h.click('rule-add-files');await h.listeners['rule-source-drop'](['/data/folder','/data/a.txt']);await tick();assert.match(h.$('rule-source-count').textContent,/2 個位置/);await h.click('rule-preview');assert.equal(h.$('rule-result-table').hidden,false);await h.click('rule-move');const move=h.calls.find(value=>value[0]==='move-ui');assert.equal(move[2].targetFolder,'/new');assert.ok(h.$('rule-rename').disabled);await h.click('rule-preview');await h.click('rule-rename');assert.equal(h.calls.find(value=>value[0]==='rename-ui')[2],'P_');assert.equal(h.failure(),null);});
 test('snippet search combines category and text while preview and copy expand the saved text safely',async()=>{
  const h=harness();attachWorkflow(h);
  h.state.data.snippets=[
@@ -351,4 +351,18 @@ test('adding a quick condition brings basic filters into the same rule before it
   {field:'extension',op:'in',value:'pdf,docx'},{field:'name',op:'contains',value:'receipt'},
   {field:'ageDays',op:'lt',value:7}
  ]);
+});
+
+test('file tool selection is transferred without directory expansion or stale approvals',async()=>{
+ const h=harness();await h.load();
+ const ui=h.window.productivityUI;
+ h.window.confirm=()=>false;
+ assert.equal(ui.openFileRules(['/data/one.txt']),true);
+ assert.deepEqual(Array.from(ui.ruleSources().indexed),['/data/one.txt']);
+ assert.equal(ui.openFileRules(['/data/two.txt']),false);
+ assert.deepEqual(Array.from(ui.ruleSources().paths),['/data/one.txt']);
+ h.window.confirm=()=>true;
+ assert.equal(ui.openFileRules(['/data/two.txt']),true);
+ assert.deepEqual(Array.from(ui.ruleSources().paths),['/data/two.txt']);
+ assert.equal(h.$('rule-result-table').hidden,true);
 });

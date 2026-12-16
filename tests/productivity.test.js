@@ -144,3 +144,21 @@ test('legacy full backup restores archived workset definitions and pin reference
  restoredTools.clearStickerPins();
  assert.deepEqual(restoredTools.get().fileStickerPins,[pin]);
 });
+test('comparison import picker accepts a real full backup as well as settings JSON',async t=>{
+ const h=setup(t),compareWorkspace={width:38,tree:true,profiles:[]};
+ const backup=h.profile.backup({settings:{compareWorkspace}});
+ const file=h.profile.historyPath(backup.name);
+ assert.equal(path.extname(file),'.bfsbackup');
+ let invoke;
+ require('../src/file-compare-ipc').register({
+  root:h.root,handle:(_,handler)=>{invoke=(action,value)=>handler({},action,value);},parent:()=>null,
+  dialog:{showOpenDialog:async(_,options)=>{
+   const allowed=options.filters.flatMap(filter=>filter.extensions);
+   assert.ok(allowed.includes('json')&&allowed.includes(path.extname(file).slice(1)));
+   return {filePaths:[file]};
+  }}
+ });
+ const preview=await invoke('settings-preview');
+ assert.deepEqual(preview.view,compareWorkspace);
+ assert.equal(await invoke('settings-confirm',preview.token),true);
+});

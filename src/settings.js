@@ -30,14 +30,15 @@
     $('settings-notes-sidebar-details').disabled=settings.notesSidebarMode!=='masters';
     $('settings-notes-title-copy').disabled=!settings.notesShowDetailCopy;
   }
-  function update(patch,{skipNative=false}={}) {
+  function update(patch,{skipNative=false,requireSave=false}={}) {
     if(callbacks?.isBusy())return;
     const next=normalize({...settings,...patch}),changed=Object.keys(next).filter(key=>typeof next[key]==='object'?JSON.stringify(next[key])!==JSON.stringify(settings[key]):next[key]!==settings[key]);if(!changed.length)return;
+    if(requireSave)localStorage.setItem(KEY,JSON.stringify(next));
     settings=next;syncControls();
     let saved=true;
     try {
-      localStorage.setItem(KEY,JSON.stringify(settings));
-      if(!settings.rememberRules)localStorage.removeItem('brs-rules-v1');
+      if(!requireSave)localStorage.setItem(KEY,JSON.stringify(settings));
+      if(!requireSave&&!settings.rememberRules)localStorage.removeItem('brs-rules-v1');
     } catch {saved=false;}
     $('settings-save-status').textContent=saved?'設定已自動儲存':'設定僅於本次生效，無法寫入儲存空間';
     if(changed.includes('textCompareView'))window.textCompareUI?.syncSettings();
