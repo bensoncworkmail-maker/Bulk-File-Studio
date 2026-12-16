@@ -38,7 +38,7 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
  const idle=()=>service.assertIdle();
  const select=async(side,mode)=>{
   idle();const properties=[mode==='folder'?'openDirectory':'openFile'];const defaultPath=service.sources[side]?.path;
-  const picked=await dialog.showOpenDialog(parent(),{title:'選擇'+(side===0?'左側':'右側')+'比較來源',properties,defaultPath});
+  const picked=await dialog.showOpenDialog(parent(),{title:'選擇'+(side===0?'左側':'右側')+'比較來源',properties,defaultPath,...(mode==='archive'?{filters:[{name:'ZIP',extensions:['zip']}]}:{})});
   if(picked.canceled)return {canceled:true};await service.setSource(side,picked.filePaths[0]);return state();
  };
  handle('file-compare',async(_,action,value)=>{
@@ -60,6 +60,11 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
     return fileOperation(()=>service.guard(()=>delivery.apply(service,value)));
    }
    case 'locations':return locations().filter(x=>x.role==='savedTargets');
+   case 'audit-backup':{
+    idle();const store=value?.zip===true?zipUpdate:service.update;
+    if(!store||typeof value?.zip!=='boolean')throw Error('無效紀錄類別');
+    return store.guard(()=>store.auditBackup(value.id));
+   }
    case 'library':return {zip:zipUpdate.history.runs,text:await backups()};
    case 'locate-backup':{
     const item=(await backups()).find(x=>x.id===value);
@@ -82,23 +87,24 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
     idle();if(!Array.isArray(value)||!value.length||value.length>50)throw Error('範本清單無效');
     const next=service.profiles().slice();
     for(const item of value){
-     if(!['folder','file'].includes(item?.mode)||typeof item.name!=='string'||!item.name.trim()||item.name.length>80||!Array.isArray(item.paths)||item.paths.length!==2)throw Error('範本格式無效');
+     if(!['folder','file','archive'].includes(item?.mode)||typeof item.name!=='string'||!item.name.trim()||item.name.length>80||!Array.isArray(item.paths)||item.paths.length!==2)throw Error('範本格式無效');
      const paths=item.paths.map(x=>safePath(x,root));require('./zip-create').rules(item.exclude);
      if(next.some(x=>x.name===item.name))continue;
-     next.push({name:item.name,mode:item.mode,paths,exclude:item.exclude,...(['left','right'].includes(item.output)?{output:item.output}:{})});
+     next.push({name:item.name,mode:item.mode,...require('./compare-archive').mappings(item.mode,item.prefixes),paths,exclude:item.exclude,...(['left','right'].includes(item.output)?{output:item.output}:{})});
     }
     if(next.length>50)throw Error('合併後超過 50 個範本');
     service.update.history.compareProfiles=next;service.update.save();return state();
    }
    case 'state':return state();case 'cancel':return service.cancel();case 'mode':service.setMode(value);return state();
+   case 'choose-folder':if(service.mode!=='archive'||![0,1].includes(value))throw Error('無效來源');return select(value,'folder');
    case 'choose':if(![0,1].includes(value))throw Error('無效來源欄位');return select(value,service.mode);
    case 'source':await service.setSource(value?.side,value?.path);return state();
    case 'location-save':{idle();const item=service.sources[value];if(!item||item.kind!=='folder'||!zipUpdate)throw Error('請選擇資料夾');const checked=safePath(item.path,root);zipUpdate.saveTarget(checked);return state();}
-   case 'location':{const entry=location(value);if(!entry||service.mode!=='folder')throw Error('常用位置已變更');await service.setSource(value.side,entry.path);return state();}
+   case 'location':{const entry=location(value);if(!entry||service.mode==='file')throw Error('常用位置已變更');await service.setSource(value.side,entry.path);return state();}
    case 'favorites':{if(!Array.isArray(value)||!value.length||value.length>2)throw Error('請選擇一或兩筆收藏');const store=favorites(),items=store.selection(store.read(),value);for(const item of items){safePath(item.path,root);const checked=store.state(item);if(checked.status!=='ready')throw Error('收藏位置已變更，請重新連結後使用');}await service.setPair(items.map(x=>x.path));return state();}
    case 'tracking':{if(!Array.isArray(value?.indices)||!value.indices.length||value.indices.length>2)throw Error('請選擇一或兩筆追蹤項目');await service.setPair(tracking().selection(value.id,value.token,value.indices).paths);return state();}
    case 'swap':service.swap();return state();
-   case 'compare':return service.compare(value?.exclude);
+   case 'compare':return service.compare(value?.exclude,value?.archives);
    case 'list':return service.list(value||{});
    case 'decide':return service.decide(value||{});
    case 'output':{
@@ -111,7 +117,7 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
    case 'review':{
     idle();if(!Number.isInteger(value?.revision))throw Error('缺少比較決定版本');const p=service.get(value?.token,value?.revision),row=p.byId.get(value?.id);if(!row||row.status!=='different'||row.left?.kind!=='file'||row.right?.kind!=='file')throw Error('此項目不可進行文字審查');
     // Use the existing read-only pair authorization; no original file write permission is granted.
-    return textCompare.issueZipPair(['left','right'].map(side=>({name:path.basename(row[side].file),location:row[side].file,review:side==='left'&&row.review?{choices:row.review.choices,whole:row.review.whole,manual:row.review.manual,customText:row.review.customText}:null,read:()=>service.readReview(p.token,row.id,side)})));
+    return (textCompare.issueComparisonPair||textCompare.issueZipPair)(['left','right'].map(side=>({name:path.posix.basename(row[side].relative),location:row[side].archive?row[side].archive.path+' → '+row[side].member:row[side].file,review:side==='left'&&row.review?{choices:row.review.choices,whole:row.review.whole,manual:row.review.manual,customText:row.review.customText}:null,read:()=>service.readReview(p.token,row.id,side)})));
    }
    case 'stage-review':return service.stageReview(value||{});
    case 'apply':{
@@ -121,7 +127,7 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
    }
    case 'history':return service.result(value);
    case 'undo':{idle();const run=service.result(value);const confirmed=await dialog.showMessageBox(parent(),{type:'warning',title:'確認還原比較更新',message:'還原本次更新的 '+run.applied+' 個檔案？',detail:'更新後曾被修改的檔案將保留；新建檔案只有在內容未變時才會移除。',buttons:['取消','還原'],defaultId:0,cancelId:0,noLink:true});return confirmed.response===1?fileOperation(()=>service.undo(value)):{canceled:true};}
-   case 'profile-save':service.saveProfile(value?.name,value?.exclude);return state();case 'profile-remove':service.removeProfile(value);return state();
+   case 'profile-save':service.saveProfile(value?.name,value?.exclude,value?.prefixes);return state();case 'profile-remove':service.removeProfile(value);return state();
    case 'profile-load':await service.loadProfile(value);return state();case 'recent-load':await service.loadRecent(value);return state();
    default:throw Error('不支援的檔案比較操作');
   }

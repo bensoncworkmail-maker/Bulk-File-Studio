@@ -16,8 +16,12 @@
       if(Object.hasOwn(snippetList.DEFAULTS,key))out[key]=snippetList.preference(key,input[key]);
       else if(key==='compareWorkspace'){
         const v=input[key],profiles=Array.isArray(v?.profiles)?v.profiles:[];
-        out[key]={width:Number.isInteger(v?.width)&&v.width>=20&&v.width<=50?v.width:34,tree:v?.tree===true,
-          profiles:profiles.filter(p=>['file','folder'].includes(p?.mode)&&typeof p.name==='string'&&p.name.length<=80&&typeof p.exclude==='string'&&p.exclude.length<=12000&&Array.isArray(p.paths)&&p.paths.length===2&&p.paths.every(x=>typeof x==='string'&&x.length<=4096)).slice(0,50).map(({name,mode,paths,exclude,output})=>({name,mode,paths:[...paths],exclude,...(['left','right'].includes(output)?{output}:{})}))};
+        out[key]={
+          ...(Number.isInteger(v?.sourceWidth)&&v.sourceWidth>=240&&v.sourceWidth<=960?{sourceWidth:v.sourceWidth}:{}),
+          ...(['name','status','left','right'].includes(v?.sort)?{sort:v.sort,direction:v.direction==='desc'?'desc':'asc'}:{}),
+          width:Number.isInteger(v?.width)&&v.width>=20&&v.width<=50?v.width:34,tree:v?.tree===true,
+          profiles:profiles.filter(p=>['file','folder','archive'].includes(p?.mode)&&typeof p.name==='string'&&p.name.length<=80&&typeof p.exclude==='string'&&p.exclude.length<=12000&&Array.isArray(p.paths)&&p.paths.length===2&&p.paths.every(x=>typeof x==='string'&&x.length<=4096)).slice(0,50).map(({name,mode,paths,exclude,output,prefixes})=>({name,mode,paths:[...paths],exclude,
+            ...(mode==='archive'&&Array.isArray(prefixes)&&prefixes.length===2&&prefixes.every(x=>typeof x==='string'&&x.length<=1000)?{prefixes:[...prefixes]}:{}),...(['left','right'].includes(output)?{output}:{})}))};
       }
       else if(key==='zipUpdateView')out[key]=(globalThis.zipUpdateView||require('./zip-update-view')).normalize(input[key]);
       else if(key==='textCompareView')out[key]=(globalThis.textCompareView||require('./text-compare-view')).normalize(input[key]);

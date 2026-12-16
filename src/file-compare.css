@@ -12,3 +12,8 @@
 #file-compare-delivery-list{white-space:pre-wrap;max-height:35vh;overflow:auto}
 #file-compare-delivery-review,#file-compare-history{overflow-wrap:anywhere}
 #file-compare-page .zip-update-toolbar{flex-wrap:wrap}
+
+.compare-mode-picker{max-width:9em;min-width:0}
+@media(min-width:901px){.file-compare-sides:has(.split-handle){grid-template-columns:minmax(0,min(var(--split-width),65%)) 10px minmax(0,1fr);gap:4px}}
+@media(max-width:900px){.file-compare-sides>.split-handle{display:none}}
+.file-compare-sides>.split-handle:focus-visible{outline:2px solid var(--accent)}

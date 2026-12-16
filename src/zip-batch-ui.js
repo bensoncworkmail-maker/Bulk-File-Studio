@@ -150,7 +150,7 @@
    syncSourceSets(value);syncFolder(value);
    const name=folder=>(value.targetDetails||[]).find(item=>item.path===folder)?.name;
    targetCount=value.savedTargets.length;targetName=name(target)||'';$('target-name').value=targetName;
-   const options=()=>value.savedTargets.map((folder,index)=>{const option=node('option',(name(folder)?name(folder)+' · ':'')+folder+(folder===target?'（目前）':''));option.value=String(index);return option;});
+   const options=()=>window.locationOptions(value.savedTargets,{name,current:target});
    const empty=node('option','選擇已儲存的資料夾');empty.value='';
    const index=value.savedTargets.indexOf(target);
    $('targets').replaceChildren(empty,...options());$('targets').value=index<0?'':String(index);

@@ -154,7 +154,7 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
    if(row.status!=='changed'||!textCompare)throw Error('請選擇有內容差異的檔案。');
    const review=await service.textReviewState(token,id);
    service.getPlan(token,[id],{allowKept:true});
-   return textCompare.issueZipPair([
+   return (textCompare.issueComparisonPair||textCompare.issueZipPair)([
     {name:path.posix.basename(row.name),location:plan.zipPath+' → '+row.name,review,read:()=>service.readTextSource(token,id,0)},
     {name:path.basename(row.destination),location:row.destination,read:()=>service.readTextSource(token,id,1)}
    ]);

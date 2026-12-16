@@ -326,14 +326,14 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
   }finally{busy=false;}
  });
 
- return {
-  issueZipPair(entries){
+ function issueComparisonPair(entries){
+   if(!Array.isArray(entries)||entries.length!==2||entries.some(x=>typeof x.read!=='function'))throw Error('無效比較來源');
    review=null;
    const items=entries.map(({read,...metadata})=>({source:{...metadata,id:randomUUID()},read}));
    zipped=new Map(items.map(item=>[item.source.id,item]));
    return items.map(item=>item.source);
-  }
- };
+ }
+ return {issueComparisonPair,issueZipPair:issueComparisonPair};
 }
 
 module.exports={maxBytes,readBytes,compareInWorker,register};
