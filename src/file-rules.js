@@ -99,9 +99,11 @@ class FileRules{
   this.pending={token,rule,rows,expires:this.now()+600000};
   return {token,rule,rows:rows.map(({expected,...row})=>row)};
  }
+ invalidate(){this.revision++;this.pending=null;}
  selected(token,paths){
   const pending=this.pending;
   if(!pending||pending.token!==token||pending.expires<this.now()||JSON.stringify(this.store.get().rules.find(value=>value.id===pending.rule.id))!==JSON.stringify(pending.rule))throw Error('整理預覽過期或規則已變更');
+  if(pending.rows.some(row=>row.error))throw Error('來源不完整，請排除錯誤後重新預覽');
   if(!Array.isArray(paths)||!paths.length||paths.length>RULE_LIMIT)throw Error('請選擇建議項目');
   const selected=new Set(paths);
   if(selected.size!==paths.length)throw Error('請選擇建議項目');

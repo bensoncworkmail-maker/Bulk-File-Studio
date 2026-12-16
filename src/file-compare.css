@@ -17,3 +17,7 @@
 @media(min-width:901px){.file-compare-sides:has(.split-handle){grid-template-columns:minmax(0,min(var(--split-width),65%)) 10px minmax(0,1fr);gap:4px}}
 @media(max-width:900px){.file-compare-sides>.split-handle{display:none}}
 .file-compare-sides>.split-handle:focus-visible{outline:2px solid var(--accent)}
+
+.file-compare-side,.file-compare-side input,.file-compare-side select{max-width:100%;min-width:0}
+#file-compare-source-summary,.file-compare-side [id^=file-compare-current-]{overflow-wrap:anywhere}
+#file-compare-page .zip-update-heading{flex-wrap:wrap}

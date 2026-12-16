@@ -122,7 +122,16 @@
     root.dataset.filePanelSide=settings.filePanelSide;root.dataset.layoutEditing=String(settings.layoutEditing);root.dataset.theme=settings.theme;root.dataset.fontSize=settings.fontSize;root.dataset.density=settings.density;
     root.dataset.sourceOpen=String(settings.showSource);root.dataset.rulesOpen=String(settings.showRules);root.dataset.showPaths=String(settings.showPaths);
   }
-  const exports={HOME_WIDGETS,KEY,DEFAULTS,normalize,load,applyRoot};
+  function comparisonPatch(current,incoming,scope){
+    if(!['layout','profiles','both'].includes(scope))throw Error('請選擇還原類別');
+    const profiles=[...current.profiles],names=new Set(profiles.map(item=>item.name));
+    if(scope!=='layout')for(const item of incoming.profiles){
+      if(!names.has(item.name)){profiles.push(item);names.add(item.name);}
+    }
+    if(profiles.length>50)throw Error('合併後超過 50 個範本，請先整理快照');
+    return normalize({compareWorkspace:{...(scope==='profiles'?current:incoming),profiles}}).compareWorkspace;
+  }
+  const exports={comparisonPatch,HOME_WIDGETS,KEY,DEFAULTS,normalize,load,applyRoot};
   if(typeof module!=='undefined'&&module.exports)module.exports=exports;
   else globalThis.studioSettingsModel=Object.freeze(exports);
 })();

@@ -10,6 +10,7 @@ Bulk File Studio 是繁體中文 Windows 桌面工具，將檔案收藏、標籤
 
 ## 近期更新
 
+- **檔案工具與比較設定（v1.196.0）**：共用勾選來源、比較分類還原及更多選單篩選，見[使用方式與 Windows 驗收](docs/file-tools-acceptance.md)。
 - **檔案比較（v1.195.0）**：新增唯讀 ZIP ↔ ZIP、ZIP ↔ 資料夾、根目錄映射與備份檢查，詳見[操作及限制](docs/compare-workspace.md)。
 - **檔案比較（v1.194.0）**：可預覽並匯出差異 ZIP、變更與人工核對清單，詳見[交付及驗收說明](docs/compare-delivery.md)。以單一入口進入資料夾／一般檔案內容比較、文字差異及 ZIP 更新模式。可逐項保留、暫存文字合併、預覽指定輸出並安全更新及還原，不自動刪除額外檔案。[操作及安全界線](docs/file-compare-p0-zh-Hant.md)。
 

@@ -30,6 +30,11 @@
   if(hasSavedOrder)for(const key of toolPages)if(!order.includes(key))collapsed.push(key);
   return {order:[...new Set([...order,...ORDER])],collapsed:[...new Set(collapsed)]};
  }
- const api={PAGES,MORE,ORDER,COLLAPSED,HINTS,normalize,normalizeTarget};
+ const categories=Object.freeze({
+  '檔案管理':['favorites','tracking','rename','rules','repair','zip','text-compare'],
+  '工作':['home','notes','planning','search'],
+  '開發與文字':['snippets','prompt-builder']
+ });
+ const api={categories,PAGES,MORE,ORDER,COLLAPSED,HINTS,normalize,normalizeTarget};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else window.studioNavigationModel=api;
 })();

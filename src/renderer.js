@@ -429,6 +429,10 @@ function render() {
   $('stat-ready').textContent = counts.ready;
   $('stat-error').textContent = counts.error;
   const selCount = selected.size;
+  $('file-mode-summary').textContent='檔案清單已勾選 '+selCount+' 個';
+  $('file-mode-move').disabled=busy;
+  $('file-mode-move').textContent=selCount?'搬移勾選檔案…':'另選資料夾搬移…';
+  $('file-compare-rules-link').disabled=busy;
   const canRun = !busy && !previewPending && counts.ready > 0 && counts.error === 0;
   const blocker = counts.error > 0;
   $('btn-run').disabled = !canRun;
@@ -582,6 +586,23 @@ async function exportCSV() {
   catch(e) {showToast(withoutPrefix(e),'error');}
 }
 function wireEvents() {
+  const chosenFiles=()=>files.filter(p=>selected.has(norm(p)));
+  $('file-mode-rename').addEventListener('click',()=>{
+    if(!busy&&$('rename-workspace').classList.contains('hidden')&&window.favoritesUI.show('rename'))enqueuePreview();
+  });
+  $('file-mode-move').addEventListener('click',()=>{
+    if(busy||window.productivityUI?.isWorking?.()||window.movingUI.hasOpenDialog())return;
+    const chosen=chosenFiles();
+    window.productivityUI?.leaveRules?.();
+    if(!chosen.length){window.movingUI.chooseSources();return;}
+    moveListedSelection(chosen,'檔案清單已勾選');
+  });
+  $('file-compare-rules-link').addEventListener('click',()=>{
+    if(busy||window.movingUI.hasOpenDialog())return;
+    if(!$('rename-workspace').classList.contains('hidden'))window.productivityUI.openFileRules(chosenFiles());
+    else window.productivityUI.openSection('rules');
+  });
+  $('file-tool-modes').addEventListener('leave-rules',()=>window.productivityUI?.leaveRules?.());
   $('btn-move-selected').addEventListener('click',()=>moveListedSelection(files.filter(p=>selected.has(norm(p)))));
   $('btn-move-folders').addEventListener('click',()=>window.movingUI.chooseSources());
   $('file-group-mode').value=groupMode;

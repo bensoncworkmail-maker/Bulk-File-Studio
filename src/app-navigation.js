@@ -6,7 +6,7 @@
  const model=isNode?require('./navigation-model'):window.studioNavigationModel;
  const PAGES=Object.freeze({
   home:{tab:'tab-home',sections:['home-page']},
-  rename:{tab:'tab-rename',sections:['rename-intro','rename-workspace','rename-footer']},
+  rename:{tab:'tab-rename',sections:['file-tool-modes','rename-intro','rename-workspace','rename-footer']},
   tracking:{tab:'tab-tracking',sections:['tracking-page']},
   favorites:{tab:'tab-favorites',sections:['favorites-page']},
   notes:{tab:'tab-notes',sections:['notes-page']},
@@ -20,7 +20,7 @@
   'prompt-builder':{tab:'tab-prompt-builder',sections:['prompt-builder-root']},
   settings:{tab:'tab-settings',sections:['settings-page']},
   info:{tab:'tab-settings',sections:['info-page']},
-  ...Object.fromEntries(Object.keys(toolPages).map(key=>[key,{tab:'tab-'+key,sections:['productivity-page']}]))
+  ...Object.fromEntries(Object.keys(toolPages).map(key=>[key,{tab:'tab-'+key,sections:key==='rules'?['file-tool-modes','productivity-page']:['productivity-page']}]))
  });
  const sectionIds=new Set(Object.values(PAGES).flatMap(page=>page.sections));
  const tabIds=new Set(Object.values(PAGES).map(page=>page.tab));
@@ -40,6 +40,21 @@
    tab.append(hint);
   }
 
+  const filters=document.getElementById('more-filters'),empty=document.getElementById('more-filter-empty');
+  function filterMore(group='全部'){
+   const keys=model.categories[group];let shown=0;
+   for(const [key,tab] of tabs){
+    tab.hidden=menu.contains(tab)&&Boolean(keys)&&!keys.includes(key);
+    if(menu.contains(tab)&&!tab.hidden)shown++;
+   }
+   for(const button of filters.children)button.setAttribute('aria-pressed',String(button.textContent===group));
+   empty.hidden=shown>0;
+  }
+  for(const label of ['全部',...Object.keys(model.categories)]){
+   const button=document.createElement('button');button.type='button';button.className='btn btn-ghost';button.textContent=label;
+   button.addEventListener('click',()=>filterMore(label));filters.append(button);
+  }
+  more.addEventListener('toggle',()=>{if(!more.open)filterMore();});
   function closeMore(restoreFocus=false){
    if(!more.open)return;
    more.open=false;
@@ -76,6 +91,7 @@
      bar.insertBefore(tab,more);
     }
    }
+   filterMore();
    more.hidden=!menu.children.length;
    if(more.hidden)closeMore();
    if(focused===toggle&&more.hidden)(tabs.get(current)||tabs.get('home')).focus();
@@ -101,6 +117,9 @@
    }
    document.getElementById('search-view-global')?.setAttribute('aria-pressed',String(view==='search'));
    document.getElementById('search-view-logs')?.setAttribute('aria-pressed',String(view==='logs'));
+   document.getElementById('file-mode-rename')?.setAttribute('aria-pressed',String(view==='rename'));
+   document.getElementById('file-compare-rules-link')?.setAttribute('aria-pressed',String(view==='rules'));
+   if(current==='rules'&&view!=='rules')document.getElementById('file-tool-modes')?.dispatchEvent?.(new Event('leave-rules'));
    current=view;
    updateMore();
    closeMore(more.contains(document.activeElement));

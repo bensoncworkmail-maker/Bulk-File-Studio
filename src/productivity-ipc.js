@@ -43,6 +43,7 @@ function registerProductivity(options){
   const folders=kind==='folders',result=await dialog.showOpenDialog(parent(),{title:folders?'加入整理來源資料夾':'加入整理來源檔案',properties:[folders?'openDirectory':'openFile','multiSelections']});
   return result.canceled?[]:result.filePaths;
  });
+ handle('productivity-rules-invalidate',()=>rules.invalidate());
  handle('productivity-rules-preview',async(_,id,paths,fileOnly)=>{
   ensure();
   if(!Array.isArray(paths)||!paths.length||paths.length>RULE_LIMIT)throw Error('請加入 1–5,000 個來源位置');

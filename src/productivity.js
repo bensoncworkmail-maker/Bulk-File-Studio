@@ -291,16 +291,16 @@
   all.indeterminate=checked>0&&checked<onPage.length;
   const outside=selected-ruleRows.filter(row=>ruleSelection.has(row.source)).length;
   $('rule-result-summary').textContent=suggestions?
-   '共 '+suggestions.rows.length+' 個檔案 · '+ruleMatches+' 筆符合 · '+ruleErrors+' 筆無法處理 · 已選 '+selected+
+   '共 '+suggestions.rows.length+' 個檔案 · '+ruleMatches+' 筆符合 · '+ruleErrors+' 筆無法處理'+(ruleErrors?'（請排除錯誤後重新預覽）':'')+' · 已選 '+selected+
    (ruleRows.length<suggestions.rows.length?' · 目前篩選 '+ruleRows.length+' 筆':'')+(outside?'（含篩選外 '+outside+' 筆）':''):
    '選取規則並加入來源後即可預覽。';
   $('rule-select-filtered').disabled=busy||!ruleRows.some(row=>row.matched);
   $('rule-clear-selection').disabled=busy||!selected;
   $('rule-result-prev').disabled=busy||previewPage===0;
   $('rule-result-next').disabled=busy||(previewPage+1)*RULE_PAGE_SIZE>=ruleRows.length;
-  $('rule-tag').disabled=busy||!selected||!suggestions?.rule?.tags?.length;
-  $('rule-rename').disabled=busy||!selected||!suggestions?.rule?.prefix;
-  $('rule-move').disabled=busy||!selected;
+  $('rule-tag').disabled=busy||ruleErrors>0||!selected||!suggestions?.rule?.tags?.length;
+  $('rule-rename').disabled=busy||ruleErrors>0||!selected||!suggestions?.rule?.prefix;
+  $('rule-move').disabled=busy||ruleErrors>0||!selected;
  }
  async function refreshRuleSearchStatus(){
   const availability=$('rule-search-availability');
@@ -351,7 +351,9 @@
    }catch(error){$('rule-search-status').textContent=String(error.message||error);}
   }).then(renderRuleSearch);
  }
- async function ruleAction(action){const paths=[...ruleSelection];if(!suggestions||!paths.length)return;const result=await run(()=>api.rulesAction(suggestions.token,paths,action),action==='tag'?value=>'已新增收藏 '+value.added+' 項、更新現有收藏 '+value.existing+' 項'+(value.issues.length?'；未完成：'+value.issues.join('；'):''):undefined);if(!result)return;if(action==='tag'){setRulePreview(null);await run(load);}else if(action==='rename'){if(!result.prefix){status('此規則沒有設定檔名前綴。',true);return;}try{await callbacks.rename(result.paths,result.prefix);}catch(error){callbacks.showFailure('無法開啟改名工具',error);}}else{try{await window.movingUI.start(result.paths,{sourceLabel:'整理規則建議',targetFolder:result.folder});status('請在搬移視窗選擇或核對目標：'+(result.folder||'尚未設定'));}catch(error){callbacks.showFailure('無法開啟搬移工具',error);}}}
+ async function ruleAction(action){const paths=[...ruleSelection];if(!suggestions||!paths.length||ruleErrors)return;
+  if(action==='tag'&&!window.confirm('將預覽中的標籤套用至 '+paths.length+' 個已選檔案的收藏？'))return;
+  const result=await run(()=>api.rulesAction(suggestions.token,paths,action),action==='tag'?value=>'已新增收藏 '+value.added+' 項、更新現有收藏 '+value.existing+' 項'+(value.issues.length?'；未完成：'+value.issues.join('；'):''):undefined);if(!result)return;if(action==='tag'){setRulePreview(null);await run(load);}else if(action==='rename'){if(!result.prefix){status('此規則沒有設定檔名前綴。',true);return;}try{await callbacks.rename(result.paths,result.prefix);}catch(error){callbacks.showFailure('無法開啟改名工具',error);}}else{try{leaveRules();await window.movingUI.start(result.paths,{sourceLabel:'整理規則建議',targetFolder:result.folder});status('請在搬移視窗選擇或核對目標：'+(result.folder||'尚未設定'));}catch(error){callbacks.showFailure('無法開啟搬移工具',error);}}}
  function openRecord(id){
   if(busy)return;
   window.notesUI.openSearchTarget('record',id).catch(error=>callbacks.showFailure('無法開啟紀錄',error));
@@ -742,6 +744,25 @@
   conditionEditor.reset(legacy.rules.length?legacy:undefined);
   markRuleEdited();updateRuleEditor();
  }
+ function leaveRules(){
+  if(!suggestions)return;
+  setRulePreview(null);
+  void api.rulesInvalidate?.().catch(error=>status(error.message,true));
+ }
+ function openFileRules(paths){
+  if(busy||callbacks.isBusy()||!Array.isArray(paths)||paths.length>(state?.ruleLimit??5000))return false;
+  const replace=paths.length>0&&organizeSources.size>0&&
+   (organizeSources.size!==paths.length||paths.some(p=>!organizeSources.has(p)));
+  if(replace&&!window.confirm('將整理來源換成檔案清單勾選的 '+paths.length+' 個檔案？只更換本次清單，原檔不變。'))return false;
+  if(!openSection('rules'))return false;
+  leaveRules();
+  if(paths.length){
+   organizeSources.clear();sourcePage=0;
+   // A selected file replaced by a folder must never expand to a new source set.
+   addRuleSources(paths,true);
+  }
+  return true;
+ }
  function ruleSources(){
   const paths=[...organizeSources.keys()];
   return {paths,indexed:paths.filter(path=>organizeSources.get(path))};
@@ -1033,7 +1054,7 @@
   const install=$('snippet-browser-setup');
   install?.addEventListener('click',()=>void run(()=>api.setupBrowserSnippets(),()=> '擴充功能資料夾已開啟，請在瀏覽器載入。'));
  }
- window.productivityUI=Object.freeze({invalidate:()=>{dirty=true;},init,openLogs,snippetPicker,openSnippet,openSection,ruleSources,currentSection:()=>section,workflowReady:()=>{if(!$('productivity-page').classList.contains('hidden'))show(section);},canLeave:view=>{
+ window.productivityUI=Object.freeze({invalidate:()=>{dirty=true;},init,openFileRules,leaveRules,isWorking:()=>busy||window.workflowHub?.canLeave?.()===false,openLogs,snippetPicker,openSnippet,openSection,ruleSources,currentSection:()=>section,workflowReady:()=>{if(!$('productivity-page').classList.contains('hidden'))show(section);},canLeave:view=>{
   if(busy||window.workflowHub?.canLeave?.()===false)return false;
   return !view||!Object.hasOwn(T.pages,view)||T.parent(section)===view||canSwitch(view);
  },activate,activateBackup,previewLink:async(recordId,index)=>showPreview(await run(()=>api.previewLink(recordId,index)))});

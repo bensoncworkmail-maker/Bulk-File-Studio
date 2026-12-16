@@ -5,6 +5,7 @@ const {FileCompare}=require('./file-compare-core');
 const {safePath}=require('./file-compare-source');
 function register({handle,root,dialog,parent,fileOperation,textCompare,progress,favorites,tracking,zipUpdate,previewDocument,locate}){
  const service=new FileCompare(root,{progress});
+ const settingsImport=require('./compare-settings').importer();
  function locations(){
   // Read the existing ZIP location records without rewriting or migrating their roles.
   const value=zipUpdate?.history||{};
@@ -43,6 +44,13 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
  };
  handle('file-compare',async(_,action,value)=>{
   switch(action){
+   case 'settings-preview':{
+    idle();
+    const picked=await dialog.showOpenDialog(parent(),{title:'選擇設定匯出或完整備份（只讀取比較設定）',properties:['openFile'],filters:[{name:'JSON',extensions:['json']}]});
+    if(picked.canceled)return {canceled:true};
+    return settingsImport.preview(picked.filePaths[0]);
+   }
+   case 'settings-confirm':idle();return settingsImport.confirm(value);
    case 'delivery-preview':{
     idle();const picked=await dialog.showOpenDialog(parent(),{title:'選擇獨立交付資料夾',properties:['openDirectory','createDirectory']});
     if(picked.canceled)return {canceled:true};

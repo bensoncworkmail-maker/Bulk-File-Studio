@@ -261,3 +261,7 @@ tr.table-row-selected>:first-child{box-shadow:inset 3px 0 var(--accent)}
 .notes-audit-table th.table-select-heading{width:34px}
 
 @media print{.user-guide :is(.table-select-heading,.table-select-cell){display:none}}
+
+#more-filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+#more-filters button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--surface-2)}
+.app-nav-menu .studio-tab[hidden]{display:none}

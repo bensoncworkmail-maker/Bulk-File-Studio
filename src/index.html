@@ -51,6 +51,8 @@
             <summary class="studio-tab" aria-controls="app-nav-more-panel">更多</summary>
             <div id="app-nav-more-panel" class="app-nav-more-panel" aria-labelledby="app-nav-more-title">
               <h2 id="app-nav-more-title">更多頁面</h2>
+              <div id="more-filters" role="group" aria-label="依用途篩選更多頁面"></div>
+              <p id="more-filter-empty" class="notes-hint" hidden>此分類的頁面已固定在上方。</p>
               <div class="app-nav-menu">
                 <button id="tab-prompt-builder" class="studio-tab" type="button" aria-pressed="false">提示詞產生器</button>
                 <button id="tab-zip" class="studio-tab" type="button" aria-pressed="false">ZIP 工具</button>
@@ -102,7 +104,13 @@
           <select id="file-compare-place" aria-label="管理位置"></select>
           <input id="file-compare-place-name" maxlength="80" placeholder="常用名稱" aria-label="常用名稱"><button class="btn btn-ghost" id="file-compare-rename-place">命名並加入常用</button><button class="btn btn-ghost" id="file-compare-forget-place">移除記憶</button><button class="btn btn-ghost" id="file-compare-use-output">設為差異輸出</button></div>
           <div class="zip-update-toolbar"><label>路徑欄寬 <input type="range" min="20" max="50" id="file-compare-width"></label>
-          <button class="btn btn-ghost" id="file-compare-snapshot">備份範本至設定</button><button class="btn btn-ghost" id="file-compare-recover">從設定補回範本</button></div></details>
+          <button class="btn btn-ghost" id="file-compare-snapshot">備份範本至設定</button><button class="btn btn-ghost" id="file-compare-recover">從設定補回範本</button></div>
+          <div class="zip-update-toolbar">
+            <label>只還原比較設定 <select id="file-compare-category"><option value="layout">版面偏好</option><option value="profiles">補回範本快照</option><option value="both">兩者</option></select></label>
+            <button type="button" class="btn btn-secondary" id="file-compare-import">選擇備份並預覽</button>
+            <button type="button" class="btn btn-ghost" id="file-compare-reset-layout">重置版面</button>
+            <button type="button" class="btn btn-ghost" id="file-compare-undo-settings">復原上次比較設定變更</button>
+          </div></details>
 <details id="file-compare-sources" class="zip-update-setup" open><summary>左右比較來源與範本 <span id="file-compare-source-summary"></span></summary>
             <div class="file-compare-presets zip-update-actions"><label>最近比較<select id="file-compare-recent" aria-label="最近比較"></select></label><label>常用比較範本<select id="file-compare-profiles" aria-label="常用比較範本"></select></label><input type="text" id="file-compare-profile-name" placeholder="範本名稱" maxlength="80" aria-label="範本名稱"><button id="file-compare-save-profile" type="button" class="btn btn-ghost">儲存範本</button><button id="file-compare-remove-profile" type="button" class="btn btn-ghost">移除範本</button></div>
             <p id="file-compare-archive-hint" class="notes-hint" hidden>至少一側選 ZIP。原檔唯讀，兩側 ZIP 合計上限 512 MiB、5,000 項。根目錄請填 ZIP 內資料夾，例如 release/src，範本記錄來源路徑、根目錄及排除規則，不儲存密碼。輸出請選獨立資料夾或匯出差異 ZIP。</p><div class="file-compare-sides">
@@ -2332,9 +2340,16 @@
           </section>
         </div>
       </section>
+      <nav id="file-tool-modes" class="file-tool-modes hidden" aria-label="檔案工具模式">
+        <strong>檔案工具</strong>
+        <button id="file-mode-rename" class="btn btn-secondary" type="button">批次改名</button>
+        <button id="file-mode-move" class="btn btn-secondary" type="button" aria-haspopup="dialog">搬移…</button>
+        <button id="file-compare-rules-link" class="btn btn-secondary" type="button">整理規則</button>
+        <span id="file-mode-summary" class="notes-hint"></span>
+      </nav>
       <div id="rename-intro" class="intro-row">
         <div class="workspace-actions">
-          <h1>檔案工具</h1><button id="file-compare-rules-link" class="btn btn-ghost" type="button">整理規則</button>
+          <h1>批次改名</h1>
           <button class="btn btn-secondary" id="btn-everything-rename" hidden disabled title="請先在設定 → 啟動啟用 Everything">Everything 搜尋</button>
           <button class="btn btn-primary" id="btn-add-files">＋ 檔案</button>
           <button class="btn btn-secondary" id="btn-add-folder" title="將資料夾中的檔案加入下方清單；不會搬移資料夾本身">＋ 讀取資料夾</button>
