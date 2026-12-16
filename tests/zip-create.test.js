@@ -123,7 +123,7 @@ async function openCreate(invoke) {
     zipUpdateAPI: { command: invoke },
     settingsUI: { get: () => ({ zipStartMode: 'create' }) }
   };
-  for (const script of ['zip-create-ui', 'zip-update-ui']) {
+  for (const script of ['location-options', 'zip-create-ui', 'zip-update-ui']) {
     vm.runInNewContext(fs.readFileSync(require.resolve('../src/' + script), 'utf8'), { window, document, console });
   }
   window.zipUpdateUI.activate();

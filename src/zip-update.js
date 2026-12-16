@@ -98,17 +98,17 @@ class ZipUpdate{
  cancel(){if(this.busy)this.canceled=true;return {requested:Boolean(this.busy)};}
  async guard(task){if(this.busy)throw Error('另一項 ZIP 操作仍在執行');this.busy=true;this.canceled=false;try{return await task();}finally{this.busy=false;}}
  emit(phase,current,total,name=''){this.progress({phase,current,total,name});}
- async readArchive(filename){
+ async readArchive(filename,limits=this.limits){
   assertLocalPath(filename);
   if(!/\.zip$/i.test(filename))throw Error('請選擇 ZIP 檔案');
   const identity=archiveIdentity(filename);
   const buffer=await readStableBytesAsync(filename,{maxBytes:this.limits.archive,label:'ZIP'});
   this.check();
   if(archiveIdentity(filename)!==identity)throw Error('ZIP 已變更，請重新預覽');
-  return {buffer,identity,central:inspectArchive(buffer,this.limits)};
+  return {buffer,identity,central:inspectArchive(buffer,limits)};
  }
- async stageArchive(filename,password='',expectedIdentity){
-  const {buffer,identity,central}=await this.readArchive(filename);
+ async stageArchive(filename,password='',expectedIdentity,{limits=this.limits,check=()=>this.check()}={}){
+  const {buffer,identity,central}=await this.readArchive(filename,limits);
   if(expectedIdentity&&identity!==expectedIdentity)throw Error('ZIP 在預覽後變更，請重新預覽');
   const encrypted=central.some(row=>row.encrypted);
   if(encrypted&&!password)throw passwordError('請輸入此 ZIP 的密碼');
@@ -130,7 +130,7 @@ class ZipUpdate{
    }
    if(entries.length!==central.length)throw Error('ZIP 目錄含重複或無法辨識的項目');
    for(const entry of entries){
-    this.check();
+    check();
     const name=entryPath(encrypted?entry.filename:entry.unsafeOriginalName||entry.name),metadata=metadataByName.get(name);
     const directory=Boolean(encrypted?entry.directory:entry.dir);
     if(!metadata||metadata.directory!==directory||entryPath(encrypted?entry.filename:entry.name)!==name||encrypted&&Boolean(entry.encrypted)!==metadata.encrypted)throw Error('ZIP 路徑或類型經過改寫，無法使用');
@@ -140,8 +140,8 @@ class ZipUpdate{
     let size=0,crc=0;
     const meter=new Transform({transform:(chunk,encoding,callback)=>{
      try{
-      this.check();size+=chunk.length;total+=chunk.length;
-      if(size>metadata.size||size>this.limits.file||total>this.limits.total)throw Error('ZIP 解壓大小超過允許上限');
+      check();size+=chunk.length;total+=chunk.length;
+      if(size>metadata.size||size>limits.file||total>limits.total)throw Error('ZIP 解壓大小超過允許上限');
       hash.update(chunk);crc=crc32(chunk,crc);callback(null,chunk);
      }catch(error){callback(error);}
     }});
@@ -161,7 +161,7 @@ class ZipUpdate{
     while(parent!=='.'){roots.add(parent);parent=path.posix.dirname(parent);}
     this.emit('extract',files.length,fileCount,name);
    }
-   this.check();
+   check();
    return {dir,files,directories,roots:[...roots].sort()};
   }catch(error){
    await fsp.rm(dir,{recursive:true,force:true});
@@ -435,6 +435,17 @@ class ZipUpdate{
   return this.result(run,dir);
  });}
  result(run,dir){return {id:run.id,status:run.status,backupRoot:dir,applied:run.items.filter(r=>r.state==='applied').length,restored:run.items.filter(r=>r.state==='restored').length,rows:run.items.map(({id,relative,state,error,resolution})=>({id,relative,state,error,...(resolution?{resolution}:{})}))};}
+ async auditBackup(id){
+  const {dir,run}=this.readRun(id);let checked=0;
+  for(const item of run.items){
+   if(!item.before||!['backed-up','writing','applied','restored','failed'].includes(item.state))continue;
+   if(!ID.test(item.id))return '異常';
+   const backup=path.join(dir,item.id+'.bak');
+   if(!same(await fingerprint(backup,()=>this.check(),this.limits.file),item.before))return '異常';
+   checked++;
+  }
+  return checked?'完整':'無需備份';
+ }
  readRun(id){if(typeof id!=='string'||!ID.test(id)||!this.history.runs.some(r=>r.id===id))throw Error('更新記錄不存在');const dir=path.join(this.root,'runs',id),file=path.join(dir,'manifest.json'),run=readJSON(file,null);if(!run||run.id!==id||!Array.isArray(run.items)||run.items.length>this.limits.entries)throw Error('更新記錄損壞');assertLocalPath(run.target);const events=path.join(dir,'events.jsonl');if(fs.existsSync(events)){assertLocalPath(events);if(fs.statSync(events).size>32*1024*1024)throw Error('更新記錄過大');const rows=new Map(run.items.map(r=>[r.id,r])),lines=fs.readFileSync(events,'utf8').split('\n');for(let i=0;i<lines.length;i++){if(!lines[i])continue;let event;try{event=JSON.parse(lines[i]);}catch(e){if(i===lines.length-1)break;throw Error('更新記錄損壞');}const row=rows.get(event.id);if(row&&['backed-up','writing','applied','failed','restored'].includes(event.state)){row.state=event.state;row.error=String(event.error||'').slice(0,2000);}}}return {dir,file,run};}
  async undo(id){return this.guard(async()=>{
   const {dir,file,run}=this.readRun(id);

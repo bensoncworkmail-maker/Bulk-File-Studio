@@ -83,7 +83,7 @@
     function renderTargets() {
       const field=$('quick-target'),name=folder=>locations.targetDetails.find(item=>item.path===folder)?.name;
       const option=(label,value)=>{const entry=node('option',label);entry.value=value;return entry;};
-      field.replaceChildren(option('選擇常用輸出位置',''),...locations.savedTargets.map((folder,index)=>option((name(folder)?name(folder)+' · ':'')+folder+(folder===target?'（目前）':''),String(index))));
+      field.replaceChildren(option('選擇常用輸出位置',''),...window.locationOptions(locations.savedTargets,{name,current:target}));
       field.value='';field.title=target?'目前輸出：'+target:'選擇常用輸出位置';
       $('target-name').value=name(target)||'';
     }

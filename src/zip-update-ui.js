@@ -101,10 +101,7 @@
   field.value=saved>=0?'saved:'+saved:recent>=0?'recent:'+recent:'';
   const placeholder=node('option','常用目標');placeholder.value='';placeholder.disabled=true;
   quick.replaceChildren(placeholder);
-  savedTargets.forEach((folder,index)=>{
-   const option=node('option',index===saved?label(folder)+'（目前）':label(folder));
-   option.value=String(index);quick.append(option);
-  });
+  quick.append(...window.locationOptions(savedTargets,{name,current:data.selected.target}));
   quick.value='';
   quick.title=data.selected.target?'目前目標：'+data.selected.target:'切換已儲存的目標資料夾';
  }

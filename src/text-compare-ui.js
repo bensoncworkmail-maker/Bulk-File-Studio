@@ -93,6 +93,8 @@
   $('limits').hidden=Boolean(result);
   $('back').hidden=!returnToZip;$('back').textContent=reviewSession?.kind==='file'?'返回檔案比較':'返回 ZIP 工具';
   const compareHome=$('compare-home');if(compareHome)compareHome.hidden=Boolean(returnToZip||reviewSession);
+  const workspaceMode=document.getElementById('text-workspace-mode');
+  if(workspaceMode){workspaceMode.hidden=Boolean(returnToZip||reviewSession);workspaceMode.disabled=busy;}
   $('back').disabled=busy;
   root.dataset.zipReview=String(isZipReview());
   $('toggle-sources').hidden=$('swap').hidden=$('clear').hidden=Boolean(reviewSession);
@@ -455,7 +457,7 @@
    common.addEventListener('focus',async()=>{
     try{
      const locations=await window.fileCompareAPI.command('locations');
-     common.replaceChildren(new Option('常用位置…',''),...locations.map(x=>new Option((x.name?x.name+' · ':'')+x.path,x.path)));
+     common.replaceChildren(new Option('常用位置…',''),...window.locationOptions(locations,{key:x=>x.path}));
     }catch{common.value='';}
    });
    common.addEventListener('change',()=>run(async()=>{
