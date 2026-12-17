@@ -8,7 +8,7 @@ const {assertLocalPath}=require('./offline-policy');
 async function prepare(service,request,folder){
  const {token,revision,from,archive}=request;
  if(!Number.isInteger(revision)||!['left','right'].includes(from)||typeof archive!=='boolean')throw Error('請確認新版方向及格式');
- const plan=service.get(token,revision);
+ const plan=service.writable(token,revision);
  service.delivery=null;service.prepared=null;
  if(!plan.complete)throw Error('掃描不完整');
  const target=await source.inspect(folder,'folder',service.root);
@@ -42,7 +42,7 @@ async function prepare(service,request,folder){
 function get(service,token){
  const d=service.delivery;
  if(!d||token!==d.token)throw Error('請重新預覽交付');
- service.get(d.plan.token,d.revision);
+ service.writable(d.plan.token,d.revision);
  return d;
 }
 async function apply(service,token){

@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const args=process.argv.slice(2);
 const profile=args.includes('--profile')?require('./compare-profile'):null;
 const {FileCompare,DEFAULT_FOLDER_CONCURRENCY}=require('../src/file-compare-core');
-const {LIMITS}=require('../src/file-compare-source');
+const {LIMITS,LOCAL_SCAN_LIMITS}=require('../src/file-compare-source');
 const MiB=1024*1024,now=()=>performance.now(),emit=value=>console.log(JSON.stringify(value));
 function numbers(key,fallback,max){
  const value=args.find(x=>x.startsWith('--'+key+'='))?.split('=')[1]??String(fallback);
@@ -127,7 +127,7 @@ async function run(){
     finally{fs.closeSync(fd);}
     for(let i=1;i<=repeats;i++)await measure('last byte differs',dirs,{different:1},control,i);
    }
-   for(const dir of dirs)fs.truncateSync(path.join(dir,'data'),LIMITS.file+MiB);
+   for(const dir of dirs)fs.truncateSync(path.join(dir,'data'),LOCAL_SCAN_LIMITS.file+MiB);
    for(let i=1;i<=repeats;i++)await measure('over limit',dirs,0,control,i);
   });
   for(const [group,rows] of samples){

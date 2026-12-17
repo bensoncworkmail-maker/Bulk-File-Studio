@@ -52,6 +52,7 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
    }
    case 'settings-confirm':idle();return settingsImport.confirm(value);
    case 'delivery-preview':{
+    service.writable(value?.token,value?.revision);
     idle();const picked=await dialog.showOpenDialog(parent(),{title:'選擇獨立交付資料夾',properties:['openDirectory','createDirectory']});
     if(picked.canceled)return {canceled:true};
     return service.guard(()=>delivery.prepare(service,value,picked.filePaths[0]));
@@ -124,7 +125,7 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
    case 'preview':return service.preview(value||{});case 'preview-page':return service.previewPage(value?.token,value?.page);
    case 'document':{const file=await service.documentPath(value?.token,value?.id,value?.side);if(value.action==='preview'&&previewDocument)return previewDocument(file);if(value.action==='locate'&&locate){locate(file);return {opened:true};}throw Error('不支援的文件操作');}
    case 'review':{
-    idle();if(!Number.isInteger(value?.revision))throw Error('缺少比較決定版本');const p=service.get(value?.token,value?.revision),row=p.byId.get(value?.id);if(!row||row.status!=='different'||row.left?.kind!=='file'||row.right?.kind!=='file')throw Error('此項目不可進行文字審查');
+    idle();if(!Number.isInteger(value?.revision))throw Error('缺少比較決定版本');const p=service.writable(value?.token,value?.revision),row=p.byId.get(value?.id);if(!row||row.status!=='different'||row.left?.kind!=='file'||row.right?.kind!=='file')throw Error('此項目不可進行文字審查');
     // Use the existing read-only pair authorization; no original file write permission is granted.
     return (textCompare.issueComparisonPair||textCompare.issueZipPair)(['left','right'].map(side=>({name:path.posix.basename(row[side].relative),location:row[side].archive?row[side].archive.path+' → '+row[side].member:row[side].file,review:side==='left'&&row.review?{choices:row.review.choices,whole:row.review.whole,manual:row.review.manual,customText:row.review.customText}:null,read:()=>service.readReview(p.token,row.id,side)})));
    }
