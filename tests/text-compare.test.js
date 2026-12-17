@@ -152,6 +152,34 @@ test('ZIP review describes changes from current to incoming, resolves each block
  assert.equal($('swap').hidden,false);
 });
 
+test('file review discloses full paths and checks draft changes without altering staged text',async()=>{
+ const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
+ const $=name=>document.getElementById('text-compare-'+name);
+ let staged;
+ const window={favoritesUI:{show:()=>true},textCompareAPI:{compare:async()=>compare('same\nleft','same\nright')}};
+ mount(document,window);
+ const pair=['left','right'].map((id)=>({id,name:'draft.txt',location:'/'+id+'/draft.txt'}));
+ window.textCompareUI.openZip(pair,()=>true,{kind:'file',stage:async request=>{staged=request;}});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal($('review-locations').hidden,false);
+ assert.match($('review-names').title,/left\/draft\.txt/);
+ assert.match($('review-path').textContent,/right\/draft\.txt/);
+ await $('review-both').dispatch('click');
+ await $('review-preview').dispatch('click');
+ const field=$('review-text'),before=field.value;
+ field.value=before+'\n香港';
+ await field.dispatch('input');
+ assert.match($('review-edited').textContent,/尚未暫存/);
+ await $('review-check').dispatch('click');
+ assert.match($('review-edited').textContent,/第 3 行/);
+ assert.equal(staged,undefined);
+ field.value=before;
+ await $('review-check').dispatch('click');
+ assert.match($('review-edited').textContent,/相同/);
+ await $('review-save').dispatch('click');
+ assert.equal(staged.customText,undefined);
+});
+
 test('ZIP merge counts line ending changes and preserves full current, incoming and two-sided text',()=>{
  const changes=compare('one\r\ninsert\nlast','one\nold\nlast');
  assert.deepEqual(merge.summary(changes).counts,{added:0,removed:0,modified:1,ending:1});
