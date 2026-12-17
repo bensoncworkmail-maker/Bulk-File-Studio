@@ -15,7 +15,21 @@
   function button(text,handler,className='btn btn-ghost') {
     const el=node('button',className,text);el.type='button';el.addEventListener('click',handler);return el;
   }
-  let navigation;
+  let navigation,lastBlock='none';
+  function busyReason(){
+    if(window.fileCompareUI?.isBusy())return 'compare';
+    if(window.zipUpdateUI?.isBusy())return 'zip';
+    return callbacks.isBusy()?'rename':'none';
+  }
+  function canNavigate(view){
+    lastBlock=busyReason();
+    if(lastBlock!=='none')return false;
+    if(window.productivityUI?.canLeave?.(view)===false)lastBlock='productivity';
+    else if(window.notesUI&&!window.notesUI.canLeave())lastBlock='notes';
+    else if(document.querySelector('dialog[open]'))lastBlock='dialog';
+    else if(window.textCompareUI?.canLeave?.(view)===false)lastBlock='text';
+    return lastBlock==='none';
+  }
   function setView(view) {
     if(view==='backup'){
       const opened=window.settingsUI.openCategory('data');
@@ -358,7 +372,7 @@
     let activation;
     navigation=window.studioNavigation.create({
       document,
-      canNavigate:view=>!window.fileCompareUI?.isBusy()&&!window.zipUpdateUI?.isBusy()&&!callbacks.isBusy()&&window.productivityUI?.canLeave?.(view)!==false&&(!window.notesUI||window.notesUI.canLeave())&&!document.querySelector('dialog[open]')&&window.textCompareUI?.canLeave?.(view)!==false,
+      canNavigate,
       onShow:view=>{
         window.everythingTrackingUI?.activate(view==='tracking');
         active=view==='favorites';
@@ -479,7 +493,9 @@
     api.onChanged(payload=>{if(payload.trashedPaths?.length)callbacks.onTrashed?.(payload.trashedPaths);if(payload.activate&&setView('favorites'))window.workspaceFavoritesUI?.showFiles();refresh();});
     setView(window.settingsUI.get().startPage);await Promise.all([refresh(),activation]);await updateContextStatus();
   }
-  window.favoritesUI=Object.freeze({configureNavigation:value=>navigation?.configure(value),init,isActive:()=>active,isSettings:()=>settingsActive,addPaths,fileDrop,refresh,render,resetPage:()=>{pageIndex=0;},
+  window.favoritesUI=Object.freeze({navigationState:()=>({
+      view:navigation?.current()||'unknown',lastBlock,busy:window.productivityUI?.isBusy?.()?'productivity':busyReason()
+    }),configureNavigation:value=>navigation?.configure(value),init,isActive:()=>active,isSettings:()=>settingsActive,addPaths,fileDrop,refresh,render,resetPage:()=>{pageIndex=0;},
     hasOpenDialog:()=>$('everything-tag-dialog').open||$('everything-dialog').open||$('tag-manage-dialog').open||$('favorite-edit-dialog').open||$('favorite-label-dialog').open||$('favorite-remove-dialog').open||$('favorite-open-dialog').open||$('favorite-columns-dialog').open||$('quick-tag-dialog').open||window.pathImportUI.hasOpenDialog()||window.movingUI.hasOpenDialog(),
     selection:()=>({kind:'favorites',ids:[...selected]}),showMenu:menuAt,openColumns,showItem:async id=>{if(busy)return false;if(!loaded)await refresh();if(!items.some(item=>item.id===id))throw new Error('收藏已移除');if(!setView('favorites'))return false;window.workspaceFavoritesUI?.showFiles();activeTag=null;$('favorite-search').value=items.find(item=>item.id===id).path;$('favorite-type').value='all';$('favorite-status').value='all';selected=new Set([id]);pageIndex=0;render();return true;},show:view=>setView(view),showTag:tag=>{if(typeof tag!=='string'||!tag.trim()||busy)return false;if(!setView('favorites'))return false;window.workspaceFavoritesUI?.showFiles();activeTag=tag.trim().toLocaleLowerCase();$('favorite-search').value='';$('favorite-type').value='all';$('favorite-status').value='all';pageIndex=0;selected.clear();render();return true;},
     showSourceMenu:(event,filepath)=>{

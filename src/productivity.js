@@ -1054,7 +1054,7 @@
   const install=$('snippet-browser-setup');
   install?.addEventListener('click',()=>void run(()=>api.setupBrowserSnippets(),()=> '擴充功能資料夾已開啟，請在瀏覽器載入。'));
  }
- window.productivityUI=Object.freeze({invalidate:()=>{dirty=true;},init,openFileRules,leaveRules,isWorking:()=>busy||window.workflowHub?.canLeave?.()===false,openLogs,snippetPicker,openSnippet,openSection,ruleSources,currentSection:()=>section,workflowReady:()=>{if(!$('productivity-page').classList.contains('hidden'))show(section);},canLeave:view=>{
+ window.productivityUI=Object.freeze({invalidate:()=>{dirty=true;},init,openFileRules,leaveRules,isBusy:()=>busy,isWorking:()=>busy||window.workflowHub?.canLeave?.()===false,openLogs,snippetPicker,openSnippet,openSection,ruleSources,currentSection:()=>section,workflowReady:()=>{if(!$('productivity-page').classList.contains('hidden'))show(section);},canLeave:view=>{
   if(busy||window.workflowHub?.canLeave?.()===false)return false;
   return !view||!Object.hasOwn(T.pages,view)||T.parent(section)===view||canSwitch(view);
  },activate,activateBackup,previewLink:async(recordId,index)=>showPreview(await run(()=>api.previewLink(recordId,index)))});

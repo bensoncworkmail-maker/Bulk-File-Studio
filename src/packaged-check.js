@@ -44,13 +44,26 @@ function verify(app,win,root,isReady){
    for(let i=0;i<150&&!isReady();i++)await new Promise(resolve=>setTimeout(resolve,80));
    if(!isReady())throw Error('Renderer initialization pending');
    stage='navigation';
-   const issue=await run(`
+   const result=await run(`
     const tab=byId('tab-text-compare'),page=byId('file-compare-page');
-    const state=()=>document.querySelector('dialog[open]')?'dialog':tab.disabled?'disabled':
-     !page.getClientRects().length?'hidden':window.fileCompareUI.isBusy()?'busy':'';
+    const snapshot=()=>window.favoritesUI.navigationState();
+    const blocked=()=>document.querySelector('dialog[open]')?'dialog':tab.disabled?'disabled':
+     snapshot().busy!=='none'?'busy':'';
+    const state=()=>blocked()||(snapshot().view!=='file-compare'||!page.getClientRects().length?'hidden':'');
+    const before=snapshot();
+    // Never poll canLeave: it can show a discard prompt. Click at most once.
+    const pending=await wait(()=>!blocked(),blocked);
+    if(pending)return {before,after:null,final:snapshot(),issue:pending};
     tab.click();
-    return wait(()=>!state(),state);
+    const after=snapshot();
+    const issue=await wait(()=>!state(),state);
+    return {before,after,final:snapshot(),issue};
    `);
+   const {before,after,final,issue}=result;
+   const view=value=>['home','file-compare','text-compare','favorites','rename','zip','notes','settings','unknown'].includes(value)?value:'other';
+   const reason=value=>['none','compare','zip','rename','productivity','notes','dialog','text'].includes(value)?value:'unknown';
+   const trace=[view(before.view),after?view(after.view):'no-click',view(final.view),after?reason(after.lastBlock):'none',reason(before.busy),reason(final.busy)];
+   console.error('BFS_NAV '+trace.join(' '));
    if(issue){stage='navigation-'+issue;throw Error('Comparison navigation incomplete');}
    for(const mode of ['file','archive','folder']){
     stage=mode;

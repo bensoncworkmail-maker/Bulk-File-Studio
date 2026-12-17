@@ -7,7 +7,7 @@ const assert=require('node:assert/strict');
 const manifest=require('../package.json');
 const root=path.resolve(__dirname,'..');
 const {localDrive,nativeProbes}=require('./windows-fixtures');
-const {inspectExe,inspectAsar,smoke}=require('./acceptance-artifacts');
+const {inspectExe,inspectAsar,repeatSmoke}=require('./acceptance-artifacts');
 
 const {diagnostic,retryPlan,summary}=require('./acceptance-report');
 async function run(){
@@ -108,7 +108,7 @@ async function run(){
      const worker=path.join(archive+'.unpacked','src','text-compare-engine.js');
      const script="const w=new(require('node:worker_threads').Worker)(process.argv[1],{workerData:['left','right',false]});w.once('message',m=>console.log(m.result?.differences.length));";
      await step('worker',()=>assert.equal(command(name+'-worker',require('electron'),['-e',script,worker],runtime),'1'));
-     const ui=await step('launch',stage=>smoke(unpacked,dir,stage));
+     const ui=await step('launch',stage=>repeatSmoke(unpacked,dir,stage));
      return {exe,asar,worker:true,ui};
     });
    }
