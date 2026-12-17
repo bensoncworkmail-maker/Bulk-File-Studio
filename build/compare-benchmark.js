@@ -118,6 +118,15 @@ async function run(){
     assert.ok(requested);assert.equal(engine.plan,null);
     const cancelMs=now()-requested;emit({cancelMs,concurrency:control});record('cancel',control,{cancelMs});
    }
+   if(args.includes('--boundary')){
+    // Both sides reach the exact limit with real data, then differ only at EOF.
+    for(const dir of dirs)fs.appendFileSync(path.join(dir,'data'),block);
+    for(let i=1;i<=repeats;i++)await measure('at limit',dirs,1,control,i);
+    const fd=fs.openSync(path.join(dirs[1],'data'),'r+');
+    try{assert.equal(fs.writeSync(fd,Buffer.from('B'),0,1,LIMITS.file-1),1);}
+    finally{fs.closeSync(fd);}
+    for(let i=1;i<=repeats;i++)await measure('last byte differs',dirs,{different:1},control,i);
+   }
    for(const dir of dirs)fs.truncateSync(path.join(dir,'data'),LIMITS.file+MiB);
    for(let i=1;i<=repeats;i++)await measure('over limit',dirs,0,control,i);
   });
