@@ -1,43 +1,115 @@
 'use strict';
-// Run only in an isolated Windows test checkout. Never touch the installed application profile.
+// Run from an isolated checkout. Only synthetic files are used for writes.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const {spawnSync}=require('node:child_process');
+const {spawn,spawnSync}=require('node:child_process');
 const {performance}=require('node:perf_hooks');
 const assert=require('node:assert/strict');
+const manifest=require('../package.json');
+const root=path.resolve(__dirname,'..');
+const {localDrive,nativeProbes}=require('./windows-fixtures');
+const {inspectExe,inspectAsar}=require('./acceptance-artifacts');
+
 async function run(){
- if(process.platform!=='win32')throw Error('Windows 10/11 required. No acceptance result was recorded.');
+ const windows=process.platform==='win32',build=process.argv.includes('--build');
+ if(!windows&&(!process.argv.includes('--local')||build))throw Error('Windows required. No Windows acceptance result was recorded.');
  if(!process.env.npm_execpath)throw Error('Run via npm run verify:windows');
- const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-acceptance-'));
- const report={version:require('../package.json').version,date:new Date().toISOString(),os:os.release(),arch:process.arch,node:process.version,
-  manual:['Setup and Portable launch','Explorer, Everything and native dialogs','ACL and mapped drives','crash, lock and real disk exhaustion','HDD and SSD performance'],checks:[]};
+ const drive=windows?localDrive(os.tmpdir()):'not checked';
+ if(windows)localDrive(root);
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-acceptance-'));
+ const report={version:manifest.version,date:new Date().toISOString(),platform:process.platform,os:os.release(),arch:process.arch,node:process.version,drive,build,
+  manual:['V01 Setup installation and Portable launch, native dialogs, DPI, Explorer, Everything, shortcuts and recycle bin',
+   'V02 mapped drives, non-link reparse points, custom ACL preservation',
+   'V03 real disk exhaustion, OS crash, concurrent desktop operations'],checks:[]};
+ const git=spawnSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'});
+ if(git.status===0&&/^[a-f0-9]{40}$/.test(git.stdout.trim()))report.checkout=git.stdout.trim();
  console.log('Evidence:',dir);
+ function save(){
+  fs.writeFileSync(path.join(dir,'results.json'),JSON.stringify(report,null,2));
+ }
+ async function check(name,task){
+  const entry={name,status:'running'};
+  report.checks.push(entry);save();
+  console.log('Testing',name);
+  try{
+   const detail=await task();
+   entry.status=detail?.skip?'pending':'passed';
+   if(detail)entry.detail=detail;
+  }catch(error){
+   entry.status='failed';
+   entry.log=name+'.log';
+   fs.appendFileSync(path.join(dir,entry.log),'\n'+String(error.stack||error));
+   console.error('Failed:',name,'See',entry.log);
+  }
+  save();
+  return entry.status==='passed';
+ }
  function command(name,exe,args,env=process.env){
   const result=spawnSync(exe,args,{cwd:root,encoding:'utf8',env,maxBuffer:32*1024*1024});
   fs.writeFileSync(path.join(dir,name+'.log'),[result.stdout,result.stderr,result.error?.message].join('\n'),{flag:'wx'});
-  report.checks.push({name,exit:result.status});if(result.status!==0)throw Error(name+' failed');
+  assert.equal(result.status,0,name+' failed');
+  return result.stdout.trim();
  }
+ const npm=(name,script,args=[])=>command(name,process.execPath,[process.env.npm_execpath,'run',script,...args]);
+ const runtime={...process.env,ELECTRON_RUN_AS_NODE:'1'};
  try{
-  for(const name of ['check:deps','check:app','test'])command(name.replace(':','-'),process.execPath,[process.env.npm_execpath,'run',name]);
-  command('runtime',require('electron'),['-p','JSON.stringify(process.versions)'],{...process.env,ELECTRON_RUN_AS_NODE:'1'});
-  const {assertLocalPath}=require('../src/offline-policy');
-  const target=path.join(dir,'fixture'),junction=path.join(dir,'junction');
-  fs.mkdirSync(target);fs.symlinkSync(target,junction,'junction');
-  try{assert.throws(()=>assertLocalPath(path.join(junction,'child')));}finally{fs.unlinkSync(junction);}
-  report.checks.push({name:'junction',blocked:true});
-  const {FileCompare}=require('../src/file-compare-core');
-  const service=new FileCompare(path.join(dir,'isolated-profile'));
-  const sides=['left','right'].map(name=>path.join(target,name));
-  for(const side of sides){
-   fs.mkdirSync(side);
-   for(let i=0;i<1000;i++)fs.writeFileSync(path.join(side,i+'.txt'),String(i),{flag:'wx'});
+  const ready=await check('check-deps',()=>{npm('check-deps','check:deps');});
+  if(!ready)throw Error('Missing dependencies. See check-deps.log');
+  await check('check-app',()=>{npm('check-app','check:app');});
+  await check('test',()=>{npm('test','test');});
+  await check('V01-runtime',()=>{
+   const {electron,node,chrome}=JSON.parse(command('V01-runtime',require('electron'),['-p','JSON.stringify(process.versions)'],runtime));
+   assert.equal(electron,manifest.devDependencies.electron);
+   return {electron,node,chrome,builder:require('electron-builder/package.json').version};
+  });
+  await check('V01-navigation',()=>{
+   const output=command('V01-navigation',process.execPath,['build/compare-ui-benchmark.js','--navigation']);
+   const result=JSON.parse(output.split(/\r?\n/).at(-1));
+   assert.ok(result.navigation&&result.reviewChecks&&result.steps===5);
+   return result;
+  });
+  if(build){
+   for(const type of ['portable','setup']){
+    const output=path.join(dir,type),name='V01-'+type;
+    await check(name,async()=>{
+     npm(name,'dist:'+type,['--','--config.directories.output='+output]);
+     const exe=await inspectExe(output,type);
+     const unpacked=fs.readdirSync(output).filter(x=>/^win(?:-\w+)?-unpacked$/.test(x));
+     assert.equal(unpacked.length,1);
+     const archive=path.join(output,unpacked[0],'resources','app.asar');
+     const asar=inspectAsar(archive);
+     const worker=path.join(archive+'.unpacked','src','text-compare-engine.js');
+     const script="const w=new(require('node:worker_threads').Worker)(process.argv[1],{workerData:['left','right',false]});w.once('message',m=>console.log(m.result?.differences.length));";
+     assert.equal(command(name+'-worker',require('electron'),['-e',script,worker],runtime),'1');
+     return {exe,asar,worker:true};
+    });
+   }
+  }else report.manual.push('V01 build with --build');
+  if(windows)await nativeProbes(dir,check);
+  else report.manual.push('V02 Windows junction, NTFS ACL and symlink, V03 Windows exclusive lock');
+  await require('./acceptance-probes').probes(dir,check);
+  await check('1000-pairs',async()=>{
+   const {FileCompare}=require('../src/file-compare-core');
+   const service=new FileCompare(path.join(dir,'isolated-profile'));
+   const sides=['left','right'].map(name=>path.join(dir,name));
+   for(const side of sides){
+    fs.mkdirSync(side);
+    for(let i=0;i<1000;i++)fs.writeFileSync(path.join(side,i+'.txt'),String(i),{flag:'wx'});
+   }
+   await service.setPair(sides);
+   const start=performance.now(),result=await service.compare();
+   assert.ok(result.complete);assert.equal(result.counts.same,1000);
+   return {ms:performance.now()-start,peakKiB:process.resourceUsage().maxRSS};
+  });
+  report.automated=report.checks.some(x=>x.status==='failed')?'failed':report.checks.some(x=>x.status==='pending')?'incomplete':'passed';
+  if(report.automated!=='passed')process.exitCode=1;
+ }finally{
+  report.automated??='incomplete';save();
+  if(windows&&process.argv.includes('--show-report')){
+   const explorer=spawn(path.join(process.env.SystemRoot,'explorer.exe'),['/select,',path.join(dir,'results.json')],{stdio:'ignore',detached:true});
+   explorer.on('error',()=>console.error('Open the evidence directory manually.'));
+   explorer.unref();
   }
-  await service.setPair(sides);const start=performance.now(),result=await service.compare();
-  assert.ok(result.complete);assert.equal(result.counts.same,1000);
-  report.checks.push({name:'1000 pairs',ms:performance.now()-start,peakKiB:process.resourceUsage().maxRSS});
-  if(process.argv.includes('--build'))for(const type of ['portable','setup']){
-   command(type,process.execPath,[process.env.npm_execpath,'run','dist:'+type,'--','--config.directories.output='+path.join(dir,type)]);
-  }
- }catch(error){report.error=error.message;throw error;}
- finally{fs.writeFileSync(path.join(dir,'results.json'),JSON.stringify(report,null,2),{flag:'wx'});}
+  console.log('Automated checks:',report.automated,'| Manual checks pending. Share only results.json:',dir);
+ }
 }
 run().catch(error=>{console.error(error.message);process.exitCode=1;});
