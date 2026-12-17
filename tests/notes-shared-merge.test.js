@@ -10,8 +10,8 @@ const {NotesStore}=require('../src/notes-store');
 function setup(t){
  const folder=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-shared-merge-'));
  const filename=path.join(folder,'workspace.sqlite');
- let store=new NotesStore(filename);
- t.after(()=>{store.close();fs.rmSync(folder,{recursive:true,force:true});});
+ let store=new NotesStore(filename);const connections=[];
+ t.after(()=>{store.close();for(const db of connections)db.close();fs.rmSync(folder,{recursive:true,force:true});});
  const initial=store.addTemplate('clients'),sheet=initial.document.sheets[0];
  const field=sheet.fields.find(item=>item.type==='text');
  const make=title=>store.saveRecord({sheetId:sheet.id,title,notes:'base',tags:[],values:field?{[field.id]:'original'}:{},fileLinks:[]}).result.id;
@@ -22,7 +22,7 @@ function setup(t){
  const base=store.importPreview(published,'merge',meta);
  assert.equal(store.importCommit(base.token).revision,revision);
  return {
-  get store(){return store;},published,meta,id,onlyLocal,field,
+  connections,get store(){return store;},published,meta,id,onlyLocal,field,
   restart(){store.close();store=new NotesStore(filename);}
  };
 }
@@ -199,7 +199,7 @@ test('scoped table renames retain local-only tables and their settings',t=>{
 
 test('published recycle and restore travel across skipped releases and keep record IDs and local-only rows',t=>{
  const h=setup(t),publisher=releases(t,h),source=new NotesStore(path.join(path.dirname(h.store.filename),'publisher.sqlite'));
- t.after(()=>source.close());
+ h.connections.push(source);
  source.importCommit(source.importPreview(h.published,'clone').token,{confirmClone:true});
  const parent=source.get().document.records.find(record=>record.id===h.id);
  const sheet=source.get().document.sheets.find(sheet=>M.parentField(source.get().document,sheet)?.targetSheetId===parent.sheetId);

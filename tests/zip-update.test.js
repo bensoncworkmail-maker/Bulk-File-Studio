@@ -77,3 +77,17 @@ test('archive bounds, file counts and decompressed limits are checked before ext
 test('a locked overwrite is reported, other selections complete and journal replay can restore after interruption',async t=>{const h=await fixture(t);const dest=path.join(h.target,'locked');fs.writeFileSync(dest,'before');await h.zip({locked:'after',added:'new'});h.service.setTarget(h.target);const p=await h.service.preview(),rename=fsp.rename;fsp.rename=async(a,b)=>{if(b===dest){const e=Error('file is locked');e.code='EACCES';throw e;}return rename(a,b);};let result;try{result=await h.service.apply(p.token,p.rows.map(r=>r.id));}finally{fsp.rename=rename;}assert.equal(result.status,'partial');assert.equal(result.applied,1);assert.equal(fs.readFileSync(dest,'utf8'),'before');const manifest=path.join(result.backupRoot,'manifest.json'),data=JSON.parse(fs.readFileSync(manifest,'utf8'));for(const row of data.items)row.state='pending';data.status='running';fs.writeFileSync(manifest,JSON.stringify(data));const reloaded=new ZipUpdate(h.profile),replayed=reloaded.readRun(result.id);assert.equal(replayed.run.items.find(r=>r.relative==='added').state,'applied');const undo=await reloaded.undo(result.id);assert.equal(undo.status,'restored');assert.equal(fs.existsSync(path.join(h.target,'added')),false);assert.equal(fs.readFileSync(dest,'utf8'),'before');});
 test('CRC mismatch rejects a damaged stored ZIP instead of staging corrupt bytes',async t=>{const h=await fixture(t);const z=new JSZip();z.file('a.txt','original',{createFolders:false});const bytes=await z.generateAsync({type:'nodebuffer',compression:'STORE'});const start=30+bytes.readUInt16LE(26)+bytes.readUInt16LE(28);bytes[start]^=1;const file=path.join(h.source,'damaged.zip');fs.writeFileSync(file,bytes);await assert.rejects(h.service.openZip(file),/校驗失敗/);assert.equal(h.service.state().files.length,0);});
 test('canceling undo preserves progress and another undo finishes remaining entries',async t=>{const h=await fixture(t);await h.zip({a:'one',b:'two',c:'three'});h.service.setTarget(h.target);const p=await h.service.preview(),r=await h.service.apply(p.token,p.rows.map(r=>r.id));h.service.progress=event=>{if(event.phase==='undo')h.service.cancel();};let undo=await h.service.undo(r.id);assert.equal(undo.restored,1);assert.equal(undo.status,'partial-undo');h.service.progress=()=>{};undo=await h.service.undo(r.id);assert.equal(undo.restored,3);assert.equal(undo.status,'restored');});
+
+test('ZIP preview blocks a file ancestor even if Windows reports a missing child',async t=>{
+ const h=await fixture(t),parent=path.join(h.target,'parent'),file=path.join(parent,'nested','new.txt');
+ fs.writeFileSync(parent,'keep');await h.zip({'parent/nested/new.txt':'new'});h.service.setTarget(h.target);
+ const missing=()=>{throw Object.assign(Error('missing'),{code:'ENOENT'});};
+ const sync=fs.lstatSync,asyncStat=fsp.lstat;
+ const below=p=>p===file||p===path.dirname(file);
+ t.mock.method(fs,'lstatSync',(p,...args)=>below(p)?missing():sync(p,...args));
+ t.mock.method(fsp,'lstat',async(p,...args)=>below(p)?missing():asyncStat(p,...args));
+ const plan=await h.service.preview();
+ assert.equal(plan.rows[0].status,'blocked');
+ await assert.rejects(h.service.apply(plan.token,[plan.rows[0].id]),/不可套用/);
+ assert.equal(fs.readFileSync(parent,'utf8'),'keep');
+});

@@ -7,16 +7,18 @@ const assert=require('node:assert/strict');
 const manifest=require('../package.json');
 const root=path.resolve(__dirname,'..');
 const {localDrive,nativeProbes}=require('./windows-fixtures');
-const {inspectExe,inspectAsar}=require('./acceptance-artifacts');
+const {inspectExe,inspectAsar,smoke}=require('./acceptance-artifacts');
 
+const {diagnostic,retryPlan,summary}=require('./acceptance-report');
 async function run(){
  const windows=process.platform==='win32',build=process.argv.includes('--build');
  if(!windows&&(!process.argv.includes('--local')||build))throw Error('Windows required. No Windows acceptance result was recorded.');
  if(!process.env.npm_execpath)throw Error('Run via npm run verify:windows');
  const drive=windows?localDrive(os.tmpdir()):'not checked';
  if(windows)localDrive(root);
+ const retry=process.argv.includes('--retry')?retryPlan(process.env.BFS_RETRY_REPORT||''):null;
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-acceptance-'));
- const report={version:manifest.version,date:new Date().toISOString(),platform:process.platform,os:os.release(),arch:process.arch,node:process.version,drive,build,
+ const report={scope:retry?'retry':'suite',version:manifest.version,date:new Date().toISOString(),platform:process.platform,os:os.release(),arch:process.arch,node:process.version,drive,build,
   manual:['V01 Setup installation and Portable launch, native dialogs, DPI, Explorer, Everything, shortcuts and recycle bin',
    'V02 mapped drives, non-link reparse points, custom ACL preservation',
    'V03 real disk exhaustion, OS crash, concurrent desktop operations'],checks:[]};
@@ -27,6 +29,7 @@ async function run(){
   fs.writeFileSync(path.join(dir,'results.json'),JSON.stringify(report,null,2));
  }
  async function check(name,task){
+  if(retry&&name!=='check-deps'&&!retry.names.has(name))return;
   const entry={name,status:'running'};
   report.checks.push(entry);save();
   console.log('Testing',name);
@@ -38,6 +41,8 @@ async function run(){
    entry.status='failed';
    entry.log=name+'.log';
    fs.appendFileSync(path.join(dir,entry.log),'\n'+String(error.stack||error));
+   entry.diagnostic=diagnostic(name,fs.readFileSync(path.join(dir,entry.log),'utf8'));
+   if(name==='test'&&retry?.files.length)entry.diagnostic.subset=true;
    console.error('Failed:',name,'See',entry.log);
   }
   save();
@@ -55,7 +60,11 @@ async function run(){
   const ready=await check('check-deps',()=>{npm('check-deps','check:deps');});
   if(!ready)throw Error('Missing dependencies. See check-deps.log');
   await check('check-app',()=>{npm('check-app','check:app');});
-  await check('test',()=>{npm('test','test');});
+  await check('test',()=>{
+   const subset=Boolean(retry?.files.length);
+   const log=subset?command('test',process.execPath,['--test',...retry.files.map(file=>'tests/'+file)]):npm('test','test');
+   return {subset,...summary(log)};
+  });
   await check('V01-runtime',()=>{
    const {electron,node,chrome}=JSON.parse(command('V01-runtime',require('electron'),['-p','JSON.stringify(process.versions)'],runtime));
    assert.equal(electron,manifest.devDependencies.electron);
@@ -80,7 +89,8 @@ async function run(){
      const worker=path.join(archive+'.unpacked','src','text-compare-engine.js');
      const script="const w=new(require('node:worker_threads').Worker)(process.argv[1],{workerData:['left','right',false]});w.once('message',m=>console.log(m.result?.differences.length));";
      assert.equal(command(name+'-worker',require('electron'),['-e',script,worker],runtime),'1');
-     return {exe,asar,worker:true};
+     const ui=smoke(path.join(output,unpacked[0]),dir);
+     return {exe,asar,worker:true,ui};
     });
    }
   }else report.manual.push('V01 build with --build');
@@ -100,6 +110,7 @@ async function run(){
    assert.ok(result.complete);assert.equal(result.counts.same,1000);
    return {ms:performance.now()-start,peakKiB:process.resourceUsage().maxRSS};
   });
+  if(retry&&[...retry.names].some(name=>!report.checks.some(entry=>entry.name===name)))throw Error('Some requested checks are unavailable. Run the full suite.');
   report.automated=report.checks.some(x=>x.status==='failed')?'failed':report.checks.some(x=>x.status==='pending')?'incomplete':'passed';
   if(report.automated!=='passed')process.exitCode=1;
  }finally{
@@ -109,7 +120,7 @@ async function run(){
    explorer.on('error',()=>console.error('Open the evidence directory manually.'));
    explorer.unref();
   }
-  console.log('Automated checks:',report.automated,'| Manual checks pending. Share only results.json:',dir);
+  console.log(report.scope,'Automated checks:',report.automated,'| Manual checks pending. Share only results.json:',dir);
  }
 }
 run().catch(error=>{console.error(error.message);process.exitCode=1;});

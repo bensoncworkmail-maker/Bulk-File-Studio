@@ -45,7 +45,9 @@ const snippetSelection=require('./snippet-selection-message');
 const snippetInbox=require('./snippet-selection-inbox');
 
 // Keep the historical packaged profile path after the display-name change.
-if(app.isPackaged){const profile=path.join(app.getPath('appData'),'Bulk Rename Studio');fs.mkdirSync(profile,{recursive:true});app.setPath('userData',profile);}
+const packagedCheck=app.isPackaged&&process.argv.includes('--bfs-acceptance-ui')?require('./packaged-check'):null;
+const isolatedRoot=packagedCheck?.isolate(app);
+if(app.isPackaged&&!isolatedRoot){const profile=path.join(app.getPath('appData'),'Bulk Rename Studio');fs.mkdirSync(profile,{recursive:true});app.setPath('userData',profile);}
 for(const flag of ['disable-background-networking','disable-component-update','disable-domain-reliability','dns-prefetch-disable'])app.commandLine.appendSwitch(flag);
 
 let capture,drafts,runQuickAction,shortcutRecording=false,snippetPickerRequest=0;
@@ -211,7 +213,7 @@ async function outputDialog(parent,options){let recent;try{recent=workflow?.stor
 
 let contextMenu;
 const launchNavigation=require('./launch-navigation');
-const launchArgs=launchNavigation.launchArguments(process.argv);
+const launchArgs=isolatedRoot?null:launchNavigation.launchArguments(process.argv);
 let pendingLaunch,launchReadyContents;
 let queuedFavorites = launchArgs?[]:favoriteArguments(process.argv);
 let favoriteActivation = queuedFavorites.length > 0;
@@ -350,6 +352,7 @@ function createWindow(hidden=false) {
   contents.on('render-process-gone',endShortcutRecording);
   win.on('close',event=>{if(desktopShell.onClose(event))return;if(fileOperationBusy||trashing){event.preventDefault();send(win,'desktop-settings-changed',{error:'檔案操作仍在執行，請完成後再關閉'});return;}if(drafts?.requestClose(true)){event.preventDefault();return;}logStickers?.persist();logStickers?.close();toolOverlay?.closeLogs();capture?.destroy();drafts?.destroy();floatingSearch?.destroy();recordAttention?.destroyWindow();promptBuilder?.close();if(floating&&!floating.isDestroyed()){try{floatingWindow.record();}catch{/* Keep closing available if preferences cannot be saved. */}floating.destroy();}});
   win.on('closed',()=>{win=null;endShortcutRecording();});
+  packagedCheck?.verify(app,win,isolatedRoot);
   win.loadFile(path.join(__dirname, 'index.html'));
 }
 
@@ -420,7 +423,7 @@ function openBrowserSnippet({body,receipt}){
 function startApp(initialSelection,receipt){
 const selections=initialSelection?[{body:initialSelection,receipt}]:[];
 pendingLaunch=launchNavigation.launchTarget(launchArgs);
-if (app.requestSingleInstanceLock({favoritePaths:queuedFavorites,snippetSelection:initialSelection||null,snippetReceipt:receipt||null,launchArgs})) {
+if (isolatedRoot || app.requestSingleInstanceLock({favoritePaths:queuedFavorites,snippetSelection:initialSelection||null,snippetReceipt:receipt||null,launchArgs})) {
 app.on('second-instance', (_, argv, workingDirectory, additionalData) => {
   const selected=snippetSelection.selectionText(additionalData?.snippetSelection);
   if(!selected){
@@ -1472,7 +1475,7 @@ app.whenReady().then(() => {
   ipcMain.handle('snippet-capture-get',event=>snippetCapture.data(event));
   ipcMain.handle('snippet-capture-save',(event,input)=>snippetCapture.commit(event,input));
   ipcMain.handle('snippet-capture-close',event=>snippetCapture.close(event));
-  if(process.platform==='win32'&&app.isPackaged&&!process.env.PORTABLE_EXECUTABLE_FILE){
+  if(!isolatedRoot&&process.platform==='win32'&&app.isPackaged&&!process.env.PORTABLE_EXECUTABLE_FILE){
     try{require('./snippet-browser-setup').refreshBrowserSnippetExtension({root:app.getPath('userData'),executable:process.execPath});}
     catch(error){diagnostics.record('main','snippet-browser-update',error);}
   }
@@ -1504,6 +1507,7 @@ app.whenReady().then(() => {
    return actOnTool(require('./tool-views-model').configuration({kind}),action,value,'');
   });
   function sendDraftSelection(id){const target=drafts.window,select=()=>send(target,'draft-select',id);if(target.webContents.isLoadingMainFrame?.())target.webContents.once('did-finish-load',select);else select();}
+  if(isolatedRoot){createWindow(true);return;}
   const captureToTray=selections.length>0&&(desktop.settings.trayAlwaysVisible||desktop.settings.closeToTray);
   const initiallyHidden=(desktop.settings.startHidden||captureToTray)&&!queuedFavorites.length&&!pendingLaunch&&desktopShell.ensureTray();
   desktopShell.syncTray();
@@ -1530,7 +1534,8 @@ app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(
 }
 }
 const snippetInboxIndex=process.argv.indexOf(snippetInbox.INBOX_FLAG);
-if(snippetInboxIndex!==-1){
+if(isolatedRoot){queuedFavorites=[];pendingLaunch=null;startApp();}
+else if(snippetInboxIndex!==-1){
  const receipt=process.argv[snippetInboxIndex+1];
  try{startApp(snippetInbox.receiveSelection(snippetInboxFolder(),receipt),receipt);}
  catch(error){diagnostics.record('main','snippet-browser-receive',error);app.quit();}
