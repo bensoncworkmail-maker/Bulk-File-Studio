@@ -10,6 +10,7 @@ function run(){
  try{
   const args=[path.join(__dirname,'compare-ui-electron.js')];
   if(process.argv.includes('--serial'))args.push('--serial');
+  if(process.argv.includes('--navigation'))args.push('--navigation');
   if(process.platform==='linux'&&!process.env.DISPLAY)args.unshift('--ozone-platform=headless','--disable-gpu');
   const env={...process.env,TEMP:dir,TMP:dir,TMPDIR:dir};
   delete env.ELECTRON_RUN_AS_NODE;

@@ -93,3 +93,28 @@ Linux x64 tmpfs、Node 24.24.0，同環境同參數 --repeat=3 --counts=1000,500
 兩版 513 MiB 皆阻擋。全程峰值 RSS 227392 → 224608 KiB。千對另跑 --profile，assertLocalPath 8005 → 4005，lstatSync 48026 → 24026，非同步 lstat 10008 → 6008。診斷單輪 929 → 1040 ms，與三輪無診斷測試分開解讀。樣本量有限，共享環境有其他負載，未清空快取。不可推算 Windows 節省時間。
 
 rssBefore 和 rssAfter 為比較前後程序 RSS（bytes），processMaxRSSKiB 為程序累積峰值。loopMaxMs 為 Node 事件循環延遲監測最大樣本（10 ms 解析度，無樣本時 null），不代表完整 UI 卡頓時間。UI 量測改用 Node 啟動 Electron，待子程序退出再有限重試清理本次目錄。loadMs 為建窗至 HTML 載入，activateTaskMs 與 frameWaitMs 分開記錄首次啟用及等候兩幀，warmActivateMs 為再次啟用含兩幀。非整個程式冷啟動時間。Linux 離屏兩次均無新增殘留目錄，仍待 Windows 及安裝版驗收。
+
+## v1.197.2 · D2.2 / I07 · 2026-12-17
+
+在已安裝相依套件的專案根目錄使用 CMD 執行 Benchmark-Windows.cmd。至少預留 3 GiB，保持前景且不要操作測試視窗。保留 Benchmark- 開頭的新資料夾，分享前檢查 TEMP 等個人路徑。主要命令如下。
+
+```cmd
+node build\compare-benchmark.js --counts=1000,5000,10000 --workers=4,8 --repeat=5 --mixed > matrix.jsonl 2> summary.txt
+node build\compare-ui-benchmark.js --navigation
+```
+
+四路和八路輪流先跑。每檔 1 KiB，另測 20 個模組、1,000 檔案及 80 個資料夾，含 128 B 至 2 MiB 樣本和 20 筆同長度內容差異。每輪核對結果。CPU 為比較期間 Node 程序 user + system 時間，非使用率。sampledRSSBytes 每 50 ms 取樣並計入前後端點，取最高值。各組共用程序與記憶體，可能受執行順序及垃圾回收影響。不要當成個別作業淨用量。五輪 P95 為最大值。
+
+Linux tmpfs、Node 24.24.0 五輪中位數，欄內為四路 / 八路，時間為 ms，RSS 為各組最高取樣 MiB。
+
+| 樣本 | 耗時 | CPU | RSS | 最慢一輪 |
+|---|---:|---:|---:|---:|
+| 1000 對 | 634 / 546 | 900 / 836 | 102 / 108 | 777 / 623 |
+| 5000 對 | 2995 / 2963 | 4032 / 4005 | 184 / 186 | 3478 / 4211 |
+| 10000 對 | 5077 / 4967 | 6875 / 6806 | 234 / 234 | 5290 / 5361 |
+| 混合 | 772 / 719 | 1072 / 985 | 247 / 247 | 1026 / 933 |
+
+另於隔離目錄複製專案 src、tests 共 418 個已追蹤檔案，四路 / 八路中位數 338 / 275 ms。共享測試機、熱快取及其他工作會影響結果。前版 v1.197.1 的 Windows NVMe 三輪萬對四路 20.705 秒、八路 16.444 秒。兩份 UI 日誌均無 EPERM。新版 Windows 待驗。八路對部分情境有利，先保留四路，暫停底層調校。D3、容量限制變更及完整專案輸出均未實作。
+
+UI 測試記錄可見性與焦點，每階段等兩個 requestAnimationFrame，1.5 秒未完成則 painted=false、相應總時間為 null，不作有效畫面樣本。互動完成改以 8 ms 計時器輪詢，不再依賴繪圖回呼。不能視作實體螢幕顯示時間。
+I07 導覽驗收用 1,000 對檔案，在 1、2、805 製造差異。檢查同頁免查詢、跨頁一次查詢、最後一筆再前進維持原頁、反向定位及列焦點。另測排序、篩選、邊界及決定不變。Windows 原生鍵盤、縮放及封裝仍需驗收。

@@ -97,14 +97,27 @@ class FileCompare{
   }
   return scoped.filter(r=>r.relative.split('/').slice(0,-1).join('/')===scope&&(matches(r)||ancestors.has(r.relative)&&r.status!=='type-conflict'&&(r.left?.kind==='folder'||r.right?.kind==='folder')));
  }
- list({token,query='',status='all',sort='name',direction='asc',page=0,scope='',tree=false}){
+ list({token,jump,query='',status='all',sort='name',direction='asc',page=0,scope='',tree=false}){
   const p=this.get(token);if(!['name','status','left','right'].includes(sort)||!['asc','desc'].includes(direction))throw Error('比較清單選項無效');
   let rows=this.filtered(p,{query,status,scope,tree});
   const value=r=>sort==='name'?r.relative:sort==='status'?r.status:r[sort]?.size??-1;const d=direction==='desc'?-1:1;
   const sortStart=this.measure?performance.now():0;
   rows.sort((a,b)=>d*(typeof value(a)==='number'?value(a)-value(b):String(value(a)).localeCompare(String(value(b)),'zh-Hant',{numeric:true}))||a.relative.localeCompare(b.relative));
   this.measure?.('sort',performance.now()-sortStart);
-  const last=Math.max(0,Math.ceil(rows.length/100)-1),index=Math.min(last,Math.max(0,Number.isInteger(page)?page:0));return {...this.summary(),filtered:rows.length,page:index,last,rows:rows.slice(index*100,index*100+100).map(r=>this.rowData(r))};
+  const last=Math.max(0,Math.ceil(rows.length/100)-1);
+  let index=Math.min(last,Math.max(0,Number.isInteger(page)?page:0)),differenceId='';
+  // Search the current filtered order once, without rendering intermediate pages.
+  if(jump!==undefined){
+   if(![1,-1].includes(jump?.delta)||typeof jump.id!=='string')throw Error('差異導覽參數無效');
+   const first=index*100,end=Math.min(first+100,rows.length);
+   const local=rows.slice(first,end).findIndex(row=>row.id===jump.id);
+   const anchor=local<0?(jump.delta>0?first-1:end):first+local;
+   for(let i=anchor+jump.delta;i>=0&&i<rows.length;i+=jump.delta){
+    if(rows[i].status==='same')continue;
+    index=Math.floor(i/100);differenceId=rows[i].id;break;
+   }
+  }
+  return {...this.summary(),...(jump?{differenceId}:{}),filtered:rows.length,page:index,last,rows:rows.slice(index*100,index*100+100).map(r=>this.rowData(r))};
  }
  decide({token,revision,ids,choice,filter}){this.assertIdle();if(!Number.isInteger(revision))throw Error('缺少比較決定版本');const p=this.get(token,revision);if(filter!==undefined){if(ids!==undefined)throw Error('請指定單一批次範圍');ids=this.filtered(p,filter).map(row=>row.id);}if(!CHOICES.includes(choice)||!Array.isArray(ids)||!ids.length||ids.length>this.limits.entries*2||new Set(ids).size!==ids.length)throw Error('保留決定無效');const rows=ids.map(id=>p.byId.get(id));if(rows.some(r=>!r))throw Error('比較項目已失效');
   let accepted=0;for(const row of rows){if(choice==='skip'){row.decision='skip';delete row.review;accepted++;continue;}const entry=row[choice];if(p.complete&&['different','left-only','right-only'].includes(row.status)&&entry?.kind==='file'){row.decision=choice;delete row.review;accepted++;}}

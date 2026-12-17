@@ -6,10 +6,12 @@ const {FileCompare}=require('../src/file-compare-core');
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-ui-'));
 app.setPath('userData',root);
 async function run(){
+ const navigation=process.argv.includes('--navigation');
  const engine=new FileCompare(path.join(root,'profile'),{concurrency:process.argv.includes('--serial')?1:4});
  await engine.setPair(['left','right'].map(side=>{
   const dir=path.join(root,side);fs.mkdirSync(dir);
   for(let i=0;i<1000;i++)fs.writeFileSync(path.join(dir,String(i)),Buffer.alloc(1024,i%256));
+  if(navigation&&side==='right')for(const i of [1,2,805])fs.writeFileSync(path.join(dir,String(i)),'changed');
   return dir;
  }));
  const windowStart=performance.now();
@@ -27,7 +29,17 @@ async function run(){
  await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><style>'+css+'</style>'+page));
  const loadMs=performance.now()-windowStart;
  const result=await win.webContents.executeJavaScript(`(async()=>{
-  const calls=[],frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+  const calls=[],frames=[];
+  async function paint(phase){
+   const start=performance.now(),visible=document.visibilityState,focused=document.hasFocus();
+   let id,timer;
+   const painted=await new Promise(resolve=>{
+    timer=setTimeout(()=>{cancelAnimationFrame(id);resolve(false);},1500);
+    id=requestAnimationFrame(()=>{id=requestAnimationFrame(()=>{clearTimeout(timer);resolve(true);});});
+   });
+   frames.push({phase,visible,focused,painted,waitMs:performance.now()-start});
+   return painted;
+  }
   window.settingsUI={get:()=>({compareWorkspace:{width:34,tree:false,profiles:[]}})};
   window.fileCompareAPI={command:async(action,value)=>{
    const start=performance.now(),{result,mainMs}=await window.benchCommand(action,value);
@@ -41,16 +53,32 @@ async function run(){
   const start=performance.now();
   await window.fileCompareUI.activate();
   const activated=performance.now();
-  await frame();await frame();
+  const first=await paint('first');
   const firstPaint=performance.now();
-  await window.fileCompareUI.activate();await frame();await frame();
+  await window.fileCompareUI.activate();const warm=await paint('warm');
   if(el('run').disabled)throw Error(el('status').textContent);
   const click=performance.now();el('run').click();
-  while(window.fileCompareUI.isBusy())await frame();
+  while(window.fileCompareUI.isBusy())await new Promise(resolve=>setTimeout(resolve,8));
   const ready=performance.now();
   if(el('rows').querySelectorAll('[data-compare-row]').length!==100)throw Error(el('status').textContent);
-  await frame();await frame();
-  return {activateMs:firstPaint-start,activateTaskMs:activated-start,frameWaitMs:firstPaint-activated,warmActivateMs:click-firstPaint,interactiveMs:ready-click,renderMs:performance.now()-click,calls};
+  const rendered=await paint('results');
+  if(${navigation}){
+   const step=async(id,name,lists)=>{
+    const before=calls.length;
+    el(id).click();
+    while(window.fileCompareUI.isBusy())await new Promise(resolve=>setTimeout(resolve,8));
+    const row=el('rows').querySelector('.file-compare-active-diff');
+    if(row?.children[1].textContent!==name||calls.length-before!==lists)throw Error('Navigation failed: '+name+' '+el('status').textContent);
+    if(!el('status').textContent.includes('沒有更多')&&document.activeElement!==row)throw Error('Row lost focus');
+   };
+   await step('next-diff','1',0);
+   await step('next-diff','2',0);
+   await step('next-diff','805',1);
+   await step('next-diff','805',1);
+   await step('prev-diff','2',1);
+   return {navigation:true,steps:5};
+  }
+  return {frames,activateMs:first?firstPaint-start:null,activateTaskMs:activated-start,frameWaitMs:firstPaint-activated,warmActivateMs:warm?click-firstPaint:null,interactiveMs:ready-click,renderMs:rendered?performance.now()-click:null,calls};
  })()`);
  console.log(JSON.stringify({loadMs,concurrency:engine.concurrency,electron:process.versions.electron,platform:process.platform,...result}));
 }
