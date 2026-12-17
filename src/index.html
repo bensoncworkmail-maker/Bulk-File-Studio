@@ -258,6 +258,12 @@
               <p id="text-compare-error" class="error" role="alert" hidden></p>
               <p id="text-compare-output-notice" role="status" hidden></p>
             </div>
+            <div id="text-compare-codecs" hidden>
+              <label>左側編碼 <select id="text-compare-codec-left"><option value="auto">自動（UTF-8／UTF-16 BOM）</option><option value="big5">Big5／CP950 相容（唯讀）</option></select></label>
+              <label>右側編碼 <select id="text-compare-codec-right"><option value="auto">自動（UTF-8／UTF-16 BOM）</option><option value="big5">Big5／CP950 相容（唯讀）</option></select></label>
+              <span id="text-compare-warning" role="status"></span>
+              <button type="button" class="btn btn-secondary" id="text-compare-issue" hidden>跳至異常行</button>
+            </div>
             <section id="text-compare-review" class="text-compare-review" aria-labelledby="text-compare-review-title" hidden>
               <div class="text-compare-review-head">
                 <div class="text-compare-review-info">
