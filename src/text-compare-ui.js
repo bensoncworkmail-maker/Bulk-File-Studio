@@ -6,6 +6,9 @@
 
  const sides=['left','right'];
  const files=[null,null],modes=['file','file'],folders=[null,null],edits=[null,null];
+ const codecs=sides.map(side=>$('codec-'+side));
+ const issueSet=new Set();
+ let issueRows=[],issueIndex=-1;
  let result=null,busy=false,activeChange=-1,returnToZip=null,logSummary=false;
  let reviewSession=null,differenceSummary=null,refreshAfterReview=false;
  const isZipReview=()=>reviewSession?.kind==='zip';
@@ -98,7 +101,7 @@
   $('back').disabled=busy;
   root.dataset.zipReview=String(isZipReview());
   $('toggle-sources').hidden=$('swap').hidden=$('clear').hidden=Boolean(reviewSession);
-  $('run').hidden=Boolean(reviewSession&&result);
+  $('run').hidden=Boolean(reviewSession);
   $('run').disabled=locked||!ready();
   $('run').textContent=result?'重新比較':'比較';
   $('swap').disabled=locked||!ready();
@@ -122,10 +125,16 @@
   map.style.setProperty('--tc-map-active',activeRow===undefined?'transparent':'var(--accent)');
   map.style.setProperty('--tc-map-position',((activeRow||0)*100/Math.max(1,result?.rows.length||0))+'%');
   $('find-toggle').disabled=busy||!result?.rows.length;
-  $('edit').disabled=busy||!result||Boolean(editing);
+  const readOnly=result?.readOnly;
+  $('codecs').hidden=Boolean(isZipReview()||reviewSession?.kind==='standalone'||!files.some((file,i)=>file&&modes[i]==='file'));
+  codecs.forEach((control,i)=>control.disabled=locked||!files[i]||modes[i]!=='file'||edits[i]!==null||Boolean(reviewSession?.dirty));
+  $('warning').textContent=readOnly?'唯讀 · 無法編輯或合併。'+(issueRows.length?issueRows.length+' 列含無效編碼（�），已標為差異。':'請核對中文及特殊字元。'):'';
+  $('issue').hidden=!issueRows.length;
+  $('issue').disabled=locked;
+  $('edit').disabled=readOnly||busy||!result||Boolean(editing);
   $('edit').hidden=Boolean(reviewSession);
   $('review-start').hidden=Boolean(reviewSession||returnToZip);
-  $('review-start').disabled=locked||!result||!ready()||!api.startReview;
+  $('review-start').disabled=readOnly||locked||!result||!ready()||!api.startReview;
   $('memory').hidden=Boolean(returnToZip);
   $('remember').checked=memory.enabled;
   $('remember').disabled=busy;
@@ -159,6 +168,7 @@
    const encodings=result.encodings.map((encoding,index)=>edits[index]!==null?'暫存編輯':encoding?encoding.toUpperCase():'貼上文字');
    return summary+stats+' '+sideTitle(0)+' '+encodings[0]+'，'+sideTitle(1)+' '+encodings[1]+'。';
   }
+  if(!$('error').hidden)return reviewSession?'比較未完成。'+label(0)+' ↔ '+label(1):'比較未完成。';
   if(files.some((_,index)=>pendingPath(index)))return '請按「使用路徑」載入輸入的位置。';
   return ready()?'來源已就緒。請按「比較」。':'請設定左右來源後比較。';
  }
@@ -241,7 +251,7 @@
    gutter.title='選取此差異區塊';
    gutter.classList.add('text-compare-edit-gutter');
    gutter.addEventListener('click',()=>selectDifference(byBlock()?changed-1:changedLines.indexOf(Number(row.dataset.index))));
-  }else if(number&&!reviewSession){
+  }else if(number&&!reviewSession&&!result?.readOnly){
    gutter.title='雙擊行號就地編輯';
    gutter.classList.add('text-compare-edit-gutter');
    gutter.addEventListener('dblclick',()=>openEditor(Number(right),number,Number(row.dataset.index)));
@@ -255,7 +265,7 @@
   const current=block?result.rows[index][4]===block:index===selected;
   row.classList.toggle('text-compare-current',current);
   row.setAttribute('aria-current',String(current));
-  if(reviewSession&&result?.rows[index]?.[4]){
+  if(reviewSession&&!result?.readOnly&&result?.rows[index]?.[4]){
    const change=result.rows[index][4];
    const decision=reviewSession.decisions?.[change-1];
    row.dataset.reviewChoice=decision||'';
@@ -273,6 +283,7 @@
   const row=element('tr');
   row.id='text-compare-row-'+index;
   row.dataset.index=String(index);
+  if(issueSet.has(index))row.dataset.encodingIssue='true';
   row.dataset.changed=String(Boolean(change));
   const showEnding=Boolean(change&&leftNumber&&rightNumber&&ending(left)!==ending(right)&&stripEnding(left)===stripEnding(right));
   const segments=change&&leftNumber&&rightNumber&&!logSummary?view.inlineDifference(stripEnding(left),stripEnding(right)):null;
@@ -325,6 +336,7 @@
  }
 
  function resetResult() {
+  issueRows=[];issueSet.clear();issueIndex=-1;
   result=null;
   differenceSummary=null;
   changedLines=[];
@@ -340,13 +352,23 @@
   if(!preserve)resetResult();
   const sources=files.map((file,index)=>next[index]!==null?{text:next[index]}:modes[index]==='paste'?{text:paste(index).value}:file.id);
   let comparison;
-  try{comparison=await api.compare(sources,ignoreEol);}
-  catch(error){if(!preserve)showSources(true);throw error;}
+  try{comparison=await api.compare(sources,ignoreEol,isZipReview()?undefined:codecs.map(c=>c.value||'auto'));}
+  catch(error){if(!preserve){showSources(!reviewSession);$('empty').hidden=true;};throw error;}
   if(preserve)resetResult();
   installComparison(comparison,next);
  }
  function installComparison(comparison,next=edits){
   result=comparison;
+  if(result.issues){
+   const [left,right]=result.issues.map(lines=>new Set(lines));
+   result.rows.forEach(([l,,r],i)=>{
+    if(left.has(l)||right.has(r)){
+     issueSet.add(i);
+     issueRows.push({i,label:[left.has(l)&&'左側第 '+l+' 行',right.has(r)&&'右側第 '+r+' 行'].filter(Boolean).join('、')});
+    }
+   });
+   if(issueRows.length)$('issue').textContent='跳至'+issueRows[0].label;
+  }
   edits[0]=next[0];edits[1]=next[1];
   result.rows.forEach((row,index)=>{if(row[4])changedLines.push(index);});
   differenceSummary=merge?.summary(result)||null;
@@ -384,6 +406,7 @@
  }
 
  function setFile(index,source) {
+  codecs[index].value='auto';
   files[index]=source;
   edits[index]=null;
   modes[index]='file';
@@ -516,8 +539,22 @@
   editInputs(0);
   location(0).focus();
  });
+ codecs.forEach(control=>control.addEventListener('change',()=>{
+  if(!control.disabled&&ready())return run(()=>compare());
+ }));
+ $('issue').addEventListener('click',()=>{
+  if(busy||!issueRows.length)return;
+  issueIndex=(issueIndex+1)%issueRows.length;
+  const {i,label}=issueRows[issueIndex];
+  $('display').value='all';
+  renderResults(i);
+  selectDifference(targets().indexOf(byBlock()?result.differences[result.rows[i][4]-1]:i));
+  scrolling.jump(i,true);
+  $('issue').textContent=label+'（'+(issueIndex+1)+'／'+issueRows.length+'）'+(issueRows.length>1?' · 下一異常':'');
+ });
  $('run').addEventListener('click',()=>{if(ready())return run(compare);});
  $('swap').addEventListener('click',()=>run(()=>{
+  [codecs[0].value,codecs[1].value]=[codecs[1].value,codecs[0].value];
   folders.reverse();
   files.reverse();
   modes.reverse();
@@ -569,7 +606,7 @@
   return !reviewSession?.dirty||typeof window.confirm!=='function'||window.confirm('本次合併選擇或文字尚未'+(isStagedReview()?'暫存':'輸出')+'，離開後會捨棄這些變更。要繼續嗎？');
  }
  function startStandaloneReview(){
-  if(busy||editing||returnToZip||reviewSession||!result||!ready()||!api.startReview)return;
+  if(result?.readOnly||busy||editing||returnToZip||reviewSession||!result||!ready()||!api.startReview)return;
   return run(async()=>{
    const sources=files.map((file,index)=>{
     if(edits[index]!==null)return {text:edits[index],...(modes[index]==='file'&&file?{targetId:file.id}:{})};
@@ -651,11 +688,11 @@
  const reviewCounts=counts=>[(isZipReview()?'新增':'左側獨有')+' '+counts.added+' 行',(isZipReview()?'刪除':'右側獨有')+' '+counts.removed+' 行','修改 '+counts.modified+' 行',...(counts.ending?['換行 '+counts.ending+' 行']:[])].join(' · ');
  const reviewBlock=()=>result?.rows[targets()[activeChange]]?.[4]-1;
  function reviewReady(){
-  return Boolean(reviewSession&&result&&(reviewSession.decisions.length?reviewSession.decisions.every(Boolean):reviewSession.whole));
+  return Boolean(!result?.readOnly&&reviewSession&&result&&(reviewSession.decisions.length?reviewSession.decisions.every(Boolean):reviewSession.whole));
  }
  function renderReview(){
-  $('review').hidden=!reviewSession;
-  if(!reviewSession)return;
+  $('review').hidden=!reviewSession||!result||Boolean(result?.readOnly);
+  if($('review').hidden){$('review-preview').disabled=true;return;}
   const zip=isZipReview(),staged=isStagedReview(),labels=reviewLabels();
   const available=Boolean(result&&reviewSession.summary),summary=reviewSession.summary;
   const remaining=reviewSession.decisions.filter(choice=>!choice).length;
@@ -717,7 +754,7 @@
  }
  function chooseBlock(choice){
   const index=reviewBlock();
-  if(busy||!reviewSession?.summary?.blocks[index])return;
+  if(result?.readOnly||busy||!reviewSession?.summary?.blocks[index])return;
   if(reviewSession.decisions[index]!==choice){
    reviewSession.decisions[index]=choice;
    reviewChanged();
@@ -725,7 +762,7 @@
   if(choice)jumpUnresolved(index);
  }
  function chooseAll(choice){
-  if(busy||!reviewSession||!result)return;
+  if(result?.readOnly||busy||!reviewSession||!result)return;
   reviewSession.decisions=reviewSession.decisions.map(()=>choice);
   reviewSession.whole=reviewSession.decisions.length?null:choice;
   reviewChanged();
@@ -842,6 +879,7 @@
   status.hidden=!error;
  }
  function openEditor(side=0,line=1,anchor=visibleRow){
+  if(result?.readOnly)return;
   if(reviewSession){openReviewPreview();return;}
   if(busy||!result||editing)return;
   editingRow=anchor;

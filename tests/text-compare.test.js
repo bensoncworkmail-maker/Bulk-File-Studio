@@ -775,3 +775,48 @@ test('virtual text scrolling keeps the actual bottom after mixed-height row meas
  viewport.scrollTop-=100;await viewport.dispatch('scroll');
  assert.ok(viewport.scrollTop<viewport.scrollHeight-viewport.clientHeight-5);
 });
+
+test('display-only decoding locates damaged lines without confusing literal replacement characters',async t=>{
+ const h=fixture(t),left=path.join(h.root,'left.sql'),right=path.join(h.root,'right.sql');
+ const damaged=Buffer.concat([Buffer.from('�\r\n-- '),Buffer.from([0xbc,0xe9,0x80]),Buffer.from('測試\r'),Buffer.from([0xfc])]);
+ fs.writeFileSync(left,damaged);fs.writeFileSync(right,Buffer.from('a4a4a4e5a3e1f9d6','hex'));
+ const ids=['local-1','local-2'];
+ await h.invoke('text-compare-drop',ids,[left,right]);
+ const result=await h.invoke('text-compare-run',ids,false,['auto','big5']);
+ assert.equal(result.readOnly,true);
+ assert.deepEqual(result.issues,[[2,3],[]]);
+ assert.equal(result.rows[0][3],'中文€碁');
+ assert.match(result.rows[1][1],/�.*測試/);
+ await assert.rejects(h.invoke('text-compare-review-start',ids),/文字編碼/);
+ await assert.rejects(h.invoke('text-compare-review-start',[{text:'x',targetId:ids[0]},'local-2']),/文字編碼/);
+ await assert.rejects(h.invoke('text-compare-run',ids,false,['auto','unknown']),/選項/);
+ assert.deepEqual(fs.readFileSync(left),damaged);
+ const modes=['auto','auto'];
+ assert.deepEqual(compare(Buffer.from([0xbc]),Buffer.from([0xfc]),true,modes).differences,[0]);
+ assert.equal(compare(Buffer.from('�'),Buffer.from('�'),false,modes).readOnly,undefined);
+ assert.throws(()=>compare(Buffer.from([0,0xbc]),'a',false,modes),/二進位/);
+ assert.throws(()=>compare(Buffer.from([255,254,0]),'a',false,modes),/編碼/);
+});
+
+test('bound review handles failure, read-only navigation, and a return to strict comparison',async()=>{
+ const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
+ const $=name=>document.getElementById('text-compare-'+name);
+ let fail=true,returned=false;
+ const window={favoritesUI:{show:()=>true},textCompareAPI:{compare:async(ids,ignore,modes)=>{
+  if(fail)throw Error('左側失效');
+  return compare(Buffer.from([65,10,164,164]),Buffer.from('A\n中'),ignore,modes);
+ }}};
+ mount(document,window);
+ window.textCompareUI.openZip(['a','b'].map(id=>({id,name:id})),()=>returned=true,{kind:'file'});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal($('review').hidden,true);assert.equal($('sources').hidden,true);
+ assert.doesNotMatch($('status').textContent,/就緒|讀取/);
+ fail=false;
+ $('codec-left').value='big5';await $('codec-left').dispatch('change');
+ assert.match($('warning').textContent,/唯讀/);assert.equal($('issue').hidden,true);
+ $('codec-left').value='auto';await $('codec-left').dispatch('change');
+ assert.match($('issue').textContent,/左側第 2 行/);
+ await $('issue').dispatch('click');
+ assert.equal($('review').hidden,true);assert.equal($('edit').disabled,true);
+ await $('back').dispatch('click');assert.equal(returned,true);
+});

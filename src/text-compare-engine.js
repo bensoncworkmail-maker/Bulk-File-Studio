@@ -1,6 +1,7 @@
 'use strict';
 
 const {isMainThread,parentPort,workerData}=require('node:worker_threads');
+const {isUtf8}=require('node:buffer');
 const {diffArrays}=require('diff');
 
 function decode(input) {
@@ -24,14 +25,42 @@ function encode(text,original,encoding){
   Buffer.concat([original.subarray(0,3),encoded]):encoded;
 }
 
-function compare(leftBytes,rightBytes,ignoreEol=false) {
+// Display only. Staging and output always use the strict decode path.
+function preview(input,mode){
+ if(typeof input==='string')return decode(input);
+ const legacy=mode==='big5';
+ const utf16=input[0]===0xff&&input[1]===0xfe||input[0]===0xfe&&input[1]===0xff;
+ if(!legacy&&(utf16||isUtf8(input)))return decode(input);
+ const encoding=legacy?'big5':'utf-8';
+ const decoded=decode(new TextDecoder(encoding).decode(input));
+ const issues=[];
+ // Check original bytes, since a literal U+FFFD is valid text.
+ if(decoded.lines.some(line=>line.includes('\ufffd'))){
+  const strict=new TextDecoder(encoding,{fatal:true});
+  let start=0,line=1;
+  for(let i=0;i<=input.length;i++){
+   if(i<input.length&&input[i]!==10&&input[i]!==13)continue;
+   try{strict.decode(input.subarray(start,i));}catch{issues.push(line);}
+   if(input[i]===13&&input[i+1]===10)i++;
+   start=i+1;line++;
+  }
+ }
+ return {...decoded,encoding,issues};
+}
+
+function compare(leftBytes,rightBytes,ignoreEol=false,previewModes) {
  const [left,right]=[leftBytes,rightBytes].map((bytes,index)=>{
-  try{return decode(bytes);}
+  try{return previewModes?preview(bytes,previewModes[index]):decode(bytes);}
   catch(error){throw Error((index?'右側':'左側')+'：'+error.message);}
  });
  const normalizeEol=line=>line.replace(/\r\n?$/,'\n');
- const leftKeys=ignoreEol?left.lines.map(normalizeEol):left.lines;
- const rightKeys=ignoreEol?right.lines.map(normalizeEol):right.lines;
+ const [leftKeys,rightKeys]=[left,right].map(({lines,issues})=>{
+  if(!issues?.length)return ignoreEol?lines.map(normalizeEol):lines;
+  const keys=ignoreEol?lines.map(normalizeEol):lines.slice();
+  // Distinct malformed byte sequences can render identically.
+  for(const line of issues||[])keys[line-1]=Symbol();
+  return keys;
+ });
  const parts=diffArrays(leftKeys,rightKeys,{timeout:2500,maxEditLength:30000});
  if(!parts)throw Error('差異太多，未能在時限內完成比較。請縮小比較範圍。');
  const rows=[],differences=[];
@@ -65,7 +94,12 @@ function compare(leftBytes,rightBytes,ignoreEol=false) {
    rows.push([l===undefined?0:++leftIndex,l||'',r===undefined?0:++rightIndex,r||'',differences.length]);
   }
  }
- return {rows,differences,encodings:[left.encoding,right.encoding]};
+ const result={rows,differences,encodings:[left.encoding,right.encoding]};
+ if(left.issues||right.issues){
+  result.readOnly=true;
+  result.issues=[left.issues||[],right.issues||[]];
+ }
+ return result;
 }
 
 if(!isMainThread){
