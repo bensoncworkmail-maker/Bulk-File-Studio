@@ -61,7 +61,7 @@ test('cancellation stops subsequent writes, preserves completed recovery records
 });
 
 test('batch decisions require exact revision and limit changes to the confirmed filter across pages',async t=>{
- const {left,right,write,compare,run}=await fixture(t);for(let i=0;i<105;i++){await write(left,'code-'+i+'.txt','L');await write(right,'code-'+i+'.txt','R');}await write(left,'other.sql','L');await write(right,'other.sql','R');const p=await run();assert.equal(p.rows.length,100);assert.throws(()=>compare.decide({token:p.token,ids:[p.rows[0].id],choice:'left'}),/版本/);const result=compare.decide({token:p.token,revision:p.revision,choice:'left',filter:{query:'.txt',status:'different'}});assert.equal(result.accepted,105);assert.equal(result.selected,105);assert.throws(()=>compare.decide({token:p.token,revision:p.revision,choice:'right',ids:[p.rows[0].id]}),/失效|變更/);const sql=compare.list({token:p.token,query:'.sql'});assert.equal(sql.rows[0].decision,'skip');
+ const {left,right,write,compare,run}=await fixture(t);for(let i=0;i<105;i++){await write(left,'code-'+i+'.txt','L');await write(right,'code-'+i+'.txt','R');}await write(left,'other.sql','L');await write(right,'other.sql','R');const p=await run();assert.equal(p.rows.length,100);assert.throws(()=>compare.decide({token:p.token,ids:[p.rows[0].id],choice:'left'}),/版本/);const result=compare.decide({token:p.token,revision:p.revision,choice:'left',scopeKey:compare.list({token:p.token,...{query:'.txt',status:'different'}}).scopeKey,filter:{query:'.txt',status:'different'}});assert.equal(result.accepted,105);assert.equal(result.selected,105);assert.throws(()=>compare.decide({token:p.token,revision:p.revision,choice:'right',ids:[p.rows[0].id]}),/失效|變更/);const sql=compare.list({token:p.token,query:'.sql'});assert.equal(sql.rows[0].decision,'skip');
 });
 
 test('filtered tree preserves matching descendants through shared ancestors without expanding the batch scope',async t=>{
@@ -78,7 +78,7 @@ test('filtered tree preserves matching descendants through shared ancestors with
  assert.deepEqual(names({status:'left-only'}),['shared']);assert.deepEqual(names({status:'left-only',scope:'shared'}),['shared/only.txt']);
  assert.deepEqual(names({status:'different',query:'changed'}),['shared/deep/changed.txt']);
  assert.deepEqual(compare.list({token:p.token,status:'different'}).rows.map(r=>r.relativePath),['direct.txt','shared/deep/changed.txt']);
- const decision=compare.decide({token:p.token,revision:p.revision,choice:'left',filter:{tree:true,status:'different'}});
+ const decision=compare.decide({token:p.token,revision:p.revision,choice:'left',scopeKey:compare.list({token:p.token,...{tree:true,status:'different'}}).scopeKey,filter:{tree:true,status:'different'}});
  assert.equal(decision.accepted,1);assert.equal(decision.skipped,1);
  assert.equal(list({status:'different',scope:'shared/deep'}).rows[0].decision,'skip');
  assert.equal(list({status:'different'}).rows.find(r=>r.relativePath==='direct.txt').decision,'left');
@@ -184,4 +184,33 @@ test('difference navigation searches the sorted filtered view without changing d
  assert.equal(jump(0,1,'',{query:'205'}).differenceId,second.differenceId);
  assert.equal(compare.list({token}).selected,0);
  assert.throws(()=>jump(0,0),/導覽/);
+});
+
+test('filtered decisions bind scope and revision, preserve drafts and require individual replacement',async t=>{
+ const {left,right,write,compare,run}=await fixture(t);
+ for(const name of ['a','b','c']){await write(left,name,'L');await write(right,name,'R');}
+ const p=await run(),id=p.rows[1].id;
+ const staged=await compare.stageReview({...p,id,choices:['both'],customText:'manual'});
+ const preview=await compare.preview(staged),filter={query:'a'},one=compare.list({...staged,...filter});
+ const request={...staged,filter,scopeKey:one.scopeKey,choice:'left'};
+ for(const change of [{query:'c'},{query:''},{query:'a',tree:true},{query:'a',status:'different'}])
+  assert.throws(()=>compare.decide({...request,filter:change}),/範圍/);
+ assert.throws(()=>compare.decide({...request,scopeKey:p.scopeKey}),/範圍/);
+ const all={...staged,filter:{},scopeKey:compare.list(staged).scopeKey,choice:'left'};
+ assert.deepEqual(compare.decisionRows(all).counts,{accepted:2,skipped:1,protectedCount:1});
+ assert.throws(()=>compare.decide({...all,replaceMerge:true}),/逐項/);
+ assert.equal(compare.decide({...staged,ids:[id],choice:'skip'}).accepted,0);
+ assert.equal(compare.preparedPlan(preview.token).token,preview.token);
+ let result=compare.decide(all);
+ assert.throws(()=>compare.preparedPlan(preview.token));
+ assert.throws(()=>compare.decide(all),/變更/);
+ for(const choice of ['right','skip']){
+  result=compare.decide({...result,ids:p.rows.map(r=>r.id),choice});
+  assert.equal(result.protectedCount,1);
+  assert.equal(compare.plan.byId.get(id).review.text,'manual');
+  assert.deepEqual(compare.list(result).rows.map(r=>r.decision),[choice,'merge',choice]);
+ }
+ compare.decide({...result,ids:[id],choice:'skip',replaceMerge:true});
+ assert.equal(compare.plan.byId.get(id).review,undefined);
+ assert.equal(await fsp.readFile(path.join(right,'b'),'utf8'),'R');
 });
