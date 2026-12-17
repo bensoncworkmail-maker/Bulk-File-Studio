@@ -114,6 +114,7 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
    case 'swap':service.swap();return state();
    case 'compare':return service.compare(value?.exclude,value?.archives);
    case 'list':return service.list(value||{});
+   case 'decision-counts':return service.decisionRows(value||{}).counts;
    case 'decide':return service.decide(value||{});
    case 'output':{
     idle();if(value==='new'){

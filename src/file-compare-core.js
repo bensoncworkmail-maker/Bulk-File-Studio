@@ -98,6 +98,10 @@ class FileCompare{
   }
   return scoped.filter(r=>r.relative.split('/').slice(0,-1).join('/')===scope&&(matches(r)||ancestors.has(r.relative)&&r.status!=='type-conflict'&&(r.left?.kind==='folder'||r.right?.kind==='folder')));
  }
+ // A plan's membership and statuses are immutable until the next comparison.
+ scopeKey(p,{query='',status='all',scope='',tree=false},count){
+  return JSON.stringify([p.token,p.revision,query,status,scope,tree,count]);
+ }
  list({token,jump,query='',status='all',sort='name',direction='asc',page=0,scope='',tree=false}){
   const p=this.get(token);if(!['name','status','left','right'].includes(sort)||!['asc','desc'].includes(direction))throw Error('比較清單選項無效');
   let rows=this.filtered(p,{query,status,scope,tree});
@@ -118,11 +122,33 @@ class FileCompare{
     index=Math.floor(i/100);differenceId=rows[i].id;break;
    }
   }
-  return {...this.summary(),...(jump?{differenceId}:{}),filtered:rows.length,page:index,last,rows:rows.slice(index*100,index*100+100).map(r=>this.rowData(r))};
+  return {...this.summary(),...(jump?{differenceId}:{}),scopeKey:this.scopeKey(p,{query,status,scope,tree},rows.length),filtered:rows.length,page:index,last,rows:rows.slice(index*100,index*100+100).map(r=>this.rowData(r))};
  }
- decide({token,revision,ids,choice,filter}){this.assertIdle();if(!Number.isInteger(revision))throw Error('缺少比較決定版本');const p=this.get(token,revision);if(filter!==undefined){if(ids!==undefined)throw Error('請指定單一批次範圍');ids=this.filtered(p,filter).map(row=>row.id);}if(!CHOICES.includes(choice)||!Array.isArray(ids)||!ids.length||ids.length>this.limits.entries*2||new Set(ids).size!==ids.length)throw Error('保留決定無效');const rows=ids.map(id=>p.byId.get(id));if(rows.some(r=>!r))throw Error('比較項目已失效');
-  let accepted=0;for(const row of rows){if(choice==='skip'){row.decision='skip';delete row.review;accepted++;continue;}const entry=row[choice];if(p.complete&&['different','left-only','right-only'].includes(row.status)&&entry?.kind==='file'){row.decision=choice;delete row.review;accepted++;}}
-  p.revision++;this.prepared=null;return {...this.summary(),accepted,skipped:rows.length-accepted};
+ decisionRows({token,revision,ids,choice,filter,scopeKey,replaceMerge}){
+  this.assertIdle();
+  if(!Number.isInteger(revision))throw Error('缺少比較決定版本');
+  const p=this.get(token,revision);
+  if(filter!==undefined){
+   if(ids!==undefined||!filter||typeof filter!=='object'||Array.isArray(filter))throw Error('請指定單一批次範圍');
+   const matches=this.filtered(p,filter);
+   if(scopeKey!==this.scopeKey(p,filter,matches.length))throw Error('篩選範圍已變更，請重新確認');
+   ids=matches.map(row=>row.id);
+  }
+  if(!CHOICES.includes(choice)||!Array.isArray(ids)||!ids.length||ids.length>this.limits.entries*2||new Set(ids).size!==ids.length)throw Error('保留決定無效');
+  const rows=ids.map(id=>p.byId.get(id));
+  if(rows.some(r=>!r))throw Error('比較項目已失效');
+  if(replaceMerge===true&&(filter!==undefined||rows.length!==1||!rows[0].review))throw Error('請逐項確認取代暫存合併');
+  const eligible=rows.filter(row=>(!row.review||replaceMerge===true)&&(choice==='skip'||p.complete&&['different','left-only','right-only'].includes(row.status)&&row[choice]?.kind==='file'));
+  const protectedCount=replaceMerge===true?0:rows.filter(row=>row.review).length;
+  return {p,eligible,counts:{accepted:eligible.length,skipped:rows.length-eligible.length,protectedCount}};
+ }
+ decide(request){
+  const {p,eligible,counts}=this.decisionRows(request);
+  if(eligible.length){
+   for(const row of eligible){row.decision=request.choice;delete row.review;}
+   p.revision++;this.prepared=null;
+  }
+  return {...this.summary(),...counts};
  }
  async documentPath(token,id,side){this.assertIdle();if(!['left','right'].includes(side))throw Error('無效文件來源');const entry=this.get(token).byId.get(id)?.[side];if(entry?.archive||entry?.kind!=='file')throw Error('文件已失效或不可預覽');await archive.verify(this,entry);return entry.file;}
  async readReview(token,id,side){const row=this.get(token).byId.get(id);if(row?.status!=='different'||!row.left||!row.right||row.left.kind!=='file'||row.right.kind!=='file')throw Error('請選擇兩側皆有的不同檔案');const entry=row[side];if(entry.size>maxBytes)throw Error('文字檔案超過 8 MiB 上限');await archive.verify(this,entry);const bytes=await readBytes(entry.file);if(bytes.length!==entry.size||hash(bytes)!==entry.hash)throw Error('文字來源已變更');return bytes;}

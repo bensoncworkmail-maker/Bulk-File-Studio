@@ -18,7 +18,11 @@ async function run(){
  const win=new BrowserWindow({width:1200,height:800,webPreferences:{offscreen:process.platform==='linux'&&!process.env.DISPLAY,sandbox:true,contextIsolation:true,backgroundThrottling:false,preload:path.join(__dirname,'compare-ui-preload.js')}});
  win.webContents.on('render-process-gone',(_,details)=>{console.error(details);app.exit(1);});
  ipcMain.handle('benchmark',async(event,action,value)=>{
-  if(event.sender!==win.webContents||!['state','compare','list'].includes(action))throw Error('Unexpected request');
+  if(event.sender!==win.webContents)throw Error('Unexpected sender');
+  if(navigation&&action==='stage-review')return {result:await engine.stageReview(value),mainMs:0};
+  if(navigation&&action==='decide')return {result:engine.decide(value),mainMs:0};
+  if(navigation&&action==='decision-counts')return {result:engine.decisionRows(value).counts,mainMs:0};
+  if(!['state','compare','list'].includes(action))throw Error('Unexpected request');
   const start=performance.now();
   const result=action==='state'?{...engine.state(),locations:[]}:action==='compare'?await engine.compare():engine.list(value);
   return {result,mainMs:performance.now()-start};
@@ -76,7 +80,8 @@ async function run(){
    await step('next-diff','805',1);
    await step('next-diff','805',1);
    await step('prev-diff','2',1);
-   return {navigation:true,steps:5};
+   const reviewChecks=await (${require('./compare-ui-review').toString()})(el);
+   return {navigation:true,steps:5,reviewChecks};
   }
   return {frames,activateMs:first?firstPaint-start:null,activateTaskMs:activated-start,frameWaitMs:firstPaint-activated,warmActivateMs:warm?click-firstPaint:null,interactiveMs:ready-click,renderMs:rendered?performance.now()-click:null,calls};
  })()`);

@@ -1,0 +1,73 @@
+'use strict';
+// Runs inside the isolated navigation fixture. No access to the user's profile.
+module.exports=async function checkReview(el){
+ const rows=el('rows'),batch=el('filtered-action'),api=window.fileCompareAPI,command=api.command;
+ const check=(ok,label)=>{if(!ok)throw Error(label+' / '+el('status').textContent);};
+ const wait=async done=>{
+  for(let i=0;i<500;i++){if(done())return;await new Promise(resolve=>setTimeout(resolve,10));}
+  check(false,'UI timeout');
+ };
+ const idle=()=>wait(()=>!window.fileCompareUI.isBusy());
+ const key=async(tr,key,options={})=>{
+  tr.focus();
+  tr.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...options}));
+  await idle();
+ };
+ const name=()=>document.activeElement.children[1]?.textContent;
+ const query=value=>{el('query').value=value;el('query').dispatchEvent(new Event('input'));};
+ const choose=(field,value)=>{field.value=value;field.dispatchEvent(new Event('change'));};
+ await key(rows.lastElementChild,' ');
+ await key(rows.lastElementChild,'ArrowDown');
+ check(name()==='100'&&el('selection').textContent.includes('跨頁共選 1'),'next page');
+ await key(rows.firstElementChild,'ArrowUp');
+ check(name()==='99'&&document.activeElement.querySelector('input').checked,'previous page');
+ await key(document.activeElement,'ArrowUp',{isComposing:true});
+ check(name()==='99','composition');
+ await key(document.activeElement,'F7');
+ check(name()==='2','previous difference');
+ await key(document.activeElement,'F8');
+ check(name()==='805','next difference');
+ let resume,back,review,confirmations=0,decisions=0;
+ api.command=async(action,value)=>{
+  if(action==='review')return [];
+  if(action==='list'&&value.query==='slow')await new Promise(resolve=>{resume=resolve;});
+  if(action==='list'&&value.query==='fail')throw Error('test failure');
+  if(action==='decide')decisions++;
+  return command(action,value);
+ };
+ window.confirm=()=>{confirmations++;return false;};
+ window.textCompareUI={openZip:()=>false};
+ await key(document.activeElement,'Enter');
+ check(document.activeElement.dataset.reviewAction&&el('status').textContent.includes('未開啟'),'review refused');
+ window.favoritesUI={show:()=>{void window.fileCompareUI.activate();return true;}};
+ window.textCompareUI.openZip=(_,callback,session)=>{back=callback;review=session;return true;};
+ const wrap=el('table-wrap');
+ wrap.scrollLeft=50;
+ const offset=wrap.scrollLeft;
+ document.activeElement.click();await idle();
+ await review.stage({choices:['both'],customText:'draft'});
+ back();await idle();
+ check(document.activeElement.dataset.reviewAction&&wrap.scrollLeft===offset&&el('status').textContent.includes('已暫存'),'review return');
+ const select=document.activeElement.parentElement.querySelector('select');
+ choose(select,'skip');await idle();
+ check(select.value==='merge'&&confirmations===1&&!decisions,'merge cancellation');
+ query('805');await wait(()=>!batch.disabled);
+ query('slow');check(batch.disabled,'pending');
+ choose(batch,'left');check(confirmations===1&&!decisions,'pending action');
+ query('2');await wait(()=>!batch.disabled);
+ const current=el('page-status').textContent;
+ resume();await new Promise(resolve=>setTimeout(resolve,100));
+ check(current===el('page-status').textContent&&!batch.disabled,'stale result');
+ choose(batch,'left');await idle();
+ check(confirmations===2&&!decisions,'batch cancellation');
+ window.confirm=()=>true;
+ choose(batch,'left');await idle();
+ check(decisions===1&&rows.querySelector('select').value==='left','confirmed scope');
+ query('fail');await wait(()=>!rows.children.length);
+ check(batch.disabled&&el('left').disabled,'failed query');
+ query('805');await wait(()=>!batch.disabled);
+ rows.querySelector('[data-review-action]').click();await idle();
+ el('query').value='absent';back();await idle();
+ check(document.activeElement===el('counts'),'missing row');
+ return true;
+};
