@@ -4,6 +4,8 @@ const {assertLocalPath}=require('./offline-policy');
 const {entryPath,fingerprint,within,zipNameKey}=require('./zip-update');
 const {rules}=require('./zip-create');
 const LIMITS=Object.freeze({entries:20000,file:512*1024*1024,total:4*1024*1024*1024,scanMs:120000});
+// Only local read-only scans may exceed the update/verification ceiling.
+const LOCAL_SCAN_LIMITS=Object.freeze({...LIMITS,file:1024**3});
 const identity=stat=>[stat.dev,stat.ino,stat.birthtimeNs,stat.size,stat.mtimeNs,stat.ctimeNs,stat.mode,stat.nlink].join(':');
 const directoryIdentity=stat=>[stat.dev,stat.ino,stat.birthtimeNs].join(':');
 const same=(a,b)=>a===null?b===null:b!==null&&a.size===b.size&&a.hash===b.hash;
@@ -81,7 +83,7 @@ async function scan(source,root,exclude,check=()=>{},limits=LIMITS,{metadataOnly
    if(!stat.isFile()&&!stat.isDirectory())throw Error('連結或特殊項目');
    if(stat.isFile()){
     if(metadataOnly){row={...row,size:Number(stat.size),mtime:Number(stat.mtimeMs)};}else{
-     if(stat.size>BigInt(limits.file))throw Error('檔案超過比較大小限制');
+     if(stat.size>BigInt(limits.file))throw Error('檔案超過比較大小限制（'+limits.file/1024**2+' MiB）');
      const amount=Number(stat.size);total+=amount;if(total>limits.total)throw Error('掃描總大小超過上限');
      const verified=source.kind==='folder'?await scanFile(file,root,stat,stop,amount):await verifiedFile(file,root,stop,limits.file);
      total+=verified.size-amount;if(total>limits.total)throw Error('掃描總大小超過上限');
@@ -142,4 +144,4 @@ async function scan(source,root,exclude,check=()=>{},limits=LIMITS,{metadataOnly
  }catch(error){if(error.code==='CANCELED')throw error;failure(source.path,error);}
  return {entries,complete,errors,excluded,count,total};
 }
-module.exports={LIMITS,identity,directoryIdentity,same,safePath,inspect,verifiedFile,verifyFile,verifyDestination,scan};
+module.exports={LIMITS,LOCAL_SCAN_LIMITS,identity,directoryIdentity,same,safePath,inspect,verifiedFile,verifyFile,verifyDestination,scan};

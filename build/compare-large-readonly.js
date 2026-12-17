@@ -15,8 +15,8 @@ async function run(){
    return path.join(base,'sample.bin');
   });
   const profile=path.join(dir,'profile');
-  const candidate=new FileCompare(profile,{limits:{...LIMITS,file:max}});
-  const normal=new FileCompare(profile);
+  const current=new FileCompare(profile);
+  const baseline=new FileCompare(profile,{localScanLimits:LIMITS});
   const emit=data=>console.log(JSON.stringify(data));
   emit({version:require('../package.json').version,platform:process.platform,node:process.version,volume:path.parse(dir).root});
   async function check(service,status,folder=false){
@@ -24,7 +24,10 @@ async function run(){
    const start=performance.now(),result=await service.compare();
    assert.equal(result.complete,status!=='blocked');assert.equal(result.counts[status],1);
    assert.equal(result.selected,0);
-   emit({limit:service.limits.file,bytes:fs.statSync(files[0]).size,folder,status,ms:Math.round(performance.now()-start),maxRSSKiB:process.resourceUsage().maxRSS});
+   const ms=Math.round(performance.now()-start),bytes=fs.statSync(files[0]).size;
+   assert.equal(result.readOnly,status!=='blocked'&&bytes>LIMITS.file);
+   if(result.readOnly)await assert.rejects(service.preview(result),/唯讀/);
+   emit({limit:service.localScanLimits.file,bytes,folder,status,readOnly:result.readOnly,ms,maxRSSKiB:process.resourceUsage().maxRSS});
   }
   const chunk=Buffer.alloc(MiB,65);
   for(const size of [512*MiB,512*MiB+1,513*MiB,max,max+1]){
@@ -35,20 +38,20 @@ async function run(){
      while(left>0){const n=fs.writeSync(fd,chunk,0,Math.min(left,MiB));assert.ok(n);left-=n;}
     }finally{fs.closeSync(fd);}
    }
-   await check(normal,size>LIMITS.file?'blocked':'same');
-   await check(candidate,size>max?'blocked':'same');
+   await check(baseline,size>LIMITS.file?'blocked':'same');
+   await check(current,size>max?'blocked':'same');
    if(size!==max)continue;
    const fd=fs.openSync(files[1],'r+');
    try{assert.equal(fs.writeSync(fd,Buffer.from('B'),0,1,size-1),1);}finally{fs.closeSync(fd);}
-   await check(candidate,'different',true);
-   await check(candidate,'different');
-   const task=candidate.compare();
+   await check(current,'different',true);
+   await check(current,'different');
+   const task=current.compare();
    let at;
-   const timer=setTimeout(()=>{at=performance.now();candidate.cancel();},40);
+   const timer=setTimeout(()=>{at=performance.now();current.cancel();},40);
    try{await assert.rejects(task,{code:'CANCELED'});}finally{clearTimeout(timer);}
-   assert.equal(candidate.busy,false);
+   assert.equal(current.busy,false);
    emit({cancelMs:performance.now()-at});
-   await check(normal,'blocked',true);
+   await check(baseline,'blocked',true);
   }
  }finally{fs.rmSync(dir,{recursive:true,force:true,maxRetries:3});}
 }

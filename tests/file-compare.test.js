@@ -214,3 +214,82 @@ test('filtered decisions bind scope and revision, preserve drafts and require in
  assert.equal(compare.plan.byId.get(id).review,undefined);
  assert.equal(await fsp.readFile(path.join(right,'b'),'utf8'),'R');
 });
+
+test('large local entries lock the complete plan across filters, staging, delivery and preview until a fresh scan',async t=>{
+ const {left,right,output,write,compare,run,choose}=await fixture(t,{limits:{...LIMITS,file:4},localScanLimits:{...LIMITS,file:8}});
+ const a=await write(left,'big','12345678'),b=await write(right,'big','12345679');
+ await write(left,'small','left');await write(right,'small','r');
+ const p=await run();
+ assert.equal(p.complete,true);assert.equal(p.readOnly,true);assert.equal(p.largeFiles,1);
+ assert.equal(p.counts.different,2);assert.equal(p.rows.find(r=>r.relativePath==='big').large,true);
+ const filtered=compare.list({token:p.token,query:'small'}),id=filtered.rows[0].id;
+ assert.equal(filtered.readOnly,true);assert.equal(filtered.rows[0].canReview,false);
+ assert.throws(()=>choose(p,[id],'left'),/唯讀/);
+ assert.throws(()=>compare.decisionRows({...p,filter:{query:'small'},choice:'left',scopeKey:filtered.scopeKey}),/唯讀/);
+ await assert.rejects(compare.stageReview({...p,id,choices:['both']}),/唯讀/);
+ await assert.rejects(compare.preview(p),/唯讀/);
+ await assert.rejects(require('../src/compare-delivery').prepare(compare,{...p,from:'left',archive:true},output),/唯讀/);
+ assert.deepEqual(await fsp.readdir(output),[]);assert.equal(compare.summary().selected,0);
+ const next=await run('big');
+ assert.equal(next.readOnly,false);assert.equal(next.excluded,2);
+ const preview=await compare.preview(choose(next,[next.rows[0].id],'left'));
+ await compare.setPair([a,b]);assert.equal((await run()).readOnly,true);
+ await assert.rejects(compare.apply(preview.token),/失效/);
+ assert.equal(await fsp.readFile(b,'utf8'),'12345679');
+ await fsp.appendFile(a,'x');
+ const blocked=await run();assert.equal(blocked.complete,false);assert.equal(blocked.counts.blocked,1);
+});
+
+test('local 1 GiB ceiling stays separate from ZIP, total budget and write checks',async t=>{
+ const {compare,left,right,write}=await fixture(t);
+ assert.equal(compare.localScanLimits.file,1024**3);assert.equal(compare.localScanLimits.total,4*1024**3);
+ assert.equal(compare.update.limits.file,512*1024**2);
+ const a=await write(left,'big','12345');await write(right,'big','12345');
+ compare.localScanLimits={...LIMITS,file:8,total:4};
+ const plan=await compare.compare();assert.equal(plan.complete,false);assert.match(plan.errors[0],/總大小/);
+ const source=require('../src/file-compare-source'),archive=require('../src/compare-archive');
+ const item=await source.inspect(left,'folder',compare.root);
+ const scan=await archive.scan({mode:'archive',root:compare.root,limits:{...LIMITS,file:4},localScanLimits:{...LIMITS,file:8}},item,{},{} ,'',()=>{});
+ assert.equal(scan.complete,false);assert.match(scan.errors[0],/大小限制/);
+ await assert.rejects(source.verifiedFile(a,compare.root,()=>{},4),/過大/);
+});
+
+for(const scenario of ['cancel','timeout','change'])test('large read-only scan stops safely on '+scenario,async t=>{
+ const {compare,left,right,write}=await fixture(t,{limits:{...LIMITS,file:4},localScanLimits:{...LIMITS,file:2**20}});
+ const file=await write(left,'a',Buffer.alloc(2**18));await write(right,'a',Buffer.alloc(2**18));
+ const original=fs.createReadStream;
+ let started=false,offset=0;
+ const now=Date.now;
+ t.mock.method(Date,'now',()=>now()+offset);
+ t.mock.method(fs,'createReadStream',function(name,...args){
+  const stream=original.call(fs,name,...args);
+  if(name===file&&!started)stream.once('data',()=>{
+   started=true;
+   if(scenario==='cancel')compare.cancel();
+   if(scenario==='timeout')offset=LIMITS.scanMs+1;
+   if(scenario==='change')fs.appendFileSync(file,'!');
+  });
+  return stream;
+ });
+ if(scenario==='change'){
+  const p=await compare.compare();assert.equal(p.complete,false);assert.equal(p.counts.blocked,1);
+  await assert.rejects(compare.preview(p),/唯讀|不完整/);
+ }else{
+  await assert.rejects(compare.compare(),{code:'CANCELED'});assert.equal(compare.plan,null);
+ }
+ offset=0;assert.ok(started);assert.equal(compare.busy,false);
+ await fsp.rename(file,file+'.closed');
+ assert.equal((await compare.compare()).complete,true);
+});
+
+test('shared volume needs space for backup and replacement together, and rejects a stale preview after failure',async t=>{
+ const {left,right,write,compare,run,choose}=await fixture(t);
+ await write(left,'file','new!');const dest=await write(right,'file','old!');
+ const p=await run(),selection=choose(p,[p.rows[0].id],'left');
+ const preview=await compare.preview(selection);
+ assert.equal(preview.backupBytes,4);assert.equal(preview.writeBytes,4);
+ t.mock.method(fsp,'statfs',async()=>({bavail:7n,bsize:1n}));
+ await assert.rejects(compare.preview(selection),/空間不足/);
+ await assert.rejects(compare.apply(preview.token),/失效/);
+ assert.equal(await fsp.readFile(dest,'utf8'),'old!');
+});

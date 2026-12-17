@@ -81,7 +81,22 @@ async function run(){
    await step('next-diff','805',1);
    await step('prev-diff','2',1);
    const reviewChecks=await (${require('./compare-ui-review').toString()})(el);
-   return {navigation:true,steps:5,reviewChecks};
+   // Exercise renderer guards independently of the expensive 1 GiB disk test.
+   const command=window.fileCompareAPI.command;
+   window.fileCompareAPI.command=async(action,value)=>{
+    const response=await command(action,value);
+    if(action==='compare'||action==='list'){
+     response.readOnly=true;response.largeFiles=1;
+     if(response.rows)response.rows[0].large=true;
+    }
+    return response;
+   };
+   el('query').value='';el('rerun').click();
+   while(window.fileCompareUI.isBusy())await new Promise(resolve=>setTimeout(resolve,8));
+   if(el('errors').hidden||!el('errors').textContent.includes('512 MiB')||
+      ['preview','apply','delivery-preview','filtered-action','output'].some(id=>!el(id).disabled)||
+      el('rows').querySelector('[data-review-action],select')||!el('rows').textContent.includes('大檔唯讀'))throw Error('Read-only controls failed: '+el('status').textContent+' '+el('errors').textContent+' '+el('rows').textContent.slice(0,80));
+   return {navigation:true,steps:5,reviewChecks,readOnlyChecks:true};
   }
   return {frames,activateMs:first?firstPaint-start:null,activateTaskMs:activated-start,frameWaitMs:firstPaint-activated,warmActivateMs:warm?click-firstPaint:null,interactiveMs:ready-click,renderMs:rendered?performance.now()-click:null,calls};
  })()`);
