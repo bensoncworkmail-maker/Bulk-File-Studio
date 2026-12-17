@@ -13,6 +13,11 @@
 
 請在獨立測試帳戶及乾淨 checkout 使用專案既有依賴。只用臨時測試資料，不得使用工作資料磁碟測試空間耗盡。執行前請確認 TEMP 指向本機測試磁碟。
 
+### v1.198.6 · 重複啟動（2026-12-17）
+
+將 v1.198.5 的 results(4).json 拖至 Verify-Windows.cmd，重建 Portable 一次並依序啟動三次，每次使用新暫存設定。三次都通過後，雙擊 CMD 做完整驗收。Setup 同樣每次建置檢查三次。只測解包程式，不啟動外層安裝器或免安裝啟動器。
+launch.attempts 逐次列出退出碼、狀態及可取得的 navigation。before、after、final 是等候前、點擊後及最後頁面。no-click 表示未能點擊。block 是點擊時導航防護的判斷，busyBefore、busyFinal 記錄比較、ZIP 或改名忙碌。任何一次失敗均視為失敗，不以最後一次覆蓋。
+
 ### v1.198.5 · 封裝導航重測（2026-12-17）
 
 執行 `Verify-Windows.cmd "C:\測試報告\results(2).json"` 可重測 v1.198.4 的兩個封裝失敗項目。通過後直接執行 `Verify-Windows.cmd` 做完整驗收。只需回傳最新 results.json。

@@ -25,6 +25,15 @@ function summary(log){
  }
  return {counts,failures};
 }
+function navigationTrace(log){
+ const match=/^BFS_NAV ([a-z-]+) ([a-z-]+) ([a-z-]+) ([a-z-]+) ([a-z-]+) ([a-z-]+)\r?$/m.exec(log);
+ if(!match)return;
+ const [,before,after,final,block,busyBefore,busyFinal]=match;
+ const views=['home','file-compare','text-compare','favorites','rename','zip','notes','settings','unknown','other','no-click'];
+ const reasons=['none','compare','zip','rename','productivity','notes','dialog','text','unknown'];
+ if([before,after,final].every(x=>views.includes(x))&&[block,busyBefore,busyFinal].every(x=>reasons.includes(x)))
+  return {before,after,final,block,busyBefore,busyFinal};
+}
 function packageFailure(log){
  const match=/^BFS_UI_FAILURE (app-info|version|startup|navigation(?:-hidden|-busy|-dialog|-disabled)?|file|archive|folder|evidence) (window|frame|page|unavailable|none)\s*$/m.exec(log);
  const exit=/Packaged UI exit (-?\d{1,10})\b/.exec(log);
@@ -51,4 +60,4 @@ function retryPlan(filename){
   ?[...new Set(failures.map(item=>item.file))]:[];
  return {names:new Set(checks.map(row=>row.name)),files};
 }
-module.exports={diagnostic,retryPlan,summary};
+module.exports={packageFailure,navigationTrace,diagnostic,retryPlan,summary};
