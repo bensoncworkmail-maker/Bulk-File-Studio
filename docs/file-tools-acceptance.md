@@ -13,6 +13,11 @@
 
 請在獨立測試帳戶及乾淨 checkout 使用專案既有依賴。只用臨時測試資料，不得使用工作資料磁碟測試空間耗盡。執行前請確認 TEMP 指向本機測試磁碟。
 
+### v1.198.5 · 封裝導航重測（2026-12-17）
+
+執行 `Verify-Windows.cmd "C:\測試報告\results(2).json"` 可重測 v1.198.4 的兩個封裝失敗項目。通過後直接執行 `Verify-Windows.cmd` 做完整驗收。只需回傳最新 results.json。
+驗收等到同一主視窗發出已驗證的 desktop-launch-ready 後才點擊一次檔案比較。uiStep 為 startup 表示尚未收到啟動完成訊號。navigation-hidden、navigation-busy、navigation-dialog、navigation-disabled 分別表示頁面未顯示、比較仍忙碌、對話框開啟、按鈕停用。分類反映逾時時的狀態，不能單憑分類推定根因。
+
 ### v1.198.4 · Windows 封裝啟動補驗（2026-12-17）
 
 1. 從 v1.198.3 升級後，將上次兩項封裝失敗的 results.json 拖到新版 Verify-Windows.cmd，或在專案根目錄執行 `Verify-Windows.cmd "C:\測試報告\results.json"`。可用原始報告或下載後的副本。這次只重查依賴及重建兩個套件。沒有舊報告時，雙擊 CMD 即執行完整驗收。

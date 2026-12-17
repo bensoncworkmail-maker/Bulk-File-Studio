@@ -352,7 +352,7 @@ function createWindow(hidden=false) {
   contents.on('render-process-gone',endShortcutRecording);
   win.on('close',event=>{if(desktopShell.onClose(event))return;if(fileOperationBusy||trashing){event.preventDefault();send(win,'desktop-settings-changed',{error:'檔案操作仍在執行，請完成後再關閉'});return;}if(drafts?.requestClose(true)){event.preventDefault();return;}logStickers?.persist();logStickers?.close();toolOverlay?.closeLogs();capture?.destroy();drafts?.destroy();floatingSearch?.destroy();recordAttention?.destroyWindow();promptBuilder?.close();if(floating&&!floating.isDestroyed()){try{floatingWindow.record();}catch{/* Keep closing available if preferences cannot be saved. */}floating.destroy();}});
   win.on('closed',()=>{win=null;endShortcutRecording();});
-  packagedCheck?.verify(app,win,isolatedRoot);
+  packagedCheck?.verify(app,win,isolatedRoot,()=>launchReadyContents===contents);
   win.loadURL(pageURL('index.html'));
 }
 

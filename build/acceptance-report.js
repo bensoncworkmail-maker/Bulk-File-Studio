@@ -26,7 +26,7 @@ function summary(log){
  return {counts,failures};
 }
 function packageFailure(log){
- const match=/^BFS_UI_FAILURE (app-info|version|navigation|file|archive|folder|evidence) (window|frame|page|unavailable|none)\s*$/m.exec(log);
+ const match=/^BFS_UI_FAILURE (app-info|version|startup|navigation(?:-hidden|-busy|-dialog|-disabled)?|file|archive|folder|evidence) (window|frame|page|unavailable|none)\s*$/m.exec(log);
  const exit=/Packaged UI exit (-?\d{1,10})\b/.exec(log);
  const uiStep=match?.[1]||(/Error invoking remote method 'app-info'/.test(log)?'app-info':undefined);
  return {uiStep,senderIssue:match?.[2],exitCode:exit?Number(exit[1]):undefined};
