@@ -22,7 +22,8 @@ function harness(t, overrides = {}) {
   class Window {
     static getFocusedWindow(){return overrides.focusedWindow?.()??null;}
     constructor(options) { this.options=options;this.bounds={x:options.x||0,y:options.y||0,width:options.width,height:options.height};this.events=new Map();this.visible=true;this.destroyed=false;windows.push(this);this.webContents = contents = { on:(name,callback)=>network[name]=callback,setWindowOpenHandler:callback=>network.windowOpen=callback,send(...args){messages.push(args);},session:{webRequest:{onBeforeRequest:callback=>network.request=callback},setPermissionRequestHandler:callback=>network.permission=callback,setPermissionCheckHandler:callback=>network.check=callback,on:(name,callback)=>network[name]=callback} }; }
-    loadFile(filepath) {this.url=require('node:url').pathToFileURL(filepath).href;}
+    loadFile(file){return this.loadURL(require("node:url").pathToFileURL(file).href);}
+    loadURL(url){this.url=url;this.webContents.mainFrame={url:this.url};}
     on(name,callback){const callbacks=this.events.get(name)||[];callbacks.push(callback);this.events.set(name,callbacks);return this;}
     once(name,callback){let called=false;return this.on(name,(...args)=>{if(!called){called=true;callback(...args);}});}
     emit(name,...args){for(const callback of this.events.get(name)||[])callback(...args);}
@@ -37,7 +38,7 @@ function harness(t, overrides = {}) {
   const electron = {
     app: {commandLine:{appendSwitch(){}},getVersion:()=>require('../package.json').version, getPath:()=>dir, requestSingleInstanceLock:()=>true, whenReady:()=>({ then:callback=>callback() }), on:(name,callback)=>events.set(name,callback), isPackaged:false },
     powerMonitor:overrides.powerMonitor,Tray:overrides.Tray,nativeImage:overrides.nativeImage,Notification:overrides.Notification,utilityProcess:overrides.utilityProcess,Menu:{buildFromTemplate:template=>({template,popup:options=>{popup={template,options};},closePopup:()=>popupClosed++})},BrowserWindow:Window, nativeTheme,screen:overrides.screen||{getAllDisplays:()=>[{workArea:{x:0,y:0,width:1920,height:1080}}]},globalShortcut:{unregisterAll:()=>registered.clear(),unregister:key=>registered.delete(key),isRegistered:key=>registered.has(key),register:(key,callback)=>{if(registered.has(key)||overrides.shortcutOccupied?.(key))return false;registered.set(key,callback);return true;}},
-    ipcMain:{ handle:(name,handler)=>{rawHandlers.set(name,handler);handlers.set(name,(_, ...args)=>handler({sender:windows[0].webContents,senderFrame:{url:require('node:url').pathToFileURL(path.join(path.dirname(main),'index.html')).href}},...args));} }, dialog:{}, clipboard:{writeText:text=>{copied=text;}},shell:{openPath:async filepath=>{opened.push(filepath);return '';},showItemInFolder:filepath=>shown.push(filepath)}
+    ipcMain:{ handle:(name,handler)=>{rawHandlers.set(name,handler);handlers.set(name,(_, ...args)=>handler({sender:windows[0].webContents,senderFrame:windows[0].webContents.mainFrame},...args));} }, dialog:{}, clipboard:{writeText:text=>{copied=text;}},shell:{openPath:async filepath=>{opened.push(filepath);return '';},showItemInFolder:filepath=>shown.push(filepath)}
   };
   vm.runInNewContext(fs.readFileSync(main, 'utf8'), {
     require:name=>name === 'electron' ? electron : (overrides[name] || realRequire(name)),
@@ -100,8 +101,8 @@ test('tracking launch commands route a saved UUID, expression or tag and leave u
 });
 
 test('productivity IPC is restricted to the main renderer and supports persistent snippets',async t=>{
- const h=harness(t),floating=new h.windows[0].constructor({width:320,height:400});floating.loadFile(path.resolve(__dirname,'../src/floating.html'));
- assert.throws(()=>h.rawHandlers.get('productivity-get')({sender:floating.webContents,senderFrame:{url:floating.url}}),/不受信任/);
+ const h=harness(t),floating=new h.windows[0].constructor({width:320,height:400});floating.loadURL(require('node:url').pathToFileURL(path.resolve(__dirname,'../src/floating.html')).href);
+ assert.throws(()=>h.rawHandlers.get('productivity-get')({sender:floating.webContents,senderFrame:floating.webContents.mainFrame}),/不受信任/);
  assert.throws(()=>h.rawHandlers.get('productivity-get')({sender:h.windows[0].webContents,senderFrame:{url:'file:///other.html'}}),/不受信任/);
  h.handlers.get('productivity-save')(null,'snippets',{name:'回覆',body:'你好 {{customer}}',category:'工作'});
  const state=h.handlers.get('productivity-get')(),snippet=state.data.snippets[0];assert.equal(snippet.name,'回覆');
@@ -121,11 +122,11 @@ test('selected text opens an owned snippet editor and is only persisted on save'
  assert.equal(popup.options.window,main);
  assert.deepEqual(popup.template.map(item=>item.role).filter(Boolean),['cut','copy','paste']);
  popup.template.find(item=>item.label==='加入常用文字片段…').click();
- const editor=h.windows[1],event={sender:editor.webContents,senderFrame:{url:editor.url}};
+ const editor=h.windows[1],event={sender:editor.webContents,senderFrame:editor.webContents.mainFrame};
  assert.match(editor.url,/snippet-capture\.html$/);
  assert.equal(read(event).body,body);
  assert.deepEqual(Array.from(read(event).categories),['工作']);
- assert.throws(()=>read({sender:main.webContents,senderFrame:{url:main.url}}),/不受信任/);
+ assert.throws(()=>read({sender:main.webContents,senderFrame:main.webContents.mainFrame}),/不受信任/);
  assert.throws(()=>read({...event,senderFrame:{url:'file:///other.html'}}),/不受信任/);
  assert.equal(snippets().length,1);
  const commit=h.rawHandlers.get('snippet-capture-save');
@@ -145,7 +146,7 @@ test('browser capture opens independently of the main window and cancel keeps th
  const snippetSelection=inbox.receiveSelection(folder,receipt);
  main.hide();
  h.events.get('second-instance')({},[],h.dir,{snippetSelection,snippetReceipt:receipt});
- const editor=h.windows[1],event={sender:editor.webContents,senderFrame:{url:editor.url}};
+ const editor=h.windows[1],event={sender:editor.webContents,senderFrame:editor.webContents.mainFrame};
  assert.equal(main.isVisible(),false);
  assert.equal(inbox.isShown(folder,receipt),false);
  editor.emit('ready-to-show');
@@ -169,7 +170,7 @@ test('the configurable global shortcut opens one empty editor from an external p
  const launch=h.registered.get(key);
  await Promise.all([launch(),launch()]);
  assert.equal(h.windows.length,2);
- const editor=h.windows[1],event={sender:editor.webContents,senderFrame:{url:editor.url}};
+ const editor=h.windows[1],event={sender:editor.webContents,senderFrame:editor.webContents.mainFrame};
  assert.match(editor.url,/snippet-capture\.html$/);
  editor.emit('ready-to-show');
  await launch();
@@ -180,11 +181,11 @@ test('the configurable global shortcut opens one empty editor from an external p
  assert.equal(h.getCopied(),'');
  h.events.get('second-instance')({},[],h.dir,{snippetSelection:'瀏覽器選取文字'});
  const browser=h.windows[2];
- assert.equal(raw.get('snippet-capture-get')({sender:browser.webContents,senderFrame:{url:browser.url}}).body,'瀏覽器選取文字');
+ assert.equal(raw.get('snippet-capture-get')({sender:browser.webContents,senderFrame:browser.webContents.mainFrame}).body,'瀏覽器選取文字');
  assert.equal(raw.get('snippet-capture-save')(event,{name:'快捷新增',category:'工作',body:'測試內容'}).saved,true);
  assert.equal(H.get('productivity-get')().data.snippets[0].body,'測試內容');
  await launch();
- const next=h.windows[3],nextEvent={sender:next.webContents,senderFrame:{url:next.url}};
+ const next=h.windows[3],nextEvent={sender:next.webContents,senderFrame:next.webContents.mainFrame};
  assert.equal(raw.get('snippet-capture-get')(nextEvent).body,'');
  raw.get('snippet-capture-close')(nextEvent);
  H.get('desktop-settings-set')(null,{focusMode:true});
@@ -208,7 +209,7 @@ test('the shortcut reads the focused app renderer and skips passwords and lost f
  const launch=h.registered.get('CommandOrControl+Alt+Shift+J');
  async function verify(expected){
   await launch();
-  const editor=h.windows.at(-1),event={sender:editor.webContents,senderFrame:{url:editor.url}};
+  const editor=h.windows.at(-1),event={sender:editor.webContents,senderFrame:editor.webContents.mainFrame};
   assert.equal(h.rawHandlers.get('snippet-capture-get')(event).body,expected);
   h.rawHandlers.get('snippet-capture-close')(event);
  }
@@ -368,7 +369,7 @@ function configureQuickAction(h, type, options = {}) {
 }
 
 test('floating window has offline policy, limited IPC and can focus a tag in the main window',t=>{
- const h=harness(t),{handlers,rawHandlers,windows,registered,dir}=h;assert.ok(registered.has('CommandOrControl+Alt+B'));handlers.get('floating-show')();assert.equal(windows.length,2);const mini=windows[1];assert.equal(mini.options.alwaysOnTop,true);assert.equal(mini.options.webPreferences.sandbox,true);const event={sender:mini.webContents,senderFrame:{url:mini.url}};
+ const h=harness(t),{handlers,rawHandlers,windows,registered,dir}=h;assert.ok(registered.has('CommandOrControl+Alt+B'));handlers.get('floating-show')();assert.equal(windows.length,2);const mini=windows[1];assert.equal(mini.options.alwaysOnTop,true);assert.equal(mini.options.webPreferences.sandbox,true);const event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};
  assert.ok(rawHandlers.get('desktop-settings-get')(event).floatingOnTop);for(const channel of ['rename','move-files','undo','favorites-add','favorites-update','favorites-add-tags','favorites-manage-tag','everything-status','everything-configure','everything-choose','everything-search','everything-cancel','everything-favorite','everything-to-rename','everything-tracking-list','everything-tracking-save','everything-tracking-remove','everything-tracking-configure','everything-tracking-refresh','everything-tracking-icons','everything-tracking-action','favorites-remove','context-menu-set','export-csv'])assert.throws(()=>rawHandlers.get(channel)(event),/不受信任/);assert.throws(()=>rawHandlers.get('desktop-settings-set')(event,{floatingOnTop:false}),/不受信任/);
  const source=path.join(dir,'work.txt');fs.writeFileSync(source,'work');handlers.get('favorites-add')(null,[source],['Work']);
  configureQuickAction(h,'open-tag-menu',{tag:'work'})(event);{const {template,options}=h.popup();template.find(item=>item.label==='在主視窗顯示此分類').click();options.callback();}assert.equal(handlers.get('favorites-list')().filterTag.tag,'work');assert.equal(handlers.get('favorites-list')().filterTag,null);
@@ -377,7 +378,7 @@ test('floating window has offline policy, limited IPC and can focus a tag in the
 });
 test('Explorer quick-tag requests survive reads by the floating tool and acknowledge only handled IDs',t=>{
  const {dir,events,handlers,rawHandlers,windows}=harness(t);const paths=['a.txt','b.txt'].map(name=>path.join(dir,name));paths.forEach(p=>fs.writeFileSync(p,'A'));events.get('second-instance')(null,['Studio.exe','--favorite','--',paths[0]]);events.get('second-instance')(null,['Studio.exe','--favorite','--',paths[1]]);
- handlers.get('floating-show')();const mini=windows[1];rawHandlers.get('desktop-settings-get')({sender:mini.webContents,senderFrame:{url:mini.url}});const result=handlers.get('favorites-list')();assert.equal(result.promptIds.length,2);handlers.get('favorites-tags-ack')(null,[result.promptIds[0]]);assert.equal(handlers.get('favorites-list')().promptIds.length,1);handlers.get('desktop-settings-set')(null,{explorerTagPrompt:false});assert.equal(handlers.get('favorites-list')().promptIds.length,0);
+ handlers.get('floating-show')();const mini=windows[1];rawHandlers.get('desktop-settings-get')({sender:mini.webContents,senderFrame:mini.webContents.mainFrame});const result=handlers.get('favorites-list')();assert.equal(result.promptIds.length,2);handlers.get('favorites-tags-ack')(null,[result.promptIds[0]]);assert.equal(handlers.get('favorites-list')().promptIds.length,1);handlers.get('desktop-settings-set')(null,{explorerTagPrompt:false});assert.equal(handlers.get('favorites-list')().promptIds.length,0);
 });
 
 test('main-window close flushes the latest normal geometry and maximize state',t=>{
@@ -399,7 +400,7 @@ test('settings tag choices read does not consume main activation or queued filte
 
 test('compact toolbar applies window preferences and only its own window can move or resize',t=>{
  const h=harness(t);h.handlers.get('floating-show')();
- const strip=h.windows[1],event={sender:strip.webContents,senderFrame:{url:strip.url}};
+ const strip=h.windows[1],event={sender:strip.webContents,senderFrame:strip.webContents.mainFrame};
  const invoke=(channel,...args)=>h.rawHandlers.get(channel)(event,...args);
  const set=patch=>h.handlers.get('desktop-settings-set')(null,patch);
  assert.equal(strip.bounds.height,40);
@@ -416,7 +417,7 @@ test('compact toolbar applies window preferences and only its own window can mov
  assert.equal(strip.bounds.height,40);
  assert.throws(()=>invoke('floating-drag-move',resize.token,0,0),/結束/);
  for(const channel of ['floating-drag-start','floating-drag-move','floating-drag-end']){
-  assert.throws(()=>h.rawHandlers.get(channel)({sender:{},senderFrame:{url:strip.url}}),/不受信任/);
+  assert.throws(()=>h.rawHandlers.get(channel)({sender:{},senderFrame:strip.webContents.mainFrame}),/不受信任/);
  }
  set({collapseShortcut:'Ctrl+Alt+Space'});h.windows[0].hide();
  const toggle=h.registered.get('CommandOrControl+Alt+Space');
@@ -425,8 +426,8 @@ test('compact toolbar applies window preferences and only its own window can mov
  assert.equal(strip.bounds.height,40);
 });
 
-test('tag batch menu confirms once, opens folders and deduplicates locations; cancel has no effects',async t=>{const h=harness(t),a=path.join(h.dir,'a.txt'),folder=path.join(h.dir,'folder');fs.writeFileSync(a,'content');fs.mkdirSync(folder);h.handlers.get('favorites-add')(null,[a,folder],['Work']);h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};const action={id:require('node:crypto').randomUUID(),type:'open-tag-menu',label:'Work',tag:'work'};h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});let confirmed=0;h.dialog.showMessageBox=async(parent,options)=>{assert.equal(parent,mini);assert.equal(options.defaultId,1);confirmed++;return {response:0};};h.rawHandlers.get('floating-quick-action')(event,action.id);await h.popup().template.find(item=>item.label?.startsWith('批次開啟檔案')).click();assert.deepEqual(h.opened,[a,folder]);assert.equal(confirmed,1);h.opened.length=0;h.rawHandlers.get('floating-quick-action')(event,action.id);await h.popup().template.find(item=>item.label?.startsWith('批次開啟所在')).click();assert.deepEqual(h.opened,[h.dir]);h.opened.length=0;h.dialog.showMessageBox=async()=>({response:1});h.rawHandlers.get('floating-quick-action')(event,action.id);await h.popup().template.find(item=>item.label?.startsWith('批次開啟檔案')).click();assert.deepEqual(h.opened,[]);assert.throws(()=>h.rawHandlers.get('favorites-open-locations')(event,[]),/不受信任/);});
-test('workspace IPC exports directly openable paths and keeps notes routes off the floating bridge',async t=>{const h=harness(t);const state=h.handlers.get('notes-template')(),sheet=state.document.sheets[0],file=path.join(h.dir,'source.txt');fs.writeFileSync(file,'content');const saved=h.handlers.get('favorites-add')(null,[file],[]),input={sheetId:sheet.id,title:'CLIENT_1',notes:'<script>not executed</script>',tags:[],values:{},favoriteIds:saved.ids,keepUnlinked:[]};const result=h.handlers.get('notes-record-save')(null,input),record=result.document.records[0];await h.handlers.get('notes-open-link')(null,record.id,0,'open');assert.deepEqual(h.opened,[file]);assert.throws(()=>h.handlers.get('notes-record-save')(null,{...input,favoriteIds:['not-a-favorite']}));h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};for(const channel of ['notes-share-status','notes-share-choose','notes-share-configure','notes-share-check','notes-share-publish','notes-share-load','notes-context-menu','notes-add-paths','notes-choose-paths','notes-client-details','notes-batch-trash','notes-area-save','notes-area-remove','notes-record-duplicate','notes-copy','notes-get','notes-template','notes-sheet-save','notes-record-save','notes-trash','notes-history','notes-history-restore','notes-favorites','notes-open-link','notes-inspect-links','notes-export-preview','notes-export-save','notes-import-choose','notes-import-preview','notes-import-commit','notes-backup-choose','notes-backup-restore'])assert.throws(()=>h.rawHandlers.get(channel)(event),/不受信任/);const preview=h.handlers.get('notes-export-preview')(null,{scope:'all'}),out=path.join(h.dir,'share.json');h.dialog.showSaveDialog=async()=>({canceled:false,filePath:out});await h.handlers.get('notes-export-save')(null,preview.token);const packageData=JSON.parse(fs.readFileSync(out,'utf8'));assert.equal(packageData.document.records[0].fileLinks[0].favoriteId,null);h.dialog.showOpenDialog=async()=>({canceled:false,filePaths:[out]});await h.handlers.get('notes-import-choose')();const incoming=h.handlers.get('notes-import-preview')(null,'copy');const imported=h.handlers.get('notes-import-commit')(null,incoming.token),copy=imported.document.records.find(item=>item.id!==record.id);await h.handlers.get('notes-open-link')(null,copy.id,0,'open');assert.deepEqual(h.opened,[file,file]);assert.equal(fs.readFileSync(file,'utf8'),'content');});
+test('tag batch menu confirms once, opens folders and deduplicates locations; cancel has no effects',async t=>{const h=harness(t),a=path.join(h.dir,'a.txt'),folder=path.join(h.dir,'folder');fs.writeFileSync(a,'content');fs.mkdirSync(folder);h.handlers.get('favorites-add')(null,[a,folder],['Work']);h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};const action={id:require('node:crypto').randomUUID(),type:'open-tag-menu',label:'Work',tag:'work'};h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});let confirmed=0;h.dialog.showMessageBox=async(parent,options)=>{assert.equal(parent,mini);assert.equal(options.defaultId,1);confirmed++;return {response:0};};h.rawHandlers.get('floating-quick-action')(event,action.id);await h.popup().template.find(item=>item.label?.startsWith('批次開啟檔案')).click();assert.deepEqual(h.opened,[a,folder]);assert.equal(confirmed,1);h.opened.length=0;h.rawHandlers.get('floating-quick-action')(event,action.id);await h.popup().template.find(item=>item.label?.startsWith('批次開啟所在')).click();assert.deepEqual(h.opened,[h.dir]);h.opened.length=0;h.dialog.showMessageBox=async()=>({response:1});h.rawHandlers.get('floating-quick-action')(event,action.id);await h.popup().template.find(item=>item.label?.startsWith('批次開啟檔案')).click();assert.deepEqual(h.opened,[]);assert.throws(()=>h.rawHandlers.get('favorites-open-locations')(event,[]),/不受信任/);});
+test('workspace IPC exports directly openable paths and keeps notes routes off the floating bridge',async t=>{const h=harness(t);const state=h.handlers.get('notes-template')(),sheet=state.document.sheets[0],file=path.join(h.dir,'source.txt');fs.writeFileSync(file,'content');const saved=h.handlers.get('favorites-add')(null,[file],[]),input={sheetId:sheet.id,title:'CLIENT_1',notes:'<script>not executed</script>',tags:[],values:{},favoriteIds:saved.ids,keepUnlinked:[]};const result=h.handlers.get('notes-record-save')(null,input),record=result.document.records[0];await h.handlers.get('notes-open-link')(null,record.id,0,'open');assert.deepEqual(h.opened,[file]);assert.throws(()=>h.handlers.get('notes-record-save')(null,{...input,favoriteIds:['not-a-favorite']}));h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};for(const channel of ['notes-share-status','notes-share-choose','notes-share-configure','notes-share-check','notes-share-publish','notes-share-load','notes-context-menu','notes-add-paths','notes-choose-paths','notes-client-details','notes-batch-trash','notes-area-save','notes-area-remove','notes-record-duplicate','notes-copy','notes-get','notes-template','notes-sheet-save','notes-record-save','notes-trash','notes-history','notes-history-restore','notes-favorites','notes-open-link','notes-inspect-links','notes-export-preview','notes-export-save','notes-import-choose','notes-import-preview','notes-import-commit','notes-backup-choose','notes-backup-restore'])assert.throws(()=>h.rawHandlers.get(channel)(event),/不受信任/);const preview=h.handlers.get('notes-export-preview')(null,{scope:'all'}),out=path.join(h.dir,'share.json');h.dialog.showSaveDialog=async()=>({canceled:false,filePath:out});await h.handlers.get('notes-export-save')(null,preview.token);const packageData=JSON.parse(fs.readFileSync(out,'utf8'));assert.equal(packageData.document.records[0].fileLinks[0].favoriteId,null);h.dialog.showOpenDialog=async()=>({canceled:false,filePaths:[out]});await h.handlers.get('notes-import-choose')();const incoming=h.handlers.get('notes-import-preview')(null,'copy');const imported=h.handlers.get('notes-import-commit')(null,incoming.token),copy=imported.document.records.find(item=>item.id!==record.id);await h.handlers.get('notes-open-link')(null,copy.id,0,'open');assert.deepEqual(h.opened,[file,file]);assert.equal(fs.readFileSync(file,'utf8'),'content');});
 test('workspace group and quick-action IPC copies sanitized tables and duplicates local records',t=>{
  const h=harness(t),state=h.handlers.get('notes-template')(null,'projects'),sheet=state.document.sheets[0],area=state.document.areas[0];assert.equal(area.name,'專案管理');const created=h.handlers.get('notes-record-save')(null,{sheetId:sheet.id,title:'=1+1',notes:'Notes',tags:[],values:{},favoriteIds:[],keepUnlinked:[]}),record=created.document.records[0];h.handlers.get('notes-copy')(null,{kind:'table',ids:[record.id],sheetId:sheet.id});assert.match(h.getCopied(),/'=1\+1/);const copied=h.handlers.get('notes-record-duplicate')(null,record.id,record.version);assert.equal(copied.document.records.length,2);const renamed=h.handlers.get('notes-area-save')(null,{...area,name:'New group',baseRevision:copied.revision});assert.equal(renamed.document.areas[0].name,'New group');const removed=h.handlers.get('notes-area-remove')(null,area.id,renamed.revision);assert.equal(removed.document.records.length,2);assert.equal(removed.document.sheets[0].areaId,null);
 });
@@ -445,7 +446,7 @@ test('shared workspace snapshots require opt-in and import through the existing 
 
 test('release history and all visible version surfaces use the app version; floating quick create remains curated',async t=>{
  const h=harness(t),info=h.handlers.get('app-info')();assert.equal(info.version,require('../package.json').version);assert.equal(info.history[0].version,info.version);for(const version of ['1.26.0','1.27.0','1.28.0'])assert.ok(info.history.some(item=>item.version===version));const html=fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8');assert.match(html,/id="app-version"/);assert.match(html,/id="info-history"/);assert.doesNotMatch(html,/class="version">v1\.25/);
- const state=h.handlers.get('notes-template')(),root=state.document.sheets[0],id=h.handlers.get('notes-record-save')(null,{sheetId:root.id,title:'Acme',notes:'Not copied',tags:[],values:{},favoriteIds:[],keepUnlinked:[]}).result.id;h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};assert.equal(configureQuickAction(h,'new-master')(event).menu,true);h.popup().template[0].click();assert.equal(h.handlers.get('notes-navigation')().newMasterSheetId,root.id);for(const channel of ['notes-tabular-file','notes-tabular-preview','notes-tabular-commit'])assert.throws(()=>h.rawHandlers.get(channel)(event),/不受信任/);
+ const state=h.handlers.get('notes-template')(),root=state.document.sheets[0],id=h.handlers.get('notes-record-save')(null,{sheetId:root.id,title:'Acme',notes:'Not copied',tags:[],values:{},favoriteIds:[],keepUnlinked:[]}).result.id;h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};assert.equal(configureQuickAction(h,'new-master')(event).menu,true);h.popup().template[0].click();assert.equal(h.handlers.get('notes-navigation')().newMasterSheetId,root.id);for(const channel of ['notes-tabular-file','notes-tabular-preview','notes-tabular-commit'])assert.throws(()=>h.rawHandlers.get(channel)(event),/不受信任/);
 });
 
 test('native Excel choose, mapping preview and confirmed commit create details with no changes before confirmation',async t=>{
@@ -453,12 +454,12 @@ test('native Excel choose, mapping preview and confirmed commit create details w
 });
 
 test('app-wide search uses stored metadata and clipboard only, and rejects floating-window IPC',t=>{
- const h=harness(t),state=h.handlers.get('notes-template')(),root=state.document.sheets[0];h.handlers.get('notes-record-save')(null,{sheetId:root.id,title:'SearchClient',notes:'Search note',tags:[],values:{},favoriteIds:[],keepUnlinked:[]});const r=h.handlers.get('studio-search')(null,'SearchClient',{sources:['records']},{});assert.equal(r.sections[0].items[0].title,'SearchClient');assert.equal(h.opened.length,0);h.handlers.get('studio-search-copy')(null,'C:\\Pending\\path.txt');assert.equal(h.getCopied(),'C:\\Pending\\path.txt');h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};for(const channel of ['studio-search','studio-search-copy'])assert.throws(()=>h.rawHandlers.get(channel)(event,'SearchClient'),/不受信任/);assert.throws(()=>h.handlers.get('studio-search')(null,'x'.repeat(257)),/搜尋文字/);
+ const h=harness(t),state=h.handlers.get('notes-template')(),root=state.document.sheets[0];h.handlers.get('notes-record-save')(null,{sheetId:root.id,title:'SearchClient',notes:'Search note',tags:[],values:{},favoriteIds:[],keepUnlinked:[]});const r=h.handlers.get('studio-search')(null,'SearchClient',{sources:['records']},{});assert.equal(r.sections[0].items[0].title,'SearchClient');assert.equal(h.opened.length,0);h.handlers.get('studio-search-copy')(null,'C:\\Pending\\path.txt');assert.equal(h.getCopied(),'C:\\Pending\\path.txt');h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};for(const channel of ['studio-search','studio-search-copy'])assert.throws(()=>h.rawHandlers.get(channel)(event,'SearchClient'),/不受信任/);assert.throws(()=>h.handlers.get('studio-search')(null,'x'.repeat(257)),/搜尋文字/);
 });
 
-test('native preference defaults are complete, detached and restricted to the main window',t=>{const h=harness(t),defaults=h.handlers.get('desktop-settings-defaults')();assert.deepEqual(JSON.parse(JSON.stringify(defaults)),JSON.parse(JSON.stringify(require('../src/desktop-state').DEFAULTS)));defaults.floatingQuickActions.push({type:'open-page'});assert.equal(h.handlers.get('desktop-settings-defaults')().floatingQuickActions.length,0);h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};assert.throws(()=>h.rawHandlers.get('desktop-settings-defaults')(event),/不受信任/);});
+test('native preference defaults are complete, detached and restricted to the main window',t=>{const h=harness(t),defaults=h.handlers.get('desktop-settings-defaults')();assert.deepEqual(JSON.parse(JSON.stringify(defaults)),JSON.parse(JSON.stringify(require('../src/desktop-state').DEFAULTS)));defaults.floatingQuickActions.push({type:'open-page'});assert.equal(h.handlers.get('desktop-settings-defaults')().floatingQuickActions.length,0);h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};assert.throws(()=>h.rawHandlers.get('desktop-settings-defaults')(event),/不受信任/);});
 
-test('home returns local overview metadata and only the main window can request the snapshot',t=>{const h=harness(t),state=h.handlers.get('notes-template')(),root=state.document.sheets[0];h.handlers.get('notes-record-save')(null,{sheetId:root.id,title:'DashboardClient',notes:'Hidden note',tags:[],values:{},favoriteIds:[],keepUnlinked:[]});const snapshot=h.handlers.get('studio-home')();assert.equal(snapshot.counts.groups,1);assert.equal(snapshot.counts.masters,1);assert.equal(snapshot.recentRecords[0].title,'DashboardClient');assert.doesNotMatch(JSON.stringify(snapshot),/Hidden note/);assert.equal(h.opened.length,0);h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};assert.throws(()=>h.rawHandlers.get('studio-home')(event),/不受信任/);});
+test('home returns local overview metadata and only the main window can request the snapshot',t=>{const h=harness(t),state=h.handlers.get('notes-template')(),root=state.document.sheets[0];h.handlers.get('notes-record-save')(null,{sheetId:root.id,title:'DashboardClient',notes:'Hidden note',tags:[],values:{},favoriteIds:[],keepUnlinked:[]});const snapshot=h.handlers.get('studio-home')();assert.equal(snapshot.counts.groups,1);assert.equal(snapshot.counts.masters,1);assert.equal(snapshot.recentRecords[0].title,'DashboardClient');assert.doesNotMatch(JSON.stringify(snapshot),/Hidden note/);assert.equal(h.opened.length,0);h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};assert.throws(()=>h.rawHandlers.get('studio-home')(event),/不受信任/);});
 
 test('folder move IPC journals destination identities and keeps folder and child bookmarks ready through undo',async t=>{
  const {dir,handlers,historyPath}=harness(t),root=path.join(dir,'Client'),child=path.join(root,'a.txt'),target=path.join(dir,'out');fs.mkdirSync(root);fs.mkdirSync(path.join(root,'Empty'));fs.mkdirSync(target);fs.writeFileSync(child,'content');handlers.get('favorites-add')(null,[root,child],['Work']);const preview=handlers.get('move-preview')(null,[root],target);const result=await handlers.get('move-files')(null,[root],target,preview);assert.equal(result.changed,3);const journal=JSON.parse(fs.readFileSync(historyPath));assert.equal(journal.version,3);assert.equal(journal.state,'completed');assert.ok(journal.moves.every(move=>move.destinationFingerprint));assert.ok(handlers.get('favorites-list')().items.every(item=>item.status==='ready'&&item.path.startsWith(target+path.sep)));await handlers.get('undo')();assert.equal(fs.readFileSync(child,'utf8'),'content');assert.ok(handlers.get('favorites-list')().items.every(item=>item.status==='ready'&&[root,child].includes(item.path)));
@@ -492,7 +493,7 @@ test('floating quick capture validates stored targets, queues forms without savi
  const created=h.handlers.get('notes-record-save')(null,{sheetId:root.id,title:'Acme',notes:'',tags:[],values:{},favoriteIds:[],keepUnlinked:[]}),master=created.result.id;
  const action={id:require('node:crypto').randomUUID(),type:'new-record',label:'新增聯絡人',sheetId:detail.id,masterId:master,enabled:true};h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});
  const options=h.handlers.get('quick-action-options')();assert.equal(options.sheets.find(s=>s.id===detail.id).parentSheetId,root.id);assert.equal(options.masters[0].id,master);
- h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};
+ h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};
  for(const channel of ['quick-action-options','desktop-settings-set'])assert.throws(()=>h.rawHandlers.get(channel)(event),/不受信任/);
  assert.equal(h.rawHandlers.get('floating-quick-action')(event,action.id).opened,true);assert.equal(h.handlers.get('notes-get')().document.records.length,1);assert.throws(()=>h.rawHandlers.get('floating-quick-action')(event,action.id),/仍待開啟/);
  const target=h.handlers.get('notes-navigation')();assert.equal(target.newRecordSheetId,detail.id);assert.equal(target.masterId,master);assert.equal(h.handlers.get('notes-navigation')(),null);
@@ -510,14 +511,14 @@ test('tagged clipboard shortcut queues a review without importing files and resp
 });
 
 test('quick popup imports remain beside pinned floating tools, keep main hidden and allow only their own IPC',t=>{
- const h=harness(t),file=path.join(h.dir,'contract.txt');fs.writeFileSync(file,'content');const action={id:require('node:crypto').randomUUID(),type:'import-paths',label:'合約',tags:['合約'],useClipboard:true,enabled:true};h.clipboard.readText=()=>file;h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});h.handlers.get('floating-show')();const main=h.windows[0],mini=h.windows[1];main.hide();const event={sender:mini.webContents,senderFrame:{url:mini.url}};assert.equal(h.rawHandlers.get('floating-quick-action')(event,action.id).popup,true);const popup=h.windows[2],popupEvent={sender:popup.webContents,senderFrame:{url:popup.url}};assert.equal(main.visible,false);assert.equal(mini.visible,true);assert.equal(popup.options.parent,mini);assert.equal(popup.options.alwaysOnTop,true);assert.equal(h.rawHandlers.get('floating-capture-get')(popupEvent).text,file);
- for(const source of [event,{sender:mini.webContents,senderFrame:{url:popup.url}},{sender:{},senderFrame:{url:popup.url}}])assert.throws(()=>h.rawHandlers.get('floating-capture-get')(source),/不受信任/);
+ const h=harness(t),file=path.join(h.dir,'contract.txt');fs.writeFileSync(file,'content');const action={id:require('node:crypto').randomUUID(),type:'import-paths',label:'合約',tags:['合約'],useClipboard:true,enabled:true};h.clipboard.readText=()=>file;h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});h.handlers.get('floating-show')();const main=h.windows[0],mini=h.windows[1];main.hide();const event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};assert.equal(h.rawHandlers.get('floating-quick-action')(event,action.id).popup,true);const popup=h.windows[2],popupEvent={sender:popup.webContents,senderFrame:popup.webContents.mainFrame};assert.equal(main.visible,false);assert.equal(mini.visible,true);assert.equal(popup.options.parent,mini);assert.equal(popup.options.alwaysOnTop,true);assert.equal(h.rawHandlers.get('floating-capture-get')(popupEvent).text,file);
+ for(const source of [event,{sender:mini.webContents,senderFrame:popup.webContents.mainFrame},{sender:{},senderFrame:popup.webContents.mainFrame}])assert.throws(()=>h.rawHandlers.get('floating-capture-get')(source),/不受信任/);
  for(const channel of ['notes-get','notes-record-save','favorites-list','desktop-settings-set','floating-quick-action'])assert.throws(()=>h.rawHandlers.get(channel)(popupEvent),/不受信任/);
  const preview=h.rawHandlers.get('floating-capture-preview')(popupEvent,{text:file,tags:['合約']});assert.equal(h.handlers.get('favorites-list')().items.length,0);h.rawHandlers.get('floating-capture-commit')(popupEvent,preview.token);assert.equal(h.handlers.get('favorites-list')().items.length,1);assert.equal(main.visible,false);assert.equal(mini.visible,true);h.rawHandlers.get('floating-capture-close')(popupEvent);assert.equal(popup.destroyed,true);
  h.handlers.get('desktop-settings-set')(null,{floatingQuickMode:'main'});h.rawHandlers.get('floating-quick-action')(event,action.id);assert.equal(main.visible,true);assert.equal(mini.visible,true);assert.equal(h.handlers.get('favorites-list')().importRequest.text,file);
 });
 test('configured file drops route to record previews or an outside native choice menu without opening main',t=>{
- const h=harness(t),state=h.handlers.get('notes-template')(),sheet=state.document.sheets[0],file=path.join(h.dir,'item.txt');fs.writeFileSync(file,'unchanged');const action={id:require('node:crypto').randomUUID(),type:'new-record',label:'建立檔案紀錄',sheetId:sheet.id,enabled:true};h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action],floatingDropMode:'records',floatingDropActionId:action.id});h.handlers.get('floating-show')();const main=h.windows[0],mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};main.hide();assert.equal(h.rawHandlers.get('floating-drop')(event,[file],null).popup,true);let popup=h.windows[2],pe={sender:popup.webContents,senderFrame:{url:popup.url}};const data=h.rawHandlers.get('floating-capture-get')(pe);assert.equal(data.kind,'drop-records');const p=h.rawHandlers.get('floating-capture-preview')(pe,{title:'',notes:'',tags:[],values:{}});assert.equal(h.handlers.get('notes-get')().document.records.length,0);h.rawHandlers.get('floating-capture-commit')(pe,p.token);assert.equal(h.handlers.get('notes-get')().document.records.length,1);assert.equal(main.visible,false);h.rawHandlers.get('floating-capture-close')(pe);
+ const h=harness(t),state=h.handlers.get('notes-template')(),sheet=state.document.sheets[0],file=path.join(h.dir,'item.txt');fs.writeFileSync(file,'unchanged');const action={id:require('node:crypto').randomUUID(),type:'new-record',label:'建立檔案紀錄',sheetId:sheet.id,enabled:true};h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action],floatingDropMode:'records',floatingDropActionId:action.id});h.handlers.get('floating-show')();const main=h.windows[0],mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};main.hide();assert.equal(h.rawHandlers.get('floating-drop')(event,[file],null).popup,true);let popup=h.windows[2],pe={sender:popup.webContents,senderFrame:popup.webContents.mainFrame};const data=h.rawHandlers.get('floating-capture-get')(pe);assert.equal(data.kind,'drop-records');const p=h.rawHandlers.get('floating-capture-preview')(pe,{title:'',notes:'',tags:[],values:{}});assert.equal(h.handlers.get('notes-get')().document.records.length,0);h.rawHandlers.get('floating-capture-commit')(pe,p.token);assert.equal(h.handlers.get('notes-get')().document.records.length,1);assert.equal(main.visible,false);h.rawHandlers.get('floating-capture-close')(pe);
  h.handlers.get('desktop-settings-set')(null,{floatingDropMode:'ask'});assert.equal(h.rawHandlers.get('floating-drop')(event,[file],null).menu,true);assert.equal(h.popup().options.window,mini);assert.match(h.popup().template[2].label,/建立表格紀錄/);h.popup().template[2].click();popup=h.windows[3];assert.ok(popup);assert.equal(main.visible,false);assert.equal(mini.visible,true);assert.equal(fs.readFileSync(file,'utf8'),'unchanged');
 });
 
@@ -535,7 +536,7 @@ test('diagnostic IPC records sync and async failures without saving arguments or
  h.handlers.get('desktop-settings-set')(null,{diagnosticsEnabled:false});const count=h.handlers.get('diagnostics-status')(null,true).recent.length;assert.throws(()=>h.handlers.get('desktop-settings-set')(null,{renameVerification:'another-invalid'}));assert.equal(h.handlers.get('diagnostics-status')(null,true).recent.length,count);
 });
 test('diagnostic renderer reports are bounded and management operations require main frame',async t=>{
- const h=harness(t);h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};
+ const h=harness(t);h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};
  assert.equal(h.rawHandlers.get('diagnostics-report')(event,{context:'test',message:'problem '+ 'x'.repeat(10000),clipboard:'PRIVATE-FORM',path:'PRIVATE-PATH'}).recorded,true);
  assert.throws(()=>h.rawHandlers.get('diagnostics-status')(event,true),/不受信任/);assert.throws(()=>h.rawHandlers.get('diagnostics-clear')(event),/不受信任/);
  const recent=h.handlers.get('diagnostics-status')(null,true).recent;assert.ok(recent.some(row=>row.source==='floating'&&row.message.length===6000));assert.ok(!JSON.stringify(recent).includes('PRIVATE-'));
@@ -565,34 +566,34 @@ test('shared reminders show one local desktop notification, open the app on clic
  h.handlers.get('notes-share-configure')(null,{desktopNotifications:false});await h.handlers.get('notes-share-check')();assert.equal(notices.length,1);h.handlers.get('notes-share-configure')(null,{receiveMode:'ignore',desktopNotifications:true});await h.handlers.get('notes-share-check')();assert.equal(notices.length,1);
 });
 test('import differences and audit sources stay main-only and preview cancellation does not write data',async t=>{
- const {fork}=require('node:child_process'),h=harness(t,{utilityProcess:{fork(modulePath){const child=fork(modulePath,{silent:true});child.postMessage=value=>child.send(value);return child;}}}),state=h.handlers.get('notes-template')(),folder=path.join(h.dir,'share');fs.mkdirSync(folder);h.dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]});const {perform}=require('../src/notes-share-worker'),M=require('../src/notes-model'),source=require('node:crypto').randomUUID();perform({action:'publish',folder,deviceId:source,revision:5,data:M.exportPackage(state.document,{scope:'all'})});await h.handlers.get('notes-share-choose')();h.handlers.get('notes-share-configure')(null,{enabled:true});const checked=await h.handlers.get('notes-share-check')();await h.handlers.get('notes-share-load')(null,checked.files[0].name);const preview=h.handlers.get('notes-import-preview')(null,'update');assert.equal(preview.context.sourceRevision,5);assert.equal(preview.context.source,source);h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};assert.throws(()=>h.rawHandlers.get('notes-import-details')(event,preview.token,'id'),/不受信任/);h.handlers.get('notes-preview-cancel')(null,preview.token);assert.equal(h.handlers.get('notes-get')().revision,state.revision);assert.throws(()=>h.handlers.get('notes-import-commit')(null,preview.token),/失效/);
+ const {fork}=require('node:child_process'),h=harness(t,{utilityProcess:{fork(modulePath){const child=fork(modulePath,{silent:true});child.postMessage=value=>child.send(value);return child;}}}),state=h.handlers.get('notes-template')(),folder=path.join(h.dir,'share');fs.mkdirSync(folder);h.dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]});const {perform}=require('../src/notes-share-worker'),M=require('../src/notes-model'),source=require('node:crypto').randomUUID();perform({action:'publish',folder,deviceId:source,revision:5,data:M.exportPackage(state.document,{scope:'all'})});await h.handlers.get('notes-share-choose')();h.handlers.get('notes-share-configure')(null,{enabled:true});const checked=await h.handlers.get('notes-share-check')();await h.handlers.get('notes-share-load')(null,checked.files[0].name);const preview=h.handlers.get('notes-import-preview')(null,'update');assert.equal(preview.context.sourceRevision,5);assert.equal(preview.context.source,source);h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};assert.throws(()=>h.rawHandlers.get('notes-import-details')(event,preview.token,'id'),/不受信任/);h.handlers.get('notes-preview-cancel')(null,preview.token);assert.equal(h.handlers.get('notes-get')().revision,state.revision);assert.throws(()=>h.handlers.get('notes-import-commit')(null,preview.token),/失效/);
 });
 
-test('new page shortcuts stay within the app and reminder IPC schedules data without changing workspace revision',async t=>{const h=harness(t),id=require('node:crypto').randomUUID(),action={id,type:'open-page',label:'首頁',page:'home'};h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};h.rawHandlers.get('floating-quick-action')(event,id);assert.ok(h.messages.some(message=>message[0]==='open-app-page'&&message[1]==='home'));const sheet=h.handlers.get('notes-sheet-save')(null,{name:'Tasks',fields:[]}).document.sheets[0],state=h.handlers.get('notes-record-save')(null,{sheetId:sheet.id,title:'Call',values:{},notes:'',tags:[],favoriteIds:[],keepUnlinked:[]}),record=state.document.records[0];const result=h.handlers.get('reminders-save')(null,{recordId:record.id,at:new Date(Date.now()+3600000).toISOString(),repeat:'none',delivery:'overlay'});assert.equal(result.items.length,1);assert.equal(h.handlers.get('notes-get')().revision,state.revision);assert.throws(()=>h.rawHandlers.get('reminders-list')(event),/不受信任/);h.handlers.get('desktop-settings-set')(null,{remindersEnabled:false});assert.equal(h.handlers.get('reminders-ready')(null,true),false);});
+test('new page shortcuts stay within the app and reminder IPC schedules data without changing workspace revision',async t=>{const h=harness(t),id=require('node:crypto').randomUUID(),action={id,type:'open-page',label:'首頁',page:'home'};h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};h.rawHandlers.get('floating-quick-action')(event,id);assert.ok(h.messages.some(message=>message[0]==='open-app-page'&&message[1]==='home'));const sheet=h.handlers.get('notes-sheet-save')(null,{name:'Tasks',fields:[]}).document.sheets[0],state=h.handlers.get('notes-record-save')(null,{sheetId:sheet.id,title:'Call',values:{},notes:'',tags:[],favoriteIds:[],keepUnlinked:[]}),record=state.document.records[0];const result=h.handlers.get('reminders-save')(null,{recordId:record.id,at:new Date(Date.now()+3600000).toISOString(),repeat:'none',delivery:'overlay'});assert.equal(result.items.length,1);assert.equal(h.handlers.get('notes-get')().revision,state.revision);assert.throws(()=>h.rawHandlers.get('reminders-list')(event),/不受信任/);h.handlers.get('desktop-settings-set')(null,{remindersEnabled:false});assert.equal(h.handlers.get('reminders-ready')(null,true),false);});
 test('package compatibility inspection is read-only and does not consume the workspace import preview',async t=>{const h=harness(t),before=h.handlers.get('notes-get')(),packet=require('../src/notes-model').exportPackage(before.document,{scope:'all'}),file=path.join(h.dir,'check.json');fs.writeFileSync(file,JSON.stringify(packet));h.dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});const result=await h.handlers.get('notes-check-package')();assert.equal(result.packageVersion,3);assert.equal(h.handlers.get('notes-get')().revision,before.revision);assert.equal(fs.existsSync(path.join(h.dir,'workspace-backups')),false);});
 
 test('favorite and workspace changes refresh the open quick form catalog and stop after it closes',t=>{
- const h=harness(t),state=h.handlers.get('notes-template')(),sheet=state.document.sheets[0],file=path.join(h.dir,'linked.txt');fs.writeFileSync(file,'Keep');const action={id:require('node:crypto').randomUUID(),type:'new-record',label:'Quick',sheetId:sheet.id,enabled:true};h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};h.rawHandlers.get('floating-quick-action')(event,action.id);const popup=h.windows[2],pe={sender:popup.webContents,senderFrame:{url:popup.url}},count=()=>h.messages.filter(([channel])=>channel==='floating-capture-choices-changed').length;
+ const h=harness(t),state=h.handlers.get('notes-template')(),sheet=state.document.sheets[0],file=path.join(h.dir,'linked.txt');fs.writeFileSync(file,'Keep');const action={id:require('node:crypto').randomUUID(),type:'new-record',label:'Quick',sheetId:sheet.id,enabled:true};h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};h.rawHandlers.get('floating-quick-action')(event,action.id);const popup=h.windows[2],pe={sender:popup.webContents,senderFrame:popup.webContents.mainFrame},count=()=>h.messages.filter(([channel])=>channel==='floating-capture-choices-changed').length;
  let before=count();h.handlers.get('notes-add-paths')(null,[file]);assert.equal(count(),before+1);const items=h.handlers.get('favorites-list')().items;h.handlers.get('favorites-add-tags')(null,[items[0].id],['RemoveMe']);assert.ok(h.rawHandlers.get('floating-capture-get')(pe).tagOptions.includes('RemoveMe'));before=count();h.handlers.get('favorites-manage-tag')(null,'RemoveMe',null,1,{});assert.equal(count(),before+1);assert.ok(!h.rawHandlers.get('floating-capture-get')(pe).tagOptions.includes('RemoveMe'));
  before=count();h.handlers.get('notes-record-save')(null,{sheetId:sheet.id,title:'New',notes:'',tags:['Current'],values:{},favoriteIds:[],keepUnlinked:[]});assert.equal(count(),before+1);assert.ok(h.rawHandlers.get('floating-capture-get')(pe).tagOptions.includes('Current'));h.rawHandlers.get('floating-capture-close')(pe);before=count();h.handlers.get('notes-add-paths')(null,[file]);assert.equal(count(),before);assert.equal(fs.readFileSync(file,'utf8'),'Keep');
 });
 
 test('strong reminder IPC isolates its window, persists snooze and leaves workspace revision unchanged',t=>{
- const Actual=require('../src/record-reminders').RecordReminders;let store,clock=Date.now();const h=harness(t,{'./record-reminders':{RecordReminders:class extends Actual{constructor(file,options){super(file,{...options,now:()=>clock});store=this;}}}});let beeps=0;h.shell.beep=()=>beeps++;const sheet=h.handlers.get('notes-sheet-save')(null,{name:'Tasks',fields:[]}).document.sheets[0],state=h.handlers.get('notes-record-save')(null,{sheetId:sheet.id,title:'Strong',values:{},notes:'',tags:[],favoriteIds:[],keepUnlinked:[]}),record=state.document.records[0];h.handlers.get('reminders-save')(null,{recordId:record.id,at:new Date(clock+60000).toISOString(),repeat:'none',delivery:'attention'});clock+=61000;store.tick();const popup=h.windows.find(win=>win.url.endsWith('/reminder-attention.html'));assert.ok(popup);popup.emit('ready-to-show');assert.equal(beeps,1);const pe={sender:popup.webContents,senderFrame:{url:popup.url}},main={sender:h.windows[0].webContents,senderFrame:{url:h.windows[0].url}};assert.equal(h.rawHandlers.get('reminder-attention-get')(pe).items[0].title,'Strong');assert.throws(()=>h.rawHandlers.get('reminder-attention-get')(main),/不受信任/);assert.throws(()=>h.rawHandlers.get('notes-get')(pe),/不受信任/);const id=store.list().items[0].id;h.rawHandlers.get('reminder-attention-snooze')(pe,id);assert.equal(store.list().items[0].status,'pending');assert.equal(popup.destroyed,true);assert.equal(h.handlers.get('notes-get')().revision,state.revision);assert.throws(()=>h.rawHandlers.get('reminder-attention-ack')(pe,id),/不受信任/);
+ const Actual=require('../src/record-reminders').RecordReminders;let store,clock=Date.now();const h=harness(t,{'./record-reminders':{RecordReminders:class extends Actual{constructor(file,options){super(file,{...options,now:()=>clock});store=this;}}}});let beeps=0;h.shell.beep=()=>beeps++;const sheet=h.handlers.get('notes-sheet-save')(null,{name:'Tasks',fields:[]}).document.sheets[0],state=h.handlers.get('notes-record-save')(null,{sheetId:sheet.id,title:'Strong',values:{},notes:'',tags:[],favoriteIds:[],keepUnlinked:[]}),record=state.document.records[0];h.handlers.get('reminders-save')(null,{recordId:record.id,at:new Date(clock+60000).toISOString(),repeat:'none',delivery:'attention'});clock+=61000;store.tick();const popup=h.windows.find(win=>win.url.endsWith('/reminder-attention.html'));assert.ok(popup);popup.emit('ready-to-show');assert.equal(beeps,1);const pe={sender:popup.webContents,senderFrame:popup.webContents.mainFrame},main={sender:h.windows[0].webContents,senderFrame:h.windows[0].webContents.mainFrame};assert.equal(h.rawHandlers.get('reminder-attention-get')(pe).items[0].title,'Strong');assert.throws(()=>h.rawHandlers.get('reminder-attention-get')(main),/不受信任/);assert.throws(()=>h.rawHandlers.get('notes-get')(pe),/不受信任/);const id=store.list().items[0].id;h.rawHandlers.get('reminder-attention-snooze')(pe,id);assert.equal(store.list().items[0].status,'pending');assert.equal(popup.destroyed,true);assert.equal(h.handlers.get('notes-get')().revision,state.revision);assert.throws(()=>h.rawHandlers.get('reminder-attention-ack')(pe,id),/不受信任/);
 });
 
 test('floating global search uses an outside owned panel, guards tokens and preserves the hidden main window until requested',async t=>{
- const h=harness(t),file=path.join(h.dir,'Readable.txt');fs.writeFileSync(file,'unchanged');h.handlers.get('notes-add-paths')(null,[file]);h.handlers.get('floating-show')();const main=h.windows[0],mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};main.hide();configureQuickAction(h,'open-search',{query:'Readable'})(event);const panel=h.windows[2],pe={sender:panel.webContents,senderFrame:{url:panel.url}};assert.equal(main.visible,false);assert.equal(mini.visible,true);assert.equal(panel.options.parent,mini);assert.equal(panel.options.modal,false);assert.throws(()=>h.rawHandlers.get('floating-search-get')(event),/不受信任/);assert.throws(()=>h.rawHandlers.get('notes-record-save')(pe,{}),/不受信任/);let result=h.rawHandlers.get('floating-search-run')(pe,'Readable',{kind:'favorites'});assert.equal(result.total,1);await h.rawHandlers.get('floating-search-action')(pe,result.token,'favorites',0,'copy');assert.equal(h.getCopied(),file);await h.rawHandlers.get('floating-search-action')(pe,result.token,'favorites',0,'open');assert.equal(h.opened.at(-1),file);assert.equal(main.visible,false);
+ const h=harness(t),file=path.join(h.dir,'Readable.txt');fs.writeFileSync(file,'unchanged');h.handlers.get('notes-add-paths')(null,[file]);h.handlers.get('floating-show')();const main=h.windows[0],mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};main.hide();configureQuickAction(h,'open-search',{query:'Readable'})(event);const panel=h.windows[2],pe={sender:panel.webContents,senderFrame:panel.webContents.mainFrame};assert.equal(main.visible,false);assert.equal(mini.visible,true);assert.equal(panel.options.parent,mini);assert.equal(panel.options.modal,false);assert.throws(()=>h.rawHandlers.get('floating-search-get')(event),/不受信任/);assert.throws(()=>h.rawHandlers.get('notes-record-save')(pe,{}),/不受信任/);let result=h.rawHandlers.get('floating-search-run')(pe,'Readable',{kind:'favorites'});assert.equal(result.total,1);await h.rawHandlers.get('floating-search-action')(pe,result.token,'favorites',0,'copy');assert.equal(h.getCopied(),file);await h.rawHandlers.get('floating-search-action')(pe,result.token,'favorites',0,'open');assert.equal(h.opened.at(-1),file);assert.equal(main.visible,false);
  h.handlers.get('favorites-update')(null,[result.sections[0].items[0].id],{label:'Changed'});await assert.rejects(h.rawHandlers.get('floating-search-action')(pe,result.token,'favorites',0,'open'),/已更新/);result=h.rawHandlers.get('floating-search-run')(pe,'Changed',{kind:'favorites'});await h.rawHandlers.get('floating-search-action')(pe,result.token,'favorites',0,'visit');assert.equal(main.visible,true);assert.ok(h.messages.some(([channel,item])=>channel==='studio-search-target'&&item.kind==='favorite'));mini.emit('hide');assert.equal(panel.destroyed,true);configureQuickAction(h,'open-search',{query:'Changed'})(event);const nextPanel=h.windows.at(-1);h.handlers.get('desktop-settings-set')(null,{floatingGlobalSearch:false});assert.equal(nextPanel.destroyed,true);assert.throws(()=>configureQuickAction(h,'open-search',{query:''})(event),/停用/);assert.equal(fs.readFileSync(file,'utf8'),'unchanged');
 });
 
 test('main search omits retired workspace group actions even if the caller requests them',t=>{const h=harness(t);h.handlers.get('notes-template')();const result=h.handlers.get('studio-search')(null,'客戶',{sources:['structure'],includeAreas:true});assert.ok(result.sections.some(section=>section.items.length));assert.ok(result.sections.flatMap(section=>section.items).every(item=>item.kind!=='area'));});
 
 test('new floating quick actions open catalog-backed menus, copy paths and route search/reminders without editing data',t=>{
- const h=harness(t),crypto=require('node:crypto'),file=path.join(h.dir,'contract.txt');fs.writeFileSync(file,'intact');const added=h.handlers.get('favorites-add')(null,[file]),favorite=h.handlers.get('favorites-list')().items[0];h.handlers.get('favorites-add-tags')(null,[favorite.id],['Legal']);const types=['open-tag-menu','copy-tag-paths','open-search','open-reminders'],actions=types.map(type=>({id:crypto.randomUUID(),type,label:type,tag:'Legal',query:''}));h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:actions});h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};h.windows[0].hide();assert.equal(h.rawHandlers.get('floating-quick-action')(event,actions[0].id).menu,true);assert.ok(h.popup().template.some(item=>item.toolTip===file));assert.equal(h.windows[0].visible,false);assert.equal(h.rawHandlers.get('floating-quick-action')(event,actions[1].id).copied,1);assert.equal(h.getCopied(),file);h.rawHandlers.get('floating-quick-action')(event,actions[2].id);assert.ok(h.windows.at(-1).url.endsWith('/floating-search.html'));assert.equal(h.windows[0].visible,false);h.rawHandlers.get('floating-quick-action')(event,actions[3].id);assert.ok(h.messages.some(([channel])=>channel==='record-reminders-open'));assert.equal(fs.readFileSync(file,'utf8'),'intact');h.handlers.get('favorites-manage-tag')(null,'Legal',null,1);assert.throws(()=>h.rawHandlers.get('floating-quick-action')(event,actions[0].id),/不存在/);
+ const h=harness(t),crypto=require('node:crypto'),file=path.join(h.dir,'contract.txt');fs.writeFileSync(file,'intact');const added=h.handlers.get('favorites-add')(null,[file]),favorite=h.handlers.get('favorites-list')().items[0];h.handlers.get('favorites-add-tags')(null,[favorite.id],['Legal']);const types=['open-tag-menu','copy-tag-paths','open-search','open-reminders'],actions=types.map(type=>({id:crypto.randomUUID(),type,label:type,tag:'Legal',query:''}));h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:actions});h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};h.windows[0].hide();assert.equal(h.rawHandlers.get('floating-quick-action')(event,actions[0].id).menu,true);assert.ok(h.popup().template.some(item=>item.toolTip===file));assert.equal(h.windows[0].visible,false);assert.equal(h.rawHandlers.get('floating-quick-action')(event,actions[1].id).copied,1);assert.equal(h.getCopied(),file);h.rawHandlers.get('floating-quick-action')(event,actions[2].id);assert.ok(h.windows.at(-1).url.endsWith('/floating-search.html'));assert.equal(h.windows[0].visible,false);h.rawHandlers.get('floating-quick-action')(event,actions[3].id);assert.ok(h.messages.some(([channel])=>channel==='record-reminders-open'));assert.equal(fs.readFileSync(file,'utf8'),'intact');h.handlers.get('favorites-manage-tag')(null,'Legal',null,1);assert.throws(()=>h.rawHandlers.get('floating-quick-action')(event,actions[0].id),/不存在/);
 });
 test('shared search criteria apply on the main and floating search and revoke old result actions on change',t=>{
- const h=harness(t),state=h.handlers.get('notes-template')(),[root,contacts]=state.document.sheets;const a=h.handlers.get('notes-record-save')(null,{sheetId:root.id,title:'ScopeMatch',values:{},notes:'',tags:[],favoriteIds:[],keepUnlinked:[]}).result.id;h.handlers.get('notes-record-save')(null,{sheetId:contacts.id,title:'Person',values:{[contacts.fields[0].id]:[a]},notes:'',tags:[],favoriteIds:[],keepUnlinked:[]});h.handlers.get('desktop-settings-set')(null,{globalSearchCriteria:{tableMode:'selected',sheetIds:[contacts.id],sources:['records']}});let r=h.handlers.get('studio-search')(null,'ScopeMatch',{includeRelated:true});assert.equal(r.sections.length,1);assert.ok(r.sections[0].items.every(item=>item.title==='Person'));h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};configureQuickAction(h,'open-search',{query:'ScopeMatch'})(event);const panel=h.windows[2],pe={sender:panel.webContents,senderFrame:{url:panel.url}};r=h.rawHandlers.get('floating-search-run')(pe,'ScopeMatch',{});assert.ok(r.sections[0].items.every(item=>item.title==='Person'));h.handlers.get('desktop-settings-set')(null,{globalSearchCriteria:{sources:[]}});assert.equal(h.handlers.get('studio-search')(null,'ScopeMatch',{}).total,0);assert.throws(()=>h.handlers.get('desktop-settings-set')(null,{globalSearchCriteria:{modifiedFrom:'2026-11-03',modifiedTo:'2026-11-01'}}),/起日/);
+ const h=harness(t),state=h.handlers.get('notes-template')(),[root,contacts]=state.document.sheets;const a=h.handlers.get('notes-record-save')(null,{sheetId:root.id,title:'ScopeMatch',values:{},notes:'',tags:[],favoriteIds:[],keepUnlinked:[]}).result.id;h.handlers.get('notes-record-save')(null,{sheetId:contacts.id,title:'Person',values:{[contacts.fields[0].id]:[a]},notes:'',tags:[],favoriteIds:[],keepUnlinked:[]});h.handlers.get('desktop-settings-set')(null,{globalSearchCriteria:{tableMode:'selected',sheetIds:[contacts.id],sources:['records']}});let r=h.handlers.get('studio-search')(null,'ScopeMatch',{includeRelated:true});assert.equal(r.sections.length,1);assert.ok(r.sections[0].items.every(item=>item.title==='Person'));h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};configureQuickAction(h,'open-search',{query:'ScopeMatch'})(event);const panel=h.windows[2],pe={sender:panel.webContents,senderFrame:panel.webContents.mainFrame};r=h.rawHandlers.get('floating-search-run')(pe,'ScopeMatch',{});assert.ok(r.sections[0].items.every(item=>item.title==='Person'));h.handlers.get('desktop-settings-set')(null,{globalSearchCriteria:{sources:[]}});assert.equal(h.handlers.get('studio-search')(null,'ScopeMatch',{}).total,0);assert.throws(()=>h.handlers.get('desktop-settings-set')(null,{globalSearchCriteria:{modifiedFrom:'2026-11-03',modifiedTo:'2026-11-01'}}),/起日/);
 });
 
 test('Windows reminders include only explicitly configured message contents, resolved at delivery time',t=>{
@@ -607,15 +608,15 @@ test('shared profile IPC scopes source cloning to A, preserves B and revokes pre
 });
 
 test('floating panel sends temporary table filters through real IPC without rewriting saved defaults',t=>{
- const h=harness(t),state=h.handlers.get('notes-template')(),root=state.document.sheets[0];h.handlers.get('notes-record-save')(null,{sheetId:root.id,title:'Filtered record',notes:'',tags:[],values:{},favoriteIds:[],keepUnlinked:[]});h.handlers.get('desktop-settings-set')(null,{globalSearchCriteria:{sources:[]}});h.handlers.get('floating-show')();configureQuickAction(h,'open-search',{query:'Filtered'})();const panel=h.windows[2],event={sender:panel.webContents,senderFrame:{url:panel.url}};const data=h.rawHandlers.get('floating-search-get')(event);assert.ok(data.tables.some(table=>table.id===root.id));assert.deepEqual(data.criteria.sources,[]);const result=h.rawHandlers.get('floating-search-run')(event,'',{kind:'records',criteria:{sources:['records'],tableMode:'selected',sheetIds:[root.id]}});assert.equal(result.total,1);assert.deepEqual(h.handlers.get('desktop-settings-get')().globalSearchCriteria.sources,[]);
+ const h=harness(t),state=h.handlers.get('notes-template')(),root=state.document.sheets[0];h.handlers.get('notes-record-save')(null,{sheetId:root.id,title:'Filtered record',notes:'',tags:[],values:{},favoriteIds:[],keepUnlinked:[]});h.handlers.get('desktop-settings-set')(null,{globalSearchCriteria:{sources:[]}});h.handlers.get('floating-show')();configureQuickAction(h,'open-search',{query:'Filtered'})();const panel=h.windows[2],event={sender:panel.webContents,senderFrame:panel.webContents.mainFrame};const data=h.rawHandlers.get('floating-search-get')(event);assert.ok(data.tables.some(table=>table.id===root.id));assert.deepEqual(data.criteria.sources,[]);const result=h.rawHandlers.get('floating-search-run')(event,'',{kind:'records',criteria:{sources:['records'],tableMode:'selected',sheetIds:[root.id]}});assert.equal(result.total,1);assert.deepEqual(h.handlers.get('desktop-settings-get')().globalSearchCriteria.sources,[]);
 });
 
 test('floating date preferences reject invalid writes, reach the panel and preserve global date defaults',t=>{
- const h=harness(t),presets=[{id:'fortnight',label:'最近 14 天',type:'last-days',days:14,enabled:true}],initial=h.handlers.get('desktop-settings-get')();assert.throws(()=>h.handlers.get('desktop-settings-set')(null,{floatingSearchDatePresets:[{...presets[0],days:0}]}),/1–3650/);assert.deepEqual(h.handlers.get('desktop-settings-get')().floatingSearchDatePresets,initial.floatingSearchDatePresets);h.handlers.get('desktop-settings-set')(null,{floatingSearchDatePresets:presets,floatingSearchFiltersExpanded:true});h.handlers.get('floating-show')();configureQuickAction(h,'open-search')();const panel=h.windows[2],event={sender:panel.webContents,senderFrame:{url:panel.url}},data=h.rawHandlers.get('floating-search-get')(event);assert.equal(data.filtersExpanded,true);assert.deepEqual(data.datePresets,presets);assert.equal(data.criteria.modifiedFrom,'');h.handlers.get('desktop-settings-set')(null,{floatingSearchDatePresets:[]});assert.deepEqual(h.handlers.get('desktop-settings-get')().globalSearchCriteria,initial.globalSearchCriteria);
+ const h=harness(t),presets=[{id:'fortnight',label:'最近 14 天',type:'last-days',days:14,enabled:true}],initial=h.handlers.get('desktop-settings-get')();assert.throws(()=>h.handlers.get('desktop-settings-set')(null,{floatingSearchDatePresets:[{...presets[0],days:0}]}),/1–3650/);assert.deepEqual(h.handlers.get('desktop-settings-get')().floatingSearchDatePresets,initial.floatingSearchDatePresets);h.handlers.get('desktop-settings-set')(null,{floatingSearchDatePresets:presets,floatingSearchFiltersExpanded:true});h.handlers.get('floating-show')();configureQuickAction(h,'open-search')();const panel=h.windows[2],event={sender:panel.webContents,senderFrame:panel.webContents.mainFrame},data=h.rawHandlers.get('floating-search-get')(event);assert.equal(data.filtersExpanded,true);assert.deepEqual(data.datePresets,presets);assert.equal(data.criteria.modifiedFrom,'');h.handlers.get('desktop-settings-set')(null,{floatingSearchDatePresets:[]});assert.deepEqual(h.handlers.get('desktop-settings-get')().globalSearchCriteria,initial.globalSearchCriteria);
 });
 
 test('search panel saves only filter memory through owned IPC and custom global shortcut opens it without expanding the tool',async t=>{
- const h=harness(t),id=require('node:crypto').randomUUID();h.handlers.get('desktop-settings-set')(null,{searchShortcut:'CommandOrControl+Alt+F',floatingCollapsed:true,floatingSearchTablePresets:[{id:'clients',label:'Clients',tableMode:'selected',sheetIds:[id],enabled:true}]});assert.ok(h.registered.has('CommandOrControl+Alt+F'));assert.throws(()=>h.handlers.get('desktop-settings-set')(null,{searchShortcut:'CommandOrControl+Alt+B'}),/相同/);await h.registered.get('CommandOrControl+Alt+F')();const panel=h.windows.at(-1),event={sender:panel.webContents,senderFrame:{url:panel.url}};assert.match(panel.url,/floating-search.html$/);assert.equal(panel.options.parent.getContentBounds().height,40);const criteria={tableMode:'selected',sheetIds:[id],modifiedFrom:'2026-11-01'};h.rawHandlers.get('floating-search-state-save')(event,{criteria,query:'secret',searchShortcut:'bad',kind:'records',includeRelated:true});const prefs=h.handlers.get('desktop-settings-get')();assert.deepEqual(prefs.globalSearchCriteria.sheetIds,[]);assert.deepEqual(prefs.floatingSearchLastState.criteria.sheetIds,[id]);assert.doesNotMatch(JSON.stringify(prefs.floatingSearchLastState),/secret|searchShortcut/);assert.equal(prefs.searchShortcut,'CommandOrControl+Alt+F');assert.throws(()=>h.rawHandlers.get('floating-search-state-save')({sender:h.windows[0].webContents,senderFrame:{url:h.windows[0].url}},{criteria}),/不受信任/);h.rawHandlers.get('floating-search-state-save')(event,null);assert.equal(h.handlers.get('desktop-settings-get')().floatingSearchLastState,null);h.handlers.get('desktop-settings-set')(null,{floatingSearchRememberConditions:false});assert.equal(h.rawHandlers.get('floating-search-state-save')(event,{criteria}).saved,false);
+ const h=harness(t),id=require('node:crypto').randomUUID();h.handlers.get('desktop-settings-set')(null,{searchShortcut:'CommandOrControl+Alt+F',floatingCollapsed:true,floatingSearchTablePresets:[{id:'clients',label:'Clients',tableMode:'selected',sheetIds:[id],enabled:true}]});assert.ok(h.registered.has('CommandOrControl+Alt+F'));assert.throws(()=>h.handlers.get('desktop-settings-set')(null,{searchShortcut:'CommandOrControl+Alt+B'}),/相同/);await h.registered.get('CommandOrControl+Alt+F')();const panel=h.windows.at(-1),event={sender:panel.webContents,senderFrame:panel.webContents.mainFrame};assert.match(panel.url,/floating-search.html$/);assert.equal(panel.options.parent.getContentBounds().height,40);const criteria={tableMode:'selected',sheetIds:[id],modifiedFrom:'2026-11-01'};h.rawHandlers.get('floating-search-state-save')(event,{criteria,query:'secret',searchShortcut:'bad',kind:'records',includeRelated:true});const prefs=h.handlers.get('desktop-settings-get')();assert.deepEqual(prefs.globalSearchCriteria.sheetIds,[]);assert.deepEqual(prefs.floatingSearchLastState.criteria.sheetIds,[id]);assert.doesNotMatch(JSON.stringify(prefs.floatingSearchLastState),/secret|searchShortcut/);assert.equal(prefs.searchShortcut,'CommandOrControl+Alt+F');assert.throws(()=>h.rawHandlers.get('floating-search-state-save')({sender:h.windows[0].webContents,senderFrame:h.windows[0].webContents.mainFrame},{criteria}),/不受信任/);h.rawHandlers.get('floating-search-state-save')(event,null);assert.equal(h.handlers.get('desktop-settings-get')().floatingSearchLastState,null);h.handlers.get('desktop-settings-set')(null,{floatingSearchRememberConditions:false});assert.equal(h.rawHandlers.get('floating-search-state-save')(event,{criteria}).saved,false);
 });
 
 test('direct path IPC stores locations without favorites, reopens after export, and rejects invalid additions atomically',async t=>{
@@ -625,7 +626,7 @@ test('direct path IPC stores locations without favorites, reopens after export, 
  assert.throws(()=>h.handlers.get('notes-record-save')(null,{...input,title:'Invalid',directPaths:[file,path.join(h.dir,'missing')]}),/位置不存在/);assert.equal(h.handlers.get('notes-get')().document.records.length,1);assert.throws(()=>h.handlers.get('notes-record-save')(null,{...input,directPaths:'bad'}));assert.equal(fs.readFileSync(file,'utf8'),'content');
 });
 test('only the owned capture popup can attach a path to its draft, with no write before saving',t=>{
- const h=harness(t),sheet=h.handlers.get('notes-template')().document.sheets[0],file=path.join(h.dir,'attachment.pdf');fs.writeFileSync(file,'content');const action={id:require('node:crypto').randomUUID(),type:'new-record',label:'Quick entry',sheetId:sheet.id,enabled:true};h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};h.rawHandlers.get('floating-quick-action')(event,action.id);const popup=h.windows[2],pe={sender:popup.webContents,senderFrame:{url:popup.url}};
+ const h=harness(t),sheet=h.handlers.get('notes-template')().document.sheets[0],file=path.join(h.dir,'attachment.pdf');fs.writeFileSync(file,'content');const action={id:require('node:crypto').randomUUID(),type:'new-record',label:'Quick entry',sheetId:sheet.id,enabled:true};h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};h.rawHandlers.get('floating-quick-action')(event,action.id);const popup=h.windows[2],pe={sender:popup.webContents,senderFrame:popup.webContents.mainFrame};
  assert.throws(()=>h.rawHandlers.get('floating-capture-attach')(event,[file]),/不受信任/);assert.equal(h.rawHandlers.get('floating-capture-attach')(pe,[file]).attachments[0].path,file);assert.equal(h.handlers.get('notes-get')().document.records.length,0);h.rawHandlers.get('floating-capture-save')(pe,{title:'Attached',notes:'',tags:[],values:{}});assert.equal(h.handlers.get('notes-get')().document.records[0].fileLinks[0].favoriteId,null);assert.equal(h.handlers.get('favorites-list')().items.length,0);
 });
 
@@ -682,7 +683,7 @@ test('an older backup chooser cannot replace a newer import preview',async t=>{
 test('floating publication confirms and publishes the captured profile even if the management selection changes',async t=>{
  const h=await sharedPreviewFixture(t),id=require('node:crypto').randomUUID();
  h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{id,type:'share-publish',label:'Publish',enabled:true}]});h.handlers.get('floating-show')();
- const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};let finish;
+ const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};let finish;
  h.dialog.showMessageBox=(_,options)=>{assert.match(options.detail,new RegExp('shared-0'));return new Promise(resolve=>finish=resolve);};
  const countA=fs.readdirSync(h.folders[0]).length,pending=h.rawHandlers.get('floating-quick-action')(event,id);
  h.handlers.get('notes-share-select')(null,h.roots[1].id);finish({response:1});await pending;
@@ -692,7 +693,7 @@ test('floating publication confirms and publishes the captured profile even if t
 test('changing a confirmed publication folder requires a new confirmation before writing a package',async t=>{
  const h=await sharedPreviewFixture(t),id=require('node:crypto').randomUUID();
  h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{id,type:'share-publish',label:'Publish',enabled:true}]});h.handlers.get('floating-show')();
- const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};let finish;
+ const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};let finish;
  h.dialog.showMessageBox=()=>new Promise(resolve=>finish=resolve);const pending=h.rawHandlers.get('floating-quick-action')(event,id);
  const folder=path.join(h.dir,'new-share');fs.mkdirSync(folder);h.dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]});
  await h.handlers.get('notes-share-choose')(null,h.roots[0].id);h.handlers.get('notes-share-configure')(null,{enabled:true},h.roots[0].id);
@@ -716,7 +717,7 @@ test('floating calendar and snippets keep independent windows and sizes with res
  const id=h.handlers.get('productivity-snippet-list')()[0].id;
  h.handlers.get('tool-view-open')(null,{kind:'snippets'});
  const overlay=h.windows.at(-1);
- const event={sender:overlay.webContents,senderFrame:{url:overlay.url}};
+ const event={sender:overlay.webContents,senderFrame:overlay.webContents.mainFrame};
  assert.equal(h.rawHandlers.get('tool-overlay-data')(event,'snippets',{}).rows[0].title,'回覆');
  assert.throws(()=>h.rawHandlers.get('tool-overlay-data')({...event,sender:h.windows[0].webContents},'snippets',{}),/不受信任/);
  assert.throws(()=>h.rawHandlers.get('tool-overlay-action')(event,'snippets','visit',id),/只可複製/);
@@ -768,7 +769,7 @@ test('floating external menus copy snippets and open only the requested calendar
  const [snippet,planning]=['open-snippets','open-planning'].map(type=>({id:randomUUID(),type,label:type,display:'menu'}));
  h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[snippet,planning],floatingCollapsed:true});
  h.handlers.get('floating-show')();
- const mini=h.windows.at(-1),event={sender:mini.webContents,senderFrame:{url:mini.url}};
+ const mini=h.windows.at(-1),event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};
  const quick=h.rawHandlers.get('floating-quick-action');
  mini.setBounds({...mini.bounds,x:400,y:100});
  mini.webContents.getZoomFactor=()=>1.25;
@@ -809,7 +810,7 @@ test('filtered Excel export round trips through the native import dialog and cre
  await assert.rejects(exportFile(null,contacts.id,[contact],before.revision-1),/重新整理/);
  assert.equal(dialogs,0);
  h.handlers.get('floating-show')();
- const mini=h.windows.at(-1),event={sender:mini.webContents,senderFrame:{url:mini.url}};
+ const mini=h.windows.at(-1),event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};
  assert.throws(()=>h.rawHandlers.get('notes-tabular-export')(event,contacts.id,[contact],before.revision),/不受信任/);
  assert.equal((await exportFile(null,contacts.id,[contact],before.revision)).count,1);
  h.dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});
@@ -837,7 +838,7 @@ test('draft window opens from the global shortcut and creates a detail record wi
  const root=workspace.document.sheets[0],detail=workspace.document.sheets.find(item=>M.parentField(workspace.document,item));
  const parent=h.handlers.get('notes-record-save')(null,{sheetId:root.id,title:'客戶 A',notes:'',tags:[],values:{},favoriteIds:[],keepUnlinked:[]}).result.id;
  await h.registered.get('CommandOrControl+Alt+D')();
- const window=h.windows.at(-1),event={sender:window.webContents,senderFrame:{url:window.url}};
+ const window=h.windows.at(-1),event={sender:window.webContents,senderFrame:window.webContents.mainFrame};
  const draft=(name,...args)=>h.rawHandlers.get('draft-'+name)(event,...args);
  assert.match(window.url,/draft-notes.html$/);
  assert.throws(()=>h.handlers.get('draft-data')(),/不受信任/);
@@ -864,7 +865,7 @@ test('draft window opens from the global shortcut and creates a detail record wi
  await h.registered.get('CommandOrControl+Alt+D')();
  const reopened=h.windows.at(-1);
  assert.deepEqual({...reopened.getNormalBounds()},geometry);
- event.sender=reopened.webContents;event.senderFrame.url=reopened.url;
+ event.sender=reopened.webContents;event.senderFrame=reopened.webContents.mainFrame;
  assert.equal(draft('data').drafts.length,1);
  assert.equal(draft('read',pictured.id).body,saved.body);
  await assert.rejects(draft('send',pictured.id,pictured.version,detail.id,''),/主紀錄/);
@@ -932,7 +933,7 @@ test('floating toolbox and sharing shortcuts open the configured destination wit
  const sharing={id:makeId(),type:'open-share',label:'共享管理'};
  h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[tool,sharing]});
  h.handlers.get('floating-show')();
- const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};
+ const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};
  const run=h.rawHandlers.get('floating-quick-action');
  assert.equal(run(event,tool.id).opened,true);
  assert.ok(h.messages.some(([channel,payload])=>channel==='open-app-page'&&payload?.tool==='preview'));
@@ -948,7 +949,7 @@ test('floating logs keep all search filters on disk and isolate shortcut context
  const config={kind:'logs',sheetId:table.id,scope:'master',query:'預設關鍵字'};
  const open=()=>h.handlers.get('tool-view-open')(null,config);
  open();
- const first=h.windows.at(-1),event={sender:first.webContents,senderFrame:{url:first.url}};
+ const first=h.windows.at(-1),event={sender:first.webContents,senderFrame:first.webContents.mainFrame};
  const get=h.rawHandlers.get('tool-overlay-get'),save=h.rawHandlers.get('tool-overlay-log-filters');
  const {logContext}=get(event);
  const filters={query:'實際搜尋',sheetId:table.id,masterId:require('node:crypto').randomUUID(),
@@ -965,15 +966,15 @@ test('floating logs keep all search filters on disk and isolate shortcut context
  open();
  const reopened=h.windows.at(-1);
  assert.notEqual(reopened,first);
- assert.deepEqual(get({sender:reopened.webContents,senderFrame:{url:reopened.url}}).logFilters,filters);
+ assert.deepEqual(get({sender:reopened.webContents,senderFrame:reopened.webContents.mainFrame}).logFilters,filters);
 });
 
 test('new panel and per-action global shortcuts stay disabled by default and register the configured action',async t=>{
  const h=harness(t);const defaults=h.handlers.get('desktop-settings-get')();assert.equal(defaults.snippetsShortcut,'');assert.equal(defaults.calendarShortcut,'');
  h.handlers.get('desktop-settings-set')(null,{snippetsShortcut:'Ctrl+Alt+J',calendarShortcut:'Ctrl+Alt+K'});
- await h.registered.get('CommandOrControl+Alt+J')();let owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:{url:owner.url}};
+ await h.registered.get('CommandOrControl+Alt+J')();let owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:owner.webContents.mainFrame};
  assert.equal(h.rawHandlers.get('tool-overlay-get')(event).config.kind,'snippets');
- await h.registered.get('CommandOrControl+Alt+K')();owner=h.windows.at(-1);event={sender:owner.webContents,senderFrame:{url:owner.url}};
+ await h.registered.get('CommandOrControl+Alt+K')();owner=h.windows.at(-1);event={sender:owner.webContents,senderFrame:owner.webContents.mainFrame};
  assert.equal(h.rawHandlers.get('tool-overlay-get')(event).config.kind,'planning');
  const action={id:require('node:crypto').randomUUID(),label:'返回首頁',type:'open-page',page:'home',shortcut:'Ctrl+Alt+H',buttonDisplay:'icon',icon:'⌕'};
  h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action],floatingKeepAfterQuick:false,floatingOnTop:true});
@@ -991,7 +992,7 @@ test('snippet global copy shortcuts register, expand text, detect conflicts and 
 
 test('draft reminders and export work without creating workspace records, and own data files are protected',async t=>{
  const h=harness(t);h.handlers.get('desktop-settings-set')(null,{draftBodyLimit:0});await h.registered.get('CommandOrControl+Alt+D')();
- const owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:{url:owner.url}},draft=(name,...args)=>h.rawHandlers.get('draft-'+name)(event,...args);
+ const owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:owner.webContents.mainFrame},draft=(name,...args)=>h.rawHandlers.get('draft-'+name)(event,...args);
  draft('data');let value=draft('new');value=draft('save',value.id,value.version,{title:'草稿待辦',body:'獨立提醒內容'});
  const reminder=draft('remind',value.id,value.version,{at:new Date(Date.now()+60000).toISOString(),repeat:'none'});
  assert.equal(reminder.items[0].recordId,null);assert.equal(reminder.items[0].available,true);assert.equal(h.handlers.get('notes-get')().document.records.length,0);
@@ -1029,7 +1030,7 @@ test('copy picker opens from the tray without a floating owner and records trigg
  main.hide();
  await h.registered.get(key)();
  assert.equal(h.windows.length,initialWindows+1);
- const picker=h.windows.at(-1),event={sender:picker.webContents,senderFrame:{url:picker.url}},data=h.rawHandlers.get('snippet-picker-get')(event);
+ const picker=h.windows.at(-1),event={sender:picker.webContents,senderFrame:picker.webContents.mainFrame},data=h.rawHandlers.get('snippet-picker-get')(event);
  assert.equal(picker.options.focusable,false);
  assert.equal(data.copyOnly,true);
  assert.equal(data.copyFallback,false);
@@ -1037,7 +1038,7 @@ test('copy picker opens from the tray without a floating owner and records trigg
  assert.equal(h.popup(),undefined);
  picker.emit('ready-to-show');
  assert.equal(picker.inactiveShown,undefined);
- assert.throws(()=>h.rawHandlers.get('snippet-picker-ready')({sender:main.webContents,senderFrame:{url:picker.url}}),/不受信任/);
+ assert.throws(()=>h.rawHandlers.get('snippet-picker-ready')({sender:main.webContents,senderFrame:picker.webContents.mainFrame}),/不受信任/);
  h.rawHandlers.get('snippet-picker-ready')(event);
  assert.equal(picker.inactiveShown,true);
  await h.rawHandlers.get('snippet-picker-select')(event,snippet.id);
@@ -1077,7 +1078,7 @@ test('shortcut recording temporarily suspends app bindings and restores the late
  h.handlers.get('desktop-settings-set')(null,{mainShortcut:'Ctrl+Alt+H'});assert.equal(h.registered.size,0);owner.emit('blur');assert.ok(h.registered.has('CommandOrControl+Alt+H'));
  assert.equal(h.handlers.get('shortcuts-recording')(null,true).capturing,true);owner.emit('minimize');assert.ok(h.registered.has('CommandOrControl+Alt+H'));
  owner.isFocused=()=>false;assert.equal(h.handlers.get('shortcuts-recording')(null,true).capturing,false);assert.ok(h.registered.size>0);
- const stranger=new owner.constructor({width:320,height:400});stranger.loadFile(path.resolve(__dirname,'../src/floating.html'));assert.throws(()=>h.rawHandlers.get('shortcuts-recording')({sender:stranger.webContents,senderFrame:{url:stranger.url}},true),/不受信任/);
+ const stranger=new owner.constructor({width:320,height:400});stranger.loadURL(require('node:url').pathToFileURL(path.resolve(__dirname,'../src/floating.html')).href);assert.throws(()=>h.rawHandlers.get('shortcuts-recording')({sender:stranger.webContents,senderFrame:stranger.webContents.mainFrame},true),/不受信任/);
 });
 
 test('each global, quick-action, snippet and favorite shortcut entry checks overlapping local contexts',t=>{
@@ -1097,7 +1098,7 @@ test('cross-master creation and schema removal IPC keep stable parent IDs and re
 });
 
 test('draft export offers named formats and accepts a different chosen filename suffix without changing content',async t=>{
- const h=harness(t);await h.registered.get('CommandOrControl+Alt+D')();const owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:{url:owner.url}},draft=(name,...args)=>h.rawHandlers.get('draft-'+name)(event,...args);draft('data');let item=draft('new');item=draft('save',item.id,item.version,{title:'Formats',body:'plain text'});
+ const h=harness(t);await h.registered.get('CommandOrControl+Alt+D')();const owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:owner.webContents.mainFrame},draft=(name,...args)=>h.rawHandlers.get('draft-'+name)(event,...args);draft('data');let item=draft('new');item=draft('save',item.id,item.version,{title:'Formats',body:'plain text'});
  const folder=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-export-formats-'));t.after(()=>fs.rmSync(folder,{recursive:true,force:true}));const target=path.join(folder,'note.md');let options;h.dialog.showSaveDialog=async(_,config)=>(options=config,{canceled:false,filePath:target});await draft('export',item.id,item.version,'txt');assert.ok(options.filters.some(filter=>filter.extensions.includes('md')));assert.ok(options.filters.some(filter=>filter.extensions.includes('*')));assert.equal(fs.readFileSync(target,'utf8'),'plain text');
 });
 test('snippet CSV import previews without writes, rejects stale tokens, backs up and commits once',t=>{
@@ -1108,7 +1109,7 @@ test('unexpected capture failure keeps a copy-only picker and logs the original 
  const h=harness(t,{'./snippet-paste':{warm(){},close(){},capture:async()=>{throw new Error('Target still activating');}}});
  h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{id:require('node:crypto').randomUUID(),type:'open-snippets',label:'Paste picker',display:'menu',snippetAction:'paste',shortcut:'Ctrl+Alt+Shift+Q'}]});
  await h.registered.get('CommandOrControl+Alt+Shift+Q')();
- const owner=h.windows.at(-1),data=h.rawHandlers.get('snippet-picker-get')({sender:owner.webContents,senderFrame:{url:owner.url}});
+ const owner=h.windows.at(-1),data=h.rawHandlers.get('snippet-picker-get')({sender:owner.webContents,senderFrame:owner.webContents.mainFrame});
  assert.equal(data.copyOnly,true);
  const rows=h.handlers.get('diagnostics-status')(null,true).recent;
  assert.ok(rows.some(row=>row.action==='snippet-target-capture'&&row.message==='Target still activating'));
@@ -1122,7 +1123,7 @@ test('paste shortcut without an external target opens a copy-only picker and nev
  const {snippets:[snippet]}=h.handlers.get('productivity-save')(null,'snippets',{name:'Reply',category:'Work',body:'Copy this reply'});
  h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{id:require('node:crypto').randomUUID(),type:'open-snippets',label:'Paste',display:'menu',snippetAction:'paste',shortcut:'Ctrl+Alt+Shift+Q'}]});
  await h.registered.get('CommandOrControl+Alt+Shift+Q')();
- const owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:{url:owner.url}};
+ const owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:owner.webContents.mainFrame};
  assert.equal(owner.options.focusable,false);
  assert.equal(h.rawHandlers.get('snippet-picker-get')(event).copyOnly,true);
  assert.equal(h.getCopied(),'');
@@ -1137,7 +1138,7 @@ test('paste shortcut without an external target opens a copy-only picker and nev
 });
 test('snippet paste uses a nonactivating picker without opening or focusing a native menu',async t=>{
  const target={handle:'123',pid:456,at:Date.now(),released:true,workerEpoch:'test'},pasted=[];const real=require('../src/productivity-ipc');const h=harness(t,{'./snippet-paste':{warm(){},close(){},capture:async()=>target},'./shortcut-menu-trigger':{ShortcutMenuTrigger:class{run(task){return task();}}},'./productivity-ipc':{registerProductivity:options=>({...real.registerProductivity(options),pasteSnippet:async(id,selected)=>{pasted.push({id,selected});return {pasted:true};}})}});
- const snippet=h.handlers.get('productivity-save')(null,'snippets',{name:'Hello',category:'Work',body:'Hello'}).snippets[0];h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{id:require('node:crypto').randomUUID(),type:'open-snippets',label:'Paste',display:'menu',snippetAction:'paste',shortcut:'Ctrl+Alt+Shift+Q'}]});await h.registered.get('CommandOrControl+Alt+Shift+Q')();const owner=h.windows.at(-1);assert.equal(owner.options.focusable,false);assert.equal(owner.options.frame,false);assert.equal(h.popup(),undefined);const event={sender:owner.webContents,senderFrame:{url:owner.url}};assert.equal(h.rawHandlers.get('snippet-picker-get')(event).rows[0].title,'Hello');assert.throws(()=>h.rawHandlers.get('snippet-picker-get')({sender:h.windows[0].webContents,senderFrame:{url:owner.url}}),/不受信任/);assert.throws(()=>h.rawHandlers.get('snippet-picker-groups')({sender:h.windows[0].webContents,senderFrame:{url:owner.url}},[['Work',false]]),/不受信任/);h.rawHandlers.get('snippet-picker-groups')(event,[['Work',false]]);assert.equal(h.rawHandlers.get('snippet-picker-get')(event).groupStates[0][1],false);h.handlers.get('snippet-picker-reset-groups')(null);assert.equal(h.rawHandlers.get('snippet-picker-get')(event).groupStates.length,0);await h.rawHandlers.get('snippet-picker-select')(event,snippet.id);assert.equal(owner.destroyed,true);assert.equal(pasted.length,1);assert.equal(pasted[0].id,snippet.id);assert.equal(pasted[0].selected.noActivate,true);assert.equal(pasted[0].selected.handle,target.handle);
+ const snippet=h.handlers.get('productivity-save')(null,'snippets',{name:'Hello',category:'Work',body:'Hello'}).snippets[0];h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{id:require('node:crypto').randomUUID(),type:'open-snippets',label:'Paste',display:'menu',snippetAction:'paste',shortcut:'Ctrl+Alt+Shift+Q'}]});await h.registered.get('CommandOrControl+Alt+Shift+Q')();const owner=h.windows.at(-1);assert.equal(owner.options.focusable,false);assert.equal(owner.options.frame,false);assert.equal(h.popup(),undefined);const event={sender:owner.webContents,senderFrame:owner.webContents.mainFrame};assert.equal(h.rawHandlers.get('snippet-picker-get')(event).rows[0].title,'Hello');assert.throws(()=>h.rawHandlers.get('snippet-picker-get')({sender:h.windows[0].webContents,senderFrame:owner.webContents.mainFrame}),/不受信任/);assert.throws(()=>h.rawHandlers.get('snippet-picker-groups')({sender:h.windows[0].webContents,senderFrame:owner.webContents.mainFrame},[['Work',false]]),/不受信任/);h.rawHandlers.get('snippet-picker-groups')(event,[['Work',false]]);assert.equal(h.rawHandlers.get('snippet-picker-get')(event).groupStates[0][1],false);h.handlers.get('snippet-picker-reset-groups')(null);assert.equal(h.rawHandlers.get('snippet-picker-get')(event).groupStates.length,0);await h.rawHandlers.get('snippet-picker-select')(event,snippet.id);assert.equal(owner.destroyed,true);assert.equal(pasted.length,1);assert.equal(pasted[0].id,snippet.id);assert.equal(pasted[0].selected.noActivate,true);assert.equal(pasted[0].selected.handle,target.handle);
 });
 test('snippet external menus share stored sorting and frequent groups, and ignore repeated presses during capture and window loading',async t=>{
  const target={handle:'123',pid:456,at:Date.now(),released:false};
@@ -1153,7 +1154,7 @@ test('snippet external menus share stored sorting and frequent groups, and ignor
  assert.equal(captures,1);
  finishCapture(target);
  await opening;
- const owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:{url:owner.url}},get=()=>h.rawHandlers.get('snippet-picker-get')(event);
+ const owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:owner.webContents.mainFrame},get=()=>h.rawHandlers.get('snippet-picker-get')(event);
  await shortcut();
  assert.equal(captures,1);
  assert.equal(h.windows.at(-1),owner);
@@ -1185,11 +1186,11 @@ test('foreground change during capture opens copy mode and a new shortcut can ca
  }}});
  h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{id:require('node:crypto').randomUUID(),type:'open-snippets',label:'Paste',display:'menu',snippetAction:'paste',shortcut:'Ctrl+Alt+Shift+Q'}]});
  const shortcut=h.registered.get('CommandOrControl+Alt+Shift+Q');
- const picker=()=>{const owner=h.windows.at(-1);return h.rawHandlers.get('snippet-picker-get')({sender:owner.webContents,senderFrame:{url:owner.url}});};
+ const picker=()=>{const owner=h.windows.at(-1);return h.rawHandlers.get('snippet-picker-get')({sender:owner.webContents,senderFrame:owner.webContents.mainFrame});};
  await shortcut();
  assert.equal(picker().copyOnly,true);
  const initial=h.windows.at(-1);
- h.rawHandlers.get('snippet-picker-ready')({sender:initial.webContents,senderFrame:{url:initial.url}});
+ h.rawHandlers.get('snippet-picker-ready')({sender:initial.webContents,senderFrame:initial.webContents.mainFrame});
  await shortcut();
  assert.equal(initial.destroyed,true);
  assert.equal(picker().copyOnly,false);
@@ -1212,8 +1213,8 @@ test('floating log shortcut persists detail pins, limits scope and keeps a pinne
  h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action],floatingOnTop:false,floatingAutoCollapse:true});
  h.handlers.get('floating-show')();
  const floating=h.windows.at(-1);
- const run=()=>h.rawHandlers.get('floating-quick-action')({sender:floating.webContents,senderFrame:{url:floating.url}},action.id);
- const open=()=>{assert.equal(run().popup,true);const owner=h.windows.at(-1);return {owner,event:{sender:owner.webContents,senderFrame:{url:owner.url}}};};
+ const run=()=>h.rawHandlers.get('floating-quick-action')({sender:floating.webContents,senderFrame:floating.webContents.mainFrame},action.id);
+ const open=()=>{assert.equal(run().popup,true);const owner=h.windows.at(-1);return {owner,event:{sender:owner.webContents,senderFrame:owner.webContents.mainFrame}};};
  let {owner,event}=open();
  const call=(name,...args)=>h.rawHandlers.get('tool-overlay-'+name)(event,...args);
  let {logContext}=call('get');
@@ -1230,7 +1231,7 @@ test('floating log shortcut persists detail pins, limits scope and keeps a pinne
  call('action','logs','reminder',id);
  assert.ok(h.messages.some(([channel,value])=>channel==='record-reminders-open'&&value.recordId===id));
  call('log-record',logContext,'pin',id,true);
- const sticker=h.windows.at(-1),stickerEvent={sender:sticker.webContents,senderFrame:{url:sticker.url}};
+ const sticker=h.windows.at(-1),stickerEvent={sender:sticker.webContents,senderFrame:sticker.webContents.mainFrame};
  assert.match(sticker.url,/log-sticker.html$/);
  assert.equal(sticker.options.alwaysOnTop,true);
  sticker.emit('ready-to-show');
@@ -1290,7 +1291,7 @@ test('floating search closes only after a trusted acknowledgement for the curren
  fs.writeFileSync(file,'example');
  h.handlers.get('notes-add-paths')(null,[file]);
  h.handlers.get('floating-show')();
- const eventFor=window=>({sender:window.webContents,senderFrame:{url:window.url}});
+ const eventFor=window=>({sender:window.webContents,senderFrame:window.webContents.mainFrame});
  const main=eventFor(h.windows[0]),mini=eventFor(h.windows[1]);
  configureQuickAction(h,'open-search',{query:'Visit'})(mini);
  const panel=h.windows.at(-1),pe=eventFor(panel);
@@ -1336,13 +1337,13 @@ test('focus mode unregisters excluded global shortcuts and restores them when tu
 
 test('focus hotkey and trusted floating toggle share persisted state and broadcasts, with a usable exit hotkey',async t=>{
  const h=harness(t),get=()=>h.handlers.get('desktop-settings-get')(),key='CommandOrControl+Alt+Shift+F';
- h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}},normal=[...h.registered.keys()];
+ h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame},normal=[...h.registered.keys()];
  await h.registered.get(key)();assert.equal(get().focusMode,true);assert.deepEqual([...h.registered.keys()],[key]);
  assert.ok(h.messages.some(([channel,value])=>channel==='desktop-settings-changed'&&value.settings?.focusMode===true));
  const off=h.rawHandlers.get('focus-mode-toggle')(event);assert.equal(off.settings.focusMode,false);assert.deepEqual([...h.registered.keys()],normal);
  h.rawHandlers.get('focus-mode-toggle')(event);assert.equal(get().focusMode,true);await h.registered.get(key)();assert.equal(get().focusMode,false);
  assert.equal(new (require('../src/desktop-state').DesktopState)(path.join(h.dir,'desktop-state.json')).settings.focusMode,false);
- assert.throws(()=>h.rawHandlers.get('focus-mode-toggle')({sender:{},senderFrame:{url:mini.url}}),/不受信任/);
+ assert.throws(()=>h.rawHandlers.get('focus-mode-toggle')({sender:{},senderFrame:mini.webContents.mainFrame}),/不受信任/);
  assert.throws(()=>h.rawHandlers.get('desktop-settings-set')(event,{focusMode:true}),/不受信任/);
  h.handlers.get('desktop-settings-set')(null,{focusShortcut:'Ctrl+Alt+Shift+Q'});assert.ok(h.registered.has('CommandOrControl+Alt+Shift+Q'));assert.ok(!h.registered.has(key));
  assert.throws(()=>h.handlers.get('desktop-settings-set')(null,{focusShortcut:'Ctrl+Alt+B'}),/相同/);
@@ -1387,7 +1388,7 @@ test('workspace bookmark batch IPC saves targets and tags together and broadcast
 test('draft attachment IPC forwards managed copy mode and calendar scope is configurable',async t=>{
  const h=harness(t),scope={scope:'selected',sheetIds:[],includeStandalone:false};
  h.handlers.get('desktop-settings-set')(null,{calendarScope:scope,draftDropMode:'link'});assert.deepEqual(h.handlers.get('desktop-settings-get')().calendarScope,scope);
- await h.registered.get('CommandOrControl+Alt+D')();const owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:{url:owner.url}},invoke=(name,...args)=>h.rawHandlers.get('draft-'+name)(event,...args);
+ await h.registered.get('CommandOrControl+Alt+D')();const owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:owner.webContents.mainFrame},invoke=(name,...args)=>h.rawHandlers.get('draft-'+name)(event,...args);
  invoke('data');const draft=invoke('new'),external=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-draft-source-'));t.after(()=>fs.rmSync(external,{recursive:true,force:true}));const source=path.join(external,'copy.txt');fs.writeFileSync(source,'managed copy');
  const result=await invoke('attach',draft.id,draft.version,[source],'copy');assert.equal(result.attachments[0].managed,true);assert.notEqual(result.attachments[0].path,source);assert.equal(fs.readFileSync(result.attachments[0].path,'utf8'),'managed copy');assert.equal(fs.readFileSync(source,'utf8'),'managed copy');
 });
@@ -1469,7 +1470,7 @@ test('Everything profiles and command copying are main-only, include type filter
  h.handlers.get('everything-copy-query')(null,query.id);assert.equal(h.getCopied(),'file: ext:docx;pdf <dm:today | dm:yesterday>');
  const home=h.handlers.get('studio-home')();assert.equal(home.tracking.queries[0].id,query.id);assert.equal(home.tracking.queries[0].checkedAt,null);assert.equal(home.tracking.queries[0].snapshot,undefined);
  const options=h.handlers.get('quick-action-options')();assert.equal(options.trackingQueries[0].id,query.id);
- h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}};
+ h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};
  for(const channel of ['everything-copy-query','everything-file-type-save','everything-file-type-remove'])assert.throws(()=>h.rawHandlers.get(channel)(event,query.id),/不受信任/);
  h.handlers.get('everything-file-type-remove')(null,'工作文件');assert.equal(h.handlers.get('everything-tracking-list')().queries[0].extensions,'docx;pdf');
 });
@@ -1477,7 +1478,7 @@ test('floating Everything shortcuts open, copy, refresh and revalidate stale nat
  let queries=0;class Bridge{cancel(){}status(){return {supported:true,enabled:true,configured:true};}async search(){queries++;return {rows:[],truncated:false};}}
  const h=harness(t,{'./everything-bridge':{EverythingBridge:Bridge}}),query=h.handlers.get('everything-tracking-save')(null,{name:'大型檔案',text:'size:>1gb | dm:today',mode:'syntax',type:'file',tags:[],enabled:true}),id=require('node:crypto').randomUUID();
  const set=(trackingAction,trackingId=query.id)=>h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{id,type:'everything-tracking',label:'追蹤',trackingId,trackingAction,shortcut:'Ctrl+Alt+Shift+9'}]});
- h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:{url:mini.url}},run=()=>h.rawHandlers.get('floating-quick-action')(event,id);
+ h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame},run=()=>h.rawHandlers.get('floating-quick-action')(event,id);
  set('copy');await run();assert.equal(h.getCopied(),'file: <size:>1gb | dm:today>');
  set('open');await run();assert.deepEqual(JSON.parse(JSON.stringify(h.messages.at(-1))),['open-app-page',{everything:query.id}]);
  set('refresh');assert.equal((await run()).refreshed,0);assert.equal(queries,1);
@@ -1491,8 +1492,9 @@ test('in-app guide chapter clicks preserve the exact trusted URL and subsequent 
  const h=harness(t),{documentFromHTML}=require('./helpers/dom'),document=documentFromHTML('<html><body><main id="guide"></main></body></html>'),window={userGuideModel:require('../src/user-guide-model')};
  vm.runInNewContext(fs.readFileSync(require.resolve('../src/user-guide-ui'),'utf8'),{window,document});window.userGuideUI.mount(document.getElementById('guide'),{storage:{getItem:()=>null},openFeature(){}});
  let url=h.windows[0].url;const original=url;
- for(const link of document.querySelectorAll('a')){let prevented=false;await link.dispatch('click',{preventDefault(){prevented=true;}});if(!prevented)url=new URL(link.href,url).href;assert.equal(url,original);assert.ok(h.rawHandlers.get('favorites-list')({sender:h.windows[0].webContents,senderFrame:{url}}).items);}
- assert.throws(()=>h.rawHandlers.get('favorites-list')({sender:h.windows[0].webContents,senderFrame:{url:original+'#guide-workspace'}}),/不受信任/);
+ for(const link of document.querySelectorAll('a')){let prevented=false;await link.dispatch('click',{preventDefault(){prevented=true;}});if(!prevented)url=new URL(link.href,url).href;assert.equal(url,original);assert.ok(h.rawHandlers.get('favorites-list')({sender:h.windows[0].webContents,senderFrame:h.windows[0].webContents.mainFrame}).items);}
+ const sender=h.windows[0].webContents;sender.mainFrame.url=original+'#guide-workspace';
+ assert.throws(()=>h.rawHandlers.get('favorites-list')({sender,senderFrame:sender.mainFrame}),/不受信任/);
 });
 
 
@@ -1589,9 +1591,9 @@ test('operation-center list and queue IPCs are gone while ordinary file cancella
 test('all five tool panes reuse canonical records, drafts and favorites with owned IPC and independent topmost',async t=>{
  const h=harness(t),source=path.join(h.dir,'reference.txt');fs.writeFileSync(source,'keep');h.handlers.get('favorites-add')(null,[source],[]);h.handlers.get('productivity-save')(null,'snippets',{name:'Reply',body:'Existing reply',category:'Work'});
  await h.handlers.get('floating-tool-action')(null,'drafts','new');assert.equal(h.handlers.get('floating-tool-data')(null,'drafts').rows.length,1);assert.equal(h.handlers.get('floating-tool-data')(null,'files').rows[0].path,source);assert.equal(h.handlers.get('floating-tool-data')(null,'snippets',{}).rows[0].title,'Reply');assert.throws(()=>h.handlers.get('floating-tool-data')(null,'contexts'),/類型無效/);
- const owned=new Map();for(const kind of ['snippets','planning','files','drafts','clipboard']){await h.handlers.get('floating-open-tool')(null,kind);const owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:{url:owner.url}};owned.set(kind,{owner,event});assert.equal(h.rawHandlers.get('tool-overlay-get')(event).config.kind,kind);}
+ const owned=new Map();for(const kind of ['snippets','planning','files','drafts','clipboard']){await h.handlers.get('floating-open-tool')(null,kind);const owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:owner.webContents.mainFrame};owned.set(kind,{owner,event});assert.equal(h.rawHandlers.get('tool-overlay-get')(event).config.kind,kind);}
  const count=h.windows.length,{owner,event}=owned.get('snippets');await h.handlers.get('floating-open-tool')(null,'snippets');assert.equal(h.windows.length,count);h.rawHandlers.get('tool-overlay-control')(event,'topmost',false);assert.equal(owner.onTop,false);h.rawHandlers.get('tool-overlay-control')(event,'pin',true);assert.equal(h.rawHandlers.get('tool-overlay-get')(event).pinnedWindow,true);const calendar=owned.get('planning').owner,before={...calendar.getNormalBounds()};h.handlers.get('desktop-settings-set')(null,{floatingCollapsedWidth:610});assert.deepEqual(calendar.getNormalBounds(),before);assert.equal(calendar.destroyed,false);
- assert.throws(()=>h.rawHandlers.get('floating-tool-data')(owned.get('clipboard').event,'files'),/來源不符/);assert.throws(()=>h.rawHandlers.get('floating-tool-data')({sender:{},senderFrame:{url:owner.url}},'files'),/不受信任/);
+ assert.throws(()=>h.rawHandlers.get('floating-tool-data')(owned.get('clipboard').event,'files'),/來源不符/);assert.throws(()=>h.rawHandlers.get('floating-tool-data')({sender:{},senderFrame:owner.webContents.mainFrame},'files'),/不受信任/);
  h.rawHandlers.get('tool-overlay-control')(event,'close');assert.equal(owner.isDestroyed(),true);await h.handlers.get('floating-open-tool')(null,'snippets');assert.equal(h.windows.length,count+1);assert.equal(h.windows.at(-1).isVisible(),true);
 });
 test('paste waits for the clipboard write, separates copy/paste failures and rejects rapid duplicate requests',async t=>{
@@ -1609,7 +1611,7 @@ test('workspace image IPC saves PNG links with records, rolls back failed saves 
  const data=h.handlers.get('notes-image-prepare')(null,png),input={sheetId:sheet.id,title:'Clipboard screenshot',notes:'Text with a screenshot',tags:[],values:{},favoriteIds:[],keepUnlinked:[],directPaths:[],pastedImages:[data]};
  let result=await h.handlers.get('notes-record-save')(null,input);const record=result.document.records[0],link=record.fileLinks[0],folder=path.dirname(link.path);assert.equal(folder,path.join(h.dir,'workspace-files',sheet.id));assert.equal(link.label,'貼上的圖片');assert.equal(link.type,'file');assert.equal(h.handlers.get('notes-record-image')(null,record.id,0),data);assert.equal(fs.readdirSync(folder).length,1);
  await assert.rejects(async()=>h.handlers.get('notes-record-save')(null,{...input,id:record.id,expectedVersion:record.version+1,keepUnlinked:[link.path]}),/變更/);assert.equal(fs.readdirSync(folder).length,1);assert.equal(h.handlers.get('notes-get')().document.records[0].fileLinks.length,1);
- h.handlers.get('floating-show')();const floating=h.windows[1],event={sender:floating.webContents,senderFrame:{url:floating.url}};assert.throws(()=>h.rawHandlers.get('notes-image-prepare')(event,png),/不受信任/);assert.throws(()=>h.rawHandlers.get('notes-record-image')(event,record.id,0),/不受信任/);
+ h.handlers.get('floating-show')();const floating=h.windows[1],event={sender:floating.webContents,senderFrame:floating.webContents.mainFrame};assert.throws(()=>h.rawHandlers.get('notes-image-prepare')(event,png),/不受信任/);assert.throws(()=>h.rawHandlers.get('notes-record-image')(event,record.id,0),/不受信任/);
  result=await h.handlers.get('notes-record-save')(null,{...input,id:record.id,expectedVersion:record.version,pastedImages:[],keepUnlinked:[]});assert.equal(result.document.records[0].fileLinks.length,0);assert.equal(fs.existsSync(link.path),true);assert.throws(()=>h.handlers.get('notes-record-image')(null,record.id,0),/不存在/);
  const otherSheet=h.handlers.get('notes-sheet-save')(null,{name:'Another image table',fields:[]}).result.id;
  const oldImage=path.join(h.dir,'workspace-images','original.png');
@@ -1750,7 +1752,7 @@ test('workspace recycles a draft image after references are removed and retains 
  const h=harness(t,{nativeImage:{createFromBuffer:()=>({isEmpty:()=>false,toPNG:()=>png})}});
  const sheetId=h.handlers.get('notes-sheet-save')(null,{name:'草稿附件',fields:[]}).result.id;
  await h.registered.get('CommandOrControl+Alt+D')();
- const window=h.windows.at(-1),event={sender:window.webContents,senderFrame:{url:window.url}};
+ const window=h.windows.at(-1),event={sender:window.webContents,senderFrame:window.webContents.mainFrame};
  const draft=(name,...args)=>h.rawHandlers.get('draft-'+name)(event,...args);
  const initial=draft('new'),pictured=draft('paste',initial.id,initial.version,png),image=pictured.attachments[0].path;
  h.dialog.showMessageBox=async()=>({response:0}); // Keep the draft when sending it to the workspace.
@@ -1830,7 +1832,7 @@ test('desktop stickers share management across records, favorites and verified t
  assert.ok(table.itemFields.some(field=>field.id===itemField.id));
  assert.equal(initial.preferences.background,'#ffffff');
  const pin=(source,input)=>handlers.get('desktop-stickers-pin')(null,source,input);
- const eventFor=window=>({sender:window.webContents,senderFrame:{url:window.url}});
+ const eventFor=window=>({sender:window.webContents,senderFrame:window.webContents.mainFrame});
  const get=window=>raw.get('log-sticker-get')(eventFor(window));
  const call=action=>handlers.get('desktop-stickers-control')(null,action);
  await pin('workspace',{id:recordId});const sticker=h.windows.at(-1),event=eventFor(sticker);
@@ -1883,7 +1885,7 @@ test('favorite display labels refresh pinned items and tags without changing nat
  fs.writeFileSync(file,'original');fs.mkdirSync(folder);
  const {ids:[fileId,folderId]}=handlers.get('favorites-add')(null,[file,folder],['API']);
  const pin=input=>handlers.get('desktop-stickers-pin')(null,'favorites',input);
- const event=()=>({sender:h.windows.at(-1).webContents,senderFrame:{url:h.windows.at(-1).url}});
+ const event=()=>({sender:h.windows.at(-1).webContents,senderFrame:h.windows.at(-1).webContents.mainFrame});
  await pin({kind:'favorite',id:fileId});const single=event();
  await pin({kind:'tag',scope:'favorites',tag:'API'});const tag=event();
  const get=event=>rawHandlers.get('log-sticker-get')(event),names=event=>get(event).links.map(link=>link.label);
@@ -1908,7 +1910,7 @@ test('sticker attachment menus honor action preferences and reject stale selecti
  fs.writeFileSync(file,'image');fs.mkdirSync(folder);
  handlers.get('favorites-add')(null,[file,folder],['API']);
  await handlers.get('desktop-stickers-pin')(null,'favorites',{kind:'tag',scope:'favorites',tag:'API'});
- const sticker=h.windows.at(-1),event={sender:sticker.webContents,senderFrame:{url:sticker.url}};
+ const sticker=h.windows.at(-1),event={sender:sticker.webContents,senderFrame:sticker.webContents.mainFrame};
  const get=()=>rawHandlers.get('log-sticker-get')(event);
  const configure=desktopStickers=>handlers.get('desktop-settings-set')(null,{desktopStickers});
  configure({favorite:{prefix:'none',title:'label'}});
@@ -1946,7 +1948,7 @@ test('different sticker sizes keep the same header point near the lower screen e
  assert.throws(()=>handlers.get('desktop-settings-set')(null,{desktopStickers:{size:{collapsedHeight:15}}}),/桌面便條設定無效/);
  handlers.get('desktop-settings-set')(null,{desktopStickers:{size,showGrip:false}});
  await handlers.get('desktop-stickers-pin')(null,'favorites',{id});
- const window=h.windows.at(-1),event={sender:window.webContents,senderFrame:{url:window.url}};
+ const window=h.windows.at(-1),event={sender:window.webContents,senderFrame:window.webContents.mainFrame};
  const toggle=point=>raw.get('log-sticker-toggle')(event,point);
  const drag=(...args)=>raw.get('log-sticker-drag')(event,...args);
  assert.equal(window.bounds.width,460);
@@ -1980,7 +1982,7 @@ test('named tags are pinned by scope, refresh from source records and reopen the
  handlers.get('notes-bookmark-batch')(null,[{kind:'record',id:recordId}],'save',['專案']);
  const taggedQuery=handlers.get('everything-tracking-save')(null,{name:'圖檔規則',text:'*.png',mode:'syntax',type:'all',tags:['專案'],enabled:true});
  const pin=(scope,tag='專案',source=scope==='tracking'?'tracking':'favorites')=>handlers.get('desktop-stickers-pin')(null,source,{kind:'tag',scope,tag});
- const eventFor=window=>({sender:window.webContents,senderFrame:{url:window.url}});
+ const eventFor=window=>({sender:window.webContents,senderFrame:window.webContents.mainFrame});
  const get=window=>raw.get('log-sticker-get')(eventFor(window));
  await assert.rejects(pin('favorites','不存在'),/標籤已移除/);
  await assert.rejects(pin('tracking','專案','favorites'),/來源不符/);
@@ -2020,7 +2022,7 @@ test('named tags are pinned by scope, refresh from source records and reopen the
 test('draft stickers follow edits, reopen the editor, verify attachments and unpin on deletion',async t=>{
  const h=harness(t),handlers=h.handlers,raw=h.rawHandlers;
  handlers.get('draft-open')();
- const owner=h.windows.at(-1),eventFor=window=>({sender:window.webContents,senderFrame:{url:window.url}});
+ const owner=h.windows.at(-1),eventFor=window=>({sender:window.webContents,senderFrame:window.webContents.mainFrame});
  const draft=(action,...args)=>raw.get('draft-'+action)(eventFor(owner),...args);
  const created=draft('new'),saved=draft('save',created.id,created.version,{title:'我的草稿',body:'內容'});
  assert.throws(()=>handlers.get('draft-sticker-pin')(null,saved.id,saved.version,true),/不受信任/);
@@ -2051,7 +2053,7 @@ test('draft stickers follow edits, reopen the editor, verify attachments and unp
 
 test('desktop sticker menu hides and restores existing windows and preserves native close pins',async t=>{
  const h=harness(t),H=h.handlers,raw=h.rawHandlers;
- const eventFor=window=>({sender:window.webContents,senderFrame:{url:window.url}});
+ const eventFor=window=>({sender:window.webContents,senderFrame:window.webContents.mainFrame});
  H.get('floating-show')();const floating=h.windows.at(-1);
  const filepath=path.join(h.dir,'picked.png');fs.writeFileSync(filepath,'test');
  const {ids:[id]}=H.get('favorites-add')(null,[filepath],[]);
@@ -2161,7 +2163,7 @@ test('closing a sticker image preview leaves other windows pinned and can open t
  };
  const sticker=await pin(ids[0]),peer=await pin(ids[1]);
  const count=()=>H.get('desktop-stickers-get')().counts;
- const event={sender:sticker.webContents,senderFrame:{url:sticker.url}};
+ const event={sender:sticker.webContents,senderFrame:sticker.webContents.mainFrame};
  const {links:[link]}=raw.get('log-sticker-get')(event);
  const bounds={...sticker.bounds};
  const open=(action,ref=link.ref)=>raw.get('log-sticker-open-link')(event,0,ref,action,link.location);
@@ -2195,7 +2197,7 @@ test('logs keep pin when closed and isolated layout updates preserve other tools
  const h=harness(t),H=h.handlers,raw=h.rawHandlers,settings=()=>H.get('desktop-settings-get')();
  H.get('desktop-settings-set')(null,{floatingOnTop:false});
  const {document}=H.get('notes-template')(),sheetId=document.sheets[0].id;
- const eventFor=window=>({sender:window.webContents,senderFrame:{url:window.url}});
+ const eventFor=window=>({sender:window.webContents,senderFrame:window.webContents.mainFrame});
  const open=()=>{H.get('tool-view-open')(null,{kind:'logs',sheetId});return h.windows.at(-1);};
  let logs=open(),data=raw.get('tool-overlay-get')(eventFor(logs));
  raw.get('tool-overlay-log-window')(eventFor(logs),data.logContext,true);
@@ -2217,7 +2219,7 @@ test('logs keep pin when closed and isolated layout updates preserve other tools
 
 test('sticker header menu opens and copies the source, hides one pin and can restore it while other stickers stay visible',async t=>{
  const h=harness(t),H=h.handlers,raw=h.rawHandlers;
- const event=window=>({sender:window.webContents,senderFrame:{url:window.url}});
+ const event=window=>({sender:window.webContents,senderFrame:window.webContents.mainFrame});
  const paths=['brief.md','other.txt'].map(name=>path.join(h.dir,name));
  for(const file of paths)fs.writeFileSync(file,'keep');
  const {ids:[id,otherId]}=H.get('favorites-add')(null,paths,[]);
@@ -2263,7 +2265,7 @@ test('sticker header menu opens and copies the source, hides one pin and can res
 
 test('only the current draft sticker can edit its source body and stale versions cannot overwrite it',async t=>{
  const h=harness(t),H=h.handlers,raw=h.rawHandlers;
- const eventFor=window=>({sender:window.webContents,senderFrame:{url:window.url}});
+ const eventFor=window=>({sender:window.webContents,senderFrame:window.webContents.mainFrame});
  H.get('draft-open')();const editor=h.windows.at(-1),draft=(method,...args)=>raw.get('draft-'+method)(eventFor(editor),...args);
  const created=draft('new'),longBody='記錄'.repeat(7000),saved=draft('save',created.id,created.version,{title:'保留標題',body:longBody});
  const file=path.join(h.dir,'attachment.png');fs.writeFileSync(file,'keep');
@@ -2293,7 +2295,7 @@ test('only the current draft sticker can edit its source body and stale versions
 test('compact draft stickers link files and folders and paste PNG into the original draft',async t=>{
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aSOkAAAAASUVORK5CYII=','base64');
  const h=harness(t,{nativeImage:{createFromBuffer:()=>({isEmpty:()=>false,toPNG:()=>png})}}),H=h.handlers,raw=h.rawHandlers;
- const eventFor=window=>({sender:window.webContents,senderFrame:{url:window.url}});
+ const eventFor=window=>({sender:window.webContents,senderFrame:window.webContents.mainFrame});
  H.get('desktop-settings-set')(null,{draftDropMode:'move',desktopStickers:{size:{width:120,height:100,collapsedWidth:120,collapsedHeight:24}}});
  H.get('draft-open')();const editor=h.windows.at(-1);
  const draft=raw.get('draft-new')(eventFor(editor));
@@ -2359,7 +2361,7 @@ test('system tray manages every sticker without opening the main or floating win
  const {ids:[id]}=H.get('favorites-add')(null,[source],[]);
  await H.get('desktop-stickers-pin')(null,'favorites',{id});
  const sticker=h.windows.at(-1);sticker.emit('ready-to-show');main.hide();
- const event={sender:sticker.webContents,senderFrame:{url:sticker.url}};
+ const event={sender:sticker.webContents,senderFrame:sticker.webContents.mainFrame};
  const collapsed=()=>h.rawHandlers.get('log-sticker-get')(event).collapsed;
  await item('收合全部便條').click();assert.equal(collapsed(),true);
  sticker.setBounds({x:75,y:90,width:260,height:36});
@@ -2384,7 +2386,7 @@ test('the compact tool collects a dropped file and folder with its configured ta
  H.get('favorites-add')(null,[template],['Work']);
  H.get('desktop-settings-set')(null,{floatingDropTag:'Work'});
  H.get('floating-show')();
- const strip=h.windows[1],event={sender:strip.webContents,senderFrame:{url:strip.url}};
+ const strip=h.windows[1],event={sender:strip.webContents,senderFrame:strip.webContents.mainFrame};
  assert.equal(h.rawHandlers.get('floating-drop')(event,[file,folder]).added,2);
  assert.equal(strip.bounds.height,40);
  for(const source of [file,folder])assert.deepEqual(H.get('favorites-list')().items.find(item=>item.path===source).tags,['Work']);
@@ -2397,11 +2399,11 @@ test('legacy inline shortcut choices launch standalone windows and retain their 
  const actions=['open-snippets','open-planning'].map(type=>({id:require('node:crypto').randomUUID(),type,label:type,display:'overlay'}));
  H.get('desktop-settings-set')(null,{floatingQuickActions:actions,floatingCollapsed:false});
  H.get('floating-show')();
- const strip=h.windows[1],event={sender:strip.webContents,senderFrame:{url:strip.url}};
+ const strip=h.windows[1],event={sender:strip.webContents,senderFrame:strip.webContents.mainFrame};
  for(const [index,action] of actions.entries()){
   assert.equal(h.rawHandlers.get('floating-quick-action')(event,action.id).popup,true);
   const overlay=h.windows.at(-1);
-  assert.equal(h.rawHandlers.get('tool-overlay-get')({sender:overlay.webContents,senderFrame:{url:overlay.url}}).config.kind,['snippets','planning'][index]);
+  assert.equal(h.rawHandlers.get('tool-overlay-get')({sender:overlay.webContents,senderFrame:overlay.webContents.mainFrame}).config.kind,['snippets','planning'][index]);
   assert.equal(strip.bounds.height,40);
  }
  assert.deepEqual(Array.from(H.get('desktop-settings-get')().floatingQuickActions,item=>item.label),actions.map(item=>item.label));
@@ -2411,7 +2413,7 @@ test('legacy inline shortcut choices launch standalone windows and retain their 
 test('the floating context menu shows toolbar controls and keeps custom actions on their buttons', async t => {
  const h=harness(t),H=h.handlers,raw=h.rawHandlers;
  H.get('floating-show')();
- const main=h.windows[0],strip=h.windows[1],event={sender:strip.webContents,senderFrame:{url:strip.url}};
+ const main=h.windows[0],strip=h.windows[1],event={sender:strip.webContents,senderFrame:strip.webContents.mainFrame};
  const menu=()=>raw.get('floating-header-menu')(event,{x:40,y:20});
  const labels=()=>Array.from(h.popup().template).flatMap(item=>item.label?[item.label]:[]);
  const choose=async label=>{
@@ -2506,7 +2508,7 @@ test('paste picker stays above a draft sticker during attachment launch recovery
   clearTimeoutFn:timer=>timers.delete(timer),
   './snippet-paste':{warm(){},close(){},capture:async()=>target}
  }),H=h.handlers,raw=h.rawHandlers;
- const eventFor=window=>({sender:window.webContents,senderFrame:{url:window.url}});
+ const eventFor=window=>({sender:window.webContents,senderFrame:window.webContents.mainFrame});
  const key='CommandOrControl+Alt+Shift+E',id=require('node:crypto').randomUUID();
  H.get('desktop-settings-set')(null,{floatingQuickActions:[{id,type:'open-snippets',label:'Paste picker',display:'menu',snippetAction:'paste',shortcut:'Ctrl+Alt+Shift+E'}]});
  H.get('draft-open')();
@@ -2593,7 +2595,7 @@ test('opening a sticker thumbnail externally and locating a folder restore the n
   return new Promise(resolve=>{finishLaunch=resolve;launched();});
  };
  h.shell.showItemInFolder=filepath=>{h.shown.push(filepath);displace();};
- const act=(window,action,...args)=>raw.get('log-sticker-'+action)({sender:window.webContents,senderFrame:{url:window.url}},...args);
+ const act=(window,action,...args)=>raw.get('log-sticker-'+action)({sender:window.webContents,senderFrame:window.webContents.mainFrame},...args);
  imageSticker.emit('focus');
  await new Promise(resolve=>setTimeout(resolve,120));
  assert.equal(imageSticker.opacity,1);

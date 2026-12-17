@@ -1,5 +1,6 @@
 'use strict';
-const path=require('node:path'),crypto=require('node:crypto'),{pathToFileURL}=require('node:url');
+const {pageURL,ownsPage}=require('./ipc-sender');
+const path=require('node:path'),crypto=require('node:crypto');
 const {withIntranetPaths}=require('./intranet-path');
 const {inspectLocation,inspectLinks,locationPath}=require('./notes-location-links');
 const M=require('./notes-model'),{inspectPath,sameIdentity,cleanTags}=require('./favorites-store');
@@ -16,13 +17,13 @@ function checkedPaths(inputs){
 }
 class FloatingCapture{
  constructor(options){Object.assign(this,options);this.window=null;this.request=null;this.pending=null;this.busy=false;}
- owns(event){return this.window&&!this.window.isDestroyed()&&event?.sender===this.window.webContents&&event?.senderFrame?.url===pathToFileURL(path.join(__dirname,'floating-capture.html')).href;}
+ owns(event){return ownsPage(event,this.window,'floating-capture.html');}
  assertAvailable(){if(this.window&&!this.window.isDestroyed()){this.window.show();this.window.focus();throw new Error('請先完成或取消目前的浮動表單；原有輸入已保留');}}
  open(request){
   this.assertAvailable();const action=request.resolve();if(!['import-paths','new-record'].includes(action.type))throw new Error('此操作需使用主視窗');
   const items=request.paths?checkedPaths(request.paths):[];this.request={...request,action:JSON.parse(JSON.stringify(action)),items,attachments:[]};this.pending=null;
   try{this.target();const parent=this.parent(),settings=this.settings();this.window=new this.BrowserWindow({...captureBounds(parent.getNormalBounds(),this.screen.getAllDisplays(),this.size?.()||action.form),parent,modal:false,show:true,skipTaskbar:true,alwaysOnTop:settings.floatingOnTop,autoHideMenuBar:true,title:'浮動快捷 · '+action.label,backgroundColor:settings.theme==='light'?'#f7f9fe':'#0c1221',webPreferences:{preload:path.join(__dirname,'floating-capture-preload.js'),contextIsolation:true,sandbox:true,nodeIntegration:false,devTools:false}});
-   const current=this.window;this.secureWindow(current);this.remember?.(current);current.on('close',event=>{if(this.busy)event.preventDefault();});current.on('closed',()=>{if(this.window===current){this.window=null;this.request=null;this.pending=null;}});current.loadFile(path.join(__dirname,'floating-capture.html'));current.show();current.focus();return {opened:true,popup:true};
+   const current=this.window;this.secureWindow(current);this.remember?.(current);current.on('close',event=>{if(this.busy)event.preventDefault();});current.on('closed',()=>{if(this.window===current){this.window=null;this.request=null;this.pending=null;}});current.loadURL(pageURL('floating-capture.html'));current.show();current.focus();return {opened:true,popup:true};
   }catch(error){this.destroy();throw error;}
  }
  target(){

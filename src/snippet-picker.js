@@ -1,5 +1,6 @@
 'use strict';
-const path=require('node:path'),{pathToFileURL}=require('node:url'),model=require('./snippet-picker-model');
+const {pageURL,ownsPage}=require('./ipc-sender');
+const path=require('node:path'),model=require('./snippet-picker-model');
 const normalCaptureFailures=new Set(['SNIPPET_NO_TARGET','SNIPPET_TARGET_CHANGED','SNIPPET_SHORTCUT_HELD','SNIPPET_WORKER_BUSY','SNIPPET_WORKER_STARTING']);
 async function captureForPicker(capture,{wait=350,onUnexpected,onFallback}={}){
  let timer,reason='no-target',finished=false;
@@ -22,7 +23,7 @@ async function captureForPicker(capture,{wait=350,onUnexpected,onFallback}={}){
 class SnippetPicker {
  constructor(options){Object.assign(this,{platform:process.platform},options);this.window=null;}
  isLoading(){return Boolean(this.window&&!this.shown);}
- owns(event){return Boolean(this.window&&!this.window.isDestroyed()&&event?.sender===this.window.webContents&&event.senderFrame?.url===pathToFileURL(path.join(__dirname,'snippet-picker.html')).href);}
+ owns(event){return ownsPage(event,this.window,'snippet-picker.html');}
  open(rows,target,onSelect,{copyFallback=!target,onStatus,parameters,editId}={}){
   this.close();this.parameters=parameters;this.editId=editId;this.target=target;this.copyFallback=copyFallback;this.rows=rows;this.onSelect=onSelect;this.onStatus=onStatus;this.used=false;this.shown=false;
   this.prefs=model.normalize(this.settings().snippetPicker);
@@ -48,7 +49,7 @@ class SnippetPicker {
   this.loadTimer=setTimeout(()=>this.fail(owner,new Error('片段選擇窗未完成初始化')),5000);
   this.loadTimer.unref?.();
   try{
-   Promise.resolve(owner.loadFile(path.join(__dirname,'snippet-picker.html'))).catch(error=>this.fail(owner,error));
+   Promise.resolve(owner.loadURL(pageURL('snippet-picker.html'))).catch(error=>this.fail(owner,error));
   }catch(error){this.fail(owner,error);}
   return {opened:true,popup:true,nonActivating:true};
  }

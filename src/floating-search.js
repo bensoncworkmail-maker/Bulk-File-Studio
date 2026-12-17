@@ -1,14 +1,15 @@
 'use strict';
-const path=require('node:path'),crypto=require('node:crypto'),{pathToFileURL}=require('node:url'),{captureBounds}=require('./floating-capture'),{fitBounds}=require('./desktop-state');
+const {pageURL,ownsPage}=require('./ipc-sender');
+const path=require('node:path'),crypto=require('node:crypto'),{captureBounds}=require('./floating-capture'),{fitBounds}=require('./desktop-state');
 class FloatingSearch{
  constructor(options){Object.assign(this,options);this.window=null;this.current=null;this.query='';this.version=0;this.anchor=null;this.visitRequest=null;}
- owns(event){return this.window&&!this.window.isDestroyed()&&event?.sender===this.window.webContents&&event?.senderFrame?.url===pathToFileURL(path.join(__dirname,'floating-search.html')).href;}
+ owns(event){return ownsPage(event,this.window,'floating-search.html');}
  open(query='',{anchor=null}={}){
   if(!this.settings().floatingGlobalSearch)throw new Error('浮動全域搜尋已停用，請至設定啟用');if(typeof query!=='string'||query.length>256)throw new Error('搜尋文字最多 256 字元');this.query=query;this.current=null;
   this.anchor=anchor;++this.version;
   if(this.window&&!this.window.isDestroyed()){if(this.anchor)this.window.setBounds(this.anchoredBounds());this.window.webContents.send('floating-search-query',this.data());this.window.show();this.window.focus();return {opened:true};}
   const prefs=this.settings(),parent=this.parent(),win=new this.BrowserWindow({...(this.anchor?this.anchoredBounds():captureBounds(parent.getNormalBounds(),this.screen.getAllDisplays(),{width:prefs.floatingSearchWidth,height:prefs.floatingSearchHeight})),parent,modal:false,show:false,skipTaskbar:true,alwaysOnTop:prefs.floatingOnTop,autoHideMenuBar:true,title:'Bulk File Studio · 全域搜尋',backgroundColor:prefs.theme==='light'?'#f7f9fe':'#11192a',webPreferences:{preload:path.join(__dirname,'floating-search-preload.js'),contextIsolation:true,sandbox:true,nodeIntegration:false,devTools:false}});this.window=win;
-  try{this.secureWindow(win);this.remember?.(win);win.on('ready-to-show',()=>{if(this.window===win){win.show();win.focus();}});win.on('closed',()=>{if(this.window===win){this.window=null;this.current=null;++this.version;}});win.loadFile(path.join(__dirname,'floating-search.html'));return {opened:true};}catch(error){this.destroy();throw error;}
+  try{this.secureWindow(win);this.remember?.(win);win.on('ready-to-show',()=>{if(this.window===win){win.show();win.focus();}});win.on('closed',()=>{if(this.window===win){this.window=null;this.current=null;++this.version;}});win.loadURL(pageURL('floating-search.html'));return {opened:true};}catch(error){this.destroy();throw error;}
  }
  data(){const prefs=this.settings();return {query:this.query,theme:prefs.theme,fontSize:prefs.fontSize,version:this.version,anchored:Boolean(this.anchor),rememberConditions:prefs.floatingSearchRememberConditions!==false,lastState:require('./floating-search-state').normalize(prefs.floatingSearchLastState),tablePresets:require('./floating-search-state').tablePresets(prefs.floatingSearchTablePresets),filtersExpanded:prefs.floatingSearchFiltersExpanded===true,datePresets:require('./search-date-presets').normalize(prefs.floatingSearchDatePresets),criteria:require('./search-criteria').normalize(prefs.globalSearchCriteria),tables:this.tables?.()||[]};}
  saveState(value){const clean=require('./floating-search-state').normalize(value,true);return this.saveConditions?.(clean)||{saved:false};}

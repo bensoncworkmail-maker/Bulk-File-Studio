@@ -1,6 +1,6 @@
 'use strict';
+const {pageURL,ownsPage}=require('./ipc-sender');
 const fs=require('node:fs'),path=require('node:path'),{randomUUID}=require('node:crypto');
-const {pathToFileURL}=require('node:url');
 const M=require('./notes-model');
 const {locationPath,inspectLinks}=require('./notes-location-links');
 const {withIntranetPaths}=require('./intranet-path');
@@ -9,7 +9,7 @@ const {readStableBytes}=require('./bounded-file-read');
 const toolPreferences=require('./tool-preferences');
 const MAX_IMAGE=5*1024*1024,MAX_ATTACHMENTS=48,MAX_IMAGES=8;
 const fileKey=value=>process.platform==='win32'?value.toLowerCase():value;
-const html=path.join(__dirname,'draft-notes.html');
+const html=pageURL('draft-notes.html');
 const textField=field=>['text','longtext'].includes(field.type);
 const extraField=field=>!['relation','multiselect'].includes(field.type)&&!M.structured.isType(field.type);
 
@@ -32,7 +32,7 @@ class DraftNotes{
  constructor(options){Object.assign(this,options);this.window=null;this.ready=false;this.allowClose=false;this.quitAfterClose=false;}
  get active(){return this.window&&!this.window.isDestroyed();}
  owns(event){
-  return this.active&&event?.sender===this.window.webContents&&event?.senderFrame?.url===pathToFileURL(html).href;
+  return ownsPage(event,this.window,'draft-notes.html');
  }
  open(){
   if(this.active){this.window.show();this.window.focus();return {opened:true,popup:true};}
@@ -47,7 +47,7 @@ class DraftNotes{
   win.on('close',event=>{if(this.ready&&!this.allowClose){event.preventDefault();this.requestClose();}});
   win.on('closed',()=>{if(this.window!==win)return;const quit=this.quitAfterClose;this.window=null;this.ready=false;this.quitAfterClose=false;if(quit)setImmediate(this.quit);});
   win.webContents.on('render-process-gone',()=>{this.ready=false;});
-  Promise.resolve(win.loadFile(html)).catch(error=>{this.onError(error);if(!win.isDestroyed())win.destroy();});
+  Promise.resolve(win.loadURL(html)).catch(error=>{this.onError(error);if(!win.isDestroyed())win.destroy();});
   win.focus();
   return {opened:true,popup:true};
  }

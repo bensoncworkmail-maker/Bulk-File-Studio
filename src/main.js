@@ -1,4 +1,5 @@
 'use strict';
+const {pageURL,ownsPage,roots,senderIssue}=require('./ipc-sender');
 const { app, BrowserWindow, dialog, ipcMain, shell: nativeShell, nativeTheme, clipboard, screen, globalShortcut, Tray, Menu, nativeImage, utilityProcess, Notification, powerMonitor } = require('electron');
 const {installOfflinePolicy,assertLocalPath,assertSafeOpen}=require('./offline-policy');
 const {resolveMoveSources,planMove,planRename,executeRelocation,prepareMoveUndo}=require('./move-core');
@@ -29,7 +30,6 @@ const {recycleWindowsBatch}=require('./windows-trash');
 const globalShortcuts=require('./global-shortcuts');
 const {normalize:normalizeDesktop}=require('./desktop-state');
 const snippetList=require('./snippet-list-model');
-const {pathToFileURL}=require('node:url');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createPreview, executeMoves, listPaths, snapshotMoves, prepareUndo } = require('./rename-core');
@@ -353,13 +353,13 @@ function createWindow(hidden=false) {
   win.on('close',event=>{if(desktopShell.onClose(event))return;if(fileOperationBusy||trashing){event.preventDefault();send(win,'desktop-settings-changed',{error:'檔案操作仍在執行，請完成後再關閉'});return;}if(drafts?.requestClose(true)){event.preventDefault();return;}logStickers?.persist();logStickers?.close();toolOverlay?.closeLogs();capture?.destroy();drafts?.destroy();floatingSearch?.destroy();recordAttention?.destroyWindow();promptBuilder?.close();if(floating&&!floating.isDestroyed()){try{floatingWindow.record();}catch{/* Keep closing available if preferences cannot be saved. */}floating.destroy();}});
   win.on('closed',()=>{win=null;endShortcutRecording();});
   packagedCheck?.verify(app,win,isolatedRoot);
-  win.loadFile(path.join(__dirname, 'index.html'));
+  win.loadURL(pageURL('index.html'));
 }
 
 const imageOcr=require('./image-ocr-menu').imageOcrMenu({clipboard,dialog,Menu,ipcMain,onSettled:recoverFloatingPins});
 function secureWindow(window){
   securedWindows.add(window);imageOcr.install(window);
-  installOfflinePolicy(window.webContents.session,__dirname);
+  installOfflinePolicy(window.webContents.session,__dirname,roots.at(-1));
   window.webContents.on('render-process-gone',(_,details)=>{
     if(details.reason==='clean-exit')return;
     const source=window===win?'main-renderer':window===floating?'floating':window===recordAttention?.window?'reminder-attention':
@@ -386,7 +386,7 @@ function showFloating(toggle=false){
   secureWindow(floating);floating.on('blur',()=>{void pasteTargetSession?.observe();});floating.pinController=new(require('./floating-pin').FloatingPin)(floating,()=>desktop.settings,{onError:error=>diagnostics.record('floating','pin-state',error)});floatingWindow=new FloatingWindow(floating,desktop,screen);
   floating.on('hide',()=>toolOverlay?.closeForParent(floating));
   floating.on('hide',closeFloatingMenu);floating.on('close',closeFloatingMenu);
-  floating.on('hide',()=>floatingSearch?.destroy());floating.on('closed',()=>{floatingSearch?.destroy();capture?.destroy();closeFloatingMenu();floating=null;floatingWindow=null;});floating.once('ready-to-show',()=>{if(floating&&!floating.isDestroyed()){floatingWindow.ensureVisible();floating.show();floating.pinController?.sync({force:true});}});floating.loadFile(path.join(__dirname,'floating.html'));
+  floating.on('hide',()=>floatingSearch?.destroy());floating.on('closed',()=>{floatingSearch?.destroy();capture?.destroy();closeFloatingMenu();floating=null;floatingWindow=null;});floating.once('ready-to-show',()=>{if(floating&&!floating.isDestroyed()){floatingWindow.ensureVisible();floating.show();floating.pinController?.sync({force:true});}});floating.loadURL(pageURL('floating.html'));
 }
 function preparePasteWorker(){const paste=require('./snippet-paste');if((desktop.settings.floatingQuickActions||[]).some(action=>(action.enabled||action.shortcut)&&(action.type==='paste-snippet'||action.type==='open-snippets'&&action.snippetAction==='paste')))paste.warm();else paste.close();}
 function isSnippetMenu(action){return action.type==='open-snippets'&&action.display==='menu';}
@@ -439,12 +439,16 @@ app.on('second-instance', (_, argv, workingDirectory, additionalData) => {
 app.whenReady().then(() => {
   if(process.platform==='win32')app.setAppUserModelId?.(app.isPackaged?'app.bulkrenamestudio.desktop':process.execPath);
   const handle=(channel,handler)=>ipcMain.handle(channel,(event,...args)=>{
-    const main=win&&event?.sender===win.webContents&&event?.senderFrame?.url===pathToFileURL(path.join(__dirname,'index.html')).href;
+    const mainIssue=senderIssue(event,win,'index.html');
+    const main=mainIssue===null;
     const auxiliary=toolOverlay?.owner(event);
-    const mini=floating&&event?.sender===floating.webContents&&event?.senderFrame?.url===pathToFileURL(path.join(__dirname,'floating.html')).href;
+    const mini=ownsPage(event,floating,'floating.html');
     const floatingAllowed=['diagnostics-report','floating-drop','floating-quick-action','desktop-settings-get','focus-mode-toggle','floating-hide','floating-drag-start','floating-drag-move','floating-drag-end','floating-header-menu'];
     return loggedInvocation(main?'main-renderer':mini?'floating':'untrusted',channel,()=>{
-      if(!main&&!(mini&&floatingAllowed.includes(channel))&&!(auxiliary&&['floating-tool-data','floating-tool-action'].includes(channel))&&!(channel==='diagnostics-report'&&(capture?.owns(event)||recordAttention?.owns(event)||floatingSearch?.owns(event))))throw new Error('不受信任的操作來源');
+      if(!main&&!(mini&&floatingAllowed.includes(channel))&&!(auxiliary&&['floating-tool-data','floating-tool-action'].includes(channel))&&!(channel==='diagnostics-report'&&(capture?.owns(event)||recordAttention?.owns(event)||floatingSearch?.owns(event)))){
+        packagedCheck?.rejected(mainIssue);
+        throw new Error('不受信任的操作來源');
+      }
       if(fs.existsSync(path.join(app.getPath('userData'),'profile-transaction.json'))&&!['diagnostics-report','diagnostics-status','app-info'].includes(channel))throw new Error('上次更新未能完成，請重新啟動程式以復原原有資料');
       return handler(event,...args);
     });

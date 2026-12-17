@@ -34,7 +34,7 @@ async function run(){
   report.checks.push(entry);save();
   console.log('Testing',name);
   try{
-   const detail=await task();
+   const detail=await task(entry);
    entry.status=detail?.skip?'pending':'passed';
    if(detail)entry.detail=detail;
   }catch(error){
@@ -42,6 +42,13 @@ async function run(){
    entry.log=name+'.log';
    fs.appendFileSync(path.join(dir,entry.log),'\n'+String(error.stack||error));
    entry.diagnostic=diagnostic(name,fs.readFileSync(path.join(dir,entry.log),'utf8'));
+   const failed=entry.stages?.find(stage=>stage.status==='running');
+   if(failed){
+    failed.status='failed';
+    entry.diagnostic.stage=failed.name;
+    if(Number.isInteger(error.exitCode))failed.exitCode=error.exitCode;
+    if(Number.isInteger(failed.exitCode))entry.diagnostic.exitCode=failed.exitCode;
+   }
    if(name==='test'&&retry?.files.length)entry.diagnostic.subset=true;
    console.error('Failed:',name,'See',entry.log);
   }
@@ -51,7 +58,8 @@ async function run(){
  function command(name,exe,args,env=process.env){
   const result=spawnSync(exe,args,{cwd:root,encoding:'utf8',env,maxBuffer:32*1024*1024});
   fs.writeFileSync(path.join(dir,name+'.log'),[result.stdout,result.stderr,result.error?.message].join('\n'),{flag:'wx'});
-  assert.equal(result.status,0,name+' failed');
+  if(result.error)throw result.error;
+  if(result.status!==0)throw Object.assign(Error(name+' failed'),{exitCode:result.status});
   return result.stdout.trim();
  }
  const npm=(name,script,args=[])=>command(name,process.execPath,[process.env.npm_execpath,'run',script,...args]);
@@ -79,17 +87,28 @@ async function run(){
   if(build){
    for(const type of ['portable','setup']){
     const output=path.join(dir,type),name='V01-'+type;
-    await check(name,async()=>{
-     npm(name,'dist:'+type,['--','--config.directories.output='+output]);
-     const exe=await inspectExe(output,type);
-     const unpacked=fs.readdirSync(output).filter(x=>/^win(?:-\w+)?-unpacked$/.test(x));
-     assert.equal(unpacked.length,1);
-     const archive=path.join(output,unpacked[0],'resources','app.asar');
-     const asar=inspectAsar(archive);
+    await check(name,async entry=>{
+     entry.stages=['build','executable','unpacked','asar','worker','launch'].map(name=>({name,status:'pending'}));
+     const step=async (id,task)=>{
+      const stage=entry.stages.find(row=>row.name===id);
+      stage.status='running';save();
+      const value=await task(stage);
+      stage.status='passed';save();
+      return value;
+     };
+     await step('build',()=>npm(name,'dist:'+type,['--','--config.directories.output='+output]));
+     const exe=await step('executable',()=>inspectExe(output,type));
+     const unpacked=await step('unpacked',()=>{
+      const matches=fs.readdirSync(output).filter(x=>/^win(?:-\w+)?-unpacked$/.test(x));
+      assert.equal(matches.length,1);
+      return path.join(output,matches[0]);
+     });
+     const archive=path.join(unpacked,'resources','app.asar');
+     const asar=await step('asar',()=>inspectAsar(archive));
      const worker=path.join(archive+'.unpacked','src','text-compare-engine.js');
      const script="const w=new(require('node:worker_threads').Worker)(process.argv[1],{workerData:['left','right',false]});w.once('message',m=>console.log(m.result?.differences.length));";
-     assert.equal(command(name+'-worker',require('electron'),['-e',script,worker],runtime),'1');
-     const ui=smoke(path.join(output,unpacked[0]),dir);
+     await step('worker',()=>assert.equal(command(name+'-worker',require('electron'),['-e',script,worker],runtime),'1'));
+     const ui=await step('launch',stage=>smoke(unpacked,dir,stage));
      return {exe,asar,worker:true,ui};
     });
    }

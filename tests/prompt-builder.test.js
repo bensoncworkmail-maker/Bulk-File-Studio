@@ -91,7 +91,7 @@ test('the native panel is reused and only the two trusted frames can share build
    this.bounds=options;
    owner=this;
   }
-  loadFile(filename){this.url=pathToFileURL(filename).href;return Promise.resolve();}
+  loadURL(url){this.url=url;this.webContents.mainFrame={url:this.url};return Promise.resolve();}
   show(){this.visible=true;}
   focus(){this.focused=true;}
   isMinimized(){return false;}
@@ -106,7 +106,8 @@ test('the native panel is reused and only the two trusted frames can share build
   destroy(){this.destroyed=true;this.emit('closed');}
  }
  const main={isDestroyed:()=>false,webContents:{send:(channel,value)=>broadcasts.push({channel,value,window:main})}};
- const mainFrame={sender:main.webContents,senderFrame:{url:pathToFileURL(require.resolve('../src/index.html')).href}};
+ main.webContents.mainFrame={url:pathToFileURL(require.resolve('../src/index.html')).href};
+ const mainFrame={sender:main.webContents,senderFrame:main.webContents.mainFrame};
  const desktopState=new desktop.DesktopState(path.join(root,'desktop.json'));
  desktopState.update({promptBuilderWindowWidth:730,promptBuilderWindowHeight:560});
  const bindings=new Map(),bind=(name,callback)=>bindings.set(name,callback);
@@ -121,7 +122,7 @@ test('the native panel is reused and only the two trusted frames can share build
  first.emit('ready-to-show');
  prompt.open();
  assert.equal(owner,first);
- const frame={sender:owner.webContents,senderFrame:{url:owner.url}};
+ const frame={sender:owner.webContents,senderFrame:owner.webContents.mainFrame};
  const invoke=(action,...args)=>bindings.get('prompt-builder-'+action)(frame,...args);
  assert.equal(invoke('data').theme,'dark');
  assert.equal(first.bounds.width,730);

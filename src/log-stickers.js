@@ -1,13 +1,13 @@
 'use strict';
+const {pageURL,ownsPage}=require('./ipc-sender');
 
 const path=require('node:path');
 const {createHash}=require('node:crypto');
-const {pathToFileURL}=require('node:url');
 const {fitBounds}=require('./desktop-state');
 const {FloatingPin}=require('./floating-pin');
 const {isPreviewImage}=require('./document-preview');
 const {DIMENSIONS}=require('./desktop-sticker-model');
-const page=path.join(__dirname,'log-sticker.html');
+const page=pageURL('log-sticker.html');
 const gap=10,minHeight=DIMENSIONS.height[0];
 const currentBounds=window=>window.getBounds?.()||window.getNormalBounds();
 
@@ -144,13 +144,12 @@ class LogStickers {
    if(entry.nativeClosing&&layout){layout.hidden=true;this.persist();}
    this.onClosed?.();
   });
-  Promise.resolve(window.loadFile(page)).catch(error=>{
+  Promise.resolve(window.loadURL(page)).catch(error=>{
    if(this.windows.get(id)===entry){this.remove(id);this.onError(error);}
   });
  }
  owner(event){
-  if(event?.senderFrame?.url!==pathToFileURL(page).href)return null;
-  return [...this.windows.values()].find(({window})=>!window.isDestroyed()&&window.webContents===event.sender)||null;
+  return [...this.windows.values()].find(({window})=>ownsPage(event,window,'log-sticker.html'))||null;
  }
  payload(entry){
   const {links,...detail}=entry.detail;
