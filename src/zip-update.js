@@ -46,9 +46,10 @@ function inspectArchive(buffer,limits=LIMITS){
 function writeJSON(filename,value){assertLocalPath(filename);fs.mkdirSync(path.dirname(filename),{recursive:true});const temp=filename+'.'+crypto.randomUUID()+'.tmp';try{fs.writeFileSync(temp,JSON.stringify(value),{flag:'wx',mode:0o600});fs.renameSync(temp,filename);}finally{try{fs.unlinkSync(temp);}catch(e){if(e.code!=='ENOENT')throw e;}}}
 function readJSON(filename,fallback){try{assertLocalPath(filename);if(fs.statSync(filename).size>32*1024*1024)throw Error('記錄檔案過大');return JSON.parse(fs.readFileSync(filename,'utf8'));}catch(e){if(e.code==='ENOENT')return fallback;throw e;}}
 function logItem(dir,item){const filename=path.join(dir,'events.jsonl');assertLocalPath(filename);const fd=fs.openSync(filename,'a',0o600);try{fs.writeSync(fd,JSON.stringify({id:item.id,state:item.state,error:item.error})+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
+const hashContents=require('./file-content-hash');
 async function fingerprint(file,check=()=>{},max=LIMITS.file){
  assertLocalPath(file);let stat;try{stat=await fsp.lstat(file);}catch(e){if(e.code==='ENOENT')return null;throw e;}if(!stat.isFile())throw Error('目標不是一般檔案');if(stat.size>max)throw Error('目標檔案過大');
- const hash=crypto.createHash('sha256');let size=0;for await(const chunk of fs.createReadStream(file)){check();size+=chunk.length;if(size>max)throw Error('檔案超過大小上限');hash.update(chunk);}const next=await fsp.lstat(file);assertLocalPath(file);if(next.size!==stat.size||next.mtimeMs!==stat.mtimeMs||next.ino!==stat.ino)throw Error('檔案在讀取期間變更，請重新預覽');return {size,hash:hash.digest('hex'),mtime:next.mtimeMs,mode:next.mode};
+ const {size,hash}=await hashContents(file,check,max);const next=await fsp.lstat(file);assertLocalPath(file);if(next.size!==stat.size||next.mtimeMs!==stat.mtimeMs||next.ino!==stat.ino)throw Error('檔案在讀取期間變更，請重新預覽');return {size,hash,mtime:next.mtimeMs,mode:next.mode};
 }
 const same=(a,b)=>a===null?b===null:b!==null&&a.hash===b.hash&&a.size===b.size;
 const zipNameKey=value=>value.normalize('NFC').toLowerCase();

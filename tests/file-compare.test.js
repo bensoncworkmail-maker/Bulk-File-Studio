@@ -128,3 +128,39 @@ test('benchmark uses median and nearest-rank p95',()=>{
  assert.deepEqual(stats([8,1,4,2]),{min:1,median:3,p95:8,max:8});
  assert.equal(stats(Array.from({length:20},(_,i)=>i+1)).p95,19);
 });
+test('folder scans reject same-length replacements between enumeration and hashing',async t=>{
+ const {compare,left,right,write}=await fixture(t);
+ const file=await write(left,'a','abc');await write(right,'a','abc');
+ const original=fsp.lstat;let replaced=false;
+ t.mock.method(fsp,'lstat',async function(name,...args){
+  const stat=await original.call(fsp,name,...args);
+  if(name===file&&!replaced){
+   replaced=true;await fsp.rename(file,file+'.old');await fsp.writeFile(file,'xyz');
+  }
+  return stat;
+ });
+ const result=await compare.compare();
+ assert.equal(replaced,true);assert.equal(result.complete,false);assert.ok(result.counts.blocked);
+ await assert.rejects(compare.preview(result),/不完整/);
+});
+test('folder scan checks file identity again after stream completion',async t=>{
+ const {left,right,compare,write}=await fixture(t);
+ const file=await write(left,'a','same');await write(right,'a','same');
+ const original=fs.createReadStream;let changed=false;
+ t.mock.method(fs,'createReadStream',function(name,...args){
+  const stream=original.call(fs,name,...args);
+  if(name===file)stream.once('end',()=>{fs.appendFileSync(file,'!');changed=true;});
+  return stream;
+ });
+ const result=await compare.compare();
+ assert.ok(changed);assert.equal(result.complete,false);assert.equal(result.counts.blocked,1);
+ await assert.rejects(compare.preview(result),/不完整/);
+});
+test('scan still rejects hard links before opening a stream',async t=>{
+ const {left,right,compare,write}=await fixture(t);
+ const file=await write(left,'a','same');await fsp.link(file,path.join(right,'a'));
+ const original=fs.createReadStream;let reads=0;
+ t.mock.method(fs,'createReadStream',function(...args){reads++;return original.apply(fs,args);});
+ const result=await compare.compare();
+ assert.equal(result.complete,false);assert.equal(result.counts.blocked,1);assert.equal(reads,0);
+});

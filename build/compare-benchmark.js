@@ -41,9 +41,15 @@ async function run(){
   const engine=new FileCompare(path.join(root,'profile'),{concurrency});
   await engine.setPair(dirs);
   const detail={};if(profile)engine.measure=(key,value)=>{detail[key]=value;};
+  const rssBefore=process.memoryUsage.rss();
+  const delay=require('node:perf_hooks').monitorEventLoopDelay({resolution:10});
+  delay.enable();
   profile?.start();
   const start=now(),result=await engine.compare(),ms=now()-start;
   const phases=profile?.stop();
+  delay.disable();
+  const rssAfter=process.memoryUsage.rss();
+  const loopMaxMs=delay.count?delay.max/1e6:null;
   const t=now(),page=engine.list({token:result.token}),listMs=now()-t;
   if(expected){
    assert.equal(result.complete,true,result.errors.join(' '));assert.equal(result.counts.same,expected);assert.equal(page.filtered,expected);
@@ -51,7 +57,7 @@ async function run(){
    assert.equal(result.complete,false);assert.equal(result.selected,0);assert.equal(result.counts.blocked,1);
    assert.match(result.errors.join(' '),/大小限制/);
   }
-  const sample={name,concurrency,round,ms,listMs,counts:result.counts,complete:result.complete,processMaxRSSKiB:process.resourceUsage().maxRSS,phases,detail:profile?detail:undefined};
+  const sample={name,concurrency,round,ms,listMs,rssBefore,rssAfter,loopMaxMs,counts:result.counts,complete:result.complete,processMaxRSSKiB:process.resourceUsage().maxRSS,phases,detail:profile?detail:undefined};
   emit(sample);record(name,concurrency,{ms,listMs});
   return engine;
  }

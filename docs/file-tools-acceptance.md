@@ -49,8 +49,8 @@ Windows CMD 在已安裝專案依賴的本機原始碼目錄執行 `Benchmark-Wi
 ```cmd
 node build\compare-benchmark.js --repeat=3 --counts=1000,5000,10000 --workers=1,2,4,8 > matrix.jsonl 2> summary.txt
 node build\compare-benchmark.js --profile --workers=1,4 --bytes=1024,4096 > profile.jsonl 2> profile.txt
-node_modules\.bin\electron.cmd build\compare-ui-benchmark.js --serial
-node_modules\.bin\electron.cmd build\compare-ui-benchmark.js
+node build\compare-ui-benchmark.js --serial
+node build\compare-ui-benchmark.js
 ```
 
 前兩條以每行一筆 JSON 輸出，摘要含最小、中位、最近秩 P95 及最大值。三輪 P95 等於最大值，不能代表長期尾部。樣本建置與清除各自計時。compare 包括左右掃描、配對與歷史保存，list 含篩選、排序與首 100 列。僅一般資料夾內不超過 1 MiB 的檔案分批，目錄及大檔循序處理。各批按原順序預留容量、等待全部結束再提交，無跨檔案快取。單路對照沿用原驗證順序。深層、大檔、取消與超限對照使用選項內的四路或第一個值。比較記憶體請以不同程序分開執行 --workers=1 和 --workers=4。
@@ -72,3 +72,24 @@ Electron 45.1.0 Linux 離屏單次使用實際比較頁、隔離的設定及唯�
 Windows 10 19045、Node 24.22.2、WD PC SN730 NVMe 使用者提供的 v1.196.1 單次千對 4428 ms，48 層 721 ms，511 MiB 2408 ms，取消 1.57 ms，峰值 132904 KiB。v1.197.0 Windows 尚待複測，HDD 延後。D3、完整專案輸出與額外設定均未啟用。無資料遷移。
 
 參考 [Node 24.22.2 fs](https://nodejs.org/download/release/v24.22.2/docs/api/fs.html)、[Node 24.22.1 fs](https://nodejs.org/download/release/v24.22.1/docs/api/fs.html)、[Electron IPC](https://www.electronjs.org/docs/latest/api/ipc-renderer)。
+
+## v1.197.1 · D2.1 · 2026-12-17
+
+Windows 使用者提供的 v1.197.0 NVMe 三輪四路中位數為 2997、14992、29347 ms（千、五千、萬對）。千對診斷路徑檢查 8005 次，lstatSync 80046 次。兩輪 UI 有暫存清理 EPERM。請更新整份專案後在 CMD 執行 Benchmark-Windows.cmd，保留相同 TEMP 與原有安全設定。比較四路中位數、profile.jsonl 的呼叫數、ui*.log 及腳本退出碼。若清理重試仍失敗，保留日誌供分析，勿清空 TEMP。
+
+掃描時以列舉身分對照讀前與讀後的 bigint 屬性，讀前及讀後各檢查完整路徑。共用串流 SHA-256，不跨檔案或跨階段快取。寫入、復原及 ZIP 指紋仍執行原驗證。保留四路、單檔 512 MiB 及總量限制。D3 暫緩。無需遷移。
+
+Linux x64 tmpfs、Node 24.24.0，同環境同參數 --repeat=3 --counts=1000,5000,10000 --workers=4，前後中位數（毫秒）
+
+| 項目 | 1.197.0 | 1.197.1 |
+|---|---:|---:|
+| 1000 對 | 991 | 816 |
+| 5000 對 | 4185 | 3350 |
+| 10000 對 | 7874 | 6141 |
+| 48 層 | 228 | 259 |
+| 各 511 MiB | 1959 | 1745 |
+| 取消 | 2.22 | 2.61 |
+
+兩版 513 MiB 皆阻擋。全程峰值 RSS 227392 → 224608 KiB。千對另跑 --profile，assertLocalPath 8005 → 4005，lstatSync 48026 → 24026，非同步 lstat 10008 → 6008。診斷單輪 929 → 1040 ms，與三輪無診斷測試分開解讀。樣本量有限，共享環境有其他負載，未清空快取。不可推算 Windows 節省時間。
+
+rssBefore 和 rssAfter 為比較前後程序 RSS（bytes），processMaxRSSKiB 為程序累積峰值。loopMaxMs 為 Node 事件循環延遲監測最大樣本（10 ms 解析度，無樣本時 null），不代表完整 UI 卡頓時間。UI 量測改用 Node 啟動 Electron，待子程序退出再有限重試清理本次目錄。loadMs 為建窗至 HTML 載入，activateTaskMs 與 frameWaitMs 分開記錄首次啟用及等候兩幀，warmActivateMs 為再次啟用含兩幀。非整個程式冷啟動時間。Linux 離屏兩次均無新增殘留目錄，仍待 Windows 及安裝版驗收。

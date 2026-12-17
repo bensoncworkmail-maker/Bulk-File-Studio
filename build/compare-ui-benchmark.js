@@ -1,53 +1,23 @@
 'use strict';
-// Isolate the real comparison page, with no write commands or application profile.
-const {app,BrowserWindow,ipcMain}=require('electron');
+// Chromium can keep profile files open through app.quit(). Only the parent
+// owns the temporary tree and it waits for the Electron process to exit.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {FileCompare}=require('../src/file-compare-core');
-const root=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-ui-'));
-app.setPath('userData',root);
-app.on('quit',()=>{try{fs.rmSync(root,{recursive:true,force:true});}catch(error){console.error(error.message);}});
-async function run(){
- const engine=new FileCompare(path.join(root,'profile'),{concurrency:process.argv.includes('--serial')?1:4});
- await engine.setPair(['left','right'].map(side=>{
-  const dir=path.join(root,side);fs.mkdirSync(dir);
-  for(let i=0;i<1000;i++)fs.writeFileSync(path.join(dir,String(i)),Buffer.alloc(1024,i%256));
-  return dir;
- }));
- const win=new BrowserWindow({width:1200,height:800,webPreferences:{offscreen:process.platform==='linux'&&!process.env.DISPLAY,sandbox:true,contextIsolation:true,backgroundThrottling:false,preload:path.join(__dirname,'compare-ui-preload.js')}});
- win.webContents.on('render-process-gone',(_,details)=>{console.error(details);app.exit(1);});
- ipcMain.handle('benchmark',async(event,action,value)=>{
-  if(event.sender!==win.webContents||!['state','compare','list'].includes(action))throw Error('Unexpected request');
-  const start=performance.now();
-  const result=action==='state'?{...engine.state(),locations:[]}:action==='compare'?await engine.compare():engine.list(value);
-  return {result,mainMs:performance.now()-start};
- });
- const read=name=>fs.readFileSync(path.join(__dirname,'../src',name),'utf8');
- const index=read('index.html'),page=index.slice(index.indexOf('<section id="file-compare-page"'),index.indexOf('<section id="text-compare-page"')).replace('zip-update-page hidden','zip-update-page');
- const css=['style.css','themes.css','zip-update.css','file-compare.css'].map(read).join('\n');
- await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><style>'+css+'</style>'+page));
- const result=await win.webContents.executeJavaScript(`(async()=>{
-  const calls=[],frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
-  window.settingsUI={get:()=>({compareWorkspace:{width:34,tree:false,profiles:[]}})};
-  window.fileCompareAPI={command:async(action,value)=>{
-   const start=performance.now(),{result,mainMs}=await window.benchCommand(action,value);
-   const roundTripMs=performance.now()-start;
-   calls.push({action,mainMs,roundTripMs,bridgeEstimateMs:roundTripMs-mainMs});
-   return result;
-  }};
-  ${read('table-selection.js')}
-  ${read('file-compare-ui.js')}
-  const el=id=>document.getElementById('file-compare-'+id);
-  const start=performance.now();
-  await window.fileCompareUI.activate();await frame();await frame();
-  if(el('run').disabled)throw Error(el('status').textContent);
-  const click=performance.now();el('run').click();
-  while(window.fileCompareUI.isBusy())await frame();
-  const ready=performance.now();
-  if(el('rows').querySelectorAll('[data-compare-row]').length!==100)throw Error(el('status').textContent);
-  await frame();await frame();
-  return {activateMs:click-start,interactiveMs:ready-click,renderMs:performance.now()-click,calls};
- })()`);
- console.log(JSON.stringify({concurrency:engine.concurrency,electron:process.versions.electron,platform:process.platform,...result}));
+const {spawnSync}=require('node:child_process');
+function run(){
+ const electron=require('electron');
+ if(typeof electron!=='string')throw Error('Run with node build/compare-ui-benchmark.js');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-ui-'));
+ try{
+  const args=[path.join(__dirname,'compare-ui-electron.js')];
+  if(process.argv.includes('--serial'))args.push('--serial');
+  if(process.platform==='linux'&&!process.env.DISPLAY)args.unshift('--ozone-platform=headless','--disable-gpu');
+  const env={...process.env,TEMP:dir,TMP:dir,TMPDIR:dir};
+  delete env.ELECTRON_RUN_AS_NODE;
+  const result=spawnSync(electron,args,{env,stdio:'inherit'});
+  if(result.error)throw result.error;
+  if(result.status!==0)throw Error('Electron benchmark failed: '+(result.signal||result.status));
+ }finally{
+  fs.rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:200});
+ }
 }
-setTimeout(()=>{console.error('UI benchmark timeout');app.exit(1);},150000).unref();
-app.whenReady().then(run).then(()=>app.quit(),error=>{console.error(error);app.exit(1);});
+run();
