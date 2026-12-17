@@ -173,3 +173,82 @@ test('full restore rejects malformed ZIP roots before creating a restore point',
  assert.equal(h.profile.history().length,0);
  assert.equal(fs.existsSync(path.join(h.root,'restored-ui.json')),false);
 });
+
+test('V05 settings file and full profile carry the same comparison category across isolated roots',async t=>{
+ const {createSettingsExport,writeSettingsExport}=require('../src/settings-export');
+ const {importer}=require('../src/compare-settings');
+ const {comparisonPatch,normalize,load,KEY}=require('../src/settings-model');
+ const source=setup(t),target=setup(t);
+ const profile={name:'發佈',mode:'archive',paths:['a.zip','b.zip'],prefixes:['release','src'],exclude:''};
+ const ui={settings:{theme:'light',compareWorkspace:{tree:true,width:42,profiles:[profile]}},rules:{prefix:'報表_'}};
+ const settings=createSettingsExport(ui,source.desktop.settings,require('../package.json').version);
+ const out=path.join(source.root,'設定.json');
+ writeSettingsExport(out,settings);
+ const backup=source.profile.backup(ui);
+ const api=importer();
+ const original=normalize({theme:'dark',compareWorkspace:{tree:false,width:30,profiles:[]}});
+ let current=original.compareWorkspace;
+ for(const file of [out,source.profile.historyPath(backup.name)]){
+  const preview=await api.preview(file);
+  assert.deepEqual(preview.view,ui.settings.compareWorkspace);
+  assert.equal(await api.confirm(preview.token),true);
+  const merged=comparisonPatch(current,preview.view,'both');
+  const saved=JSON.stringify({...original,compareWorkspace:merged});
+  const reloaded=load({getItem:key=>key===KEY?saved:null});
+  assert.equal(reloaded.theme,original.theme);
+  current=reloaded.compareWorkspace;
+  assert.deepEqual(current,ui.settings.compareWorkspace);
+  await assert.rejects(api.confirm(preview.token),/失效/);
+ }
+ const exported=target.profile.snapshot({settings:{...original,compareWorkspace:current}});
+ assert.equal(exported.ui.settings.theme,original.theme);
+ assert.deepEqual(exported.ui.settings.compareWorkspace,current);
+ const pending=await api.preview(out);
+ fs.appendFileSync(out,' ');
+ await assert.rejects(api.confirm(pending.token),/變更/);
+});
+
+test('V05 legacy profile restores and its automatic backup returns the destination to its original state',t=>{
+ const {readJSON}=require('../src/profile-service');
+ const source=setup(t),target=setup(t);
+ const local={settings:{notesPanelWidth:355},rules:{prefix:'本機_'}};
+ target.desktop.update({fontSize:'17'});
+ target.productivity.save('snippets',{name:'保留',body:'本機內容',category:'測試'});
+ const before=target.productivity.get().snippets;
+ assert.equal(before.length,1);
+ const bundle=source.profile.snapshot({settings:{notesPanelWidth:320},rules:{prefix:'舊版_'}});
+ // Simulate a schema-1 export predating the optional sections.
+ for(const key of ['workflow','auxiliary','coverage','assets'])delete bundle[key];
+ delete bundle.ui.settings.compareWorkspace;
+ const fileName=file(source.root,'legacy.bfsbackup',JSON.stringify(bundle));
+ const bytes=fs.readFileSync(fileName);
+ const preview=target.profile.preview(readJSON(fileName));
+ assert.deepEqual(preview.counts.snippets,[1,0]);
+ assert.deepEqual(target.productivity.get().snippets,before);
+ const applied=target.profile.restore(preview.token,local);
+ assert.equal(applied.ui.naming.activeRules.prefix,'舊版_');
+ assert.equal(applied.ui.settings.notesPanelWidth,320);
+ assert.equal(target.productivity.get().snippets.length,0);
+ assert.throws(()=>target.profile.restore(preview.token,local),/過期/);
+ const previous=readJSON(target.profile.historyPath(applied.backup.name));
+ const restored=target.profile.restore(target.profile.preview(previous).token,applied.ui);
+ assert.equal(restored.ui.naming.activeRules.prefix,'本機_');
+ assert.equal(restored.ui.settings.notesPanelWidth,355);
+ assert.equal(target.desktop.settings.fontSize,'17');
+ assert.deepEqual(target.productivity.get().snippets,before);
+ assert.deepEqual(readJSON(path.join(target.root,'restored-ui.json')),restored.ui);
+ assert.equal(target.profile.history().length,2);
+ assert.deepEqual(fs.readFileSync(fileName),bytes);
+});
+
+test('V05 stale profile approvals and unsupported formats cannot modify the target',t=>{
+ const h=setup(t),bundle=h.profile.snapshot({});
+ const expired=h.profile.preview(bundle);
+ h.advance();
+ assert.throws(()=>h.profile.restore(expired.token,{}),/過期/);
+ const pending=h.profile.preview(bundle);
+ assert.throws(()=>h.profile.preview({...bundle,schemaVersion:2}),/不支援|不是支援/);
+ assert.throws(()=>h.profile.restore(pending.token,{}),/過期/);
+ assert.equal(h.profile.history().length,0);
+ assert.equal(fs.existsSync(path.join(h.root,'restored-ui.json')),false);
+});
