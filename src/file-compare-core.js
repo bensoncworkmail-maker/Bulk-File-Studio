@@ -26,8 +26,9 @@ function pair(left,right,kind){
  if(kind==='folder')for(const row of rows){let parent=path.posix.dirname(row.key);while(parent!=='.'){if(conflicts.has(parent)){row.status='blocked';row.error='上層路徑有衝突或無法驗證';break;}parent=path.posix.dirname(parent);}}
  return rows;
 }
+const DEFAULT_FOLDER_CONCURRENCY=8;
 class FileCompare{
- constructor(root,{now=Date.now,progress=()=>{},concurrency=4,limits=source.LIMITS}={}){
+ constructor(root,{now=Date.now,progress=()=>{},concurrency=DEFAULT_FOLDER_CONCURRENCY,limits=source.LIMITS}={}){
   this.concurrency=[1,2,4,8].includes(concurrency)?concurrency:1;
   this.root=path.resolve(root);this.now=now;this.limits=limits;this.progress=progress;
   this.update=new ZipUpdate(path.join(root,'file-compare-updates'),{protectedRoot:root,limits:{...limits,entries:Math.min(limits.entries,5000),archive:128*1024*1024},now,progress});
@@ -196,4 +197,4 @@ class FileCompare{
  async undo(id){return this.guard(async()=>{try{return await this.update.undo(id);}finally{this.invalidate();}});}
  result(id){const {dir,run}=this.update.readRun(id);return this.update.result(run,dir);}
 }
-module.exports={FileCompare,pair};
+module.exports={FileCompare,pair,DEFAULT_FOLDER_CONCURRENCY};
