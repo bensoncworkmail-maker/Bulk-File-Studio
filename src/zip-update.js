@@ -300,7 +300,14 @@ class ZipUpdate{
   }
   return results;
  });}
- destination(relative){const target=this.selected.target,file=path.resolve(target,...relative.split('/'));if(!target||!within(target,file)||file===target||within(this.protectedRoot,file))throw Error('目的地超出選定範圍');assertLocalPath(file);return file;}
+ destination(relative){const target=this.selected.target,file=path.resolve(target,...relative.split('/'));if(!target||!within(target,file)||file===target||within(this.protectedRoot,file))throw Error('目的地超出選定範圍');assertLocalPath(file);
+  // Windows may report ENOENT instead of ENOTDIR for a file used as a parent.
+  for(let dir=path.dirname(file);dir!==path.resolve(target);dir=path.dirname(dir)){
+   if(dir===path.dirname(dir))throw Error('目的地超出選定範圍');
+   try{if(!fs.lstatSync(dir).isDirectory())throw Error('目標上層不是資料夾');}
+   catch(e){if(e.code!=='ENOENT')throw e;}
+  }
+  return file;}
  async compareStructure(rows){
   const parents=new Set(rows.map(row=>path.posix.dirname(row.relative)).filter(parent=>parent!=='.'));
   let missing=0;

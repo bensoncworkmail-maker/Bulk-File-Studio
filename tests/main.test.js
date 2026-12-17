@@ -9,7 +9,8 @@ const { createRequire } = require('node:module');
 
 function harness(t, overrides = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brs-main-test-'));
-  t.after(() => {events.get('will-quit')?.();fs.rmSync(dir, { recursive:true, force:true });});
+  const connections=[];
+  t.after(() => {events.get('will-quit')?.();for(const store of connections)store.close();fs.rmSync(dir, { recursive:true, force:true,maxRetries:5 });});
   overrides.prepareProfile?.(dir);
   const handlers = new Map();
   const main = path.resolve(__dirname, '../src/main.js');
@@ -43,7 +44,7 @@ function harness(t, overrides = {}) {
     __dirname:path.dirname(main), process:overrides.argv?Object.create(process,{argv:{value:overrides.argv}}):process, setTimeout:overrides.setTimeoutFn??setTimeout,
     clearTimeout:overrides.clearTimeoutFn??clearTimeout, setImmediate
   }, { filename:main });
-  return {app:electron.app,clipboard:electron.clipboard,shell:electron.shell,messages,popup:()=>popup,popupClosed:()=>popupClosed,shortcuts:electron.globalShortcut, dir, dialog:electron.dialog, handlers, windows, registered, rawHandlers, network, opened, shown, getCopied:()=>copied, events, nativeTheme, historyPath:path.join(dir, 'last-rename.json') };
+  return {connections,app:electron.app,clipboard:electron.clipboard,shell:electron.shell,messages,popup:()=>popup,popupClosed:()=>popupClosed,shortcuts:electron.globalShortcut, dir, dialog:electron.dialog, handlers, windows, registered, rawHandlers, network, opened, shown, getCopied:()=>copied, events, nativeTheme, historyPath:path.join(dir, 'last-rename.json') };
 }
 
 test('startup navigation waits for the trusted renderer and forwarded commands reuse it',t=>{
@@ -1420,9 +1421,12 @@ test('Everything tracked-search IPC derives current files, validates actions and
  h.handlers.get('everything-tracking-remove')(null,query.id);assert.equal(h.handlers.get('everything-tracking-list')().queries.length,0);assert.equal(h.handlers.get('favorites-list')().items.length,1);assert.equal(fs.readFileSync(file,'utf8'),'content');
 });
 
-function trackedResults(t){
+function trackedResults(t,recycleWindowsBatch=()=>null){
  let paths=[];class Bridge{status(){return {supported:true,configured:true,enabled:true};}async search(){return {rows:paths.map(file=>({path:file,name:path.basename(file)})),truncated:false,skipped:0};}cancel(){}}
- const h=harness(t,{'./everything-bridge':{EverythingBridge:Bridge}}),query=h.handlers.get('everything-tracking-save')(null,{name:'All',text:'*',mode:'syntax',type:'all',tags:[],enabled:true});
+ const h=harness(t,{'./everything-bridge':{EverythingBridge:Bridge},
+  './windows-file-icons':{WindowsFileIcons:class{constructor({getFileIcon}){this.get=getFileIcon;}close(){}}},
+  './windows-trash':{recycleWindowsBatch}
+ }),query=h.handlers.get('everything-tracking-save')(null,{name:'All',text:'*',mode:'syntax',type:'all',tags:[],enabled:true});
  return {...h,setPaths:value=>paths=value,refresh:async()=> (await h.handlers.get('everything-tracking-refresh')(null,query.id)).queries[0].snapshot,action:(token,indices,kind,input)=>h.handlers.get('everything-tracking-action')(null,query.id,token,indices,kind,input)};
 }
 test('tracked bulk opening confirms, opens files and folders, and deduplicates locations without adding favorites',async t=>{
@@ -1669,7 +1673,7 @@ test('workspace recycle explains retained paths and offers record-only confirmat
  const record=state.document.records[0];
  const recycle=()=>h.handlers.get('notes-trash-references')(null,[{id:record.id,version:record.version}],false,state.revision);
  const store=new(require('../src/notes-store').NotesStore)(path.join(h.dir,'workspace.sqlite'));
- t.after(()=>store.close());
+ h.connections.push(store);
  const draft=store.createDraft();
  const withLink=store.saveDraft(draft.id,draft.version,{attachments:[{path:file,type:'file'}]});
  const recycled=[];
@@ -1788,7 +1792,7 @@ test('workspace recycles a draft image after references are removed and retains 
 test('workspace retains emptied draft folders still in use, and never cleans external folders',async t=>{
  const h=harness(t),draftRoot=path.join(h.dir,'draft-images'),uuid=require('node:crypto').randomUUID;
  const store=new(require('../src/notes-store').NotesStore)(path.join(h.dir,'workspace.sqlite'));
- t.after(()=>store.close());
+ h.connections.push(store);
  const active=path.join(draftRoot,store.createDraft().id);
  const linked=path.join(draftRoot,uuid()),nonempty=path.join(draftRoot,uuid()),unrelated=path.join(draftRoot,uuid());
  const external=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-recycle-folder-'));
@@ -1918,7 +1922,7 @@ test('sticker attachment menus honor action preferences and reject stale selecti
  popup(fileIndex,link.ref,link.location);
  const {template,options}=h.popup(),action=label=>template.find(item=>item.label===label).click();
  assert.equal(options.window,sticker);
- assert.deepEqual(template.map(item=>item.label),['開啟圖片','在檔案總管定位','複製名稱','複製完整路徑']);
+ assert.deepEqual(template.map(item=>item.label),['開啟圖片','在檔案總管定位','複製名稱','複製完整路徑',...(process.platform==='win32'?['文字辨識並複製']:[])]);
  await action('開啟圖片');await action('在檔案總管定位');
  assert.equal(h.opened.at(-1),file);assert.equal(h.shown.at(-1),file);
  await action('複製名稱');assert.equal(h.getCopied(),'test image.png');
@@ -2699,4 +2703,22 @@ test('prompt rules bind native dialog selections to the owning window and reload
  assert.equal(reload(null,[rows[0].id])[0].text,'# 規範\n第二版');
  fs.writeFileSync(filename,Buffer.from([0xff]));
  assert.throws(()=>reload(null,[rows[0].id]),/UTF-8/);
+});
+
+test('tracked Windows batch reports mixed outcomes without a second recycle attempt',async t=>{
+ let called=0;
+ const h=trackedResults(t,verify=>{
+  const targets=verify();called++;
+  return targets.map(file=>{if(file===files[1])return 'locked';fs.unlinkSync(file);return null;});
+ });
+ const files=['ok.txt','busy.txt'].map(name=>path.join(h.dir,name));
+ for(const file of files)fs.writeFileSync(file,'unchanged');
+ h.setPaths(files);const snapshot=await h.refresh();
+ await h.action(snapshot.token,[0,1],'favorite');
+ h.dialog.showMessageBox=async()=>({response:0});
+ h.shell.trashItem=()=>assert.fail('no single-item retry');
+ const result=await h.action(snapshot.token,[0,1],'trash');
+ assert.equal(called,1);assert.equal(result.trashed,1);assert.equal(result.failures.length,1);
+ assert.deepEqual(h.handlers.get('favorites-list')().items.map(item=>item.path),[files[1]]);
+ assert.equal(fs.readFileSync(files[1],'utf8'),'unchanged');
 });

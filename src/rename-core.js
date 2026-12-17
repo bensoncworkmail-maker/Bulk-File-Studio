@@ -272,7 +272,11 @@ function prepareUndo(history,{onProgress}={}) {
   if (!Array.isArray(history.moves) || !history.moves.length) throw new Error('沒有可復原的操作紀錄');
   const reversed = history.moves.map(move => {
     if (!move || typeof move !== 'object') throw new Error('復原紀錄不完整，操作已取消；請手動核對檔案。');
-    const fp = move.expectedFingerprint;
+    const original = move.expectedFingerprint;
+    const fp = move.destinationFingerprint ?? original;
+    if (fp !== original && (!original || !['dev','ino','mtimeNs','size','sha256','verification'].every(k=>fp[k]===original[k]) || !/^\d+$/.test(fp.birthtimeNs))) {
+      throw new Error('復原紀錄不完整，操作已取消；請手動核對檔案。');
+    }
     if (typeof move.source !== 'string' || typeof move.destination !== 'string' ||
         !path.isAbsolute(move.source) || !path.isAbsolute(move.destination) ||
         !fp || !identityFields.every(field => typeof fp[field] === 'string') || (fast?fp.verification!=='fast'||fp.sha256!==undefined:fp.verification!==undefined||!/^[a-f0-9]{64}$/.test(fp.sha256))) {
@@ -324,15 +328,35 @@ function executeMoves(moves,{onProgress}={}) {
       do { temp = path.join(path.dirname(move.source), `.brs-${crypto.randomUUID()}.tmp`); }
       while (pathExists(temp));
       fs.renameSync(move.source, temp);
-      staged.push({ ...move, temp });
+      staged.push({ ...move, temp, original:move });
       reportProgress(onProgress,{phase:'staging',fileIndex:staged.length,totalFiles:moves.length,name:path.basename(move.source)});
     }
     for (const move of staged) {
       if (move.expectedFingerprint) assertFingerprint(move.temp, move.expectedFingerprint, false);
       if (pathExists(move.destination)) throw new Error(`目標名稱在執行期間已被建立：${move.destination}`);
-      fs.renameSync(move.temp, move.destination);
-      completed.push(move);
+      // Windows may tunnel a recently vacated name's creation time. Pin the
+      // staged file across the rename. Only the birth time may change.
+      const expected=move.expectedFingerprint;
+      const fd=process.platform==='win32' && expected ? fs.openSync(move.temp,'r') : null;
+      try {
+        if (fd!==null && !sameIdentity(fileIdentity(fs.fstatSync(fd,{bigint:true})),expected)) throw Error('暫存檔案已被替換');
+        fs.renameSync(move.temp, move.destination);
+        completed.push(move);
+        if (fd!==null) {
+          const after=fileIdentity(fs.lstatSync(move.destination,{bigint:true}));
+          if (!sameIdentity(after,expected)) {
+            const updated={...expected,birthtimeNs:after.birthtimeNs};
+            if (after.ino==='0'||!sameIdentity(after,updated)||!sameIdentity(after,fileIdentity(fs.fstatSync(fd,{bigint:true})))) throw Error('重新命名後檔案已被修改或替換');
+            assertFingerprint(move.destination,updated);
+            move.expectedFingerprint=updated;
+          }
+        }
+      } finally { if(fd!==null)fs.closeSync(fd); }
       reportProgress(onProgress,{phase:'renaming',fileIndex:completed.length,totalFiles:moves.length,name:path.basename(move.destination)});
+    }
+    for(const move of completed){
+      if(move.expectedFingerprint!==move.original.expectedFingerprint)move.original.destinationFingerprint=move.expectedFingerprint;
+      else if(Object.hasOwn(move.original,'destinationFingerprint'))delete move.original.destinationFingerprint;
     }
     return moves.length;
   } catch (original) {

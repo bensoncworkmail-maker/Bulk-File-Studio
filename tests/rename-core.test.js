@@ -231,3 +231,29 @@ test('fast rename and serialized undo do not read file contents, while detecting
 test('fast mode retains swap support, complete-batch conflict checks and rollback without inspecting contents',t=>{
  const {dir,make}=fixture(t),a=make('a.txt','A'),b=make('b.txt','B');let moves=snapshotMoves([{source:a,destination:b},{source:b,destination:a}],{verification:'fast'});executeMoves(moves);assert.equal(fs.readFileSync(a,'utf8'),'B');executeMoves(prepareUndo({version:4,kind:'rename',verification:'fast',state:'completed',moves}));assert.equal(fs.readFileSync(a,'utf8'),'A');moves=snapshotMoves([{source:a,destination:path.join(dir,'x.txt')},{source:b,destination:path.join(dir,'y.txt')}],{verification:'fast'});const rename=fs.renameSync;let calls=0;fs.renameSync=(...args)=>{if(++calls===3)throw new Error('injected');return rename(...args);};try{assert.throws(()=>executeMoves(moves),/injected/);}finally{fs.renameSync=rename;}assert.equal(fs.readFileSync(a,'utf8'),'A');assert.equal(fs.readFileSync(b,'utf8'),'B');const occupied=make('x.txt');assert.throws(()=>executeMoves(moves),/已存在/);assert.equal(fs.existsSync(occupied),true);
 });
+
+for(const verification of ['fast','full'])test('Windows name tunneling records only verified birth-time changes: '+verification,t=>{
+ const {make,dir}=fixture(t),a=make('one.txt','one'),b=make('two.txt','two');
+ const {FavoritesStore}=require('../src/favorites-store'),favorites=new FavoritesStore(path.join(dir,'favorites.json'));
+ favorites.addPaths([a],['one']);
+ // Simulate a Windows volume assigning a new creation time to the same file ID.
+ const times=new Map(),stat=fs.lstatSync,rename=fs.renameSync;
+ const adapt=s=>{
+  if(times.has(s.ino))s.birthtimeNs=times.get(s.ino);
+  return s;
+ };
+ const fake={...fs,lstatSync:(...args)=>adapt(stat(...args)),fstatSync:(...args)=>adapt(fs.fstatSync(...args)),
+  renameSync:(from,to)=>{rename(from,to);if(to===a||to===b){const s=stat(to,{bigint:true});times.set(s.ino,s.birthtimeNs+12345n);}}};
+ const core={},filename=require.resolve('../src/rename-core'),local=require('node:module').createRequire(filename);
+ require('node:vm').runInNewContext(fs.readFileSync(filename,'utf8'),{module:core,require:n=>n==='node:fs'?fake:local(n),process:{platform:'win32'},Buffer});
+ const api=core.exports,moves=api.snapshotMoves([{source:a,destination:b},{source:b,destination:a}],{verification});
+ api.executeMoves(moves);
+ assert.notEqual(moves[0].expectedFingerprint.birthtimeNs,moves[0].destinationFingerprint.birthtimeNs);
+ assert.equal(favorites.applyMoves(moves),1);
+ assert.equal(favorites.read().items[0].identity.birthtimeNs,moves[0].destinationFingerprint.birthtimeNs);
+ const history=JSON.parse(JSON.stringify({version:verification==='fast'?4:2,state:'completed',kind:'rename',verification,moves}));
+ const bad=structuredClone(history);bad.moves[0].destinationFingerprint.ino='0';
+ assert.throws(()=>api.prepareUndo(bad),/紀錄不完整/);
+ const reversed=api.prepareUndo(history);api.executeMoves(reversed);assert.equal(favorites.applyMoves(reversed),1);
+ assert.equal(fs.readFileSync(a,'utf8'),'one');assert.equal(fs.readFileSync(b,'utf8'),'two');
+});
