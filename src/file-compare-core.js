@@ -27,7 +27,8 @@ function pair(left,right,kind){
  return rows;
 }
 class FileCompare{
- constructor(root,{now=Date.now,progress=()=>{},limits=source.LIMITS}={}){
+ constructor(root,{now=Date.now,progress=()=>{},concurrency=4,limits=source.LIMITS}={}){
+  this.concurrency=[1,2,4,8].includes(concurrency)?concurrency:1;
   this.root=path.resolve(root);this.now=now;this.limits=limits;this.progress=progress;
   this.update=new ZipUpdate(path.join(root,'file-compare-updates'),{protectedRoot:root,limits:{...limits,entries:Math.min(limits.entries,5000),archive:128*1024*1024},now,progress});
   this.update.sessionDir=this.update.work;this.stages=new Set();
@@ -72,7 +73,9 @@ class FileCompare{
   this.progress({phase:'scan',current:0,total:2,name:'掃描左側'});const left=await archive.scan(this,a,options?.[0],budget,exclude,check);
   this.progress({phase:'scan',current:1,total:2,name:'掃描右側'});const right=await archive.scan(this,b,options?.[1],budget,exclude,check);check();
   if(this.mode==='archive')await Promise.all(this.sources.map(item=>this.verifyRoot(item)));
+  const pairStart=this.measure?performance.now():0;
   const rows=pair(left,right,this.mode==='archive'?'folder':this.mode);const complete=left.complete&&right.complete;if(!complete)for(const row of rows)if(['left-only','right-only'].includes(row.status)){row.status='unverified';row.error='掃描不完整，無法確認另一側是否存在';}
+  this.measure?.('pair',performance.now()-pairStart);
   this.plan={token:crypto.randomUUID(),revision:0,at:this.now(),rows,byId:new Map(rows.map(r=>[r.id,r])),complete,errors:[...left.errors,...right.errors],excluded:left.excluded+right.excluded};
   if(complete){const recent={mode:this.mode,...archive.mappings(this.mode,this.sources.map((s,i)=>s.kind==='archive'?options?.[i]?.prefix||'':'')),paths:this.sources.map(x=>x.path),exclude};this.update.history.compareRecent=[recent,...this.recent().filter(x=>x.mode!==recent.mode||x.paths.join('\0')!==recent.paths.join('\0')||x.exclude!==exclude||JSON.stringify(x.prefixes)!==JSON.stringify(recent.prefixes))].slice(0,10);this.update.save();}
   this.progress({phase:'scan',current:2,total:2,name:'比較完成'});return this.summary();
@@ -98,7 +101,9 @@ class FileCompare{
   const p=this.get(token);if(!['name','status','left','right'].includes(sort)||!['asc','desc'].includes(direction))throw Error('比較清單選項無效');
   let rows=this.filtered(p,{query,status,scope,tree});
   const value=r=>sort==='name'?r.relative:sort==='status'?r.status:r[sort]?.size??-1;const d=direction==='desc'?-1:1;
+  const sortStart=this.measure?performance.now():0;
   rows.sort((a,b)=>d*(typeof value(a)==='number'?value(a)-value(b):String(value(a)).localeCompare(String(value(b)),'zh-Hant',{numeric:true}))||a.relative.localeCompare(b.relative));
+  this.measure?.('sort',performance.now()-sortStart);
   const last=Math.max(0,Math.ceil(rows.length/100)-1),index=Math.min(last,Math.max(0,Number.isInteger(page)?page:0));return {...this.summary(),filtered:rows.length,page:index,last,rows:rows.slice(index*100,index*100+100).map(r=>this.rowData(r))};
  }
  decide({token,revision,ids,choice,filter}){this.assertIdle();if(!Number.isInteger(revision))throw Error('缺少比較決定版本');const p=this.get(token,revision);if(filter!==undefined){if(ids!==undefined)throw Error('請指定單一批次範圍');ids=this.filtered(p,filter).map(row=>row.id);}if(!CHOICES.includes(choice)||!Array.isArray(ids)||!ids.length||ids.length>this.limits.entries*2||new Set(ids).size!==ids.length)throw Error('保留決定無效');const rows=ids.map(id=>p.byId.get(id));if(rows.some(r=>!r))throw Error('比較項目已失效');

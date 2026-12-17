@@ -16,7 +16,7 @@ async function inspect(file,mode,root){
 // Members stay in the ZIP service's private UUID staging directory. Only logical names
 // enter the comparison tree; no archive name is used as a local extraction path.
 async function scan(service,item,options,budget,exclude,check){
- if(item.kind!=='archive')return source.scan(item,service.root,exclude,check,service.limits);
+ if(item.kind!=='archive')return source.scan(item,service.root,exclude,check,service.limits,{concurrency:service.mode==='folder'?service.concurrency:1});
  const {password='',prefix=''}=options||{};
  if(typeof password!=='string'||password.length>1024||typeof prefix!=='string')throw Error('ZIP 選項無效');
  const base=prefix?entryPath(prefix)+'/':'';

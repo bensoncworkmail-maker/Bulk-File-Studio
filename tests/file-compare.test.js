@@ -83,3 +83,48 @@ test('filtered tree preserves matching descendants through shared ancestors with
  assert.equal(list({status:'different',scope:'shared/deep'}).rows[0].decision,'skip');
  assert.equal(list({status:'different'}).rows.find(r=>r.relativePath==='direct.txt').decision,'left');
 });
+test('bounded folder batches preserve order, hashes and incomplete scan rules',async t=>{
+ const {left,right,write,root}=await fixture(t);
+ for(const name of ['10','2','1','folder/child','Z','a','b','c','d']){
+  await write(left,name,name);await write(right,name,name==='a'?'A':name);
+ }
+ let reference;
+ for(const concurrency of [1,2,4,8]){
+  const service=new FileCompare(root,{concurrency});
+  await service.setPair([left,right]);
+  const result=await service.compare(),page=service.list(result);
+  assert.equal(result.complete,true);assert.equal(result.counts.different,1);
+  const actual=page.rows.map(row=>[row.relativePath,row.status]);
+  reference??=actual;assert.deepEqual(actual,reference);
+  for(const row of service.plan.rows)if(row.left.kind==='file')assert.match(row.left.hash,/^[0-9a-f]{64}$/);
+ }
+ const limited=new FileCompare(root,{concurrency:8,limits:{...LIMITS,total:3}});
+ await limited.setPair([left,right]);const incomplete=await limited.compare();
+ assert.equal(incomplete.complete,false);await assert.rejects(limited.preview(incomplete),/不完整/);
+});
+test('batch cancellation drains readers, clears plan and permits retry after a read failure',async t=>{
+ const {left,right,write,compare}=await fixture(t,{concurrency:4});
+ for(let i=0;i<12;i++)for(const dir of [left,right])await write(dir,String(i),'data');
+ const original=fs.createReadStream;
+ let active=0,peak=0,mode='cancel';
+ t.mock.method(fs,'createReadStream',function(file,...args){
+  const stream=original.call(fs,file,...args);
+  active++;peak=Math.max(peak,active);
+  stream.once('close',()=>active--);
+  if(mode==='cancel'&&active===2)compare.cancel();
+  if(mode==='error'&&path.basename(file)==='2')process.nextTick(()=>stream.destroy(Error('simulated read error')));
+  return stream;
+ });
+ await assert.rejects(compare.compare(),{code:'CANCELED'});
+ assert.equal(compare.plan,null);assert.equal(compare.busy,false);
+ for(let i=0;i<100&&active;i++)await new Promise(resolve=>setTimeout(resolve,5));
+ assert.equal(active,0);assert.ok(peak>=2&&peak<=4);
+ mode='error';const failed=await compare.compare();assert.equal(failed.complete,false);
+ assert.match(failed.errors.join(' '),/simulated read error/);
+ mode='normal';assert.equal((await compare.compare()).counts.same,12);assert.equal(active,0);
+});
+test('benchmark uses median and nearest-rank p95',()=>{
+ const {stats}=require('../build/compare-benchmark');
+ assert.deepEqual(stats([8,1,4,2]),{min:1,median:3,p95:8,max:8});
+ assert.equal(stats(Array.from({length:20},(_,i)=>i+1)).p95,19);
+});

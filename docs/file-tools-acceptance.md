@@ -41,3 +41,34 @@ Linux x64 tmpfs 單次核心量測（不含建立樣本與選取來源，非 Win
 | Electron 45.1.0 內建 Node 24.22.1 | 1556 ms | 135 ms | 2829 ms | 1.64 ms | 326540 KiB |
 
 兩次 513 MiB 均為 blocked、掃描不完整、選取零項。取消後無殘留計畫。check:deps、check:app、npm test（1365 項）、Electron Node 模式相關測試（97 項）及 Linux 解包版 ASAR 版本與四個修改模組比對通過。Windows 腳本在 Linux 依平台限制退出。T01–T20 尚未逐項完成實機驗收。
+
+## v1.197.0 · 2026-12-17 · D1、D2
+
+Windows CMD 在已安裝專案依賴的本機原始碼目錄執行 `Benchmark-Windows.cmd`。至少預留 3 GiB，關閉其他大量 I/O 工作，維持測試視窗在前景，勿操作。產物位於新建的 Benchmark-隨機數-隨機數 目錄。分享前請核對 TEMP、錯誤記錄及個人路徑。單獨執行範例如下。
+
+```cmd
+node build\compare-benchmark.js --repeat=3 --counts=1000,5000,10000 --workers=1,2,4,8 > matrix.jsonl 2> summary.txt
+node build\compare-benchmark.js --profile --workers=1,4 --bytes=1024,4096 > profile.jsonl 2> profile.txt
+node_modules\.bin\electron.cmd build\compare-ui-benchmark.js --serial
+node_modules\.bin\electron.cmd build\compare-ui-benchmark.js
+```
+
+前兩條以每行一筆 JSON 輸出，摘要含最小、中位、最近秩 P95 及最大值。三輪 P95 等於最大值，不能代表長期尾部。樣本建置與清除各自計時。compare 包括左右掃描、配對與歷史保存，list 含篩選、排序與首 100 列。僅一般資料夾內不超過 1 MiB 的檔案分批，目錄及大檔循序處理。各批按原順序預留容量、等待全部結束再提交，無跨檔案快取。單路對照沿用原驗證順序。深層、大檔、取消與超限對照使用選項內的四路或第一個值。比較記憶體請以不同程序分開執行 --workers=1 和 --workers=4。
+
+### Linux x64 tmpfs · Node 24.24.0 · 開發候選三輪中位數（毫秒）
+
+| 每側 1 KiB 檔案數 | 1 路 | 2 路 | 4 路 | 8 路 |
+|---:|---:|---:|---:|---:|
+| 1000 | 1820 | 814 | 737 | 718 |
+| 5000 | 5872 | 3350 | 3293 | 3155 |
+| 10000 | 10800 | 7457 | 6415 | 6212 |
+
+此矩陣在開發期間執行，有其他程序負載，樣本剛建立，快取未清空。8 路對 4 路的中位數收益有限，萬對最大耗時 9197 vs 6651 ms，採 4 路限制同時開啟數。最終版加強讀取上限至已預留大小後，獨立程序三輪（1 → 4 路）千對 1599 → 672 ms，48 層 156 → 153 ms，511 MiB 1756 → 1423 ms，取消 2.14 → 2.31 ms。兩者 513 MiB 皆阻擋。千對階段累計峰值 79780 → 83768 KiB，全程峰值 133156 → 161404 KiB。大檔策略未並行，差異不歸因於並行。
+
+診斷另跑。千對單路掃描約 1607 ms，lstat 10008 次約 688 ms，路徑檢查 8005 次約 123 ms（含 lstatSync 48026 次），stat、realpath 各零次。open/read/close 分別 2000/4000/2000 次，約 138/261/120 ms。SHA-256 update 加 digest 約 10 ms，配對 3.7 ms，排序 20.3 ms。統計 Node 公開 API，含嵌套及並行等待，不可相加。保留全部驗證，避免改動 ZIP 與 SHA-256。
+
+Electron 45.1.0 Linux 離屏單次使用實際比較頁、隔離的設定及唯讀 IPC 測試橋。啟用到可操作 23.9 → 25.2 ms，按比較到解除忙碌 1695 → 1043 ms，首 100 列再等兩幀 1717 → 1064 ms。compare/list 往返扣除主程序處理約 0.93/2.04 → 0.79/1.95 ms，包含排程與序列化，無法分離純傳輸。未量測整個應用程式冷啟動或實體顯示器。Electron 退出時可能留下暫存瀏覽器快取。
+
+Windows 10 19045、Node 24.22.2、WD PC SN730 NVMe 使用者提供的 v1.196.1 單次千對 4428 ms，48 層 721 ms，511 MiB 2408 ms，取消 1.57 ms，峰值 132904 KiB。v1.197.0 Windows 尚待複測，HDD 延後。D3、完整專案輸出與額外設定均未啟用。無資料遷移。
+
+參考 [Node 24.22.2 fs](https://nodejs.org/download/release/v24.22.2/docs/api/fs.html)、[Node 24.22.1 fs](https://nodejs.org/download/release/v24.22.1/docs/api/fs.html)、[Electron IPC](https://www.electronjs.org/docs/latest/api/ipc-renderer)。
