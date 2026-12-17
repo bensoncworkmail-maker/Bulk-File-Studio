@@ -28,6 +28,22 @@ async function verifiedFile(file,root,check=()=>{},max=LIMITS.file){
  if(!value||identity(before)!==identity(after))throw Error('檔案在讀取期間變更');
  return {...value,identity:identity(after),file};
 }
+// Only the read-only scan has an enumeration snapshot. Never carry it
+// over to preview, apply or restore. Check the full path on both sides of I/O.
+const hashContents=require('./file-content-hash');
+async function scanFile(file,root,snapshot,check,max){
+ if(snapshot.nlink>1n)throw Error('不接受硬連結檔案');
+ const expected=identity(snapshot);
+ const before=await fsp.lstat(file,{bigint:true});
+ if(!before.isFile()||identity(before)!==expected)throw Error('掃描期間檔案已變更');
+ check();
+ const resolved=safePath(file,root);
+ const value=await hashContents(resolved,check,max);
+ const after=await fsp.lstat(resolved,{bigint:true});
+ safePath(resolved,root);
+ if(!after.isFile()||identity(after)!==expected||value.size!==Number(after.size))throw Error('檔案在讀取期間變更');
+ return {...value,identity:expected,file:resolved,mtime:Number(after.mtimeMs)+Number(after.mtimeNs%1000000n)/1e6,mode:Number(after.mode)};
+}
 async function verifyDestination(root,destination,protectedRoot,check=()=>{},cache){
  const relative=path.relative(root,destination);if(!relative||!within(root,destination))throw Error('輸出超出指定位置');
  let current=root;for(const part of relative.split(path.sep)){
@@ -61,13 +77,15 @@ async function scan(source,root,exclude,check=()=>{},limits=LIMITS,{metadataOnly
   let row={relative,kind:stat.isDirectory()?'folder':'file'};
   try{
    if(entryPath(relative)!==relative)throw Error('不安全或不相容的相對路徑');
-   safePath(file,root);
+   if(metadataOnly||!stat.isFile()||source.kind!=='folder')safePath(file,root);
    if(!stat.isFile()&&!stat.isDirectory())throw Error('連結或特殊項目');
    if(stat.isFile()){
     if(metadataOnly){row={...row,size:Number(stat.size),mtime:Number(stat.mtimeMs)};}else{
      if(stat.size>BigInt(limits.file))throw Error('檔案超過比較大小限制');
      const amount=Number(stat.size);total+=amount;if(total>limits.total)throw Error('掃描總大小超過上限');
-     const verified=await verifiedFile(file,root,stop,width>1?amount:limits.file);if(width>1&&verified.size!==amount)throw Error('掃描期間檔案大小變更');total+=verified.size-amount;if(total>limits.total)throw Error('掃描總大小超過上限');row={...row,...verified};
+     const verified=source.kind==='folder'?await scanFile(file,root,stat,stop,amount):await verifiedFile(file,root,stop,limits.file);
+     total+=verified.size-amount;if(total>limits.total)throw Error('掃描總大小超過上限');
+     row={...row,...verified};
     }
    }else row={...row,file,identity:directoryIdentity(stat),size:0};
   }catch(error){if(error.code==='CANCELED')throw error;row={relative,kind:'blocked',error:error.message};}

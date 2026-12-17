@@ -1,0 +1,58 @@
+'use strict';
+// Isolate the real comparison page, with no write commands or application profile.
+const {app,BrowserWindow,ipcMain}=require('electron');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {FileCompare}=require('../src/file-compare-core');
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-ui-'));
+app.setPath('userData',root);
+async function run(){
+ const engine=new FileCompare(path.join(root,'profile'),{concurrency:process.argv.includes('--serial')?1:4});
+ await engine.setPair(['left','right'].map(side=>{
+  const dir=path.join(root,side);fs.mkdirSync(dir);
+  for(let i=0;i<1000;i++)fs.writeFileSync(path.join(dir,String(i)),Buffer.alloc(1024,i%256));
+  return dir;
+ }));
+ const windowStart=performance.now();
+ const win=new BrowserWindow({width:1200,height:800,webPreferences:{offscreen:process.platform==='linux'&&!process.env.DISPLAY,sandbox:true,contextIsolation:true,backgroundThrottling:false,preload:path.join(__dirname,'compare-ui-preload.js')}});
+ win.webContents.on('render-process-gone',(_,details)=>{console.error(details);app.exit(1);});
+ ipcMain.handle('benchmark',async(event,action,value)=>{
+  if(event.sender!==win.webContents||!['state','compare','list'].includes(action))throw Error('Unexpected request');
+  const start=performance.now();
+  const result=action==='state'?{...engine.state(),locations:[]}:action==='compare'?await engine.compare():engine.list(value);
+  return {result,mainMs:performance.now()-start};
+ });
+ const read=name=>fs.readFileSync(path.join(__dirname,'../src',name),'utf8');
+ const index=read('index.html'),page=index.slice(index.indexOf('<section id="file-compare-page"'),index.indexOf('<section id="text-compare-page"')).replace('zip-update-page hidden','zip-update-page');
+ const css=['style.css','themes.css','zip-update.css','file-compare.css'].map(read).join('\n');
+ await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><style>'+css+'</style>'+page));
+ const loadMs=performance.now()-windowStart;
+ const result=await win.webContents.executeJavaScript(`(async()=>{
+  const calls=[],frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+  window.settingsUI={get:()=>({compareWorkspace:{width:34,tree:false,profiles:[]}})};
+  window.fileCompareAPI={command:async(action,value)=>{
+   const start=performance.now(),{result,mainMs}=await window.benchCommand(action,value);
+   const roundTripMs=performance.now()-start;
+   calls.push({action,mainMs,roundTripMs,bridgeEstimateMs:roundTripMs-mainMs});
+   return result;
+  }};
+  ${read('table-selection.js')}
+  ${read('file-compare-ui.js')}
+  const el=id=>document.getElementById('file-compare-'+id);
+  const start=performance.now();
+  await window.fileCompareUI.activate();
+  const activated=performance.now();
+  await frame();await frame();
+  const firstPaint=performance.now();
+  await window.fileCompareUI.activate();await frame();await frame();
+  if(el('run').disabled)throw Error(el('status').textContent);
+  const click=performance.now();el('run').click();
+  while(window.fileCompareUI.isBusy())await frame();
+  const ready=performance.now();
+  if(el('rows').querySelectorAll('[data-compare-row]').length!==100)throw Error(el('status').textContent);
+  await frame();await frame();
+  return {activateMs:firstPaint-start,activateTaskMs:activated-start,frameWaitMs:firstPaint-activated,warmActivateMs:click-firstPaint,interactiveMs:ready-click,renderMs:performance.now()-click,calls};
+ })()`);
+ console.log(JSON.stringify({loadMs,concurrency:engine.concurrency,electron:process.versions.electron,platform:process.platform,...result}));
+}
+setTimeout(()=>{console.error('UI benchmark timeout');app.exit(1);},150000).unref();
+app.whenReady().then(run).then(()=>app.quit(),error=>{console.error(error);app.exit(1);});

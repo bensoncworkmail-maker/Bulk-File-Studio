@@ -12,9 +12,9 @@ echo Measuring individual operations...
 node build\compare-benchmark.js --profile --workers=1,4 >"%out%\profile.jsonl" 2>"%out%\profile.txt"
 if errorlevel 1 goto failed
 echo Testing the comparison page. Leave the test window untouched.
-call node_modules\.bin\electron.cmd build\compare-ui-benchmark.js --serial >"%out%\ui-serial.jsonl" 2>"%out%\ui-serial.log"
+node build\compare-ui-benchmark.js --serial >"%out%\ui-serial.jsonl" 2>"%out%\ui-serial.log"
 if errorlevel 1 goto failed
-call node_modules\.bin\electron.cmd build\compare-ui-benchmark.js >"%out%\ui.jsonl" 2>"%out%\ui.log"
+node build\compare-ui-benchmark.js >"%out%\ui.jsonl" 2>"%out%\ui.log"
 if errorlevel 1 goto failed
 echo Done. Review local paths before sharing "%out%".
 pause
