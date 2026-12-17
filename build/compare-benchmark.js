@@ -44,21 +44,28 @@ async function run(){
   const rssBefore=process.memoryUsage.rss();
   const delay=require('node:perf_hooks').monitorEventLoopDelay({resolution:10});
   delay.enable();
+  let sampledRSSBytes=rssBefore;
+  const sampleRSS=()=>{sampledRSSBytes=Math.max(sampledRSSBytes,process.memoryUsage.rss());};
+  const timer=setInterval(sampleRSS,50);
   profile?.start();
-  const start=now(),result=await engine.compare(),ms=now()-start;
-  const phases=profile?.stop();
-  delay.disable();
+  const cpu=process.cpuUsage(),start=now();
+  let result,ms,used,phases;
+  try{result=await engine.compare();ms=now()-start;used=process.cpuUsage(cpu);}
+  finally{clearInterval(timer);delay.disable();phases=profile?.stop();}
+  sampleRSS();
+  const cpuMs=(used.user+used.system)/1000;
   const rssAfter=process.memoryUsage.rss();
   const loopMaxMs=delay.count?delay.max/1e6:null;
   const t=now(),page=engine.list({token:result.token}),listMs=now()-t;
-  if(expected){
+  if(typeof expected==='object'){assert.equal(result.complete,true);assert.deepEqual(result.counts,expected);assert.equal(page.filtered,result.total);}
+  else if(expected){
    assert.equal(result.complete,true,result.errors.join(' '));assert.equal(result.counts.same,expected);assert.equal(page.filtered,expected);
   }else{
    assert.equal(result.complete,false);assert.equal(result.selected,0);assert.equal(result.counts.blocked,1);
    assert.match(result.errors.join(' '),/大小限制/);
   }
-  const sample={name,concurrency,round,ms,listMs,rssBefore,rssAfter,loopMaxMs,counts:result.counts,complete:result.complete,processMaxRSSKiB:process.resourceUsage().maxRSS,phases,detail:profile?detail:undefined};
-  emit(sample);record(name,concurrency,{ms,listMs});
+  const sample={name,concurrency,round,ms,listMs,cpuMs,sampledRSSBytes,rssBefore,rssAfter,loopMaxMs,counts:result.counts,complete:result.complete,processMaxRSSKiB:process.resourceUsage().maxRSS,phases,detail:profile?detail:undefined};
+  emit(sample);record(name,concurrency,{ms,listMs,cpuMs,sampledRSSMiB:sampledRSSBytes/MiB});
   return engine;
  }
  function record(name,concurrency,metrics){
@@ -75,6 +82,22 @@ async function run(){
     for(let i=0;i<repeats;i++)for(let j=0;j<workers.length;j++){
      const n=workers[(i+j)%workers.length];
      await measure(name,dirs,count,n,i+1);
+    }
+   });
+  }
+  if(args.includes('--mixed')){
+   // Synthetic project: 20 modules with source, config, tests and binary assets.
+   await fixture('mixed',dir=>{
+    for(let i=0;i<20;i++){
+     const base=path.join(dir,'module-'+i);
+     for(const part of ['src','tests','assets'])fs.mkdirSync(path.join(base,part),{recursive:true});
+     for(let j=0;j<48;j++)fs.writeFileSync(path.join(base,j<40?'src':'tests',j+'.js'),Buffer.alloc([128,4096,32768][j%3],j));
+     fs.writeFileSync(path.join(base,'config.json'),JSON.stringify({side:path.basename(dir)}));
+     fs.writeFileSync(path.join(base,'assets','data.bin'),Buffer.alloc(i%4?256*1024:2*MiB,i));
+    }
+   },async dirs=>{
+    for(let i=0;i<repeats;i++)for(let j=0;j<workers.length;j++){
+     await measure('mixed',dirs,{same:1060,different:20},workers[(i+j)%workers.length],i+1);
     }
    });
   }

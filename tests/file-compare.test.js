@@ -164,3 +164,23 @@ test('scan still rejects hard links before opening a stream',async t=>{
  const result=await compare.compare();
  assert.equal(result.complete,false);assert.equal(result.counts.blocked,1);assert.equal(reads,0);
 });
+test('difference navigation searches the sorted filtered view without changing decisions or drifting past the last difference',async t=>{
+ const {compare,left,right,write}=await fixture(t);
+ for(let i=0;i<315;i++){
+  await write(left,String(i),'a');await write(right,String(i),[2,205].includes(i)?'b':'a');
+ }
+ const {token}=await compare.compare();
+ const jump=(page,delta,id='',extra={})=>compare.list({token,page,jump:{delta,id},...extra});
+ const first=jump(0,1),second=jump(0,1,first.differenceId);
+ assert.equal(first.rows[2].id,first.differenceId);assert.equal(second.page,2);
+ assert.equal(second.rows[5].id,second.differenceId);
+ assert.equal(jump(2,-1,second.differenceId).differenceId,first.differenceId);
+ assert.equal(jump(0,1,'',{direction:'desc'}).differenceId,second.differenceId);
+ const end=jump(2,1,second.differenceId);
+ assert.equal(end.page,2);assert.equal(end.differenceId,'');
+ assert.equal(jump(0,-1,first.differenceId).differenceId,'');
+ assert.equal(jump(0,1,'',{status:'same'}).differenceId,'');
+ assert.equal(jump(0,1,'',{query:'205'}).differenceId,second.differenceId);
+ assert.equal(compare.list({token}).selected,0);
+ assert.throws(()=>jump(0,0),/導覽/);
+});
