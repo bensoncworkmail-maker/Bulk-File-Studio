@@ -51,13 +51,14 @@ async function verifyFile(entry,root,check){
  if(actual.identity!==entry.identity||!same(actual,entry))throw Error('來源或目標在比較後變更，請重新比較：'+path.basename(entry.file));
  return actual;
 }
-async function scan(source,root,exclude,check=()=>{},limits=LIMITS,{metadataOnly=false}={}){
+async function scan(source,root,exclude,check=()=>{},limits=LIMITS,{metadataOnly=false,concurrency=1}={}){
  const entries=new Map(),errors=[],started=Date.now(),patterns=rules(exclude),directories=[];
  let count=0,total=0,excluded=0,complete=true;
  const stop=()=>{check();if(Date.now()-started>limits.scanMs)throw Error('掃描逾時');};
  const failure=(relative,error)=>{complete=false;if(errors.length<100)errors.push(relative+'：'+(error.message||error));};
- const add=async(file,relative,stat)=>{
-  const key=zipNameKey(relative);let row={relative,kind:stat.isDirectory()?'folder':'file'};
+ const width=!metadataOnly&&[2,4,8].includes(concurrency)?concurrency:1;
+ const prepare=async(file,relative,stat)=>{
+  let row={relative,kind:stat.isDirectory()?'folder':'file'};
   try{
    if(entryPath(relative)!==relative)throw Error('不安全或不相容的相對路徑');
    safePath(file,root);
@@ -66,25 +67,53 @@ async function scan(source,root,exclude,check=()=>{},limits=LIMITS,{metadataOnly
     if(metadataOnly){row={...row,size:Number(stat.size),mtime:Number(stat.mtimeMs)};}else{
      if(stat.size>BigInt(limits.file))throw Error('檔案超過比較大小限制');
      const amount=Number(stat.size);total+=amount;if(total>limits.total)throw Error('掃描總大小超過上限');
-     const verified=await verifiedFile(file,root,stop,limits.file);total+=verified.size-amount;if(total>limits.total)throw Error('掃描總大小超過上限');row={...row,...verified};
+     const verified=await verifiedFile(file,root,stop,width>1?amount:limits.file);if(width>1&&verified.size!==amount)throw Error('掃描期間檔案大小變更');total+=verified.size-amount;if(total>limits.total)throw Error('掃描總大小超過上限');row={...row,...verified};
     }
    }else row={...row,file,identity:directoryIdentity(stat),size:0};
-  }catch(error){if(error.code==='CANCELED')throw error;row={relative,kind:'blocked',error:error.message};failure(relative,error);}
+  }catch(error){if(error.code==='CANCELED')throw error;row={relative,kind:'blocked',error:error.message};}
+  return row;
+ };
+ function commit(row){
+  const {relative}=row,key=zipNameKey(relative);
+  if(row.kind==='blocked')failure(relative,Error(row.error));
   if(entries.has(key)){const previous=entries.get(key);row={relative:previous.relative,kind:'blocked',error:'同一側有重複或大小寫衝突：'+relative};failure(relative,Error(row.error));}
   entries.set(key,row);return row;
  };
+ const add=async(...args)=>commit(await prepare(...args));
  async function walk(directory,relative=''){
   stop();const directoryBefore=await fsp.lstat(directory,{bigint:true});
   if(!directoryBefore.isDirectory())throw Error('資料夾已變更');
   directories.push({file:directory,identity:directoryIdentity(directoryBefore),mtime:directoryBefore.mtimeNs.toString()});
+  // Bound in-flight reads. Reserve byte budgets in enumeration order before
+  // the first await in prepare, then publish in that same order after draining.
+  const batch=[];
+  async function flush(){
+   if(!batch.length)return;
+   stop();
+   const results=await Promise.allSettled(batch.splice(0).map(args=>prepare(...args)));
+   for(const result of results){
+    if(result.status==='rejected')throw result.reason;
+    commit(result.value);
+   }
+  }
   for await(const item of await fsp.opendir(directory)){
    stop();if(++count>limits.entries)throw Error('掃描項目超過 '+limits.entries+' 個');
    const name=relative?relative+'/'+item.name:item.name;
    if(patterns.some(rule=>rule.matches(name))){excluded++;continue;}
    const file=path.join(directory,item.name);
-   try{const row=await add(file,name,await fsp.lstat(file,{bigint:true}));if(row.kind==='folder')await walk(file,name);}
-   catch(error){if(error.code==='CANCELED'||count>limits.entries||Date.now()-started>limits.scanMs)throw error;failure(name,error);entries.set(zipNameKey(name),{relative:name,kind:'blocked',error:error.message});}
+   try{
+    const stat=await fsp.lstat(file,{bigint:true});
+    if(width>1&&stat.isFile()&&stat.size<=1048576n){
+     batch.push([file,name,stat]);
+     if(batch.length===width)await flush();
+     continue;
+    }
+    if(batch.length)await flush();
+    const row=await add(file,name,stat);if(row.kind==='folder')await walk(file,name);
+   }
+   catch(error){if(error.code==='CANCELED'||count>limits.entries||Date.now()-started>limits.scanMs)throw error;if(batch.length)await flush();failure(name,error);entries.set(zipNameKey(name),{relative:name,kind:'blocked',error:error.message});}
   }
+  if(batch.length)await flush();
  }
  try{
   const actual=await inspect(source.path,source.kind,root);if(actual.identity!==source.identity)throw Error('來源已變更，請重新選擇');
