@@ -1,14 +1,13 @@
 'use strict';
+const {pageURL,ownsPage}=require('./ipc-sender');
 const path=require('node:path'),{randomUUID}=require('node:crypto');
-const {pathToFileURL}=require('node:url');
 const {TextDecoder}=require('node:util');
 const {readStableBytes}=require('./bounded-file-read');
 const {assertLocalPath}=require('./offline-policy');
 const {writeWorkspaceFile}=require('./notes-files');
 const {backupLimit,fields,ruleScopes,ruleLimit,ruleBytes}=require('./prompt-builder-model');
 
-const html=path.join(__dirname,'prompt-builder.html'),popupUrl=pathToFileURL(html).href;
-const mainUrl=pathToFileURL(path.join(__dirname,'index.html')).href;
+const html=pageURL('prompt-builder.html');
 const exportFormats=Object.freeze({
  txt:{name:'文字檔',basename:'Prompt'},
  md:{name:'Markdown',basename:'Prompt'},
@@ -64,7 +63,7 @@ function register({handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipb
   owner.once('closed',()=>{if(window===owner)window=null;});
   owner.once('ready-to-show',()=>{if(window===owner){owner.show();owner.focus();}});
   owner.webContents.on('render-process-gone',()=>{if(!owner.isDestroyed())owner.destroy();});
-  owner.loadFile(html).catch(error=>{onError(error);if(!owner.isDestroyed())owner.destroy();});
+  owner.loadURL(html).catch(error=>{onError(error);if(!owner.isDestroyed())owner.destroy();});
   return {opened:true,popup:true};
  }
  function close(){
@@ -152,26 +151,23 @@ function register({handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipb
    }finally{exporting=false;}
   }
  };
- function matches(event,owner,url){
-  return owner&&!owner.isDestroyed()&&event?.sender===owner.webContents&&event.senderFrame?.url===url;
- }
  handle('prompt-builder-open',()=>open());
  handle('prompt-builder-reset-size',()=>resetSize());
  for(const [action,handler] of Object.entries(handlers)){
   const channel='prompt-builder-'+action;
   ipcMain.handle(channel,(event,...args)=>log('prompt-builder',channel,()=>{
-   if(matches(event,window,popupUrl))return handler(window,...args);
+   if(ownsPage(event,window,'prompt-builder.html'))return handler(window,...args);
    const owner=mainWindow();
-   if(matches(event,owner,mainUrl))return handler(owner,...args);
+   if(ownsPage(event,owner,'index.html'))return handler(owner,...args);
    throw Error('不受信任的操作來源');
   }));
  }
  ipcMain.handle('prompt-builder-close',event=>log('prompt-builder','prompt-builder-close',()=>{
-  if(!matches(event,window,popupUrl))throw Error('不受信任的操作來源');
+  if(!ownsPage(event,window,'prompt-builder.html'))throw Error('不受信任的操作來源');
   close();
  }));
  ipcMain.handle('prompt-builder-page',(event,target)=>log('prompt-builder','prompt-builder-page',()=>{
-  if(!matches(event,window,popupUrl))throw Error('不受信任的操作來源');
+  if(!ownsPage(event,window,'prompt-builder.html'))throw Error('不受信任的操作來源');
   if(!['page','settings'].includes(target))throw Error('提示詞入口無效');
   return showPage(target==='settings'?{settingsTab:'prompt-builder'}:'prompt-builder');
  }));

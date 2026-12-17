@@ -4,6 +4,9 @@ const {assertLocalPath}=require('../src/offline-policy');
 const suite=path.resolve(__dirname,'../tests');
 const known=name=>typeof name==='string'&&/^[a-z0-9-]+\.test\.js$/.test(name)&&fs.existsSync(path.join(suite,name))&&fs.lstatSync(path.join(suite,name)).isFile();
 const categories=[
+ ['ipc-source',/不受信任的操作來源|BFS_UI_FAILURE \S+ (?:frame|window|page|unavailable)/],
+ ['renderer-gone',/Packaged UI exit 82/],['page-load',/Packaged UI exit 83/],
+ ['timeout',/Packaged UI exit 81/],['ui-check',/Packaged UI exit 84/],
  ['guide',/standalone guide is stale|user-guide\.test\.js/],
  ['identity',/檔案已被修改或替換/],['permission',/\b(EACCES|EPERM)\b/],
  ['missing',/\bENOENT\b/],['timeout',/ETIMEDOUT|timed out/i],['busy',/\bEBUSY\b/],
@@ -22,8 +25,18 @@ function summary(log){
  }
  return {counts,failures};
 }
+function packageFailure(log){
+ const match=/^BFS_UI_FAILURE (app-info|version|navigation|file|archive|folder|evidence) (window|frame|page|unavailable|none)\s*$/m.exec(log);
+ const exit=/Packaged UI exit (-?\d{1,10})\b/.exec(log);
+ const uiStep=match?.[1]||(/Error invoking remote method 'app-info'/.test(log)?'app-info':undefined);
+ return {uiStep,senderIssue:match?.[2],exitCode:exit?Number(exit[1]):undefined};
+}
 function diagnostic(name,log){
- return {category:classify(log),...(name==='test'?summary(log):{})};
+ if(name==='test'){
+  const report=summary(log);
+  return {category:report.failures[0]?.category||classify(log),...report};
+ }
+ return {category:classify(log),...(/^V01-(portable|setup)$/.test(name)?packageFailure(log):{})};
 }
 function retryPlan(filename){
  const file=assertLocalPath(path.resolve(filename));

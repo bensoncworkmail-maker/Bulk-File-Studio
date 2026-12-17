@@ -1,5 +1,6 @@
 'use strict';
-const path=require('node:path'),{pathToFileURL}=require('node:url');
+const {pageURL,ownsPage}=require('./ipc-sender');
+const path=require('node:path');
 const {fitBounds}=require('./desktop-state'),{captureBounds}=require('./floating-capture'),{configuration}=require('./tool-views-model'),{logFilterKey}=require('./log-view-settings-model'),{FloatingPin}=require('./floating-pin');
 const extras=new Set(['files','drafts','clipboard']);
 class ToolOverlay{
@@ -13,7 +14,7 @@ class ToolOverlay{
   const anchor=[...this.windows.values()].find(entry=>!entry.window.isDestroyed())?.window||this.parent();
   const bounds=state?.bounds?fitBounds({...state.bounds,...(state.panelSize||{})},displays,{...size,minWidth:320,minHeight:280}):anchor?captureBounds(anchor.getNormalBounds(),displays,size):fitBounds(null,displays,{...size,minWidth:320,minHeight:280});
   const window=new this.BrowserWindow({...bounds,parent,frame:key==='logs',show:false,skipTaskbar:true,alwaysOnTop:key==='logs'&&pinned||(state?.topmost??this.settings().floatingOnTop),autoHideMenuBar:true,title:'Bulk File Studio',webPreferences:{preload:path.join(__dirname,'tool-overlay-preload.js'),sandbox:true,contextIsolation:true,nodeIntegration:false,devTools:false}});
-  const entry={window,config,parent,pinned,state:{...state,bounds,collapsed:false}};this.windows.set(key,entry);
+  const entry={window,config,parent,pinned,page:extras.has(key)?'floating-tool-panel.html':'tool-overlay.html',state:{...state,bounds,collapsed:false}};this.windows.set(key,entry);
   try{
    this.secureWindow(window);this.remember(key,window);
    if(state?.opacity<100)window.setOpacity?.(state.opacity/100);
@@ -25,11 +26,11 @@ class ToolOverlay{
    window.on('close',event=>{if(this.quitting)return;if(this.blocked?.(key)){event.preventDefault();return;}record();this.save(entry,{visible:false});});
    window.on('closed',()=>{if(this.windows.get(key)?.window===window)this.windows.delete(key);});
    window.on('ready-to-show',()=>{if(this.windows.get(key)!==entry||window.isDestroyed())return;this.save(entry,{visible:true});window.show();if(key!=='logs'&&state?.collapsed)this.control(entry,'collapse',true);});
-   Promise.resolve(window.loadFile(path.join(__dirname,extras.has(key)?'floating-tool-panel.html':'tool-overlay.html'))).catch(error=>{this.error(error);if(!window.isDestroyed())window.destroy();});
+   Promise.resolve(window.loadURL(pageURL(entry.page))).catch(error=>{this.error(error);if(!window.isDestroyed())window.destroy();});
   }catch(error){this.windows.delete(key);if(!window.isDestroyed())window.destroy();throw error;}
   return {opened:true,popup:true};
  }
- owner(event){const url=event?.senderFrame?.url;if(!['tool-overlay.html','floating-tool-panel.html'].some(file=>url===pathToFileURL(path.join(__dirname,file)).href))return null;return [...this.windows.values()].find(entry=>!entry.window.isDestroyed()&&entry.window.webContents===event.sender)||null;}
+ owner(event){return [...this.windows.values()].find(entry=>ownsPage(event,entry.window,entry.page))||null;}
  switchTab(entry,kind){if(!['planning','snippets'].includes(entry.config.kind)||!['planning','snippets'].includes(kind))throw Error('此浮動工具沒有該分頁');return this.open(configuration({kind}));}
  desiredTopmost(entry){return (entry.config.kind==='logs'&&entry.pinned)||(this.layout(entry.config.kind)?.topmost??this.settings().floatingOnTop);}
  syncTopmost(options){for(const entry of this.windows.values())entry.window.pinController?.sync(options);}

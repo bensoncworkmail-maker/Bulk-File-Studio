@@ -20,14 +20,14 @@ function inspectAsar(file){
  const pkg=JSON.parse(asar.extractFile(file,'package.json'));
  assert.equal(pkg.version,manifest.version);
  assert.equal(pkg.main,manifest.main);
- const files=['main','packaged-check','preload','file-compare-core','file-compare-ipc','text-compare-ipc','text-compare-engine','zip-update'];
+ const files=['main','ipc-sender','offline-policy','packaged-check','preload','file-compare-core','file-compare-ipc','text-compare-ipc','text-compare-engine','zip-update'];
  for(const name of files){
   const relative='src/'+name+'.js';
   assert.ok(asar.extractFile(file,relative).equals(fs.readFileSync(path.join(__dirname,'..',relative))),relative+' mismatch');
  }
  return {version:pkg.version,matched:files.length};
 }
-function smoke(unpacked,parent){
+function smoke(unpacked,parent,stage={}){
  const dir=fs.mkdtempSync(path.join(parent,'package-ui-'));
  const exe=path.join(unpacked,process.platform==='win32'?manifest.build.productName+'.exe':manifest.name);
  const env={...process.env,TEMP:dir,TMP:dir,TMPDIR:dir};
@@ -35,6 +35,7 @@ function smoke(unpacked,parent){
  const args=['--bfs-acceptance-ui'];
  if(process.platform==='linux'&&!env.DISPLAY)args.push('--ozone-platform=headless','--disable-gpu');
  const result=require('node:child_process').spawnSync(exe,args,{env,timeout:60000,encoding:'utf8',windowsHide:true});
+ stage.exitCode=result.status;
  if(result.error)throw result.error;
  assert.equal(result.status,0,'Packaged UI exit '+result.status+' '+result.stderr);
  const roots=fs.readdirSync(dir).filter(name=>name.startsWith('bfs-smoke-'));

@@ -1,8 +1,8 @@
 'use strict';
-const path=require('node:path'),{pathToFileURL}=require('node:url');
+const {pageURL,ownsPage}=require('./ipc-sender');
+const path=require('node:path');
 const {selectionText}=require('./snippet-selection-message');
-const filename=path.join(__dirname,'snippet-capture.html');
-const url=pathToFileURL(filename).href;
+const filename=pageURL('snippet-capture.html');
 
 class SnippetCapture{
  constructor(options){Object.assign(this,options);this.editors=new Map();}
@@ -51,14 +51,14 @@ class SnippetCapture{
    window.show();window.focus();
    if(window.isVisible())onShown?.();
   });
-  Promise.resolve(window.loadFile(filename)).catch(error=>{
+  Promise.resolve(window.loadURL(filename)).catch(error=>{
    if(!window.isDestroyed())window.destroy();
    this.onError?.(error);
   });
  }
  owner(event){
   const editor=this.editors.get(event?.sender);
-  if(!editor||editor.window.isDestroyed()||event?.senderFrame?.url!==url)throw Error('不受信任的常用文字來源');
+  if(!ownsPage(event,editor?.window,'snippet-capture.html'))throw Error('不受信任的常用文字來源');
   return editor;
  }
  data(event){return {body:this.owner(event).body,categories:this.categories(),theme:this.theme()};}
