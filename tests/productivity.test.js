@@ -162,3 +162,14 @@ test('comparison import picker accepts a real full backup as well as settings JS
  assert.deepEqual(preview.view,compareWorkspace);
  assert.equal(await invoke('settings-confirm',preview.token),true);
 });
+test('full restore rejects malformed ZIP roots before creating a restore point',t=>{
+ const h=setup(t),archive={mode:'archive',name:'zip',paths:['a','b'],exclude:'',prefixes:['release','']};
+ const bundle=h.profile.snapshot({settings:{compareWorkspace:{profiles:[archive]}}});
+ assert.deepEqual(normalizeBundle(bundle).ui.settings.compareWorkspace.profiles,[archive]);
+ const preview=h.profile.preview(bundle);
+ bundle.ui.settings.compareWorkspace.profiles[0].prefixes=['release'];
+ assert.throws(()=>h.profile.preview(bundle),/根目錄/);
+ assert.throws(()=>h.profile.restore(preview.token,{}));
+ assert.equal(h.profile.history().length,0);
+ assert.equal(fs.existsSync(path.join(h.root,'restored-ui.json')),false);
+});

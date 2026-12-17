@@ -10,6 +10,7 @@ const {normalizeOptions}=require('./rename-core');
 const {assertLocalPath}=require('./offline-policy');
 function createSettingsExport(input,desktop,version,now=new Date()){
  if(!input||typeof input!=='object'||Array.isArray(input))throw new Error('設定匯出資料無效');
+ require('./compare-settings').validateMappings(input.settings?.compareWorkspace);
  return {
   format:'BulkFileStudio.Settings',schemaVersion:1,application:{name:'Bulk File Studio',version},exportedAt:now.toISOString(),
   settings:normalizeSettings(input.settings),desktop:normalizeDesktop(desktop),shortcuts:normalizeShortcuts(input.shortcuts),

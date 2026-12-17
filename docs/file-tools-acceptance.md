@@ -1,4 +1,4 @@
-# 檔案工具與 Windows 驗收 · v1.196.0
+# 檔案工具與 Windows 驗收 · v1.196.1
 
 ## 操作與相容性
 
@@ -26,3 +26,18 @@
 | V05 | 從前版設定及完整備份分類補回，重啟並再匯入一次，同名不覆寫、不重複，驗證復原點及非比較設定不變。 | 待驗 |
 
 原 T01–T20 請配合 file-compare-p0-zh-Hant.md、compare-delivery.md 及 compare-workspace.md 使用。自動測試與打包成功不能替代上述人工驗收。
+
+## 2026-12-17 · v1.196.1 驗收順序
+
+1. I03／V05 在隔離設定檔分別使用 .json 和 .bfsbackup。先測省略 prefixes、兩側空字串及單側 release，再把副本改成只有一項、非字串、超長或含 .. 的根目錄。後者必須拒絕預覽，舊核准失效，不得寫入。完整備份亦須測完整還原。schema 1 不變，無需遷移。舊檔已遺失的根目錄無法推回，請核對來源。
+2. B 在隔離 Windows 10/11 執行 npm run verify:windows -- --build，保留報告及各套件版本。依表執行 V01、V05，再以獨立 NTFS 測試磁碟執行 V02、V03。記錄實測系統、縮放、磁碟、操作前後資料與 journal，失敗即停用該批寫入。
+3. C 在測試程序將 TEMP 與 TMP 指向受控的本機測試資料夾，至少保留 3 GiB。分別在 HDD、SSD 執行 node build/compare-benchmark.js，保存每次 JSON 行及磁碟型號。每種至少三次，分開記錄冷、熱快取。工具只清理本次建立的暫存樹。首次可操作時間須另在應用程式量測。完成後才評估 L02、L03。
+
+Linux x64 tmpfs 單次核心量測（不含建立樣本與選取來源，非 Windows 或介面測試）
+
+| Runtime | 1,000 對 1 KiB | 48 層各一對 4 KiB | 各 511 MiB | 取消至停止 | 程序峰值 RSS |
+|---|---:|---:|---:|---:|---:|
+| Node 24.24.0 | 1487 ms | 277 ms | 1975 ms | 2.84 ms | 139220 KiB |
+| Electron 45.1.0 內建 Node 24.22.1 | 1556 ms | 135 ms | 2829 ms | 1.64 ms | 326540 KiB |
+
+兩次 513 MiB 均為 blocked、掃描不完整、選取零項。取消後無殘留計畫。check:deps、check:app、npm test（1365 項）、Electron Node 模式相關測試（97 項）及 Linux 解包版 ASAR 版本與四個修改模組比對通過。Windows 腳本在 Linux 依平台限制退出。T01–T20 尚未逐項完成實機驗收。

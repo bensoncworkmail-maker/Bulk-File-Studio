@@ -66,3 +66,23 @@ test('comparison import rechecks contents and consumes approval once',async t=>{
  const two=await api.preview(file);assert.equal(await api.confirm(two.token),true);
  await assert.rejects(api.confirm(two.token),/失效/);
 });
+test('validate original ZIP roots before normalization in both backup formats',async t=>{
+ const {file}=fixture(t),api=importer();
+ const settings=structuredClone(data.settings),archive={...profile,mode:'archive'};
+ settings.compareWorkspace.profiles=[archive];
+ for(const input of [{...data,settings},{format:'BulkFileStudio.Profile',schemaVersion:1,ui:{settings}}]){
+  delete archive.prefixes;
+  assert.deepEqual(category(input).profiles,[archive]);
+  for(const roots of [['',''],['release/sub',''],['','x'.repeat(1000)]]){
+   archive.prefixes=roots;
+   assert.deepEqual(category(input).profiles,[archive]);
+  }
+  fs.writeFileSync(file,JSON.stringify(input));const {token}=await api.preview(file);
+  for(const roots of [null,'folder',[],['a'],['a','',''],['',42],[null,''],['','x'.repeat(1001)],['../bad',''],['','C:/bad']]){
+   archive.prefixes=roots;
+   fs.writeFileSync(file,JSON.stringify(input));await assert.rejects(api.preview(file),/根目錄|ZIP/);
+  }
+  archive.prefixes=['','x'.repeat(1000)];
+  fs.writeFileSync(file,JSON.stringify(input));await assert.rejects(api.confirm(token),/失效/);
+ }
+});

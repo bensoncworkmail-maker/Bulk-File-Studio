@@ -4,18 +4,27 @@ const {readStableBytesAsync}=require('./bounded-file-read');
 const {assertLocalPath}=require('./offline-policy');
 const {normalize}=require('./settings-model');
 
+// Validate before settings normalization can discard malformed ZIP roots.
+function validateMappings(view){
+ if(!Array.isArray(view?.profiles))return;
+ if(view.profiles.length>50)throw Error('比較範本超過上限');
+ for(const profile of view.profiles){
+  if(profile?.mode==='archive')require('./compare-archive').mappings(profile.mode,profile.prefixes);
+ }
+}
+
 // Only the comparison category may cross this boundary. Never import a full UI or a journal.
 function category(data){
  if(data?.schemaVersion!==1||!['BulkFileStudio.Settings','BulkFileStudio.Profile'].includes(data.format))throw Error('不支援的備份格式');
  const input=(data.format==='BulkFileStudio.Profile'?data.ui:data)?.settings?.compareWorkspace;
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('此版本的備份沒有比較設定，現有設定不變');
+ validateMappings(input);
  const result=normalize({compareWorkspace:input}).compareWorkspace;
  if(!Number.isInteger(input.width)||result.width!==input.width||typeof input.tree!=='boolean'||
   !Array.isArray(input.profiles)||result.profiles.length!==input.profiles.length)throw Error('比較設定不完整，請重新匯出');
  for(const profile of result.profiles){
   if(!profile.name.trim()||profile.paths.some(p=>!p.trim()))throw Error('範本名稱或路徑不完整');
   require('./zip-create').rules(profile.exclude);
-  require('./compare-archive').mappings(profile.mode,profile.prefixes);
  }
  return result;
 }
@@ -45,4 +54,4 @@ function importer(){
   }
  };
 }
-module.exports={category,importer};
+module.exports={category,importer,validateMappings};
