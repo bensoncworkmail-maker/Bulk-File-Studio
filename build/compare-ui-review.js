@@ -16,14 +16,25 @@ module.exports=async function checkReview(el){
  const name=()=>document.activeElement.children[1]?.textContent;
  const query=value=>{el('query').value=value;el('query').dispatchEvent(new Event('input'));};
  const choose=(field,value)=>{field.value=value;field.dispatchEvent(new Event('change'));};
+ await key(rows.firstElementChild,'ArrowUp');
+ check(name()==='0','first row boundary');
+ await key(rows.firstElementChild,'Enter');
+ check(name()==='0','non-reviewable row');
  await key(rows.lastElementChild,' ');
  await key(rows.lastElementChild,'ArrowDown');
  check(name()==='100'&&el('selection').textContent.includes('跨頁共選 1'),'next page');
+ await key(rows.firstElementChild,' ');
+ check(el('selection').textContent.includes('跨頁共選 2'),'select across pages');
+ await key(rows.firstElementChild,'Escape');
+ check(el('selection').textContent.includes('跨頁共選 0'),'clear across pages');
  await key(rows.firstElementChild,'ArrowUp');
+ await key(document.activeElement,' ');
  check(name()==='99'&&document.activeElement.querySelector('input').checked,'previous page');
  await key(document.activeElement,'ArrowUp',{isComposing:true});
  check(name()==='99','composition');
- await key(document.activeElement,'F7');
+ await key(el('query'),'F8');
+ check(document.activeElement===el('query'),'search keeps function keys');
+ await key(rows.lastElementChild,'F7');
  check(name()==='2','previous difference');
  await key(document.activeElement,'F8');
  check(name()==='805','next difference');
@@ -51,7 +62,20 @@ module.exports=async function checkReview(el){
  const select=document.activeElement.parentElement.querySelector('select');
  choose(select,'skip');await idle();
  check(select.value==='merge'&&confirmations===1&&!decisions,'merge cancellation');
+ let prompt='';
+ window.confirm=message=>{prompt=message;return true;};
+ for(const choice of ['left','right','skip']){
+  choose(batch,choice);await idle();
+  check(prompt.includes('全部篩選 1000 項')&&prompt.includes('保護暫存合併 1 項'),'protected count');
+  check(rows.querySelector('select').value==='merge','preserved draft');
+ }
+ el('none').click();el('all').click();el('skip').click();await idle();
+ check(prompt.includes('跨頁已選 100 項')&&rows.querySelector('select').value==='merge','protected selection');
+ window.confirm=()=>{confirmations++;return false;};
+ decisions=0;
  query('805');await wait(()=>!batch.disabled);
+ choose(batch,'right');await idle();
+ check(!decisions&&confirmations===1&&el('status').textContent.includes('保護暫存合併 1 項'),'only draft');
  query('slow');check(batch.disabled,'pending');
  choose(batch,'left');check(confirmations===1&&!decisions,'pending action');
  query('2');await wait(()=>!batch.disabled);

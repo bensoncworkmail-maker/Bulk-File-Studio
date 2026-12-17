@@ -21,3 +21,9 @@
 .file-compare-side,.file-compare-side input,.file-compare-side select{max-width:100%;min-width:0}
 #file-compare-source-summary,.file-compare-side [id^=file-compare-current-]{overflow-wrap:anywhere}
 #file-compare-page .zip-update-heading{flex-wrap:wrap}
+
+.file-compare-decisions { display:flex; align-items:center; flex-wrap:wrap; gap:5px; }
+.file-compare-decisions select { flex:1 1 112px; min-width:0; }
+.file-compare-decisions .btn { flex:0 1 auto; height:auto; min-height:34px; white-space:normal; }
+.file-compare-decisions.is-staged select { color:var(--accent); border-color:var(--accent); font-weight:650; }
+.file-compare-decisions.is-staged .btn { color:var(--accent); }
