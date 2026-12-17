@@ -7,7 +7,7 @@ const root=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-ui-'));
 app.setPath('userData',root);
 async function run(){
  const navigation=process.argv.includes('--navigation');
- const engine=new FileCompare(path.join(root,'profile'),{concurrency:process.argv.includes('--serial')?1:4});
+ const engine=new FileCompare(path.join(root,'profile'),{concurrency:process.argv.includes('--serial')?1:undefined});
  await engine.setPair(['left','right'].map(side=>{
   const dir=path.join(root,side);fs.mkdirSync(dir);
   for(let i=0;i<1000;i++)fs.writeFileSync(path.join(dir,String(i)),Buffer.alloc(1024,i%256));

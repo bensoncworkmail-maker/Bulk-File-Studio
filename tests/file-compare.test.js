@@ -102,8 +102,9 @@ test('bounded folder batches preserve order, hashes and incomplete scan rules',a
  await limited.setPair([left,right]);const incomplete=await limited.compare();
  assert.equal(incomplete.complete,false);await assert.rejects(limited.preview(incomplete),/不完整/);
 });
-test('batch cancellation drains readers, clears plan and permits retry after a read failure',async t=>{
- const {left,right,write,compare}=await fixture(t,{concurrency:4});
+for(const width of [4,8])test('batch cancellation drains readers and permits retry at width '+width,async t=>{
+ const {left,right,write,compare}=await fixture(t,width===4?{concurrency:4}:{});
+ assert.equal(compare.concurrency,width);
  for(let i=0;i<12;i++)for(const dir of [left,right])await write(dir,String(i),'data');
  const original=fs.createReadStream;
  let active=0,peak=0,mode='cancel';
@@ -118,7 +119,7 @@ test('batch cancellation drains readers, clears plan and permits retry after a r
  await assert.rejects(compare.compare(),{code:'CANCELED'});
  assert.equal(compare.plan,null);assert.equal(compare.busy,false);
  for(let i=0;i<100&&active;i++)await new Promise(resolve=>setTimeout(resolve,5));
- assert.equal(active,0);assert.ok(peak>=2&&peak<=4);
+ assert.equal(active,0);assert.ok(peak>=2&&peak<=width);
  mode='error';const failed=await compare.compare();assert.equal(failed.complete,false);
  assert.match(failed.errors.join(' '),/simulated read error/);
  mode='normal';assert.equal((await compare.compare()).counts.same,12);assert.equal(active,0);

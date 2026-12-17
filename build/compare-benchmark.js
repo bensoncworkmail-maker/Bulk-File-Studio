@@ -4,7 +4,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const assert=require('node:assert/strict');
 const args=process.argv.slice(2);
 const profile=args.includes('--profile')?require('./compare-profile'):null;
-const {FileCompare}=require('../src/file-compare-core');
+const {FileCompare,DEFAULT_FOLDER_CONCURRENCY}=require('../src/file-compare-core');
 const {LIMITS}=require('../src/file-compare-source');
 const MiB=1024*1024,now=()=>performance.now(),emit=value=>console.log(JSON.stringify(value));
 function numbers(key,fallback,max){
@@ -18,13 +18,13 @@ function stats(values){
  return {min:a[0],median:(a[Math.floor((n-1)/2)]+a[Math.floor(n/2)])/2,p95:a[Math.ceil(.95*n)-1],max:a[n-1]};
 }
 async function run(){
- const repeats=numbers('repeat',1,30)[0],counts=numbers('counts',1000,LIMITS.entries),sizes=numbers('bytes',1024,MiB),workers=numbers('workers',4,8);
+ const repeats=numbers('repeat',1,30)[0],counts=numbers('counts',1000,LIMITS.entries),sizes=numbers('bytes',1024,MiB),workers=numbers('workers',DEFAULT_FOLDER_CONCURRENCY,8);
  if(workers.some(n=>![1,2,4,8].includes(n)))throw Error('workers: 1,2,4,8');
  const temp=os.tmpdir(),volume=fs.statfsSync(temp),bytes=Math.max(...counts)*Math.max(...sizes);
  if(bytes>LIMITS.total||volume.bavail*volume.bsize<Math.max(3072*MiB,2*bytes+1024*MiB))throw Error('樣本超限或暫存空間不足');
  const root=fs.mkdtempSync(path.join(temp,'bfs-v04-'));
  emit({version:require('../package.json').version,platform:process.platform,os:os.release(),node:process.version,arch:process.arch,date:new Date(),temp,disk:path.parse(temp).root,device:fs.statSync(root).dev,profile:!!profile,repeats,counts,sizes,workers});
- const samples=new Map(),control=workers.includes(4)?4:workers[0];
+ const samples=new Map(),control=workers.includes(DEFAULT_FOLDER_CONCURRENCY)?DEFAULT_FOLDER_CONCURRENCY:workers[0];
  async function fixture(name,fill,test){
   const dir=path.join(root,name),start=now();
   try{

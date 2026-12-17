@@ -9,7 +9,7 @@ node build\compare-benchmark.js --counts=1000,5000,10000 --workers=4,8 --repeat=
 if errorlevel 1 goto failed
 type "%out%\summary.txt"
 echo Measuring individual operations...
-node build\compare-benchmark.js --profile --workers=1,4 >"%out%\profile.jsonl" 2>"%out%\profile.txt"
+node build\compare-benchmark.js --profile --workers=1,4,8 >"%out%\profile.jsonl" 2>"%out%\profile.txt"
 if errorlevel 1 goto failed
 echo Testing the comparison page. Leave the test window untouched.
 node build\compare-ui-benchmark.js --serial >"%out%\ui-serial.jsonl" 2>"%out%\ui-serial.log"
