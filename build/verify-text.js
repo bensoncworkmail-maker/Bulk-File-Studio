@@ -52,11 +52,19 @@ function collect(task,count,mode){
   (/差異太多|比較逾時|diff-timeout/.test(stderr)?'diff-timeout':
    /ETIMEDOUT/.test(stderr)?'timeout':/render-process-gone/.test(stderr)?'renderer-exit':
    /Need over 6 GiB/.test(stderr)?'temp-space':task.error?.code||task.signal||'check-local-log');
+ const failed=rows.find(row=>row.failure);
+ const startup=rows.flatMap(row=>row.startup||[]);
  const result={ok,exit:task.status,reason,rows};
+ if(startup.length){
+  result.startupFailures=startup.filter(a=>a.failure).length;
+  result.startupRecovered=rows.filter(r=>r.startup?.length>1&&!r.startup.at(-1).failure).length;
+ }
+ if(failed?.phase)result.phase=failed.phase;
  if((mode==='profile'||mode==='stress')&&ok){
   const times=rows.map(row=>row.readyMs).sort((a,b)=>a-b);
   const peak=rows.reduce((a,b)=>a.sampledPeakKiB>=b.sampledPeakKiB?a:b);
   result.summary={peakCycle:peak.cycle,atPeak:peak.peak,afterReturnKiB:rows.map(r=>r.afterReturnKiB),
+   rendererPeakKiB:Math.max(...rows.map(row=>row.rendererPeakKiB)),
    medianReadyMs:(times[4]+times[5])/2,peakKiB:Math.max(...rows.map(row=>row.sampledPeakKiB)),
    startKiB:rows[0].before.total,finalKiB:rows.at(-1).samples.at(-1).total};
  }

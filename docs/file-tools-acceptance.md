@@ -1,4 +1,14 @@
-# 檔案工具與 Windows 驗收 · v1.201.0
+# 檔案工具與 Windows 驗收 · v1.201.1
+
+## v1.201.1 · 視窗啟動診斷及重測
+
+請將 v1.201.0 的完整 text-results.json 拖到新版 `Verify-Text.cmd`。若先前只有 experimental、stress、lines 失敗，這次只執行這三組。保留原報告，回傳新目錄中的 text-results.json。雙擊指令檔仍會執行完整九組。
+
+- 每個新視窗先隱藏載入，等待 ready-to-show，最多額外等待 2 秒後顯示。在開始產生測試檔前，必須收到兩次 requestAnimationFrame 回呼。1.5 秒內不足兩次時，要求重繪並再等 2.5 秒。計時器不算動畫幀。仍不足時銷毀視窗，最多重建兩次。
+- 各視窗第一筆資料的 startup 記錄嘗試次序、readyToShow、showMs、動畫幀與視窗狀態。startupFailures 計算失敗的啟動嘗試，startupRecovered 計算重建後恢復的視窗組數。這些嘗試不計入比較輪次，十輪連續測試使用同一視窗。
+- phase 區分 startup（啟動未完成）、compare（開啟或切換編碼時比較失敗）、render（幀停頓或首尾列不可見）及 interaction（搜尋、內容或返回等操作）。stage 提供細節。開始測試後不會重建視窗重跑，逾時仍判定失敗。
+- rendererPeakKiB 為該輪 Renderer 工作集的獨立取樣峰值，可能和兩程序合計最高時刻不同。16 MiB 與 100,000 行的正式上限不變。32 MiB 僅限合成測試。
+
 
 ## v1.201.0 · 本機唯讀行數與驗收歷史
 
