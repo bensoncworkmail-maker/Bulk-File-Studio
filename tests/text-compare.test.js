@@ -259,7 +259,7 @@ test('line comparison preserves blanks, endings, alignment, and text encoding',(
  assert.throws(()=>compare(Buffer.from('a'.repeat(65537)),Buffer.alloc(0)),/65,536/);
 });
 
-function fixture(t) {
+function fixture(t,capacityProbe=false) {
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-text-compare-'));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const handlers=new Map(),handle=(channel,fn)=>handlers.set(channel,fn);
@@ -270,7 +270,7 @@ function fixture(t) {
   showSaveDialog:async(_,options)=>{dialogs.push(options);return savePath?{filePath:savePath}:{canceled:true};},
   showMessageBox:async(_,options)=>{dialogs.push(options);return confirmation();}};
  const profile=path.join(root,'profile');
- const service=textCompare.register({handle,dialog,clipboard:{readText:()=>clipboardText,writeText:value=>{clipboardText=value;}},parent:()=>null,root:profile});
+ const service=textCompare.register({capacityProbe,handle,dialog,clipboard:{readText:()=>clipboardText,writeText:value=>{clipboardText=value;}},parent:()=>null,root:profile});
  return {root,profile,invoke,handle,dialog,dialogs,service,pick:value=>{picked=value;},copy:value=>{clipboardText=value;},
   clipboard:()=>clipboardText,saveAs:value=>{savePath=value;},confirm:callback=>{confirmation=callback;}};
 }
@@ -958,4 +958,32 @@ test('oversize selection cannot replace an accepted pair, and large previews re-
  assert.deepEqual(second.differences,[]);
  assert.equal(second.rows.at(-1)[1],'a');
  await assert.rejects(h.invoke('text-compare-review-start',ids),/8 MiB/);
+});
+
+test('phase 1 capacity probe is local-only, bounded and never extends staging or renderer permissions',async t=>{
+ const h=fixture(t,true),normal=fixture(t),ids=['local-1','local-2'];
+ const file=path.join(h.root,'many.sql'),small=path.join(h.root,'small.sql');
+ const drop=service=>service.invoke('text-compare-drop',ids,[file,small]);
+ const run=(service,sources)=>service.invoke('text-compare-run',sources,false,['auto','auto'],true,200000);
+ fs.writeFileSync(small,'x\n');
+ fs.writeFileSync(file,'x\n'.repeat(200000));
+ await drop(normal);
+ await assert.rejects(run(normal,ids),/100,000/);
+ fs.truncateSync(file,64*1024**2);
+ await drop(h);
+ await assert.rejects(drop(normal),/32 MiB/);
+ fs.truncateSync(file,64*1024**2+1);
+ await assert.rejects(drop(h),/64 MiB/);
+ await assert.rejects(run(h,ids),/64 MiB/);
+ fs.writeFileSync(file,'x\n'.repeat(200001));
+ await assert.rejects(run(h,ids),/200,000/);
+ fs.writeFileSync(file,'x\n'.repeat(200000));
+ await h.invoke('text-compare-drop',ids,[file,file]);
+ const result=await run(h,ids);
+ assert.equal(result.rows.length,200000);
+ assert.equal(result.readOnly,true);
+ await assert.rejects(h.invoke('text-compare-review-start',ids),/50,000/);
+ await assert.rejects(run(h,[ids[0],{text:'x\n'.repeat(50001)}]),/右側.*50,000/);
+ const entries=ids.map(name=>({name,read:()=>Buffer.from('x\n'.repeat(50001))}));
+ await assert.rejects(run(h,h.service.issueZipPair(entries).map(x=>x.id)),/50,000/);
 });

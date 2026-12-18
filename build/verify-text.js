@@ -6,11 +6,15 @@ const groups=[
  ['compare-text-ui',10,'profile'],['compare-text-ui',10,'stress'],['compare-text-lines',3],['compare-text-ui',3,'lines'],['compare-recovery',3],['compare-write',3]
 ].map(([script,count,mode])=>({script,count,mode,name:mode?script+'-'+mode:script}));
 
+// Keep experimental capacity tests out of the regular release suite.
+const phase1={script:'compare-text-ui',count:6,mode:'phase1',name:'compare-text-ui-phase1'};
+const available=[...groups,phase1];
+
 function readReport(previous){
  const file=assertLocalPath(path.resolve(previous)),stat=fs.lstatSync(file);
  if(!stat.isFile()||stat.size>2**20||!file.toLowerCase().endsWith('.json'))throw Error('Invalid report');
  const report=JSON.parse(fs.readFileSync(file,'utf8')),tests=report.tests;
- if(!Array.isArray(tests)||!tests.length||tests.some(t=>typeof t?.ok!=='boolean'||!groups.some(g=>g.name===t.script)))throw Error('Unknown test');
+ if(!Array.isArray(tests)||!tests.length||tests.some(t=>typeof t?.ok!=='boolean'||!available.some(g=>g.name===t.script)))throw Error('Unknown test');
  return report;
 }
 
@@ -21,8 +25,8 @@ function historyOf(reports){
    const {version,platform,date,scope,tests}=run;
    if(!/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(version)||!['win32','linux','darwin'].includes(platform)||
       typeof date!=='string'||new Date(date).toISOString()!==date||!Array.isArray(tests)||!tests.length)throw Error('Invalid run');
-   const summary={version,platform,date,scope:['full','failed-only','local32'].includes(scope)?scope:'legacy',tests:tests.map(({script,ok})=>{
-    if(!groups.some(g=>g.name===script)||typeof ok!=='boolean')throw Error('Invalid group');
+   const summary={version,platform,date,scope:['full','failed-only','local32','phase1'].includes(scope)?scope:'legacy',tests:tests.map(({script,ok})=>{
+    if(!available.some(g=>g.name===script)||typeof ok!=='boolean')throw Error('Invalid group');
     return {script,ok};
    })};
    runs.set(JSON.stringify(summary),summary);
@@ -33,6 +37,7 @@ function historyOf(reports){
 
 function selectGroups(previous){
  if(!previous)return groups;
+ if(previous==='--phase1')return [phase1];
  // Keep the original group ID so historical reports remain valid.
  if(previous==='--local32')return groups.filter(g=>g.mode==='experimental'||g.mode==='stress');
  return failedGroups(readReport(previous));
@@ -40,7 +45,7 @@ function selectGroups(previous){
 
 function failedGroups({tests}){
  // Only select predefined groups. Never accept commands, arguments or destinations from JSON.
- return groups.filter(g=>tests.some(t=>t.script===g.name&&!t.ok));
+ return available.filter(g=>tests.some(t=>t.script===g.name&&!t.ok));
 }
 
 function collect(task,count,mode){
@@ -82,7 +87,7 @@ function run(previous){
    console.log(JSON.stringify({history:historyOf(files.map(readReport))},null,2));
    return;
   }
-  const source=previous&&previous!=='--local32'?readReport(previous):null;
+  const source=previous&&!['--local32','--phase1'].includes(previous)?readReport(previous):null;
   selected=source?failedGroups(source):selectGroups(previous);
   if(source?.version)history=historyOf([source]);
  }catch{console.error('Select a local text-results.json report.');process.exitCode=1;return;}
@@ -90,7 +95,7 @@ function run(previous){
  const dir=fs.mkdtempSync(path.resolve('Benchmark-'+Date.now()+'-'));
  const file=path.join(dir,'text-results.json');
  const report={version:require('../package.json').version,platform:process.platform,node:process.version,date:new Date().toISOString(),
-  history,scope:previous==='--local32'?'local32':previous?'failed-only':'full',skipped:groups.filter(g=>!selected.includes(g)).map(g=>g.name),tests:[]};
+  history,scope:previous==='--phase1'?'phase1':previous==='--local32'?'local32':previous?'failed-only':'full',skipped:groups.filter(g=>!selected.includes(g)).map(g=>g.name),tests:[]};
  for(const {script,count,mode,name} of selected){
   console.log('Running '+name+' ...');
   const task=spawnSync(process.execPath,[path.join(__dirname,script+'.js'),...(mode?['--'+mode]:[])],{encoding:'utf8',timeout:600000});

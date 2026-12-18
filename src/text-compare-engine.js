@@ -6,7 +6,7 @@ const {diffArrays}=require('diff');
 
 function decode(input,lineLimit=50000) {
  // Only Main-authorized local previews may use the higher limit.
- if(lineLimit!==100000)lineLimit=50000;
+ if(lineLimit!==100000&&lineLimit!==200000)lineLimit=50000;
  let text=input,encoding=null;
  if(typeof input!=='string'){
   encoding=input[0]===0xff&&input[1]===0xfe?'utf-16le':input[0]===0xfe&&input[1]===0xff?'utf-16be':'utf-8';

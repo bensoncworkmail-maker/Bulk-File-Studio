@@ -6,21 +6,23 @@ const {register}=require('../src/text-compare-ipc');
 const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'text-ui-'));
 app.setPath('userData',root);
 const stress=process.argv.includes('--stress'),profile=stress||process.argv.includes('--profile');
-const highLines=process.argv.includes('--lines'),value=Number(process.argv.at(-1));
-assert.ok((highLines?[50000,75000,100000]:[8,16,32]).includes(value));
-const rows=highLines?value:value*1024,stride=highLines?96:1024,interval=highLines?100:16;
-const mib=rows*stride/1024**2;
+const capacityProbe=process.argv.includes('--phase1'),arg=process.argv.at(-1);
+const combined=capacityProbe&&arg==='combined',value=combined?200000:Number(arg);
+const highLines=capacityProbe?value===200000:process.argv.includes('--lines');
+assert.ok((capacityProbe?[64,200000]:highLines?[50000,75000,100000]:[8,16,32]).includes(value));
+const rows=highLines?value:value*1024,interval=highLines?100:16;
+const size=combined?64*1024**2:rows*(highLines?96:1024),mib=size/1024**2;
 
 function fixture(right,big5){
- const bytes=Buffer.alloc(rows*stride,32);
+ const bytes=Buffer.alloc(size,32);
  for(let i=0;i<rows;i++){
-  const start=i*stride,last=i===rows-1;
+  const start=Math.floor(i*size/rows),end=Math.floor((i+1)*size/rows),last=i===rows-1;
   bytes.write('select '+i+' as id, '+(right&&(i+1)%interval===0?'2':'1')+' as value; -- '+(last?'ENDMARK ':''),start);
   if(!big5||(i+1)%interval===0){
    if(big5&&right)Buffer.from('a4a4a4e5','hex').copy(bytes,start+58);
    else bytes.write('中文',start+58);
   }
-  bytes[start+stride-1]=10;
+  bytes[end-1]=10;
  }
  const name=(big5?'legacy':'unicode')+(right?'right':'left')+'.sql',file=path.join(root,name);
  fs.writeFileSync(file,bytes);
@@ -171,7 +173,7 @@ async function run(startup=[]){
  await js('window.textCompareAPI={};true');
  for(const n of ['view','merge','scroll','ui'])await js(read('text-compare-'+n+'.js'));
  let handler,remember,mainMs;
- register({handle:(key,fn)=>{if(key==='text-compare-run')handler=fn;if(key==='text-compare-drop')remember=fn;}});
+ register({capacityProbe,handle:(key,fn)=>{if(key==='text-compare-run')handler=fn;if(key==='text-compare-drop')remember=fn;}});
  ipcMain.handle('benchmark',async(event,action,args)=>{
   if(event.sender!==wc||event.senderFrame!==wc.mainFrame)throw Error('Invalid benchmark');
   if(action==='repaint'){
@@ -213,7 +215,7 @@ async function run(startup=[]){
   console.log(JSON.stringify({mib,lines:rows,phase:'startup',stage:'startup',failure:attempt.failure,startup,mainMs:null}));
   throw Error(attempt.failure);
  }
- const cases=highLines?[false]:profile?Array.from({length:10},(_,i)=>!stress||i%2===1):[false,true];
+ const cases=capacityProbe?[false,true]:highLines?[false]:profile?Array.from({length:10},(_,i)=>!stress||i%2===1):[false,true];
  for(const [index,big5] of cases.entries()){
   // Every size goes through the application's local drop and bounded read handlers.
   const pair=await remember(null,['local-1','local-2'],[fixture(false,big5),fixture(true,big5)]);
@@ -229,6 +231,7 @@ async function run(startup=[]){
    const report=await js('('+interact.toString()+')('+JSON.stringify(pair)+','+rows+','+big5+','+interval+').catch(()=>({failure:"interaction-failed",phase:"interaction"}))');
    if(index===0)report.startup=startup;
    report.rendererPeakKiB=rendererPeakKiB;
+   if(capacityProbe)report.profile='phase1';
    report.sourceRoute='text-compare-drop';
    report.nativeStart=nativeStart;
    report.nativeEnd=nativeState();

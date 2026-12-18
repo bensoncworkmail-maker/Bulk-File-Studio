@@ -51,3 +51,15 @@ test('lost startup frames do not count as cycles and remain visible after a rebu
 test('local32 exercises both formal local 32 MiB groups without an old failure',()=>{
  assert.deepEqual(selectGroups('--local32').map(g=>[g.mode,g.count]),[['experimental',2],['stress',10]]);
 });
+
+test('phase 1 is opt-in and can retry only its predefined six synthetic cases',t=>{
+ const [probe]=selectGroups('--phase1');
+ assert.equal(probe.count,6);
+ assert.equal(probe.name,'compare-text-ui-phase1');
+ assert.ok(!selectGroups().includes(probe));
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'phase1-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const file=path.join(dir,'results.json');
+ fs.writeFileSync(file,JSON.stringify({tests:[{script:probe.name,ok:false}]}));
+ assert.deepEqual(selectGroups(file),[probe]);
+});
