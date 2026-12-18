@@ -4,7 +4,9 @@ const {isMainThread,parentPort,workerData}=require('node:worker_threads');
 const {isUtf8}=require('node:buffer');
 const {diffArrays}=require('diff');
 
-function decode(input) {
+function decode(input,lineLimit=50000) {
+ // Only the isolated capacity probe supplies the higher limit.
+ if(lineLimit!==100000)lineLimit=50000;
  let text=input,encoding=null;
  if(typeof input!=='string'){
   encoding=input[0]===0xff&&input[1]===0xfe?'utf-16le':input[0]===0xfe&&input[1]===0xff?'utf-16be':'utf-8';
@@ -15,7 +17,7 @@ function decode(input) {
  // Stop at the line limit instead of allocating millions of empty rows.
  const lines=[];
  for(const [line] of text.matchAll(/[^\r\n]*(?:\r\n|[\r\n])|[^\r\n]+/g)){
-  if(lines.length>=50000||line.length>65536)throw Error('每份檔案最多 50,000 行，每行最多 65,536 個字元（含換行）。');
+  if(lines.length>=lineLimit||line.length>65536)throw Error('每份檔案最多 '+lineLimit.toLocaleString('en-US')+' 行，每行最多 65,536 個字元（含換行）。');
   lines.push(line);
  }
  return {encoding,lines};
@@ -30,13 +32,13 @@ function encode(text,original,encoding){
 }
 
 // Display only. Staging and output always use the strict decode path.
-function preview(input,mode){
- if(typeof input==='string')return decode(input);
+function preview(input,mode,lineLimit){
+ if(typeof input==='string')return decode(input,lineLimit);
  const legacy=mode==='big5';
  const utf16=input[0]===0xff&&input[1]===0xfe||input[0]===0xfe&&input[1]===0xff;
- if(!legacy&&(utf16||isUtf8(input)))return decode(input);
+ if(!legacy&&(utf16||isUtf8(input)))return decode(input,lineLimit);
  const encoding=legacy?'big5':'utf-8';
- const decoded=decode(new TextDecoder(encoding).decode(input));
+ const decoded=decode(new TextDecoder(encoding).decode(input),lineLimit);
  const issues=[];
  // Check original bytes, since a literal U+FFFD is valid text.
  if(decoded.lines.some(line=>line.includes('\ufffd'))){
@@ -52,9 +54,9 @@ function preview(input,mode){
  return {...decoded,encoding,issues};
 }
 
-function compare(leftBytes,rightBytes,ignoreEol=false,previewModes) {
+function compare(leftBytes,rightBytes,ignoreEol=false,previewModes,compact=false,lineLimit=50000) {
  const [left,right]=[leftBytes,rightBytes].map((bytes,index)=>{
-  try{return previewModes?preview(bytes,previewModes[index]):decode(bytes);}
+  try{return previewModes?preview(bytes,previewModes[index],lineLimit):decode(bytes);}
   catch(error){throw Error((index?'右側':'左側')+'：'+error.message);}
  });
  const normalizeEol=line=>line.replace(/\r\n?$/,'\n');
@@ -75,7 +77,8 @@ function compare(leftBytes,rightBytes,ignoreEol=false,previewModes) {
   if(!part.added&&!part.removed){
    for(let i=0;i<part.count;i++){
     const l=left.lines[leftIndex],r=right.lines[rightIndex];
-    rows.push([++leftIndex,l,++rightIndex,r,0]);
+    // Only the display protocol can omit exact duplicates. Keep distinct EOLs.
+    rows.push([++leftIndex,l,++rightIndex,compact&&l===r?null:r,0]);
    }
    continue;
   }
@@ -99,6 +102,7 @@ function compare(leftBytes,rightBytes,ignoreEol=false,previewModes) {
   }
  }
  const result={rows,differences,encodings:[left.encoding,right.encoding]};
+ if(compact)result.compact=true;
  if(left.issues||right.issues){
   result.readOnly=true;
   result.issues=[left.issues||[],right.issues||[]];

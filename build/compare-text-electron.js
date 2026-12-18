@@ -6,6 +6,7 @@ const {register}=require('../src/text-compare-ipc');
 const {readStableBytesAsync}=require('../src/bounded-file-read');
 const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'text-ui-'));
 app.setPath('userData',root);
+const profile=process.argv.includes('--profile');
 const mib=Number(process.argv.at(-1)),rows=mib*1024;
 assert.ok([8,16,32].includes(mib));
 
@@ -89,28 +90,42 @@ async function run(){
  const api=register({handle:(key,fn)=>{if(key==='text-compare-run')handler=fn;if(key==='text-compare-drop')remember=fn;}});
  ipcMain.handle('benchmark',async(event,action,args)=>{
   if(event.sender!==wc||event.senderFrame!==wc.mainFrame||action!=='run')throw Error('Invalid benchmark');
-  const start=performance.now(),result=await handler(event,...args);
+  const start=performance.now(),result=await handler(event,...args,true);
   mainMs=Math.round(performance.now()-start);
   assert.equal(result.rows.length,rows);
   return result;
  });
- const memory=()=>app.getAppMetrics().filter(p=>[process.pid,wc.getOSProcessId()].includes(p.pid)).reduce((sum,p)=>sum+p.memory.workingSetSize,0);
- for(const big5 of [false,true]){
+ function sample(){
+  const metrics=app.getAppMetrics();
+  function read(pid){
+   const {workingSetSize,privateBytes}=metrics.find(p=>p.pid===pid).memory;
+   return {workingKiB:workingSetSize,privateKiB:privateBytes??null};
+  }
+  const main=read(process.pid),renderer=read(wc.getOSProcessId());
+  return {main,renderer,total:main.workingKiB+renderer.workingKiB};
+ }
+ const cases=profile?Array(10).fill(true):[false,true];
+ for(const [index,big5] of cases.entries()){
   const entries=[fixture(false,big5),fixture(true,big5)];
   // 32 MiB is a synthetic capacity probe only. No renderer-supplied paths.
   const pair=mib<=16?await remember(null,['local-1','local-2'],entries.map(e=>path.join(root,e.name))):api.issueComparisonPair(entries);
-  let peak=memory();
-  const timer=setInterval(()=>{peak=Math.max(peak,memory());},40);
+  const before=sample();let peak=before;
+  const timer=setInterval(()=>{const current=sample();if(current.total>peak.total)peak=current;},40);
   try{
    const report=await js('('+interact.toString()+')('+JSON.stringify(pair)+','+rows+','+big5+').catch(e=>({failure:e.message}))');
    if(report.failure)throw Error(report.failure);
    assert.equal(report.readOnly,mib>8||big5);
    assert.equal(report.frameTimeouts,0);
-   await new Promise(resolve=>setTimeout(resolve,250));
-   const after=memory();
-   console.log(JSON.stringify({mib,big5,blocks:rows/16,mainMs,...report,sampledPeakKiB:Math.max(peak,after),afterReturnKiB:after,electron:process.versions.electron,node:process.versions.node,platform:process.platform}));
+   clearInterval(timer);
+   const returned=performance.now(),samples=[];
+   const delays=profile&&index===cases.length-1?[250,1000,5000,15000,30000]:[250];
+   for(const delay of delays){
+    await new Promise(resolve=>setTimeout(resolve,Math.max(0,delay-(performance.now()-returned))));
+    samples.push({ms:Math.round(performance.now()-returned),...sample()});
+   }
+   console.log(JSON.stringify({mib,big5,cycle:index+1,blocks:rows/16,mainMs,...report,before,peak,samples,sampledPeakKiB:peak.total,afterReturnKiB:samples[0].total,electron:process.versions.electron,node:process.versions.node,platform:process.platform}));
   }finally{clearInterval(timer);}
  }
 }
-setTimeout(()=>app.exit(1),90000).unref();
+setTimeout(()=>app.exit(1),profile?210000:90000).unref();
 app.whenReady().then(run).then(()=>app.quit(),e=>{console.error(e.message);app.exit(1);});

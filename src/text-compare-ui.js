@@ -362,7 +362,9 @@
   installComparison(comparison,next);
  }
  function installComparison(comparison,next=edits){
-  result=comparison;
+  // Values crossing contextBridge can be frozen. Rebuild omitted cells locally.
+  result=comparison.compact?{...comparison,compact:false,rows:comparison.rows.map(row=>
+   row[3]===null?[row[0],row[1],row[2],row[1],row[4]]:row)}:comparison;
   if(result.issues){
    const [left,right]=result.issues.map(lines=>new Set(lines));
    result.rows.forEach(([l,,r],i)=>{
