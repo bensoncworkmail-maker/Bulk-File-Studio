@@ -4,7 +4,7 @@ const {assertLocalPath}=require('./offline-policy');
 const {entryPath,fingerprint,within,zipNameKey}=require('./zip-update');
 const {rules}=require('./zip-create');
 const LIMITS=Object.freeze({entries:20000,file:512*1024*1024,total:4*1024*1024*1024,scanMs:120000});
-// Only local read-only scans may exceed the update/verification ceiling.
+// The 1 GiB limit applies to local scans and local updates only.
 const LOCAL_SCAN_LIMITS=Object.freeze({...LIMITS,file:1024**3});
 const identity=stat=>[stat.dev,stat.ino,stat.birthtimeNs,stat.size,stat.mtimeNs,stat.ctimeNs,stat.mode,stat.nlink].join(':');
 const directoryIdentity=stat=>[stat.dev,stat.ino,stat.birthtimeNs].join(':');

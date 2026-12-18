@@ -111,7 +111,14 @@
    render(offsets[anchor]||0,true);
   }
 
-  viewport.addEventListener('scroll',schedule,{passive:true});
+  // A jump can leave only a spacer in view. Mount the boundary rows in
+  // the scroll event itself. Queued frames still read the latest position.
+  viewport.addEventListener('scroll',()=>{
+   const top=scroll(),remaining=viewport.scrollHeight-viewport.clientHeight-top;
+   if(indices.length&&top<=0&&first>0)render(0);
+   else if(top>0&&remaining<=2&&last<indices.length)render(top,false,true);
+   else schedule();
+  },{passive:true});
   if(typeof window.ResizeObserver==='function')new window.ResizeObserver(schedule).observe(viewport);
   return {
    configure,

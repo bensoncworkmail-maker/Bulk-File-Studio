@@ -25,7 +25,7 @@ async function run(){
    assert.equal(result.complete,status!=='blocked');assert.equal(result.counts[status],1);
    assert.equal(result.selected,0);
    const ms=Math.round(performance.now()-start),bytes=fs.statSync(files[0]).size;
-   assert.equal(result.readOnly,status!=='blocked'&&bytes>LIMITS.file);
+   assert.equal(result.readOnly,status!=='blocked'&&bytes>service.writeLimit);
    if(result.readOnly)await assert.rejects(service.preview(result),/唯讀/);
    emit({limit:service.localScanLimits.file,bytes,folder,status,readOnly:result.readOnly,ms,maxRSSKiB:process.resourceUsage().maxRSS});
   }

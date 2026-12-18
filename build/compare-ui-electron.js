@@ -93,7 +93,7 @@ async function run(){
    };
    el('query').value='';el('rerun').click();
    while(window.fileCompareUI.isBusy())await new Promise(resolve=>setTimeout(resolve,8));
-   if(el('errors').hidden||!el('errors').textContent.includes('512 MiB')||
+   if(el('errors').hidden||!el('errors').textContent.includes('超過寫入上限')||
       ['preview','apply','delivery-preview','filtered-action','output'].some(id=>!el(id).disabled)||
       el('rows').querySelector('[data-review-action],select')||!el('rows').textContent.includes('大檔唯讀'))throw Error('Read-only controls failed: '+el('status').textContent+' '+el('errors').textContent+' '+el('rows').textContent.slice(0,80));
    return {navigation:true,steps:5,reviewChecks,readOnlyChecks:true};

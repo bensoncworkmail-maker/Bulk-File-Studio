@@ -1,9 +1,8 @@
 'use strict';
-// Private candidate limits only. Exercise FileCompare's actual preview, apply and undo.
+// Synthetic files, production service limits. Exercise FileCompare's actual preview, apply and undo.
 const fs=require('node:fs'),fsp=fs.promises,path=require('node:path'),os=require('node:os');
 const assert=require('node:assert/strict');
 const {FileCompare}=require('../src/file-compare-core');
-const {LIMITS}=require('../src/file-compare-source');
 const {fingerprint}=require('../src/zip-update');
 const size=1024**3;
 async function run(){
@@ -20,8 +19,9 @@ async function run(){
   const hash=async file=>(await fingerprint(file,()=>{},size)).hash;
   const before=await hash(right),expected=await hash(left);
   assert.notEqual(before,expected);
-  const create=()=>new FileCompare(profile,{limits:{...LIMITS,file:size}});
+  const create=()=>new FileCompare(profile);
   const service=create();
+  assert.equal(service.writeLimit,size);
   await service.setPair([left,right]);
   for(const phase of ['cancel','no-space','apply-undo']){
    const at=Date.now(),plan=await service.compare('');
@@ -53,7 +53,10 @@ async function run(){
     }else{
      const result=await service.apply(preview.token);
      assert.equal(result.applied,1);assert.equal(await hash(right),expected);
-     assert.equal((await create().undo(result.id)).restored,1);
+     const restarted=create();
+     restarted.setMode('archive');
+     assert.equal(restarted.writeLimit,512*1024**2);
+     assert.equal((await restarted.undo(result.id)).restored,1);
     }
     await assert.rejects(service.apply(preview.token),/失效/);
    }

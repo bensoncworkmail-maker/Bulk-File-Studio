@@ -779,6 +779,12 @@ test('virtual text scrolling keeps the actual bottom after mixed-height row meas
  assert.ok(body.children.some(row=>row.getAttribute('aria-rowindex')==='201'));
  viewport.scrollTop-=100;await viewport.dispatch('scroll');
  assert.ok(viewport.scrollTop<viewport.scrollHeight-viewport.clientHeight-5);
+ viewport.scrollTop=0;await viewport.dispatch('scroll');
+ assert.ok(body.children.some(row=>row.getAttribute('aria-rowindex')==='2'));
+ viewport.scrollTop=viewport.scrollHeight;await viewport.dispatch('scroll');
+ assert.ok(body.children.some(row=>row.getAttribute('aria-rowindex')==='201'));
+ viewport.scrollTop=0;await viewport.dispatch('scroll');
+ assert.ok(body.children.some(row=>row.getAttribute('aria-rowindex')==='2'));
 });
 
 test('display-only decoding locates damaged lines without confusing literal replacement characters',async t=>{
