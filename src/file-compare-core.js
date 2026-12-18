@@ -194,9 +194,15 @@ class FileCompare{
    }
   }
  }
- async mergePayload(row,before,reviewDir){
+ async mergeBytes(row,before){
     const encodingSource=before||row.left;const original=await readBytes(encodingSource.file);if(hash(original)!==encodingSource.hash)throw Error('合併來源已變更');const decoded=decode(original);const ending=decoded.lines.find(l=>/[\r\n]$/.test(l))?.match(/(?:\r\n|[\r\n])$/)?.[0]||'\n';
-    const content=row.review.manual?row.review.text.replace(/\r\n?|\n/g,ending):row.review.text;const bytes=encode(content,original,decoded.encoding);if(bytes.length>maxBytes)throw Error('合併內容超過上限');
+    const content=row.review.manual?row.review.text.replace(/\r\n?|\n/g,ending):row.review.text;const bytes=encode(content,original,decoded.encoding);if(bytes.length>maxBytes)throw Error('合併結果超過 8 MiB 上限。');
+    // Validate the actual output, including the target BOM and line endings.
+    decode(bytes);
+    return bytes;
+ }
+ async mergePayload(row,before,reviewDir){
+    const bytes=await this.mergeBytes(row,before);
     const file=path.join(reviewDir,crypto.randomUUID());await fsp.writeFile(file,bytes,{flag:'wx',mode:0o600});return {file,size:bytes.length,hash:hash(bytes)};
  }
  async checkSpace({target,backupBytes,writeBytes}){

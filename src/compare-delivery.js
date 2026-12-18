@@ -20,7 +20,7 @@ async function prepare(service,request,folder){
   if(row.status===other+'-only'&&row[other]?.kind==='file'&&row.decision==='skip')candidates.push(row);
   if(row.decision!=='merge'&&row.decision!==from)continue;
   const relative=entryPath(row[other]?.relative||row[from].relative);
-  const size=row.review?null:row[from].size;
+  const size=row.review?(await service.mergeBytes(row,row[other])).length:row[from].size;
   files.push({row,relative,size});
   total+=size||0;
  }

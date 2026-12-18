@@ -334,3 +334,37 @@ test('space exhausted after preview blocks apply and consumes the preview',async
  assert.equal(await fsp.readFile(dest,'utf8'),'old');
  await assert.rejects(compare.apply(preview.token),/失效/);
 });
+
+test('merged text must remain editable after target encoding and newline conversion, including delivery',async t=>{
+ const {left,right,output,write,compare,run}=await fixture(t);
+ const delivery=require('../src/compare-delivery');
+ await write(left,'a.sql','left\n');
+ const before=Buffer.concat([Buffer.from([255,254]),Buffer.from('right\r\n','utf16le')]);
+ const target=await write(right,'a.sql',before);
+ let p=await run();const id=p.rows[0].id;
+ for(const [customText,error] of [['x'.repeat(65537),/65,536/],['x'.repeat(65535)+'\n',/65,536/],['x\n'.repeat(50001),/50,000/],['a\u0007b',/控制字元/],[('x'.repeat(65534)+'\n').repeat(64),/8 MiB/]]){
+  p=await compare.stageReview({...p,id,choices:['both'],customText});
+  await assert.rejects(compare.preview(p),error);
+  await assert.rejects(delivery.prepare(compare,{...p,from:'left',archive:true},output),error);
+  assert.deepEqual(await fsp.readdir(output),[]);
+  assert.deepEqual(await fsp.readFile(target),before);
+ }
+ const customText='中'.repeat(65534)+'\n'+'文\n'.repeat(49999);
+ p=await compare.stageReview({...p,id,choices:['both'],customText});
+ const bundle=await delivery.prepare(compare,{...p,from:'left',archive:true},output);
+ assert.equal(bundle.count,1);
+ const result=await compare.apply((await compare.preview(p)).token);
+ assert.equal(result.applied,1);
+ assert.deepEqual(await fsp.readFile(target),Buffer.concat([Buffer.from([255,254]),Buffer.from(customText.replaceAll('\n','\r\n'),'utf16le')]));
+ assert.equal((await compare.undo(result.id)).restored,1);
+ assert.deepEqual(await fsp.readFile(target),before);
+});
+
+test('keeping both valid blocks cannot produce a merged file over the editable line limit',async t=>{
+ const {left,right,write,compare,run}=await fixture(t);
+ const common='same\n'.repeat(49999);
+ await write(left,'a.sql',common+'left\n');await write(right,'a.sql',common+'right\n');
+ const p=await run();
+ const staged=await compare.stageReview({...p,id:p.rows[0].id,choices:['both']});
+ await assert.rejects(compare.preview(staged),/50,000/);
+});
