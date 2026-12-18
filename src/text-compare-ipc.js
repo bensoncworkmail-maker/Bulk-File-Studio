@@ -221,7 +221,7 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
   return text;
  }
  handle('text-compare-read-clipboard',()=>checkedText(clipboard.readText()));
- handle('text-compare-run',async(_,sources,ignoreEol=false,modes)=>{
+ handle('text-compare-run',async(_,sources,ignoreEol=false,modes,compact=false)=>{
   if(modes!==undefined&&(!Array.isArray(modes)||modes.length!==2||![0,1].every(i=>['auto','big5'].includes(modes[i]))))throw Error('文字編碼選項無效。');
   if(typeof ignoreEol!=='boolean')throw Error('換行比較選項無效。');
   if(!Array.isArray(sources)||sources.length!==2)throw Error('請指定左右兩側的比較內容。');
@@ -240,7 +240,7 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
     try{return await item.read();}
     catch(error){throw Error(item.source.name+'：'+(error.code==='ENOENT'?'找不到原本選取的檔案。':error.message));}
    }));
-   const result=await compareInWorker([...content,ignoreEol,modes]);
+   const result=await compareInWorker([...content,ignoreEol,modes,compact===true&&Boolean(modes)]);
    if(content.some(value=>typeof value!=='string'&&value.byteLength>maxBytes)){
     result.readOnly=true;
     result.largeText=true;

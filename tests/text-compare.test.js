@@ -841,3 +841,28 @@ test('local text at 16 MiB survives IPC in read-only mode, with bounded line par
  assert.throws(()=>decode('\n'.repeat(textCompare.previewBytes)),/50,000/);
  assert.throws(()=>decode('x'.repeat(65536)+'\n'),/65,536/);
 });
+
+test('compact IPC shares only exact matches and preserves distinct EOLs and Big5 differences',async t=>{
+ const h=fixture(t),ids=['local-1','local-2'];
+ const files=['l','r'].map(name=>path.join(h.root,name+'.sql'));
+ fs.writeFileSync(files[0],'中文\nA\r\nB\n');
+ fs.writeFileSync(files[1],Buffer.concat([Buffer.from('a4a4a4e5','hex'),Buffer.from('\nA\nC\n')]));
+ await h.invoke('text-compare-drop',ids,files);
+ const modes=['auto','big5'];
+ const full=await h.invoke('text-compare-run',ids,true,modes);
+ const packed=await h.invoke('text-compare-run',ids,true,modes,true);
+ assert.equal(packed.readOnly,true);
+ assert.equal(packed.compact,true);
+ assert.deepEqual(packed.rows.map(row=>row[3]),[null,'A\n','C\n']);
+ assert.deepEqual(packed.differences,full.differences);
+ assert.deepEqual(full.rows[0],[1,'中文\n',1,'中文\n',0]);
+ assert.equal(packed.rows[1][1],'A\r\n');
+ assert.equal(packed.rows[1][4],0);
+});
+
+test('renderer cannot request the synthetic line ceiling or compact a strict review',async t=>{
+ const h=fixture(t),pair=[{text:'ok'},{text:'ok'}];
+ const strict=await h.invoke('text-compare-run',pair,false,undefined,true);
+ assert.equal(strict.rows[0][3],'ok');
+ await assert.rejects(h.invoke('text-compare-run',[{text:'a\n'.repeat(50001)},pair[1]],false,['auto','auto'],true,100000),/50,000/);
+});

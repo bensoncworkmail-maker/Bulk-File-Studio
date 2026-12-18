@@ -64,8 +64,8 @@ async function verifyDestination(root,destination,protectedRoot,check=()=>{},cac
  }
  return safePath(destination,protectedRoot);
 }
-async function verifyFile(entry,root,check){
- const actual=await verifiedFile(entry.file,root,check);
+async function verifyFile(entry,root,check,max){
+ const actual=await verifiedFile(entry.file,root,check,max);
  if(actual.identity!==entry.identity||!same(actual,entry))throw Error('來源或目標在比較後變更，請重新比較：'+path.basename(entry.file));
  return actual;
 }

@@ -204,7 +204,7 @@ class FileCompare{
    const relative=this.mode==='file'?(targetSide?path.basename(targetSource.path):path.basename((selected||row.left).file)):row.relative;
    entryPath(relative);const destination=await source.verifyDestination(target,path.join(target,...relative.split('/')),this.root,()=>this.check(),directoryCache);
    if(!within(target,destination)||destination===target)throw Error('輸出路徑超出指定位置');
-   let actual=null;try{actual=await source.verifiedFile(destination,this.root,()=>this.check());}catch(e){if(e.code!=='ENOENT')throw e;}
+   let actual=null;try{actual=await source.verifiedFile(destination,this.root,()=>this.check(),this.limits.file);}catch(e){if(e.code!=='ENOENT')throw e;}
    if(actual&&(actual.mode&0o222)===0)throw Error('目標是唯讀檔案：'+relative);
    if(before){if(!actual||actual.identity!==before.identity||!source.same(actual,before))throw Error('目標已變更，請重新比較：'+relative);}else if(actual)throw Error('新輸出或新增路徑已存在，請重新比較：'+relative);
    let payload=selected;
@@ -227,7 +227,7 @@ class FileCompare{
  async apply(token){return this.guard(async()=>{
   const prepared=this.preparedPlan(token);if(!prepared.rows.length)throw Error('沒有需要寫入的檔案');this.prepared=null;
   const validate=async(row,destination)=>{this.check();await source.verifyDestination(prepared.target,destination,this.root,()=>this.check());if((await source.inspect(prepared.target,'folder',this.root)).identity!==prepared.targetIdentity)throw Error('輸出資料夾已變更');await Promise.all(this.sources.map(item=>this.verifyRoot(item)));await this.verifyRow(row.original);
-   let actual=null;try{actual=await source.verifiedFile(destination,this.root,()=>this.check());}catch(e){if(e.code!=='ENOENT')throw e;}
+   let actual=null;try{actual=await source.verifiedFile(destination,this.root,()=>this.check(),this.limits.file);}catch(e){if(e.code!=='ENOENT')throw e;}
    if(actual&&(actual.mode&0o222)===0)throw Error('目標是唯讀檔案');
    if(!source.same(actual,row.before)||actual&&actual.identity!==row.before.identity)throw Error('目標已變更，請重新比較');};
   // Use the same per-file backup, journal, atomic/exclusive write and undo engine as ZIP updates.
