@@ -1,4 +1,14 @@
-# 檔案工具與 Windows 驗收 · v1.200.1
+# 檔案工具與 Windows 驗收 · v1.201.0
+
+## v1.201.0 · 本機唯讀行數與驗收歷史
+
+本機文字比較和本機檔案審查每側最多 16 MiB、100,000 行。超過 8 MiB 或 50,000 行會標明唯讀。貼上、ZIP、編輯及合併維持 8 MiB、50,000 行。每行上限仍為 65,536 個字元（含換行）。安全檢查及計算逾時仍適用。
+
+- Windows 在 TEMP 留超過 6 GiB，雙擊根目錄的 `Verify-Text.cmd`，讓測試視窗保持開啟。完整驗收共九組，請回傳新 Benchmark 目錄內的 text-results.json。拖入舊 JSON 只重測失敗組別，不會補測新組別。
+- 只測 32 MiB 可使用 `node build/compare-text-ui.js --stress > stress.jsonl`。同一視窗交替測試 UTF-8 與 Big5 共十輪，每輪 2,048 處差異。實驗使用合成資料，正式入口仍限制 16 MiB。
+- profile 和 stress 每約 40 ms 取樣。peakKiB 是 Main 與 Renderer 工作集相加的取樣最大值，atPeak 是當時兩個程序的明細，Windows 另記錄 privateKiB。afterReturnKiB 按輪次列出返回約 250 ms 的數值，最後一輪持續觀察至 30 秒。取樣可能漏掉瞬時峰值或重複計入共享頁，不能單憑這些數字判定洩漏。
+- 重測將前次摘要放在 history。tests 僅含本次執行。要彙整多份舊報告，可在 CMD 執行 `node build/verify-text.js --history "舊版/text-results.json" "新版/text-results.json" > history.json`，請換成實際路徑並使用新輸出檔名。僅匯入版本、平台、日期、範圍與各組成敗，保留原檔供追查。history.json 只供閱讀，不能用作重測輸入。
+
 
 ## v1.200.1 · 動畫幀停頓與捲動診斷
 

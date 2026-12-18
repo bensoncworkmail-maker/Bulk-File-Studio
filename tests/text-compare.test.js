@@ -915,3 +915,25 @@ test('virtual scroll reconciles missed events during a frame stall and cancels s
  scroll.set([],[],view.normalize());stale();
  assert.equal(frames.size+timers.size,0);assert.equal(body.children.length,0);
 });
+
+test('only local previews get 100k lines, even for small files and mixed inputs',async t=>{
+ const h=fixture(t),ids=['local-1','local-2'],modes=['auto','auto'];
+ const file=path.join(h.root,'many.sql');
+ const run=sources=>h.invoke('text-compare-run',sources,false,modes,true);
+ for(const n of [50001,100000,100001]){
+  fs.writeFileSync(file,'x\n'.repeat(n));
+  await h.invoke('text-compare-drop',ids,[file,file]);
+  if(n>100000){await assert.rejects(run(ids),/100,000/);continue;}
+  const result=await run(ids);
+  assert.equal(result.largeLines,true);
+  assert.equal(result.readOnly,true);
+  assert.equal(result.rows.length,n);
+  await assert.rejects(h.invoke('text-compare-review-start',ids),/50,000/);
+ }
+ const entries=ids.map(name=>({name,read:()=>Buffer.from('x\n'.repeat(50001))}));
+ const zip=h.service.issueZipPair(entries).map(x=>x.id);
+ await assert.rejects(run(zip),/50,000/);
+ const local=h.service.issueComparisonPair(entries,true).map(x=>x.id);
+ assert.equal((await run(local)).largeLines,true);
+ await assert.rejects(run([local[0],{text:'x\n'.repeat(50001)}]),/右側.*50,000/);
+});

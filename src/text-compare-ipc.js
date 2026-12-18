@@ -240,7 +240,8 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
     try{return await item.read();}
     catch(error){throw Error(item.source.name+'：'+(error.code==='ENOENT'?'找不到原本選取的檔案。':error.message));}
    }));
-   const result=await compareInWorker([...content,ignoreEol,modes,compact===true&&Boolean(modes)]);
+   const limits=input.map(item=>local.get(item.source.id)===item||item.localPreview?100000:50000);
+   const result=await compareInWorker([...content,ignoreEol,modes,compact===true&&Boolean(modes),limits]);
    if(content.some(value=>typeof value!=='string'&&value.byteLength>maxBytes)){
     result.readOnly=true;
     result.largeText=true;
@@ -333,14 +334,14 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
   }finally{busy=false;}
  });
 
- function issueComparisonPair(entries){
+ function issueComparisonPair(entries,localPreview=false){
    if(!Array.isArray(entries)||entries.length!==2||entries.some(x=>typeof x.read!=='function'))throw Error('無效比較來源');
    review=null;
-   const items=entries.map(({read,...metadata})=>({source:{...metadata,id:randomUUID()},read}));
+   const items=entries.map(({read,...metadata})=>({source:{...metadata,id:randomUUID()},read,localPreview}));
    zipped=new Map(items.map(item=>[item.source.id,item]));
    return items.map(item=>item.source);
  }
- return {issueComparisonPair,issueZipPair:issueComparisonPair};
+ return {issueComparisonPair,issueZipPair:entries=>issueComparisonPair(entries)};
 }
 
 module.exports={maxBytes,previewBytes,readBytes,compareInWorker,register};

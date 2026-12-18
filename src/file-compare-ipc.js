@@ -127,7 +127,7 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
    case 'review':{
     idle();if(!Number.isInteger(value?.revision))throw Error('缺少比較決定版本');const p=service.writable(value?.token,value?.revision),row=p.byId.get(value?.id);if(!row||row.status!=='different'||row.left?.kind!=='file'||row.right?.kind!=='file')throw Error('此項目不可進行文字審查');
     // Use the existing read-only pair authorization; no original file write permission is granted.
-    return (textCompare.issueComparisonPair||textCompare.issueZipPair)(['left','right'].map(side=>({name:path.posix.basename(row[side].relative),location:row[side].archive?row[side].archive.path+' → '+row[side].member:row[side].file,review:side==='left'&&row.review?{choices:row.review.choices,whole:row.review.whole,manual:row.review.manual,customText:row.review.customText}:null,read:()=>service.readReview(p.token,row.id,side)})));
+    return (textCompare.issueComparisonPair||textCompare.issueZipPair)(['left','right'].map(side=>({name:path.posix.basename(row[side].relative),location:row[side].archive?row[side].archive.path+' → '+row[side].member:row[side].file,review:side==='left'&&row.review?{choices:row.review.choices,whole:row.review.whole,manual:row.review.manual,customText:row.review.customText}:null,read:()=>service.readReview(p.token,row.id,side)})),service.mode!=='archive'&&!row.left.archive&&!row.right.archive);
    }
    case 'stage-review':return service.stageReview(value||{});
    case 'apply':{

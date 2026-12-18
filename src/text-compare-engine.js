@@ -5,7 +5,7 @@ const {isUtf8}=require('node:buffer');
 const {diffArrays}=require('diff');
 
 function decode(input,lineLimit=50000) {
- // Only the isolated capacity probe supplies the higher limit.
+ // Only Main-authorized local previews may use the higher limit.
  if(lineLimit!==100000)lineLimit=50000;
  let text=input,encoding=null;
  if(typeof input!=='string'){
@@ -56,7 +56,7 @@ function preview(input,mode,lineLimit){
 
 function compare(leftBytes,rightBytes,ignoreEol=false,previewModes,compact=false,lineLimit=50000) {
  const [left,right]=[leftBytes,rightBytes].map((bytes,index)=>{
-  try{return previewModes?preview(bytes,previewModes[index],lineLimit):decode(bytes);}
+  try{return previewModes?preview(bytes,previewModes[index],Array.isArray(lineLimit)?lineLimit[index]:lineLimit):decode(bytes);}
   catch(error){throw Error((index?'右側':'左側')+'：'+error.message);}
  });
  const normalizeEol=line=>line.replace(/\r\n?$/,'\n');
@@ -102,6 +102,10 @@ function compare(leftBytes,rightBytes,ignoreEol=false,previewModes,compact=false
   }
  }
  const result={rows,differences,encodings:[left.encoding,right.encoding]};
+ if(left.lines.length>50000||right.lines.length>50000){
+  result.largeLines=true;
+  result.readOnly=true;
+ }
  if(compact)result.compact=true;
  if(left.issues||right.issues){
   result.readOnly=true;
