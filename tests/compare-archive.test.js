@@ -133,3 +133,14 @@ test('archive reads use the current comparison cancellation after a stopped ZIP 
  service.progress=()=>{};
  assert.equal((await service.compare('',opts)).counts.different,1);
 });
+
+test('archive text review retains its 8 MiB limit independently of local preview',async t=>{
+ const {service}=await setup(t);
+ const plan=await service.compare('',opts);
+ assert.equal(service.textLimit,8*1024**2);
+ const row=service.plan.rows[0];
+ const data=service.rowData({...row,right:{...row.right,size:service.textLimit+1}});
+ assert.equal(data.canReview,false);
+ assert.equal(data.textLimitMiB,8);
+ assert.equal(service.list(plan).rows[0].canReview,true);
+});

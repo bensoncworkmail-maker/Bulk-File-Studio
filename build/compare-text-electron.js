@@ -3,7 +3,6 @@
 const {app,BrowserWindow,ipcMain}=require('electron');
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
 const {register}=require('../src/text-compare-ipc');
-const {readStableBytesAsync}=require('../src/bounded-file-read');
 const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'text-ui-'));
 app.setPath('userData',root);
 const stress=process.argv.includes('--stress'),profile=stress||process.argv.includes('--profile');
@@ -25,7 +24,7 @@ function fixture(right,big5){
  }
  const name=(big5?'legacy':'unicode')+(right?'right':'left')+'.sql',file=path.join(root,name);
  fs.writeFileSync(file,bytes);
- return {name,read:()=>readStableBytesAsync(file,{maxBytes:mib*1024**2})};
+ return file;
 }
 async function interact(pair,count,big5,interval){
  const el=id=>document.getElementById('text-compare-'+id);
@@ -171,8 +170,8 @@ async function run(startup=[]){
  const js=code=>wc.mainFrame.executeJavaScript(code);
  await js('window.textCompareAPI={};true');
  for(const n of ['view','merge','scroll','ui'])await js(read('text-compare-'+n+'.js'));
- let handler,remember,mainMs,entries;
- const api=register({handle:(key,fn)=>{if(key==='text-compare-run')handler=fn;if(key==='text-compare-drop')remember=fn;}});
+ let handler,remember,mainMs;
+ register({handle:(key,fn)=>{if(key==='text-compare-run')handler=fn;if(key==='text-compare-drop')remember=fn;}});
  ipcMain.handle('benchmark',async(event,action,args)=>{
   if(event.sender!==wc||event.senderFrame!==wc.mainFrame)throw Error('Invalid benchmark');
   if(action==='repaint'){
@@ -216,9 +215,8 @@ async function run(startup=[]){
  }
  const cases=highLines?[false]:profile?Array.from({length:10},(_,i)=>!stress||i%2===1):[false,true];
  for(const [index,big5] of cases.entries()){
-  entries=[fixture(false,big5),fixture(true,big5)];
-  // 32 MiB is a synthetic capacity probe only. No renderer-supplied paths.
-  const pair=mib<=16?await remember(null,['local-1','local-2'],entries.map(e=>path.join(root,e.name))):api.issueComparisonPair(entries);
+  // Every size goes through the application's local drop and bounded read handlers.
+  const pair=await remember(null,['local-1','local-2'],[fixture(false,big5),fixture(true,big5)]);
   mainMs=null;
   const nativeStart=nativeState(),before=sample();let peak=before;
   let rendererPeakKiB=before.renderer.workingKiB;
@@ -231,6 +229,7 @@ async function run(startup=[]){
    const report=await js('('+interact.toString()+')('+JSON.stringify(pair)+','+rows+','+big5+','+interval+').catch(()=>({failure:"interaction-failed",phase:"interaction"}))');
    if(index===0)report.startup=startup;
    report.rendererPeakKiB=rendererPeakKiB;
+   report.sourceRoute='text-compare-drop';
    report.nativeStart=nativeStart;
    report.nativeEnd=nativeState();
    if(report.failure){

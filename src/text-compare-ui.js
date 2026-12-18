@@ -4,6 +4,7 @@
  const root=$('page'),api=window.textCompareAPI,view=window.textCompareView,merge=window.textCompareMerge;
  if(!root||!api)return;
 
+ const localLimits=$('limits').textContent;
  const sides=['left','right'];
  const files=[null,null],modes=['file','file'],folders=[null,null],edits=[null,null];
  const codecs=sides.map(side=>$('codec-'+side));
@@ -94,7 +95,7 @@
   summary.disabled=busy||!result?.rows.length;
   summary.setAttribute('aria-pressed',String(logSummary));
   $('limits').hidden=Boolean(result);
-  $('limits').textContent=isZipReview()?'ZIP 文字每側最多 8 MiB、50,000 行':'本機檔案每側最多 16 MiB、100,000 行。超過 8 MiB 或 50,000 行時唯讀。貼上、ZIP 及合併限 8 MiB、50,000 行。';
+  $('limits').textContent=isZipReview()?'ZIP 文字每側最多 8 MiB、50,000 行':localLimits;
   $('back').hidden=!returnToZip;$('back').textContent=reviewSession?.kind==='file'?'返回檔案比較':'返回 ZIP 工具';
   const compareHome=$('compare-home');if(compareHome)compareHome.hidden=Boolean(returnToZip||reviewSession);
   const workspaceMode=document.getElementById('text-workspace-mode');

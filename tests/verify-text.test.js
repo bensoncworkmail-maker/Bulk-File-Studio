@@ -47,3 +47,7 @@ test('lost startup frames do not count as cycles and remain visible after a rebu
  assert.equal(later.phase,'compare');
  assert.equal(later.ok,false);
 });
+
+test('local32 exercises both formal local 32 MiB groups without an old failure',()=>{
+ assert.deepEqual(selectGroups('--local32').map(g=>[g.mode,g.count]),[['experimental',2],['stress',10]]);
+});

@@ -101,7 +101,13 @@ class FileCompare{
  }
  summary(){const p=this.plan,counts={};for(const r of p.rows)counts[r.status]=(counts[r.status]||0)+1;return {token:p.token,revision:p.revision,complete:p.complete,readOnly:p.readOnly,largeFiles:p.largeFiles,errors:p.errors,excluded:p.excluded,counts,total:p.rows.length,selected:p.rows.filter(r=>r.decision!=='skip').length};}
  get textLimit(){return this.mode==='archive'?maxBytes:previewBytes;}
- rowData(row){return {id:row.id,relativePath:row.relative,status:row.status,error:row.error,decision:row.decision,left:summarize(row.left),right:summarize(row.right),large:row.large,canReview:!this.plan.readOnly&&row.status==='different'&&row.left?.kind==='file'&&row.right?.kind==='file'&&row.left.size<=this.textLimit&&row.right.size<=this.textLimit};}
+ rowData(row){
+  const pair=row.status==='different'&&row.left?.kind==='file'&&row.right?.kind==='file';
+  const size=pair?Math.max(row.left.size,row.right.size):0;
+  return {id:row.id,relativePath:row.relative,status:row.status,error:row.error,decision:row.decision,left:summarize(row.left),right:summarize(row.right),large:row.large,
+   canReview:!this.plan.readOnly&&pair&&size<=this.textLimit,
+   ...(size>this.textLimit?{textLimitMiB:this.textLimit/1024**2}:size>maxBytes?{textReadOnly:true}:{})};
+ }
  filtered(p,{query='',status='all',scope='',tree=false}={}){
   if(typeof query!=='string'||query.length>1000||typeof scope!=='string'||scope.length>1000||!['all','changes','same','different','left-only','right-only','type-conflict','blocked','unverified'].includes(status)||typeof tree!=='boolean')throw Error('比較篩選選項無效');
   const filter=query.toLowerCase(),matches=r=>status==='all'||status==='changes'&&r.status!=='same'||r.status===status;

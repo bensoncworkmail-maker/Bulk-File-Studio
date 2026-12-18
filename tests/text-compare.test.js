@@ -349,7 +349,7 @@ test('native selection and dropped files are reusable, read-only worker inputs',
  await assert.rejects(invoke('text-compare-drop',['local-1'],['relative.txt']),/本機完整路徑/);
  await assert.rejects(invoke('text-compare-run',['bad','local-2']),/來源已失效/);
  fs.truncateSync(left,textCompare.previewBytes+1);
- await assert.rejects(invoke('text-compare-run',['local-1','local-2']),/16 MB/);
+ await assert.rejects(invoke('text-compare-run',['local-1','local-2']),/32 MiB/);
  assert.equal(fs.readFileSync(right,'utf8'),'a\n');
 });
 
@@ -487,9 +487,9 @@ test('file and directory paths, pasted Unicode, and the larger read-only limit',
  await invoke('text-compare-path','local-1',filename);
  const preview=await invoke('text-compare-run',[source.id,{text:large}]);
  assert.equal(preview.largeText,true);assert.equal(preview.readOnly,true);
- await assert.rejects(invoke('text-compare-review-start',[source.id,{text:'other'}]),/8 MB/);
+ await assert.rejects(invoke('text-compare-review-start',[source.id,{text:'other'}]),/8 MiB/);
  fs.truncateSync(filename,textCompare.previewBytes+1);
- await assert.rejects(invoke('text-compare-path','local-1',filename),/16 MiB/);
+ await assert.rejects(invoke('text-compare-path','local-1',filename),/32 MiB/);
 });
 
 test('the page uses a file path with pasted text and jumps by line or block through a continuous result',async()=>{
@@ -832,16 +832,16 @@ test('bound review handles failure, read-only navigation, and a return to strict
  await $('back').dispatch('click');assert.equal(returned,true);
 });
 
-test('local text at 16 MiB survives IPC in read-only mode, with bounded line parsing',async t=>{
+test('local text at 32 MiB survives IPC in read-only mode, with bounded line parsing',async t=>{
  const h=fixture(t),file=path.join(h.root,'large.sql');
  const content='A'.repeat(1023)+'\n';
- fs.writeFileSync(file,content.repeat(16384));
+ fs.writeFileSync(file,content.repeat(32768));
  const input=['local-1','local-2'];
  await h.invoke('text-compare-drop',input,[file,file]);
  const result=await h.invoke('text-compare-run',input,false,['auto','auto']);
  assert.equal(result.readOnly,true);assert.equal(result.largeText,true);
- assert.equal(result.rows.length,16384);assert.deepEqual(result.differences,[]);
- await assert.rejects(h.invoke('text-compare-review-start',input),/8 MB/);
+ assert.equal(result.rows.length,32768);assert.deepEqual(result.differences,[]);
+ await assert.rejects(h.invoke('text-compare-review-start',input),/8 MiB/);
  const {decode}=require('../src/text-compare-engine');
  assert.equal(decode('x\r\n'.repeat(50000)).lines.length,50000);
  assert.throws(()=>decode('\n'.repeat(textCompare.previewBytes)),/50,000/);
@@ -936,4 +936,26 @@ test('only local previews get 100k lines, even for small files and mixed inputs'
  const local=h.service.issueComparisonPair(entries,true).map(x=>x.id);
  assert.equal((await run(local)).largeLines,true);
  await assert.rejects(run([local[0],{text:'x\n'.repeat(50001)}]),/右側.*50,000/);
+});
+
+test('oversize selection cannot replace an accepted pair, and large previews re-read the files',async t=>{
+ const h=fixture(t),ids=['local-1','local-2'],files=['left','right'].map(n=>path.join(h.root,n+'.sql'));
+ const content=('SELECT x FROM t;'.padEnd(1023)+'\n').repeat(8192);
+ fs.writeFileSync(files[0],content+'a');
+ fs.writeFileSync(files[1],content+'b');
+ await h.invoke('text-compare-drop',ids,files);
+ const compareFiles=()=>h.invoke('text-compare-run',ids,false,['auto','auto'],true);
+ const first=await compareFiles();
+ assert.equal(first.readOnly,true);
+ assert.deepEqual(first.differences,[8192]);
+ const over=path.join(h.root,'over.sql');
+ fs.writeFileSync(over,'');
+ fs.truncateSync(over,32*1024**2+1);
+ await assert.rejects(h.invoke('text-compare-drop',ids,[files[1],over]),/32 MiB/);
+ fs.writeFileSync(files[1],content+'a');
+ const second=await compareFiles();
+ assert.equal(second.largeText,true);
+ assert.deepEqual(second.differences,[]);
+ assert.equal(second.rows.at(-1)[1],'a');
+ await assert.rejects(h.invoke('text-compare-review-start',ids),/8 MiB/);
 });

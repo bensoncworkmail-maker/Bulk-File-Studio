@@ -60,3 +60,30 @@ test('2048 separated changes remain exact and compact only equal rows',()=>{
  assert.equal(result.rows[0][3],null);
  assert.deepEqual(result.rows.at(-1),[32768,'32767:L\n',32768,'32767:R\n',2048]);
 });
+
+test('repeated SQL and source blocks with moves, insertions and deletions match jsdiff',()=>{
+ const sql=Array.from({length:1500},(_,i)=>['BEGIN\r\n','  SELECT '+i+' INTO n FROM dual;\r\n','END;\r\n']).flat();
+ const code=Array.from({length:1500},(_,i)=>['function f'+i+'() {\n','  return '+i+';\n','}\n']).flat();
+ for(const left of [sql,code]){
+  const right=left.slice();
+  const moved=right.splice(300,45);
+  right.splice(3000,0,...moved);
+  right.splice(120,3);
+  right.splice(4100,0,'新增一行\n');
+  right.splice(900,0,'新增註解\n');
+  assert.equal(orderedParts(left,right),null);
+  const result=compare(left.join(''),right.join(''));
+  const parts=diffArrays(left,right);
+  let a=0,b=0;
+  const matches=[];
+  for(const p of parts){
+   if(p.added)b+=p.count;
+   else if(p.removed)a+=p.count;
+   else for(let i=0;i<p.count;i++)matches.push([++a,++b]);
+  }
+  assert.deepEqual(result.rows.filter(row=>!row[4]).map(row=>[row[0],row[2]]),matches);
+  for(const [choice,lines] of [['incoming',left],['current',right]]){
+   assert.equal(compose(result,result.differences.map(()=>choice),null,true).text,lines.join(''));
+  }
+ }
+});

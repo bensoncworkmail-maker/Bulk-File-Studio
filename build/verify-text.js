@@ -21,7 +21,7 @@ function historyOf(reports){
    const {version,platform,date,scope,tests}=run;
    if(!/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(version)||!['win32','linux','darwin'].includes(platform)||
       typeof date!=='string'||new Date(date).toISOString()!==date||!Array.isArray(tests)||!tests.length)throw Error('Invalid run');
-   const summary={version,platform,date,scope:['full','failed-only'].includes(scope)?scope:'legacy',tests:tests.map(({script,ok})=>{
+   const summary={version,platform,date,scope:['full','failed-only','local32'].includes(scope)?scope:'legacy',tests:tests.map(({script,ok})=>{
     if(!groups.some(g=>g.name===script)||typeof ok!=='boolean')throw Error('Invalid group');
     return {script,ok};
    })};
@@ -33,6 +33,8 @@ function historyOf(reports){
 
 function selectGroups(previous){
  if(!previous)return groups;
+ // Keep the original group ID so historical reports remain valid.
+ if(previous==='--local32')return groups.filter(g=>g.mode==='experimental'||g.mode==='stress');
  return failedGroups(readReport(previous));
 }
 
@@ -80,15 +82,15 @@ function run(previous){
    console.log(JSON.stringify({history:historyOf(files.map(readReport))},null,2));
    return;
   }
-  const source=previous?readReport(previous):null;
-  selected=source?failedGroups(source):groups;
+  const source=previous&&previous!=='--local32'?readReport(previous):null;
+  selected=source?failedGroups(source):selectGroups(previous);
   if(source?.version)history=historyOf([source]);
  }catch{console.error('Select a local text-results.json report.');process.exitCode=1;return;}
  if(!selected.length){console.log('No failed groups in this report.');return;}
  const dir=fs.mkdtempSync(path.resolve('Benchmark-'+Date.now()+'-'));
  const file=path.join(dir,'text-results.json');
  const report={version:require('../package.json').version,platform:process.platform,node:process.version,date:new Date().toISOString(),
-  history,scope:previous?'failed-only':'full',skipped:groups.filter(g=>!selected.includes(g)).map(g=>g.name),tests:[]};
+  history,scope:previous==='--local32'?'local32':previous?'failed-only':'full',skipped:groups.filter(g=>!selected.includes(g)).map(g=>g.name),tests:[]};
  for(const {script,count,mode,name} of selected){
   console.log('Running '+name+' ...');
   const task=spawnSync(process.execPath,[path.join(__dirname,script+'.js'),...(mode?['--'+mode]:[])],{encoding:'utf8',timeout:600000});
