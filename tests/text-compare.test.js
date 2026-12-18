@@ -984,3 +984,101 @@ test('expanded preview capacity is local-only, bounded and never extends staging
  const entries=ids.map(name=>({name,read:()=>Buffer.from('x\n'.repeat(50001))}));
  await assert.rejects(run(h,h.service.issueZipPair(entries).map(x=>x.id)),/50,000/);
 });
+
+test('three-way aligns adjacent edits, shared changes, empty files and both insertion boundaries',()=>{
+ const {threeWay}=require('../src/text-compare-engine');
+ for(const [base,left,right,expected] of [
+  ['a\nb\n','A\nb\n','a\nB\n','A\nB\n'],
+  ['a\nb\n','x\na\nb\n','A\nb\n','x\nA\nb\n'],
+  ['a\nb\n','a\nx\nb\n','A\nb\n','A\nx\nb\n'],
+  ['','abc','','abc'],['','','',''],['x\n','','',''],
+  ['a\nb\nc\n','a\nc\n','a\nb\nC\n','a\nC\n'],
+  ['a\nb\nc','A\nb\nC','A\nb\nc','A\nb\nC'],
+  ['a\nb\n','a\r\nb\r\n','a\nB\n','a\nB\n']
+ ]){
+  const result=threeWay(base,left,right),choices=result.threeWay.blocks.map(b=>b.suggested);
+  assert.equal(merge.compose(result,choices,'incoming',true).text,expected);
+  assert.equal(result.rows.map(r=>r[1]).join(''),left);
+  assert.equal(result.rows.map(r=>r[3]).join(''),right);
+ }
+ assert.equal(threeWay('a','A','A').threeWay.shared,1);
+ assert.throws(()=>threeWay('a\n'.repeat(50001),'',''),/基準.*50,000/);
+});
+
+test('three-way requires decisions for insert/insert, delete/edit and overlapping ranges',()=>{
+ const {threeWay}=require('../src/text-compare-engine');
+ for(const args of [['','left','right'],['a\n','x\na\n','y\na\n'],['one','','two'],['a\nb\nc','L\nc','a\nR']]){
+  const result=threeWay(...args);
+  assert.deepEqual(result.threeWay.blocks.map(b=>b.suggested),[null]);
+  assert.throws(()=>merge.compose(result,[null],null,true),/處理所有/);
+  assert.equal(merge.compose(result,['incoming'],null,true).text,args[1]);
+  assert.equal(merge.compose(result,['current'],null,true).text,args[2]);
+ }
+ const result=threeWay('a','b','c');
+ assert.equal(merge.compose(result,['both'],null,true).text,'b\nc');
+ assert.equal(merge.compose(result,[{text:'手動'}],null,true).text,'手動');
+ assert.throws(()=>merge.compose(compare('a','b'),[{text:'x'}],null,true),/處理所有/);
+});
+
+test('three-way native base stays read-only, validates all snapshots and backs up exact target bytes',async t=>{
+ const h=fixture(t),ids=['local-1','local-2'];
+ const [base,left,right,out]=['base','left','right','out'].map(name=>path.join(h.root,name+'.sql'));
+ const utf16=text=>Buffer.concat([Buffer.from([255,254]),Buffer.from(text,'utf16le')]);
+ const original=utf16('a\r\nR\r\n');
+ fs.writeFileSync(base,'a\nb\n');fs.writeFileSync(left,'a\nL\n');fs.writeFileSync(right,original);
+ await h.invoke('text-compare-drop',ids,[left,right]);
+ const start=()=>h.invoke('text-compare-review-start',ids,true);
+ assert.deepEqual(await start(),{canceled:true});
+ h.pick(left);await assert.rejects(start(),/三個不同/);
+ h.pick(base);await assert.rejects(h.invoke('text-compare-review-start',[ids[0],{text:'text'}],true),/本機/);
+ let session=await start();
+ assert.equal(session.basePath,base);
+ assert.deepEqual(session.destinations,[left,right]);
+ const output=(action,choices=[{text:'中文\n'}])=>h.invoke('text-compare-review-output',session.token,action,{choices});
+ await assert.rejects(output('base'),/無效/);
+ await assert.rejects(output('save-as',[null]),/所有差異/);
+ await assert.rejects(output('copy',[{text:'x'.repeat(65537)}]),/65,536/);
+ h.saveAs(out);await output('save-as');assert.equal(fs.readFileSync(out,'utf8'),'a\n中文\n');
+ h.confirm(async()=>({response:0}));assert.deepEqual(await output('right'),{canceled:true});
+ h.confirm(async()=>{fs.writeFileSync(base,'external');return {response:1};});
+ await assert.rejects(output('right'),/變更/);assert.deepEqual(fs.readFileSync(right),original);
+ fs.writeFileSync(base,'a\nb\n');session=await start();
+ fs.writeFileSync(left,'modified');await assert.rejects(output('copy'),/變更/);
+ fs.writeFileSync(left,'a\nL\n');session=await start();
+ h.confirm(async()=>({response:1}));
+ const saved=await output('right');
+ assert.deepEqual(fs.readFileSync(saved.backup),original);
+ assert.deepEqual(fs.readFileSync(right),utf16('a\r\n中文\r\n'));
+ assert.equal(fs.readFileSync(base,'utf8'),'a\nb\n');
+ assert.equal(fs.readFileSync(left,'utf8'),'a\nL\n');
+ await assert.rejects(output('right'),/失效/);
+ const {FileCompare}=require('../src/file-compare-core');
+ const restore=new FileCompare(h.profile);
+ const copy=path.join(h.root,'backup-copy.sql');fs.copyFileSync(saved.backup,copy);
+ await restore.setPair([copy,right]);const plan=await restore.compare();
+ const row=restore.list(plan).rows[0];
+ const choice=restore.decide({...plan,choice:'left',ids:[row.id]});
+ assert.equal((await restore.apply((await restore.preview(choice)).token)).applied,1);
+ assert.deepEqual(fs.readFileSync(right),original);
+});
+
+test('three-way UI suggests independent changes and requires resolution before preview',async()=>{
+ const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
+ const $=name=>document.getElementById('text-compare-'+name);
+ const left='L\ncommon\nx\n',right='a\ncommon\ny\n';
+ const {threeWay}=require('../src/text-compare-engine');
+ mount(document,{textCompareAPI:{
+  pick:async id=>({id,name:id,location:id}),compare:async()=>compare(left,right),
+  startReview:async(ids,flag)=>{assert.equal(flag,true);return {token:'three',basePath:'base.sql',destinations:ids,result:threeWay('a\ncommon\nb\n',left,right)};}
+ }});
+ await $('pick-left').dispatch('click');await $('pick-right').dispatch('click');
+ await $('three-start').dispatch('click');
+ assert.match($('review-summary').textContent,/衝突 1.*未決 1/);
+ assert.match($('review-active').textContent,/衝突/);
+ assert.equal($('review-preview').disabled,true);
+ await $('three-edit').dispatch('click');assert.equal($('three-base').value,'b\n');
+ $('three-text').value='自訂\n';await $('three-select').dispatch('click');
+ assert.equal($('review-preview').disabled,false);
+ await $('review-preview').dispatch('click');
+ assert.equal($('review-text').value,'L\ncommon\n自訂\n');
+});

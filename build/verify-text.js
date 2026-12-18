@@ -10,7 +10,8 @@ const groups=[
 const phase1={script:'compare-text-ui',count:6,mode:'phase1',name:'compare-text-ui-phase1'};
 const methods=[{script:'compare-methods',count:5,name:'compare-methods'},
  {script:'compare-ui-benchmark',mode:'navigation',count:1,name:'compare-ui-benchmark-navigation'}];
-const available=[...groups,phase1,...methods];
+const threeway={script:'compare-three-way',count:1,name:'compare-three-way'};
+const available=[...groups,phase1,...methods,threeway];
 
 function readReport(previous){
  const file=assertLocalPath(path.resolve(previous)),stat=fs.lstatSync(file);
@@ -27,7 +28,7 @@ function historyOf(reports){
    const {version,platform,date,scope,tests}=run;
    if(!/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(version)||!['win32','linux','darwin'].includes(platform)||
       typeof date!=='string'||new Date(date).toISOString()!==date||!Array.isArray(tests)||!tests.length)throw Error('Invalid run');
-   const summary={version,platform,date,scope:['full','failed-only','local32','phase1','methods'].includes(scope)?scope:'legacy',tests:tests.map(({script,ok})=>{
+   const summary={version,platform,date,scope:['full','failed-only','local32','phase1','methods','threeway'].includes(scope)?scope:'legacy',tests:tests.map(({script,ok})=>{
     if(!available.some(g=>g.name===script)||typeof ok!=='boolean')throw Error('Invalid group');
     return {script,ok};
    })};
@@ -39,6 +40,7 @@ function historyOf(reports){
 
 function selectGroups(previous){
  if(!previous)return groups;
+ if(previous==='--threeway')return [threeway];
  if(previous==='--methods')return methods;
  if(previous==='--phase1')return [phase1];
  // Keep the original group ID so historical reports remain valid.
@@ -90,7 +92,7 @@ function run(previous){
    console.log(JSON.stringify({history:historyOf(files.map(readReport))},null,2));
    return;
   }
-  const source=previous&&!['--local32','--phase1','--methods'].includes(previous)?readReport(previous):null;
+  const source=previous&&!['--local32','--phase1','--methods','--threeway'].includes(previous)?readReport(previous):null;
   selected=source?failedGroups(source):selectGroups(previous);
   if(source?.version)history=historyOf([source]);
  }catch{console.error('Select a local text-results.json report.');process.exitCode=1;return;}
@@ -98,7 +100,7 @@ function run(previous){
  const dir=fs.mkdtempSync(path.resolve('Benchmark-'+Date.now()+'-'));
  const file=path.join(dir,'text-results.json');
  const report={version:require('../package.json').version,platform:process.platform,node:process.version,date:new Date().toISOString(),
-  history,scope:['--phase1','--local32','--methods'].includes(previous)?previous.slice(2):previous?'failed-only':'full',skipped:groups.filter(g=>!selected.includes(g)).map(g=>g.name),tests:[]};
+  history,scope:['--phase1','--local32','--methods','--threeway'].includes(previous)?previous.slice(2):previous?'failed-only':'full',skipped:groups.filter(g=>!selected.includes(g)).map(g=>g.name),tests:[]};
  for(const {script,count,mode,name} of selected){
   console.log('Running '+name+' ...');
   const task=spawnSync(process.execPath,[path.join(__dirname,script+'.js'),...(mode?['--'+mode]:[])],{encoding:'utf8',timeout:600000});

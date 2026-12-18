@@ -246,6 +246,7 @@
                 <button id="text-compare-ignore-eol" type="button" class="btn btn-secondary" aria-pressed="false">忽略換行格式</button>
                 <button id="text-compare-log-summary" type="button" class="btn btn-secondary" aria-pressed="false" disabled>日誌摘要</button>
                 <button id="text-compare-edit" type="button" class="btn btn-secondary" aria-keyshortcuts="Control+E Meta+E" title="編輯比較文字（Ctrl+E）">就地編輯</button>
+                <button id="text-compare-three-start" type="button" class="btn btn-secondary" title="選好左右本機檔案後，另選共同基準檔" disabled>三方合併…</button>
                 <button id="text-compare-review-start" type="button" class="btn btn-secondary" disabled>逐段合併</button>
                 <button id="text-compare-restore" type="button" class="btn btn-ghost" hidden>還原原始來源</button>
                 <button id="text-compare-find-toggle" type="button" class="btn btn-secondary" aria-controls="text-compare-find" aria-expanded="false" title="搜尋左側 Ctrl+F，搜尋右側 Ctrl+Shift+F">搜尋文字</button>
@@ -292,6 +293,7 @@
                   <button id="text-compare-review-current" class="btn btn-secondary" type="button" aria-pressed="false">保留現有</button>
                   <button id="text-compare-review-incoming" class="btn btn-secondary" type="button" aria-pressed="false">採用 ZIP</button>
                   <button id="text-compare-review-both" class="btn btn-secondary" type="button" aria-pressed="false" title="現有區塊在前，ZIP 區塊在後">保留兩者（現有在前）</button>
+                  <button id="text-compare-three-edit" type="button" class="btn btn-secondary" hidden>查看基準／自訂</button>
                   <button id="text-compare-review-unresolve" class="btn btn-ghost" type="button">設為未決</button>
                   <button id="text-compare-review-next" class="btn btn-ghost" type="button">下一未決</button>
                 </div>
@@ -3533,6 +3535,17 @@
   <h2 id="text-compare-log-title">日誌明細</h2>
   <div id="text-compare-log-detail" class="text-compare-log-detail"></div>
   <div class="modal-buttons"><button id="text-compare-log-close" type="button" class="btn btn-secondary">關閉</button></div>
+</dialog>
+<dialog id="text-compare-three-dialog" class="modal text-compare-review-dialog" aria-labelledby="text-compare-three-title">
+  <h2 id="text-compare-three-title">三方合併 · 目前區塊</h2>
+  <label for="text-compare-three-base" id="text-compare-three-location">共同基準（唯讀）</label>
+  <textarea id="text-compare-three-base" readonly spellcheck="false"></textarea>
+  <label for="text-compare-three-text">自訂區塊（留空會移除此區塊）</label>
+  <textarea id="text-compare-three-text" spellcheck="false" maxlength="8388608"></textarea>
+  <div class="modal-buttons">
+    <button id="text-compare-three-cancel" type="button" class="btn btn-ghost">取消</button>
+    <button id="text-compare-three-select" type="button" class="btn btn-primary">採用自訂內容</button>
+  </div>
 </dialog>
 <dialog id="text-compare-review-dialog" class="modal text-compare-review-dialog" aria-labelledby="text-compare-review-dialog-title">
   <h2 id="text-compare-review-dialog-title">合併結果預覽</h2>

@@ -69,3 +69,8 @@ test('methods runs only the comparison matrix and isolated Electron UI',()=>{
  assert.deepEqual(checks.map(g=>[g.name,g.count]),[['compare-methods',5],['compare-ui-benchmark-navigation',1]]);
  assert.ok(checks.every(group=>!selectGroups().includes(group)));
 });
+
+test('threeway only runs the isolated synthetic review suite',()=>{
+ assert.deepEqual(selectGroups('--threeway').map(g=>[g.name,g.count]),[['compare-three-way',1]]);
+ assert.ok(!selectGroups().some(g=>g.name==='compare-three-way'));
+});

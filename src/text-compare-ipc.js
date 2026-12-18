@@ -56,7 +56,7 @@ async function writeExclusive(filename,bytes){
   finally{await output.close();}
  }catch(error){await removeTemp(filename);throw error;}
 }
-async function writeMergedFile(filename,bytes,before,root){
+async function writeMergedFile(filename,bytes,before,root,recheck){
  const temporary=path.join(path.dirname(filename),'.bfs-text-merge-'+randomUUID()+'.tmp');
  let backup,owned=false;
  try{
@@ -71,11 +71,12 @@ async function writeMergedFile(filename,bytes,before,root){
    assertLocalPath(backup);
    try{await writeExclusive(backup,before.bytes);}
    catch(error){backup=undefined;throw error;}
-   await verifySnapshot(before);
+   if(recheck)await recheck();else await verifySnapshot(before);
    assertLocalPath(temporary);assertLocalPath(filename);
    await fs.rename(temporary,filename);
   }else{
    assertLocalPath(temporary);assertLocalPath(filename);
+   if(recheck)await recheck();
    try{await fs.link(temporary,filename);}
    catch(error){if(error.code==='EEXIST')throw Error('另存新檔的名稱已存在，請選擇其他名稱。');throw error;}
   }
@@ -260,11 +261,18 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
   }finally{busy=false;}
  });
 
- handle('text-compare-review-start',async(_,sources)=>{
+ handle('text-compare-review-start',async(_,sources,threeWay=false)=>{
   if(busy)throw Error('文字比較仍在執行。');
   if(!Array.isArray(sources)||sources.length!==2)throw Error('請指定左右兩側的比較內容。');
   busy=true;review=null;
   try{
+   let base;
+   if(threeWay!==false){
+    if(threeWay!==true||!root||!sources.every(id=>local.has(id)))throw Error('三方合併需要兩個本機原始檔案。');
+    const location=await openFileInput(dialog,parent(),{title:'選擇共同基準檔（唯讀）',properties:['openFile']});
+    if(!location)return {canceled:true};
+    base=await snapshot({source:{location:outputPath(location,root)}});
+   }
    const inputs=await Promise.all(sources.map(async source=>{
     const pasted=typeof source?.text==='string';
     const id=typeof source==='string'?source:pasted?source.targetId:undefined;
@@ -275,14 +283,26 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
      throw Error('暫存編輯的原始檔案已變更或尚未核對。請重新讀取原檔，或將暫存內容作為貼上文字比較。');
     return {content:pasted?checkedText(source.text):before.bytes,before};
    }));
-   const result=await compareInWorker([...inputs.map(input=>input.content),false]);
+   if(base){
+    const originals=[base,...inputs.map(item=>item.before)];
+    const keys=new Set();
+    for(const item of originals){
+     const stat=await fs.lstat(outputPath(item.filename,root),{bigint:true});
+     const key=stat.dev+':'+stat.ino;
+     if(stat.nlink!==1n||!stat.isFile()||identity(stat)!==item.identity||keys.has(key))
+      throw Error('請選擇三個不同且未變更的本機檔案，不支援連結。');
+     keys.add(key);
+    }
+   }
+   const contents=inputs.map(input=>input.content);
+   const result=await compareInWorker(base?{threeWay:[base.bytes,...contents]}:[...contents,false]);
    const token=randomUUID();
-   review={token,result,inputs};
+   review={token,result,inputs,base};
    const destinations=inputs.map(({before})=>{
     if(!before||!root)return null;
     try{return outputPath(before.filename,root);}catch{return null;}
    });
-   return {token,result,destinations};
+   return {token,result,destinations,...(base?{basePath:base.filename}:{})};
   }finally{busy=false;}
  });
  handle('text-compare-review-end',(_,token)=>{
@@ -292,7 +312,12 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
   if(busy)throw Error('文字比較仍在執行。');
   if(!review||review.token!==token)throw Error('合併審查已失效，請重新比較。');
   if(!['copy','save-as','left','right'].includes(action)||!request||typeof request!=='object')throw Error('合併輸出選項無效。');
-  const session=review,{result,inputs}=session;
+  const session=review,{result,inputs,base}=session;
+  const recheck=base?async()=>{
+   await verifySnapshot(base);
+   for(const item of action==='left'?[inputs[1],inputs[0]]:inputs)await verifySnapshot(item.before);
+   verifySession();
+  }:null;
   const verifySession=()=>{
    if(review!==session||inputs.some(({before})=>before&&local.get(before.entry.source.id)!==before.entry))
     throw Error('比較來源已變更，請重新比較。');
@@ -308,11 +333,13 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
    const manual=customText!==undefined,separator=before?.lineEnding||preferredEnding(result,true);
    if(manual&&(typeof customText!=='string'||customText.length>maxBytes||!customText.isWellFormed()))
     throw Error('自訂合併文字無效或超過大小上限。');
-   const text=manual?customText.replace(/\r\n?|\n/g,separator):draft.text;
+   const merged=manual?customText:draft.text;
+   const text=manual||base?merged.replace(/\r\n?|\n/g,separator):merged;
    if(!text.isWellFormed())throw Error('合併結果含無效 Unicode 字元。');
    const bytes=before?encode(text,before.bytes,before.encoding):Buffer.from(text,'utf8');
    if(bytes.length>maxBytes)throw Error('合併結果超過 8 MiB 上限。');
    decode(bytes);
+   if(recheck)await recheck();
    if(action==='copy'){clipboard.writeText(text);return {copied:true};}
    return await fileOperation(async()=>{
     if(before){
@@ -324,8 +351,8 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
       detail:filename+(typeof inputs[index].content==='string'?'\n此側比較使用暫存編輯文字。':'')+'\n儲存前會在應用程式資料中的 text-compare-backups 保留原檔備份。',
       buttons:['取消','儲存並備份'],defaultId:0,cancelId:0,noLink:true});
      if(confirmed.response!==1)return {canceled:true};
-     verifySession();await verifySnapshot(before);
-     const saved=await writeMergedFile(filename,bytes,before,root);
+     verifySession();if(recheck)await recheck();else await verifySnapshot(before);
+     const saved=await writeMergedFile(filename,bytes,before,root,recheck);
      review=null;
      return saved;
     }
@@ -336,7 +363,7 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
     if(chosen.canceled||!chosen.filePath)return {canceled:true};
     verifySession();
     const filename=outputPath(chosen.filePath,root);
-    return writeMergedFile(filename,bytes,null,root);
+    return writeMergedFile(filename,bytes,null,root,recheck);
    });
   }finally{busy=false;}
  });
