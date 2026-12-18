@@ -872,3 +872,46 @@ test('renderer cannot request the synthetic line ceiling or compact a strict rev
  assert.equal(strict.rows[0][3],'ok');
  await assert.rejects(h.invoke('text-compare-run',[{text:'a\n'.repeat(50001)},pair[1]],false,['auto','auto'],true,100000),/50,000/);
 });
+
+test('virtual scroll reconciles missed events during a frame stall and cancels stale work',async()=>{
+ const document=documentFromHTML('<html><body><div id="viewport"><table><tbody id="body"></tbody></table></div></body></html>');
+ const viewport=document.getElementById('viewport'),body=document.getElementById('body');
+ viewport.clientHeight=160;viewport.clientWidth=800;viewport.scrollHeight=50000;
+ const frames=new Map(),timers=new Map();
+ let seq=0,focus;
+ function enqueue(queue,fn){queue.set(++seq,fn);return seq;}
+ function run(queue){
+  assert.equal(queue.size,1);
+  const [[id,callback]]=queue;
+  queue.delete(id);callback();
+ }
+ const window={textCompareView:view,requestAnimationFrame:fn=>enqueue(frames,fn),cancelAnimationFrame:id=>frames.delete(id),
+  setTimeout:fn=>enqueue(timers,fn),clearTimeout:id=>timers.delete(id),addEventListener:(type,fn)=>{if(type==='focus')focus=fn;}};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/text-compare-scroll.js'),'utf8'),{window,document});
+ const rows=Array.from({length:1000},(_,i)=>[i+1,'x',i+1,'x']);
+ const visible=rows.map((_,i)=>i);
+ const scroll=window.textCompareScroll.create({viewport,body,createRow:(_,index)=>{
+  const row=document.createElement('tr');row.dataset.index=index;return row;
+ }});
+ const has=index=>body.children.some(row=>row.dataset.index===index);
+ scroll.set(rows,visible,view.normalize(),999);
+ assert.ok(has(999));
+ viewport.scrollTop=0;run(timers);
+ assert.ok(has(0));
+ for(let i=0;i<17;i++)run(timers);
+ viewport.scrollTop=viewport.scrollHeight;run(timers);
+ assert.ok(has(999));
+ viewport.scrollTop=0;run(timers);
+ assert.ok(has(0));
+ run(frames);
+ assert.equal(timers.size,0);
+ viewport.scrollTop=12000;await viewport.dispatch('scroll');
+ await viewport.dispatch('scroll');run(timers);
+ assert.ok(!has(0)&&!has(999));
+ for(let i=0;i<19;i++)run(timers);
+ assert.equal(frames.size+timers.size,0);
+ viewport.scrollTop=0;focus();run(frames);assert.ok(has(0));
+ focus();const stale=[...frames.values()][0];
+ scroll.set([],[],view.normalize());stale();
+ assert.equal(frames.size+timers.size,0);assert.equal(body.children.length,0);
+});
