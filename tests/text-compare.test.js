@@ -259,7 +259,7 @@ test('line comparison preserves blanks, endings, alignment, and text encoding',(
  assert.throws(()=>compare(Buffer.from('a'.repeat(65537)),Buffer.alloc(0)),/65,536/);
 });
 
-function fixture(t,capacityProbe=false) {
+function fixture(t) {
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-text-compare-'));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const handlers=new Map(),handle=(channel,fn)=>handlers.set(channel,fn);
@@ -270,7 +270,7 @@ function fixture(t,capacityProbe=false) {
   showSaveDialog:async(_,options)=>{dialogs.push(options);return savePath?{filePath:savePath}:{canceled:true};},
   showMessageBox:async(_,options)=>{dialogs.push(options);return confirmation();}};
  const profile=path.join(root,'profile');
- const service=textCompare.register({capacityProbe,handle,dialog,clipboard:{readText:()=>clipboardText,writeText:value=>{clipboardText=value;}},parent:()=>null,root:profile});
+ const service=textCompare.register({handle,dialog,clipboard:{readText:()=>clipboardText,writeText:value=>{clipboardText=value;}},parent:()=>null,root:profile});
  return {root,profile,invoke,handle,dialog,dialogs,service,pick:value=>{picked=value;},copy:value=>{clipboardText=value;},
   clipboard:()=>clipboardText,saveAs:value=>{savePath=value;},confirm:callback=>{confirmation=callback;}};
 }
@@ -349,7 +349,7 @@ test('native selection and dropped files are reusable, read-only worker inputs',
  await assert.rejects(invoke('text-compare-drop',['local-1'],['relative.txt']),/本機完整路徑/);
  await assert.rejects(invoke('text-compare-run',['bad','local-2']),/來源已失效/);
  fs.truncateSync(left,textCompare.previewBytes+1);
- await assert.rejects(invoke('text-compare-run',['local-1','local-2']),/32 MiB/);
+ await assert.rejects(invoke('text-compare-run',['local-1','local-2']),/64 MiB/);
  assert.equal(fs.readFileSync(right,'utf8'),'a\n');
 });
 
@@ -489,7 +489,7 @@ test('file and directory paths, pasted Unicode, and the larger read-only limit',
  assert.equal(preview.largeText,true);assert.equal(preview.readOnly,true);
  await assert.rejects(invoke('text-compare-review-start',[source.id,{text:'other'}]),/8 MiB/);
  fs.truncateSync(filename,textCompare.previewBytes+1);
- await assert.rejects(invoke('text-compare-path','local-1',filename),/32 MiB/);
+ await assert.rejects(invoke('text-compare-path','local-1',filename),/64 MiB/);
 });
 
 test('the page uses a file path with pasted text and jumps by line or block through a continuous result',async()=>{
@@ -916,14 +916,14 @@ test('virtual scroll reconciles missed events during a frame stall and cancels s
  assert.equal(frames.size+timers.size,0);assert.equal(body.children.length,0);
 });
 
-test('only local previews get 100k lines, even for small files and mixed inputs',async t=>{
+test('only local previews get 200k lines, even for small files and mixed inputs',async t=>{
  const h=fixture(t),ids=['local-1','local-2'],modes=['auto','auto'];
  const file=path.join(h.root,'many.sql');
  const run=sources=>h.invoke('text-compare-run',sources,false,modes,true);
- for(const n of [50001,100000,100001]){
+ for(const n of [50001,100000,100001,200001]){
   fs.writeFileSync(file,'x\n'.repeat(n));
   await h.invoke('text-compare-drop',ids,[file,file]);
-  if(n>100000){await assert.rejects(run(ids),/100,000/);continue;}
+  if(n>200000){await assert.rejects(run(ids),/200,000/);continue;}
   const result=await run(ids);
   assert.equal(result.largeLines,true);
   assert.equal(result.readOnly,true);
@@ -950,8 +950,8 @@ test('oversize selection cannot replace an accepted pair, and large previews re-
  assert.deepEqual(first.differences,[8192]);
  const over=path.join(h.root,'over.sql');
  fs.writeFileSync(over,'');
- fs.truncateSync(over,32*1024**2+1);
- await assert.rejects(h.invoke('text-compare-drop',ids,[files[1],over]),/32 MiB/);
+ fs.truncateSync(over,64*1024**2+1);
+ await assert.rejects(h.invoke('text-compare-drop',ids,[files[1],over]),/64 MiB/);
  fs.writeFileSync(files[1],content+'a');
  const second=await compareFiles();
  assert.equal(second.largeText,true);
@@ -960,18 +960,15 @@ test('oversize selection cannot replace an accepted pair, and large previews re-
  await assert.rejects(h.invoke('text-compare-review-start',ids),/8 MiB/);
 });
 
-test('phase 1 capacity probe is local-only, bounded and never extends staging or renderer permissions',async t=>{
- const h=fixture(t,true),normal=fixture(t),ids=['local-1','local-2'];
+test('expanded preview capacity is local-only, bounded and never extends staging or renderer permissions',async t=>{
+ const h=fixture(t),ids=['local-1','local-2'];
  const file=path.join(h.root,'many.sql'),small=path.join(h.root,'small.sql');
  const drop=service=>service.invoke('text-compare-drop',ids,[file,small]);
  const run=(service,sources)=>service.invoke('text-compare-run',sources,false,['auto','auto'],true,200000);
  fs.writeFileSync(small,'x\n');
  fs.writeFileSync(file,'x\n'.repeat(200000));
- await drop(normal);
- await assert.rejects(run(normal,ids),/100,000/);
  fs.truncateSync(file,64*1024**2);
  await drop(h);
- await assert.rejects(drop(normal),/32 MiB/);
  fs.truncateSync(file,64*1024**2+1);
  await assert.rejects(drop(h),/64 MiB/);
  await assert.rejects(run(h,ids),/64 MiB/);

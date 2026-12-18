@@ -24,7 +24,7 @@ async function run(){
   if(navigation&&action==='decision-counts')return {result:engine.decisionRows(value).counts,mainMs:0};
   if(!['state','compare','list'].includes(action))throw Error('Unexpected request');
   const start=performance.now();
-  const result=action==='state'?{...engine.state(),locations:[]}:action==='compare'?await engine.compare():engine.list(value);
+  const result=action==='state'?{...engine.state(),locations:[]}:action==='compare'?await engine.compare(value.exclude,value.archives,value.method):engine.list(value);
   return {result,mainMs:performance.now()-start};
  });
  const read=name=>fs.readFileSync(path.join(__dirname,'../src',name),'utf8');
@@ -81,6 +81,21 @@ async function run(){
    await step('next-diff','805',1);
    await step('prev-diff','2',1);
    const reviewChecks=await (${require('./compare-ui-review').toString()})(el);
+   el('query').value='';
+   const runMethod=async id=>{
+    el(id).click();
+    while(window.fileCompareUI.isBusy())await new Promise(resolve=>setTimeout(resolve,8));
+   };
+   for(const method of ['basic','quick']){
+    el('method').value=method;el('method').dispatchEvent(new Event('change'));
+    await runMethod('run');
+    if(el('full').hidden||!el('errors').textContent.includes('唯讀')||
+       ['preview','apply','delivery-preview','filtered-action','output'].some(id=>!el(id).disabled)||
+       el('rows').querySelector('[data-review-action],select')||
+       !el('rows').textContent.includes(method==='basic'?'未驗證':'不同'))throw Error('Comparison mode: '+method+' '+el('status').textContent);
+   }
+   await runMethod('full');
+   if(!el('full').hidden||el('method').value!=='full'||!el('rows').querySelector('[data-review-action]')||!el('preview').disabled)throw Error('Full rescan failed');
    // Exercise renderer guards independently of the expensive 1 GiB disk test.
    const command=window.fileCompareAPI.command;
    window.fileCompareAPI.command=async(action,value)=>{
@@ -96,7 +111,7 @@ async function run(){
    if(el('errors').hidden||!el('errors').textContent.includes('超過寫入上限')||
       ['preview','apply','delivery-preview','filtered-action','output'].some(id=>!el(id).disabled)||
       el('rows').querySelector('[data-review-action],select')||!el('rows').textContent.includes('大檔唯讀'))throw Error('Read-only controls failed: '+el('status').textContent+' '+el('errors').textContent+' '+el('rows').textContent.slice(0,80));
-   return {navigation:true,steps:5,reviewChecks,readOnlyChecks:true};
+   return {navigation:true,steps:5,reviewChecks,readOnlyChecks:true,methodChecks:true};
   }
   return {frames,activateMs:first?firstPaint-start:null,activateTaskMs:activated-start,frameWaitMs:firstPaint-activated,warmActivateMs:warm?click-firstPaint:null,interactiveMs:ready-click,renderMs:rendered?performance.now()-click:null,calls};
  })()`);

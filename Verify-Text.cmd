@@ -4,7 +4,8 @@ cd /d "%~dp0" || exit /b 1
 echo Drop an old text-results.json on this script to rerun failed groups only.
 echo Synthetic text and recovery tests. Keep over 6 GiB free on TEMP.
 echo Full run: 10 Big5 cycles, 10 local 32 MiB cycles, idle samples and synthetic 1 GiB writes.
-echo For the isolated 64 MiB and 200000 line probe, run Verify-Text.cmd --phase1.
+echo For file comparison methods and navigation, run Verify-Text.cmd --methods.
+echo For the 64 MiB and 200000 line probe, run Verify-Text.cmd --phase1.
 echo For local 32 MiB only, run Verify-Text.cmd --local32.
 echo Allow several minutes. Only share text-results.json.
 echo Leave the test window open and do not interact until finished.

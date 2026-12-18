@@ -113,7 +113,7 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
    case 'favorites':{if(!Array.isArray(value)||!value.length||value.length>2)throw Error('請選擇一或兩筆收藏');const store=favorites(),items=store.selection(store.read(),value);for(const item of items){safePath(item.path,root);const checked=store.state(item);if(checked.status!=='ready')throw Error('收藏位置已變更，請重新連結後使用');}await service.setPair(items.map(x=>x.path));return state();}
    case 'tracking':{if(!Array.isArray(value?.indices)||!value.indices.length||value.indices.length>2)throw Error('請選擇一或兩筆追蹤項目');await service.setPair(tracking().selection(value.id,value.token,value.indices).paths);return state();}
    case 'swap':service.swap();return state();
-   case 'compare':return service.compare(value?.exclude,value?.archives);
+   case 'compare':return service.compare(value?.exclude,value?.archives,value?.method);
    case 'list':return service.list(value||{});
    case 'decision-counts':return service.decisionRows(value||{}).counts;
    case 'decide':return service.decide(value||{});

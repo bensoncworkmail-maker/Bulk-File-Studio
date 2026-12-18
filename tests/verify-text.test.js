@@ -63,3 +63,9 @@ test('phase 1 is opt-in and can retry only its predefined six synthetic cases',t
  fs.writeFileSync(file,JSON.stringify({tests:[{script:probe.name,ok:false}]}));
  assert.deepEqual(selectGroups(file),[probe]);
 });
+
+test('methods runs only the comparison matrix and isolated Electron UI',()=>{
+ const checks=selectGroups('--methods');
+ assert.deepEqual(checks.map(g=>[g.name,g.count]),[['compare-methods',5],['compare-ui-benchmark-navigation',1]]);
+ assert.ok(checks.every(group=>!selectGroups().includes(group)));
+});

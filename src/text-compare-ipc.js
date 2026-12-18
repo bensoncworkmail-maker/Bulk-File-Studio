@@ -11,7 +11,7 @@ const {decode,encode}=require('./text-compare-engine');
 
 const maxMiB=8,maxBytes=maxMiB*1024*1024;
 // Local display only. Snapshots, clipboard, ZIP and output keep the original ceiling.
-const previewBytes=32*1024*1024;
+const previewBytes=64*1024*1024;
 const slots=['local-1','local-2'];
 
 async function readBytes(filename,limit=maxBytes) {
@@ -103,10 +103,7 @@ function compareInWorker(sources,transferList=[]) {
  });
 }
 
-function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(),capacityProbe=false}) {
- // Only the isolated benchmark registers this profile. No renderer option.
- const localBytes=capacityProbe===true?64*1024**2:previewBytes;
- const localLines=capacityProbe===true?200000:100000;
+function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task()}) {
  const local=new Map(),listedFolders=new Map();
  let zipped=new Map(),busy=false,review=null;
  const slotValid=slot=>slots.includes(slot);
@@ -118,9 +115,9 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
    const filename=path.resolve(assertLocalPath(file));
    const stat=await fs.lstat(filename);
    if(!stat.isFile())throw Error('請選擇一般文字檔案：'+path.basename(filename));
-   if(stat.size>localBytes)throw Error('比較檔案超過 '+localBytes/1024**2+' MiB：'+path.basename(filename));
+   if(stat.size>previewBytes)throw Error('比較檔案超過 '+previewBytes/1024**2+' MiB：'+path.basename(filename));
    const source={id:ids[index],name:path.basename(filename),location:filename};
-   return {source,read:()=>readBytes(filename,localBytes)};
+   return {source,read:()=>readBytes(filename,previewBytes)};
   }));
   for(const entry of inputs)local.set(entry.source.id,entry);
   review=null;
@@ -243,7 +240,7 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
     try{return await item.read();}
     catch(error){throw Error(item.source.name+'：'+(error.code==='ENOENT'?'找不到原本選取的檔案。':error.message));}
    }));
-   const limits=input.map(item=>local.get(item.source.id)===item?localLines:item.localPreview?100000:50000);
+   const limits=input.map(item=>local.get(item.source.id)===item||item.localPreview?200000:50000);
    // Determine eligibility before transfer detaches the input. Keep snapshots,
    // pasted text and external pair callbacks intact for later verification.
    const large=content.some(value=>typeof value!=='string'&&value.byteLength>maxBytes);

@@ -173,7 +173,7 @@ async function run(startup=[]){
  await js('window.textCompareAPI={};true');
  for(const n of ['view','merge','scroll','ui'])await js(read('text-compare-'+n+'.js'));
  let handler,remember,mainMs;
- register({capacityProbe,handle:(key,fn)=>{if(key==='text-compare-run')handler=fn;if(key==='text-compare-drop')remember=fn;}});
+ register({handle:(key,fn)=>{if(key==='text-compare-run')handler=fn;if(key==='text-compare-drop')remember=fn;}});
  ipcMain.handle('benchmark',async(event,action,args)=>{
   if(event.sender!==wc||event.senderFrame!==wc.mainFrame)throw Error('Invalid benchmark');
   if(action==='repaint'){

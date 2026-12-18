@@ -40,6 +40,8 @@
   model=value;if(!keep||!value.plan)reset();else if(value.plan)plan=value.plan;
   const archived=model.mode==='archive';
   $('archive-hint').hidden=!archived;
+  $('method').hidden=archived;
+  if(archived||previous.mode!==model.mode)$('method').value='full';
   if(previous.mode!==model.mode||!model.plan&&!keep)$('sources').open=true;
   for(const [index,side] of sides.entries()){
    $('directory-'+side).hidden=!archived;
@@ -215,6 +217,14 @@
  function showResult(value){$('history-panel').open=true;$('history-panel').scrollIntoView({block:'nearest'});$('history-result').textContent='更新 '+value.applied+' · 還原 '+value.restored+' · '+value.status+'\n'+value.rows.map(r=>r.relative+' · '+r.state+(r.error?' · '+r.error:'')).join('\n');status('操作完成：'+value.status,value.status!=='completed'&&value.status!=='restored');}
  function renderCounts(){
   $('counts').textContent=plan?Object.entries(labels).map(([key,label])=>label+' '+(plan.counts[key]||0)).join(' · ')+' · 排除 '+plan.excluded+' · 已決定 '+plan.selected:'尚未比較';
+  const limited=plan?.method==='quick'||plan?.method==='basic';
+  $('full').hidden=!limited;
+  if(limited){
+   $('errors').hidden=false;
+   $('errors').textContent=(plan.method==='quick'?'快速內容比較':'基本比較 · 僅核對大小及修改時間，內容未驗證')+
+    '。整批唯讀，更新或匯出前請改用完整比較並重新確認。'+(plan.complete?'':'掃描不完整。'+plan.errors.join('\n'));
+   return;
+  }
   if(plan?.complete&&plan.readOnly){
    $('errors').hidden=false;
    $('errors').textContent='整批唯讀 · '+plan.largeFiles+' 項超過寫入上限。無法暫存、更新或匯出。請排除大檔或改選來源後重新比較。';
@@ -230,7 +240,7 @@
    const name=node('td'),isFolder=row.left?.kind==='folder'||row.right?.kind==='folder';
    if(tree&&isFolder&&row.status!=='type-conflict'){const b=button('📁 '+row.relativePath,()=>void task(async()=>{scope=row.relativePath;page=0;await refresh();}));b.className='zip-browser-item';name.append(b);}else{name.textContent=row.relativePath;name.title=row.relativePath;}
    const field=side=>{const entry=row[side],td=node('td',entry?entry.kind==='folder'?'資料夾':entry.kind==='blocked'?'無法存取':size(entry.size):'—');if(entry?.mtime)td.title=new Date(entry.mtime).toLocaleString('zh-Hant');return td;};
-   const state=node('td',isFolder&&row.status==='same'?'兩側皆有資料夾':labels[row.status]||row.status);if(row.status==='different')state.className='zip-update-state-changed';else if(row.status==='left-only')state.className='zip-update-state-added';if(row.error){state.append(node('p',row.error));state.className='zip-update-state-blocked';}
+   const state=node('td',isFolder&&row.status==='same'?'兩側皆有資料夾':labels[row.status]||row.status);if(row.basis)state.textContent='未驗證 · '+row.basis;if(row.status==='different')state.className='zip-update-state-changed';else if(row.status==='left-only')state.className='zip-update-state-added';if(row.error){state.append(node('p',row.error));state.className='zip-update-state-blocked';}
    const decision=node('td'),select=node('select');select.setAttribute('aria-label','保留 '+row.relativePath);select.append(option(choiceLabels.skip,'skip'));for(const side of sides)if(allowed(row,side))select.append(option(choiceLabels[side],side));if(row.decision==='merge')select.append(option(choiceLabels.merge,'merge'));select.value=row.decision;const unavailable=!plan?.complete||plan.readOnly||!['different','left-only','right-only'].includes(row.status)||isFolder;select.disabled=busy||unavailable;select.dataset.permanentDisabled=String(unavailable);select.addEventListener('change',()=>{const choice=select.value;select.value=row.decision;void task(()=>decide([row.id],choice,row));});if(unavailable)decision.append(node('span',plan.readOnly?(row.large?'大檔唯讀':'整批唯讀'):isFolder?'資料夾（僅檢視）':row.status==='same'?'無須處理':'不可處理'));else decision.append(select);
    if(row.canReview&&plan?.complete&&!plan.readOnly){
     const actions=node('div');actions.className='file-compare-decisions';
@@ -241,7 +251,7 @@
    }else if(!unavailable&&row.textLimitMiB){
     decision.append(node('small','超過 '+row.textLimitMiB+' MiB，無法檢視文字差異'));
    }
-   tr.append(cell,name,field('left'),state,field('right'),decision);tr.addEventListener('contextmenu',event=>{event.preventDefault();if(busy||row.large)return;const items=[];for(const side of sides)if(row[side]?.kind==='file'&&!row[side].archived){const title=side==='left'?'左側':'右側';items.push({label:'預覽'+title+'文件',run:()=>void task(()=>api.command('document',{token:plan.token,id:row.id,side,action:'preview'}))},{label:'定位'+title+'檔案',run:()=>void task(()=>api.command('document',{token:plan.token,id:row.id,side,action:'locate'}))});}if(items.length)window.favoritesUI.showMenu?.(event,items);});return tr;
+   tr.append(cell,name,field('left'),state,field('right'),decision);tr.addEventListener('contextmenu',event=>{event.preventDefault();if(busy||row.large||plan?.readOnly)return;const items=[];for(const side of sides)if(row[side]?.kind==='file'&&!row[side].archived){const title=side==='left'?'左側':'右側';items.push({label:'預覽'+title+'文件',run:()=>void task(()=>api.command('document',{token:plan.token,id:row.id,side,action:'preview'}))},{label:'定位'+title+'檔案',run:()=>void task(()=>api.command('document',{token:plan.token,id:row.id,side,action:'locate'}))});}if(items.length)window.favoritesUI.showMenu?.(event,items);});return tr;
   }));
   $('page-status').textContent=listing?`${listing.filtered} 項 · ${listing.page+1}／${listing.last+1} 頁`:'沒有比較結果';$('scope').textContent=tree?(scope||'根目錄'):'';for(const header of root.querySelectorAll('[data-file-compare-sort]')){const key=header.getAttribute('data-file-compare-sort'),active=key===sort;header.textContent=({name:'相對路徑',left:'左側',right:'右側',status:'狀態'})[key]+(active?(direction==='asc'?' ▲':' ▼'):'');header.parentElement.setAttribute('aria-sort',active?(direction==='asc'?'ascending':'descending'):'none');}selection.paint();
  }
@@ -303,9 +313,9 @@
  async function compare(){reset();
   const archives=sides.map(side=>({prefix:$('prefix-'+side).value,password:$('secret-'+side).value}));
   for(const side of sides)$('secret-'+side).value='';
-  plan=await api.command('compare',{exclude:$('exclude').value,archives});
+  plan=await api.command('compare',{method:model.mode==='archive'?'full':$('method').value||'full',exclude:$('exclude').value,archives});
   if(model.mode==='archive')$('source-summary').textContent=sides.map((side,i)=>model.sources[i].path+(model.sources[i].kind==='archive'?' → /'+archives[i].prefix:'')).join(' ↔ ');
-  await refresh();$('sources').open=false;status(plan.complete?plan.readOnly?'大檔比較完成，整批唯讀。':'內容比較完成，預設不選擇寫入。':'掃描不完整，請修正來源後重新比較。',!plan.complete);const next=await api.command('state');model.recent=next.recent;$('recent').replaceChildren(option('選擇最近比較',''),...(model.recent||[]).map((x,i)=>option(x.paths.map((p,i)=>p+(x.prefixes?.[i]?' → /'+x.prefixes[i]:'')).join(' ↔ '),String(i))));}
+  await refresh();$('sources').open=false;status(plan.complete?plan.readOnly?'比較完成，整批唯讀。':'內容比較完成，預設不選擇寫入。':'掃描不完整，請修正來源後重新比較。',!plan.complete);const next=await api.command('state');model.recent=next.recent;$('recent').replaceChildren(option('選擇最近比較',''),...(model.recent||[]).map((x,i)=>option(x.paths.map((p,i)=>p+(x.prefixes?.[i]?' → /'+x.prefixes[i]:'')).join(' ↔ '),String(i))));}
  function jumpDifference(delta,anchor=activeDifference){
   if(!listing)return;
   if(displayedSequence===listSequence){
@@ -415,6 +425,14 @@
   await updateState('swap');
   sides.forEach((side,i)=>{$('prefix-'+side).value=prefixes[1-i];$('secret-'+side).value='';});
  });on('run',compare);on('rerun',compare);
+ on('full',()=>{$('method').value='full';return compare();});
+ $('method').addEventListener('change',()=>{
+  if(plan?.selected&&!window.confirm('切換比較方式會清除本次決定及暫存合併。確定切換？')){
+   $('method').value=plan.method||'full';return;
+  }
+  if(plan)reset();
+  status('比較方式已變更，請重新比較。');
+ });
  $('exclude').addEventListener('input',()=>{if(plan)reset();});for(const [id,value] of [['exclude-flutter','.git\n.dart_tool\n.fvm\nbuild\ncoverage'],['exclude-dotnet','.git\n**/bin\n**/obj\n.vs']])$(id).addEventListener('click',()=>{$('exclude').value=value;if(plan)reset();});
  for(const id of ['query','status-filter'])$(id).addEventListener(id==='query'?'input':'change',()=>{if(busy)return;page=0;selection.clear();void refresh().catch(error=>status(error.message,true));});
  for(const header of root.querySelectorAll('[data-file-compare-sort]'))header.addEventListener('click',()=>{const key=header.getAttribute('data-file-compare-sort');direction=sort===key&&direction==='asc'?'desc':'asc';sort=key;savePrefs({sort,direction});page=0;void task(refresh);});
