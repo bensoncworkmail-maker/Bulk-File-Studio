@@ -6,7 +6,7 @@ const {diffArrays}=require('diff');
 
 function decode(input,lineLimit=50000) {
  // Only Main-authorized local previews may use the higher limit.
- if(lineLimit!==100000)lineLimit=50000;
+ if(lineLimit!==100000&&lineLimit!==200000)lineLimit=50000;
  let text=input,encoding=null;
  if(typeof input!=='string'){
   encoding=input[0]===0xff&&input[1]===0xfe?'utf-16le':input[0]===0xfe&&input[1]===0xff?'utf-16be':'utf-8';
@@ -157,9 +157,66 @@ function compare(leftBytes,rightBytes,ignoreEol=false,previewModes,compact=false
  return result;
 }
 
+// Align both edits to the same half-open Base ranges. Insertions have zero
+// width: they conflict at the same gap, but not with an adjacent line.
+function threeWay(baseBytes,leftBytes,rightBytes){
+ const [base,left,right]=[baseBytes,leftBytes,rightBytes].map((bytes,i)=>{
+  try{return decode(bytes);}catch(error){throw Error(['基準','左側','右側'][i]+'：'+error.message);}
+ });
+ const key=line=>line.replace(/\r\n?$/,'\n');
+ const original=base.lines.map(key);
+ function edits(side,lines){
+  const parts=diffArrays(original,lines.map(key),{timeout:diffTimeout,maxEditLength});
+  if(!parts)throw Error('三方差異太多，請縮小比較範圍。');
+  const changes=[];
+  let pos=0,change=null;
+  for(const part of parts){
+   if(!part.added&&!part.removed){pos+=part.count;change=null;continue;}
+   if(!change){change={side,start:pos,end:pos,delta:0};changes.push(change);}
+   if(part.added)change.delta+=part.count;
+   else{pos+=part.count;change.end=pos;change.delta-=part.count;}
+  }
+  return changes;
+ }
+ const changes=[...edits(0,left.lines),...edits(1,right.lines)].sort((a,b)=>a.start-b.start||a.end-b.end);
+ const rows=[],differences=[],blocks=[];
+ let pos=0,l=0,r=0,shared=0;
+ function equalLines(until){
+  while(pos<until){rows.push([l+1,left.lines[l++],r+1,right.lines[r++],0]);pos++;}
+ }
+ for(let i=0;i<changes.length;){
+  const start=changes[i].start,delta=[0,0],changed=[false,false];
+  equalLines(start);
+  let end=start;
+  do{
+   const edit=changes[i++];
+   changed[edit.side]=true;
+   delta[edit.side]+=edit.delta;
+   end=Math.max(end,edit.end);
+  }while(i<changes.length&&(changes[i].start<end||
+    end===start&&changes[i].start===start&&changes[i].end===start));
+  const a=end-start+delta[0],b=end-start+delta[1];
+  let same=a===b;
+  for(let j=0;same&&j<a;j++)same=key(left.lines[l+j])===key(right.lines[r+j]);
+  if(same)shared++;
+  else{
+   differences.push(rows.length);
+   blocks.push({start:start+1,base:base.lines.slice(start,end).join(''),
+    suggested:changed[0]&&changed[1]?null:changed[0]?'incoming':'current'});
+  }
+  for(let j=0;j<Math.max(a,b);j++){
+   rows.push([j<a?l+j+1:0,j<a?left.lines[l+j]:'',j<b?r+j+1:0,j<b?right.lines[r+j]:'',same?0:blocks.length]);
+  }
+  l+=a;r+=b;pos=end;
+ }
+ equalLines(base.lines.length);
+ if(l!==left.lines.length||r!==right.lines.length)throw Error('三方行號無法對齊。');
+ return {rows,differences,encodings:[left.encoding,right.encoding],threeWay:{blocks,shared}};
+}
+
 if(!isMainThread){
- try{parentPort.postMessage({result:compare(...workerData)});}
+ try{parentPort.postMessage({result:workerData.threeWay?threeWay(...workerData.threeWay):compare(...workerData)});}
  catch(error){parentPort.postMessage({error:error.message});}
 }
 
-module.exports={compare,decode,encode,orderedParts};
+module.exports={threeWay,compare,decode,encode,orderedParts};

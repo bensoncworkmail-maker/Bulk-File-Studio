@@ -69,7 +69,7 @@ async function verifyFile(entry,root,check,max){
  if(actual.identity!==entry.identity||!same(actual,entry))throw Error('來源或目標在比較後變更，請重新比較：'+path.basename(entry.file));
  return actual;
 }
-async function scan(source,root,exclude,check=()=>{},limits=LIMITS,{metadataOnly=false,concurrency=1}={}){
+async function scan(source,root,exclude,check=()=>{},limits=LIMITS,{metadataOnly=false,deferContent=false,concurrency=1}={}){
  const entries=new Map(),errors=[],started=Date.now(),patterns=rules(exclude),directories=[];
  let count=0,total=0,excluded=0,complete=true;
  const stop=()=>{check();if(Date.now()-started>limits.scanMs)throw Error('掃描逾時');};
@@ -79,12 +79,16 @@ async function scan(source,root,exclude,check=()=>{},limits=LIMITS,{metadataOnly
   let row={relative,kind:stat.isDirectory()?'folder':'file'};
   try{
    if(entryPath(relative)!==relative)throw Error('不安全或不相容的相對路徑');
-   if(metadataOnly||!stat.isFile()||source.kind!=='folder')safePath(file,root);
+   if(metadataOnly||deferContent||!stat.isFile()||source.kind!=='folder')safePath(file,root);
    if(!stat.isFile()&&!stat.isDirectory())throw Error('連結或特殊項目');
    if(stat.isFile()){
     if(metadataOnly){row={...row,size:Number(stat.size),mtime:Number(stat.mtimeMs)};}else{
      if(stat.size>BigInt(limits.file))throw Error('檔案超過比較大小限制（'+limits.file/1024**2+' MiB）');
      const amount=Number(stat.size);total+=amount;if(total>limits.total)throw Error('掃描總大小超過上限');
+     if(deferContent){
+      if(stat.nlink>1n)throw Error('不接受硬連結檔案');
+      return {...row,file,identity:identity(stat),size:amount,mtime:Number(stat.mtimeNs)/1e6,mtimeNs:stat.mtimeNs};
+     }
      const verified=source.kind==='folder'?await scanFile(file,root,stat,stop,amount):await verifiedFile(file,root,stop,limits.file);
      total+=verified.size-amount;if(total>limits.total)throw Error('掃描總大小超過上限');
      row={...row,...verified};

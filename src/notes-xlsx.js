@@ -1,20 +1,11 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),{TextDecoder}=require('node:util');
+const fs=require('node:fs'),path=require('node:path'),{TextDecoder}=require('node:util');
 const JSZip=require('jszip'),XML=require('xml-js');
 const {assertLocalPath}=require('./offline-policy');
 const {readStableBytes}=require('./bounded-file-read');
-const MAX_FILE=20*1024*1024,MAX_EXPAND=40*1024*1024,MAX_XML=8*1024*1024;
-function preflight(buffer){
- let end=-1;for(let i=buffer.length-22;i>=Math.max(0,buffer.length-65557);i--)if(buffer.readUInt32LE(i)===0x06054b50&&i+22+buffer.readUInt16LE(i+20)===buffer.length){end=i;break;}
- if(end<0)throw new Error('不是有效的 XLSX 檔案');const count=buffer.readUInt16LE(end+10),size=buffer.readUInt32LE(end+12),offset=buffer.readUInt32LE(end+16);if(buffer.readUInt16LE(end+4)||buffer.readUInt16LE(end+6)||count!==buffer.readUInt16LE(end+8)||count>2000||offset+size!==end)throw new Error('不支援分割、ZIP64 或過大的活頁簿');
- let pos=offset,total=0;const names=new Set();for(let i=0;i<count;i++){if(pos+46>end||buffer.readUInt32LE(pos)!==0x02014b50)throw new Error('活頁簿目錄無效');const flags=buffer.readUInt16LE(pos+8),method=buffer.readUInt16LE(pos+10),compressed=buffer.readUInt32LE(pos+20),expanded=buffer.readUInt32LE(pos+24),nameLength=buffer.readUInt16LE(pos+28),extra=buffer.readUInt16LE(pos+30),comment=buffer.readUInt16LE(pos+32),local=buffer.readUInt32LE(pos+42);if(flags&1||![0,8].includes(method)||compressed>MAX_FILE||expanded>MAX_XML||local+30>offset)throw new Error('活頁簿已加密或項目過大');if(pos+46+nameLength+extra+comment>end)throw new Error('活頁簿目錄截斷');const name=buffer.subarray(pos+46,pos+46+nameLength).toString('utf8');if(names.has(name)||name.includes('\\')||name.startsWith('/')||name.split('/').includes('..'))throw new Error('活頁簿項目名稱無效');names.add(name);total+=expanded;if(total>MAX_EXPAND)throw new Error('活頁簿解壓縮後超過 40 MB');if(buffer.readUInt32LE(local)!==0x04034b50)throw new Error('活頁簿項目無效');const start=local+30+buffer.readUInt16LE(local+26)+buffer.readUInt16LE(local+28);if(start+compressed>offset)throw new Error('活頁簿資料範圍無效');const data=buffer.subarray(start,start+compressed),actual=method===0?data:zlib.inflateRawSync(data,{maxOutputLength:Math.min(expanded+1,MAX_XML+1)});if(actual.length!==expanded)throw new Error('活頁簿解壓縮大小不符');pos+=46+nameLength+extra+comment;}
- if(pos!==end)throw new Error('活頁簿目錄大小不符');if([...names].some(name=>/vbaProject\.bin$/i.test(name)))throw new Error('不支援巨集活頁簿');
-}
-const lname=name=>(name||'').split(':').pop(),children=(node,name)=>(node?.elements||[]).filter(item=>item.type==='element'&&lname(item.name)===name),first=(node,name)=>children(node,name)[0],attr=(node,name)=>Object.entries(node?.attributes||{}).find(([key])=>lname(key)===name)?.[1];
-const content=node=>(node?.elements||[]).map(item=>item.type==='text'||item.type==='cdata'?item.text||item.cdata||'':content(item)).join('');
+const {MAX_FILE,MAX_XML,preflight,lname,children,first,attr,content,decodeExcelText}=require('./xlsx-parts');
 function parse(text){if(/<!DOCTYPE|<!ENTITY/i.test(text))throw new Error('活頁簿 XML 不接受外部實體');return XML.xml2js(text,{compact:false,ignoreComment:true,ignoreDeclaration:true});}
 function excelDate(value,date1904){const serial=Number(value);if(!Number.isFinite(serial)||serial<0||serial>2958465||!date1904&&Math.floor(serial)===60)throw new Error('Excel 日期超出支援範圍');const epoch=date1904?Date.UTC(1904,0,1):serial<60?Date.UTC(1899,11,31):Date.UTC(1899,11,30);return new Date(epoch+Math.floor(serial)*86400000).toISOString().slice(0,10);}
-const decodeExcelText=value=>value.replace(/_x([0-9a-f]{4})_/gi,(_,hex)=>String.fromCharCode(parseInt(hex,16)));
 function encodeExcelText(value){
  if(!value.isWellFormed())throw new Error('資料含有無效的 Unicode 字元');
  return value.replace(/_x[0-9a-f]{4}_|[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/gi,item=>

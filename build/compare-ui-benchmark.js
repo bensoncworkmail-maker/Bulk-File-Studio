@@ -9,6 +9,8 @@ function run(){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-ui-'));
  try{
   const args=[path.join(__dirname,'compare-ui-electron.js')];
+  if(process.argv.includes('--sync'))args.push('--sync');
+  if(process.argv.includes('--content'))args.push('--content');
   if(process.argv.includes('--serial'))args.push('--serial');
   if(process.argv.includes('--navigation'))args.push('--navigation');
   if(process.platform==='linux'&&!process.env.DISPLAY)args.unshift('--ozone-platform=headless','--disable-gpu');
