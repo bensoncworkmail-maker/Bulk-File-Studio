@@ -14,3 +14,24 @@ test('IPC uses existing authorized selections and shared locations; confirms exa
 test('ZIP update mode lists right-only files through the same bounded scanner without selecting or deleting them',async t=>{
  const temp=await fs.mkdtemp(path.join(os.tmpdir(),'bfs-zip-extras-'));t.after(()=>fs.rm(temp,{recursive:true,force:true}));const root=path.join(temp,'profile'),target=path.join(temp,'target'),zip=path.join(temp,'patch.zip');await fs.mkdir(target);await fs.writeFile(path.join(target,'same.txt'),'old');await fs.writeFile(path.join(target,'extra.txt'),'keep');const JSZip=require('jszip');await fs.writeFile(zip,await new JSZip().file('outer/same.txt','new').generateAsync({type:'nodebuffer'}));const service=new ZipUpdate(path.join(root,'zip-updates'),{protectedRoot:root});await service.openZip(zip);service.setTarget(target);const plan=await service.preview('outer');const extras=await service.targetOnly(plan.token);assert.equal(extras.complete,true);assert.deepEqual(extras.rows.map(row=>row.relative),['extra.txt']);assert.equal(plan.rows.length,1);await service.apply(plan.token,plan.rows.map(row=>row.id),plan.revision);assert.equal(await fs.readFile(path.join(target,'extra.txt'),'utf8'),'keep');await assert.rejects(service.targetOnly(plan.token),/失效/);
 });
+
+test('phase4 IPC confirms both targets before acquiring one write lock, cancelling leaves both files alone',async t=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'bfs-sync-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+ const root=path.join(dir,'profile'),left=path.join(dir,'left'),right=path.join(dir,'right');
+ for(const folder of [left,right]){await fs.mkdir(folder);await fs.writeFile(path.join(folder,path.basename(folder)),'same');}
+ let handle,locks=0,response=0;
+ register({root,handle:(_,handler)=>handle=(action,value)=>handler({},action,value),parent:()=>null,
+  dialog:{showMessageBox:async(_parent,options)=>{
+   assert.equal(options.title,'確認雙向同步');assert.ok(options.detail.includes(left)&&options.detail.includes(right));
+   assert.equal(options.defaultId,0);return {response};
+  }},fileOperation:async task=>{locks++;return task();}});
+ await handle('source',{side:0,path:left});await handle('source',{side:1,path:right});
+ const dupe=await handle('duplicates','');assert.equal(dupe.groups.length,1);assert.equal(locks,0);
+ let plan=await handle('compare',{});const ids=(await handle('list',{token:plan.token})).rows.map(r=>r.id);
+ for(const choice of ['left','right'])plan=await handle('decide',{token:plan.token,revision:plan.revision,ids,choice});
+ const preview=await handle('preview',{...plan,bidirectional:true});
+ assert.deepEqual(await handle('apply',preview.token),{canceled:true});assert.equal(locks,0);
+ assert.deepEqual(await fs.readdir(left),['left']);assert.deepEqual(await fs.readdir(right),['right']);
+ response=1;assert.equal((await handle('apply',preview.token)).applied,2);assert.equal(locks,1);
+ await assert.rejects(handle('apply',preview.token),/失效/);
+});

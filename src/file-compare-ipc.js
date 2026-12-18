@@ -104,6 +104,7 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
     if(next.length>50)throw Error('合併後超過 50 個範本');
     service.update.history.compareProfiles=next;service.update.save();return state();
    }
+   case 'duplicates':return service.duplicates(value);
    case 'inspect-content':return service.guard(()=>require('./compare-content').inspectPair(service));
    case 'state':return state();case 'cancel':return service.cancel();case 'mode':service.setMode(value);return state();
    case 'choose-folder':if(service.mode!=='archive'||![0,1].includes(value))throw Error('無效來源');return select(value,'folder');
@@ -133,7 +134,7 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
    case 'stage-review':return service.stageReview(value||{});
    case 'apply':{
     idle();const prepared=service.preparedPlan(value);if(!prepared.rows.length)throw Error('沒有需要寫入的檔案');
-    const confirmed=await dialog.showMessageBox(parent(),{type:'warning',title:'確認檔案比較更新',message:`將 ${prepared.rows.length} 個檔案寫入以下輸出位置？`,detail:prepared.target+'\n覆寫 '+prepared.rows.filter(x=>x.before).length+' 個；新增 '+prepared.rows.filter(x=>!x.before).length+' 個。覆寫前備份，不刪除額外檔案。',buttons:['取消','確認寫入'],defaultId:0,cancelId:0,noLink:true});
+    const confirmed=await dialog.showMessageBox(parent(),{type:'warning',title:prepared.bidirectional?'確認雙向同步':'確認檔案比較更新',message:`將 ${prepared.rows.length} 個檔案寫入以下輸出位置？`,detail:prepared.target+'\n覆寫 '+prepared.rows.filter(x=>x.before).length+' 個；新增 '+prepared.rows.filter(x=>!x.before).length+' 個。覆寫前備份，不刪除額外檔案。',buttons:['取消',prepared.bidirectional?'確認雙向同步':'確認寫入'],defaultId:0,cancelId:0,noLink:true});
     if(confirmed.response!==1)return {canceled:true};return fileOperation(()=>service.apply(value));
    }
    case 'history':return service.result(value);

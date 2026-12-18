@@ -6,12 +6,14 @@ const {FileCompare}=require('../src/file-compare-core');
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-ui-'));
 app.setPath('userData',root);
 async function run(){
+ const sync=process.argv.includes('--sync');
  const content=process.argv.includes('--content');
  const navigation=process.argv.includes('--navigation');
  const engine=new FileCompare(path.join(root,'profile'),{concurrency:process.argv.includes('--serial')?1:undefined});
  await engine.setPair(['left','right'].map(side=>{
   const dir=path.join(root,side);fs.mkdirSync(dir);
-  for(let i=0;i<1000;i++)fs.writeFileSync(path.join(dir,String(i)),Buffer.alloc(1024,i%256));
+  for(let i=0;i<(sync?100:1000);i++)fs.writeFileSync(path.join(dir,String(i)),Buffer.alloc(1024,i%256));
+  if(sync)fs.writeFileSync(path.join(dir,side+'-only'),side);
   if(navigation&&side==='right')for(const i of [1,2,805])fs.writeFileSync(path.join(dir,String(i)),'changed');
   return dir;
  }));
@@ -22,7 +24,9 @@ async function run(){
   if(event.sender!==win.webContents)throw Error('Unexpected sender');
   if(content&&action==='inspect-content')return {result:await engine.guard(()=>require('../src/compare-content').inspectPair(engine)),mainMs:0};
   if(navigation&&action==='stage-review')return {result:await engine.stageReview(value),mainMs:0};
-  if(navigation&&action==='decide')return {result:engine.decide(value),mainMs:0};
+  if(sync&&action==='duplicates')return {result:await engine.duplicates(value),mainMs:0};
+  if(sync&&action==='preview')return {result:await engine.preview(value),mainMs:0};
+  if((navigation||sync)&&action==='decide')return {result:engine.decide(value),mainMs:0};
   if(navigation&&action==='decision-counts')return {result:engine.decisionRows(value).counts,mainMs:0};
   if(!['state','compare','list'].includes(action))throw Error('Unexpected request');
   const start=performance.now();
@@ -73,6 +77,23 @@ async function run(){
   const ready=performance.now();
   if(el('rows').querySelectorAll('[data-compare-row]').length!==100)throw Error(el('status').textContent);
   const rendered=await paint('results');
+  if(${sync}){
+   const idle=async()=>{while(window.fileCompareUI.isBusy())await new Promise(resolve=>setTimeout(resolve,8));};
+   el('duplicates').click();await idle();
+   const dialog=document.querySelector('dialog[open]');
+   if(!dialog||!dialog.textContent.includes('100 組'))throw Error('Duplicate groups: '+el('status').textContent);
+   dialog.querySelector('td button').click();
+   if(!dialog.querySelector('table').textContent.includes('候選'))throw Error('Candidate missing');
+   dialog.close();
+   el('next').click();await idle();
+   for(const side of ['left','right']){
+    const row=[...el('rows').children].find(r=>r.children[1].textContent===side+'-only');
+    const select=row.querySelector('select');select.value=side;select.dispatchEvent(new Event('change'));await idle();
+   }
+   el('sync').click();await idle();
+   if(el('preview-rows').children.length!==2||!el('preview-summary').textContent.includes('雙向同步')||el('apply').disabled)throw Error('Directions: '+el('status').textContent);
+   return {duplicateGroups:100,candidates:true,previewDirections:2};
+  }
   if(${navigation}){
    const step=async(id,name,lists)=>{
     const before=calls.length;

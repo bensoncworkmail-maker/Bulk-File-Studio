@@ -4,6 +4,7 @@ cd /d "%~dp0" || exit /b 1
 echo Drop an old text-results.json on this script to rerun failed groups only.
 echo Synthetic text and recovery tests. Keep over 6 GiB free on TEMP.
 echo Full run: 10 Big5 cycles, 10 local 32 MiB cycles, idle samples and synthetic 1 GiB writes.
+echo For folder sync and duplicate checks, run Verify-Text.cmd --sync.
 echo For image and Excel content comparison, run Verify-Text.cmd --content.
 echo For local three-way merge tests, run Verify-Text.cmd --threeway.
 echo For file comparison methods and navigation, run Verify-Text.cmd --methods.

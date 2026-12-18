@@ -78,3 +78,8 @@ test('threeway only runs the isolated synthetic review suite',()=>{
 test('content selects bounded parsing and the Electron content viewer',()=>{
  assert.deepEqual(selectGroups('--content').map(g=>g.name),['compare-content-tests','compare-ui-benchmark-content']);
 });
+
+test('sync selects isolated folder checks without changing the default run',()=>{
+ assert.deepEqual(selectGroups('--sync').map(g=>g.name),['compare-sync-tests','compare-ui-benchmark-sync']);
+ assert.ok(!selectGroups().some(g=>g.mode==='sync'));
+});
