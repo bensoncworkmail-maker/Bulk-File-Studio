@@ -2,11 +2,11 @@
 // Only generated pairs and text-compare-run are reachable in this isolated window.
 const {app,BrowserWindow,ipcMain}=require('electron');
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
-const {register,compareInWorker}=require('../src/text-compare-ipc');
+const {register}=require('../src/text-compare-ipc');
 const {readStableBytesAsync}=require('../src/bounded-file-read');
 const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'text-ui-'));
 app.setPath('userData',root);
-const profile=process.argv.includes('--profile');
+const stress=process.argv.includes('--stress'),profile=stress||process.argv.includes('--profile');
 const highLines=process.argv.includes('--lines'),value=Number(process.argv.at(-1));
 assert.ok((highLines?[50000,75000,100000]:[8,16,32]).includes(value));
 const rows=highLines?value:value*1024,stride=highLines?96:1024,interval=highLines?100:16;
@@ -158,13 +158,7 @@ async function run(){
   }
   if(action!=='run')throw Error('Invalid benchmark');
   const start=performance.now();
-  let result;
-  if(rows>50000){
-   // Only synthetic fixtures. The application IPC never accepts a line limit.
-   const inputs=await Promise.all(entries.map(entry=>entry.read()));
-   result=await compareInWorker([...inputs,false,['auto','auto'],true,100000]);
-   result.readOnly=true;
-  }else result=await handler(event,...args,true);
+  const result=await handler(event,...args,true);
   mainMs=Math.round(performance.now()-start);
   assert.equal(result.rows.length,rows);
   return result;
@@ -178,11 +172,11 @@ async function run(){
   const main=read(process.pid),renderer=read(wc.getOSProcessId());
   return {main,renderer,total:main.workingKiB+renderer.workingKiB};
  }
- const cases=highLines?[false]:profile?Array(10).fill(true):[false,true];
+ const cases=highLines?[false]:profile?Array.from({length:10},(_,i)=>!stress||i%2===1):[false,true];
  for(const [index,big5] of cases.entries()){
   entries=[fixture(false,big5),fixture(true,big5)];
   // 32 MiB is a synthetic capacity probe only. No renderer-supplied paths.
-  const pair=mib<=16&&rows<=50000?await remember(null,['local-1','local-2'],entries.map(e=>path.join(root,e.name))):api.issueComparisonPair(entries);
+  const pair=mib<=16?await remember(null,['local-1','local-2'],entries.map(e=>path.join(root,e.name))):api.issueComparisonPair(entries);
   mainMs=null;
   const nativeStart=nativeState(),before=sample();let peak=before;
   const timer=setInterval(()=>{const current=sample();if(current.total>peak.total)peak=current;},40);

@@ -17,7 +17,7 @@ async function run(){
   assert.equal(result.rows.length,count);
   assert.deepEqual(result.differences,Array.from({length:count/100},(_,i)=>100*i+99));
   assert.equal(result.rows.at(-1)[3],right.at(-1));
-  console.log(JSON.stringify({lines:count,experimental:count>50000,blocks:result.differences.length,ms:Math.round(performance.now()-start)}));
+  console.log(JSON.stringify({lines:count,readOnly:Boolean(result.readOnly),blocks:result.differences.length,ms:Math.round(performance.now()-start)}));
  }
 }
 run().catch(error=>{console.error(error.message);process.exitCode=1;});
