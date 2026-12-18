@@ -1,4 +1,12 @@
-# 檔案工具與 Windows 驗收 · v1.201.1
+# 檔案工具與 Windows 驗收 · v1.201.2
+
+## v1.201.2 · 大量差異定位及量測
+
+- Windows 更新 main 後將 v1.201.1 的 text-results.json 拖到新版 Verify-Text.cmd。若原報告只有 experimental 和 stress 失敗，應只重跑這兩組。請勿同時跑其他效能測試，保留新目錄的 text-results.json。前次結果在 history，本次在 tests。
+- 另可在專案根目錄執行 `node build/compare-text-algorithms.js > Algorithms.jsonl`。每個案例使用獨立 Node 程序及合成資料，列出行數、每行位元組、修改行數、每側 MiB、解碼切行、整數索引、差異計算及峰值 RSS。totalMs 不含資料製作、Worker 啟動、IPC、結果列組裝或畫面。ordered 的 diffMs 包括建立共同列位置表。completed 為 false 代表該候選未完成，不能當作成功耗時。
+- 原流程繼續用於少量修改。同位置有至少 512 行不符時才嘗試共同列定位，此門檻只用於選擇算法。每個共同鍵須在兩側各出現一次且順序相同，否則交回 diffArrays 使用剩餘時間。所有區段合計仍限 30,000 次新增與移除，計算預算 2.5 秒，Worker 6 秒。保留原始換行、異常編碼標記與合併方向。
+- 正式本機文字比較每側上限 16 MiB、100,000 行。32 MiB 尚待新版 Windows 連續驗收。無新增使用者設定或資料遷移。
+
 
 ## v1.201.1 · 視窗啟動診斷及重測
 
