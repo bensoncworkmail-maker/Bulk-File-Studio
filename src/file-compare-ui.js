@@ -236,7 +236,10 @@
     const actions=node('div');actions.className='file-compare-decisions';
     if(row.decision==='merge')actions.classList.add('is-staged');
     const review=button(row.decision==='merge'?'檢視暫存合併':'查看文字差異',()=>void openReview(row));review.className='btn btn-ghost';review.dataset.reviewAction='true';
+    if(row.textReadOnly)review.textContent='查看文字差異（唯讀）';
     actions.append(select,review);decision.append(actions);
+   }else if(!unavailable&&row.textLimitMiB){
+    decision.append(node('small','超過 '+row.textLimitMiB+' MiB，無法檢視文字差異'));
    }
    tr.append(cell,name,field('left'),state,field('right'),decision);tr.addEventListener('contextmenu',event=>{event.preventDefault();if(busy||row.large)return;const items=[];for(const side of sides)if(row[side]?.kind==='file'&&!row[side].archived){const title=side==='left'?'左側':'右側';items.push({label:'預覽'+title+'文件',run:()=>void task(()=>api.command('document',{token:plan.token,id:row.id,side,action:'preview'}))},{label:'定位'+title+'檔案',run:()=>void task(()=>api.command('document',{token:plan.token,id:row.id,side,action:'locate'}))});}if(items.length)window.favoritesUI.showMenu?.(event,items);});return tr;
   }));

@@ -11,12 +11,12 @@ const {decode,encode}=require('./text-compare-engine');
 
 const maxMiB=8,maxBytes=maxMiB*1024*1024;
 // Local display only. Snapshots, clipboard, ZIP and output keep the original ceiling.
-const previewBytes=16*1024*1024;
+const previewBytes=32*1024*1024;
 const slots=['local-1','local-2'];
 
 async function readBytes(filename,limit=maxBytes) {
  const absolute=assertLocalPath(filename);
- const bytes=await readStableBytesAsync(absolute,{maxBytes:limit,label:'比較檔案'});
+ const bytes=await readStableBytesAsync(absolute,{maxBytes:limit,label:'比較檔案',dedicatedAbove:maxBytes});
  assertLocalPath(absolute);
  return bytes;
 }
@@ -86,10 +86,10 @@ async function writeMergedFile(filename,bytes,before,root){
  }finally{if(owned)await removeTemp(temporary);}
 }
 
-function compareInWorker(sources) {
+function compareInWorker(sources,transferList=[]) {
  const filename=path.join(__dirname,'text-compare-engine.js').replace(/([\\/])([^\\/]+\.asar)([\\/])/,'$1$2.unpacked$3');
  return new Promise((resolve,reject)=>{
-  const worker=new Worker(filename,{workerData:sources});
+  const worker=new Worker(filename,{workerData:sources,transferList});
   const timer=setTimeout(()=>{
    reject(Error('文字比較逾時，請縮小比較範圍。'));
    void worker.terminate();
@@ -115,7 +115,7 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
    const filename=path.resolve(assertLocalPath(file));
    const stat=await fs.lstat(filename);
    if(!stat.isFile())throw Error('請選擇一般文字檔案：'+path.basename(filename));
-   if(stat.size>previewBytes)throw Error('比較檔案超過 16 MiB：'+path.basename(filename));
+   if(stat.size>previewBytes)throw Error('比較檔案超過 '+previewBytes/1024**2+' MiB：'+path.basename(filename));
    const source={id:ids[index],name:path.basename(filename),location:filename};
    return {source,read:()=>readBytes(filename,previewBytes)};
   }));
@@ -241,8 +241,15 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
     catch(error){throw Error(item.source.name+'：'+(error.code==='ENOENT'?'找不到原本選取的檔案。':error.message));}
    }));
    const limits=input.map(item=>local.get(item.source.id)===item||item.localPreview?100000:50000);
-   const result=await compareInWorker([...content,ignoreEol,modes,compact===true&&Boolean(modes),limits]);
-   if(content.some(value=>typeof value!=='string'&&value.byteLength>maxBytes)){
+   // Determine eligibility before transfer detaches the input. Keep snapshots,
+   // pasted text and external pair callbacks intact for later verification.
+   const large=content.some(value=>typeof value!=='string'&&value.byteLength>maxBytes);
+   const transferList=[];
+   if(large)input.forEach((item,i)=>{
+    if(local.get(item.source.id)===item&&content[i].byteLength>maxBytes)transferList.push(content[i].buffer);
+   });
+   const result=await compareInWorker([...content,ignoreEol,modes,compact===true&&Boolean(modes),limits],transferList);
+   if(large){
     result.readOnly=true;
     result.largeText=true;
    }

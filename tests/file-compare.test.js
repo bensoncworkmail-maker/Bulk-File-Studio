@@ -300,13 +300,15 @@ test('shared volume needs space for backup and replacement together, and rejects
  assert.equal(await fsp.readFile(dest,'utf8'),'old!');
 });
 
-test('local text review reads 16 MiB but rejects staging on either side and preserves originals',async t=>{
+test('local text review reads 32 MiB but rejects staging on either side and preserves originals',async t=>{
  const {compare,write,left,right,run}=await fixture(t);
  const {maxBytes,previewBytes}=require('../src/text-compare-ipc');
+ assert.equal(previewBytes,32*1024**2);
  const file=await write(right,'query.sql',Buffer.alloc(previewBytes,65));
  await write(left,'query.sql','small');
  const p=await run(),id=p.rows[0].id;
  assert.equal(p.rows[0].canReview,true);
+ assert.equal(p.rows[0].textReadOnly,true);
  assert.equal((await compare.readReview(p.token,id,'right')).length,previewBytes);
  await assert.rejects(compare.stageReview({...p,id,choices:[],whole:'incoming',customText:'replace'}),/唯讀/);
  assert.equal(compare.summary().selected,0);
@@ -315,7 +317,8 @@ test('local text review reads 16 MiB but rejects staging on either side and pres
  await assert.rejects(compare.readReview(p.token,id,'right'),/變更/);
  const blocked=await run();
  assert.equal(blocked.rows[0].canReview,false);
- await assert.rejects(compare.readReview(blocked.token,blocked.rows[0].id,'right'),/16 MiB/);
+ assert.equal(blocked.rows[0].textLimitMiB,32);
+ await assert.rejects(compare.readReview(blocked.token,blocked.rows[0].id,'right'),/32 MiB/);
  assert.equal(maxBytes,8*1024**2);
 });
 
