@@ -348,8 +348,8 @@ test('native selection and dropped files are reusable, read-only worker inputs',
  await assert.rejects(invoke('text-compare-drop',['local-1'],[root]),/一般文字檔案/);
  await assert.rejects(invoke('text-compare-drop',['local-1'],['relative.txt']),/本機完整路徑/);
  await assert.rejects(invoke('text-compare-run',['bad','local-2']),/來源已失效/);
- fs.truncateSync(left,textCompare.maxBytes+1);
- await assert.rejects(invoke('text-compare-run',['local-1','local-2']),/8 MB/);
+ fs.truncateSync(left,textCompare.previewBytes+1);
+ await assert.rejects(invoke('text-compare-run',['local-1','local-2']),/16 MB/);
  assert.equal(fs.readFileSync(right,'utf8'),'a\n');
 });
 
@@ -484,7 +484,12 @@ test('file and directory paths, pasted Unicode, and the larger read-only limit',
  assert.equal(result.differences.length,0);
  await assert.rejects(invoke('text-compare-run',[source.id,{text:'測'.repeat(Math.ceil(textCompare.maxBytes/3))}]),/8 MiB/);
  fs.appendFileSync(filename,'x');
- await assert.rejects(invoke('text-compare-path','local-1',filename),/8 MiB/);
+ await invoke('text-compare-path','local-1',filename);
+ const preview=await invoke('text-compare-run',[source.id,{text:large}]);
+ assert.equal(preview.largeText,true);assert.equal(preview.readOnly,true);
+ await assert.rejects(invoke('text-compare-review-start',[source.id,{text:'other'}]),/8 MB/);
+ fs.truncateSync(filename,textCompare.previewBytes+1);
+ await assert.rejects(invoke('text-compare-path','local-1',filename),/16 MiB/);
 });
 
 test('the page uses a file path with pasted text and jumps by line or block through a continuous result',async()=>{
@@ -819,4 +824,20 @@ test('bound review handles failure, read-only navigation, and a return to strict
  await $('issue').dispatch('click');
  assert.equal($('review').hidden,true);assert.equal($('edit').disabled,true);
  await $('back').dispatch('click');assert.equal(returned,true);
+});
+
+test('local text at 16 MiB survives IPC in read-only mode, with bounded line parsing',async t=>{
+ const h=fixture(t),file=path.join(h.root,'large.sql');
+ const content='A'.repeat(1023)+'\n';
+ fs.writeFileSync(file,content.repeat(16384));
+ const input=['local-1','local-2'];
+ await h.invoke('text-compare-drop',input,[file,file]);
+ const result=await h.invoke('text-compare-run',input,false,['auto','auto']);
+ assert.equal(result.readOnly,true);assert.equal(result.largeText,true);
+ assert.equal(result.rows.length,16384);assert.deepEqual(result.differences,[]);
+ await assert.rejects(h.invoke('text-compare-review-start',input),/8 MB/);
+ const {decode}=require('../src/text-compare-engine');
+ assert.equal(decode('x\r\n'.repeat(50000)).lines.length,50000);
+ assert.throws(()=>decode('\n'.repeat(textCompare.previewBytes)),/50,000/);
+ assert.throws(()=>decode('x'.repeat(65536)+'\n'),/65,536/);
 });

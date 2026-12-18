@@ -94,6 +94,7 @@
   summary.disabled=busy||!result?.rows.length;
   summary.setAttribute('aria-pressed',String(logSummary));
   $('limits').hidden=Boolean(result);
+  $('limits').textContent=isZipReview()?'ZIP 文字每側最多 8 MiB、50,000 行':'本機檔案每側最多 16 MiB，超過 8 MiB 僅供檢視。貼上及合併上限 8 MiB，最多 50,000 行。';
   $('back').hidden=!returnToZip;$('back').textContent=reviewSession?.kind==='file'?'返回檔案比較':'返回 ZIP 工具';
   const compareHome=$('compare-home');if(compareHome)compareHome.hidden=Boolean(returnToZip||reviewSession);
   const workspaceMode=document.getElementById('text-workspace-mode');
@@ -128,7 +129,10 @@
   const readOnly=result?.readOnly;
   $('codecs').hidden=Boolean(isZipReview()||reviewSession?.kind==='standalone'||!files.some((file,i)=>file&&modes[i]==='file'));
   codecs.forEach((control,i)=>control.disabled=locked||!files[i]||modes[i]!=='file'||edits[i]!==null||Boolean(reviewSession?.dirty));
-  $('warning').textContent=readOnly?'唯讀 · 無法編輯或合併。'+(issueRows.length?issueRows.length+' 列含無效編碼（�），已標為差異。':'請核對中文及特殊字元。'):'';
+  const reason=result?.largeText?'檔案超過 8 MiB，':'';
+  const warning=issueRows.length?issueRows.length+' 列含無效編碼（�），已標為差異。':
+   result?.encodings.includes('big5')?'請核對中文及特殊字元。':'';
+  $('warning').textContent=readOnly?reason+'唯讀 · 無法編輯或合併。'+warning:'';
   $('issue').hidden=!issueRows.length;
   $('issue').disabled=locked;
   $('edit').disabled=readOnly||busy||!result||Boolean(editing);
@@ -627,6 +631,7 @@
  function leaveZip(){
   if(returnToZip?.()){
    returnToZip=null;
+   resetResult();
    endReview();
    restoreOnOpen=true;
    renderControls();
