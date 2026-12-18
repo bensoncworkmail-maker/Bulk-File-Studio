@@ -4,7 +4,7 @@
  function create({viewport,body,createRow,createFold,onRange}) {
   const view=window.textCompareView;
   const frame=window.requestAnimationFrame?.bind(window)||(callback=>callback());
-  let rows=[],indices=[],prefs=view.normalize(),width=0,geometry='',scheduled=false;
+  let rows=[],indices=[],prefs=view.normalize(),width=0,geometry='',pending=null;
   let offsets=new Float64Array(1),measured=new Map(),first=-1,last=-1;
   const headerHeight=()=>body.previousElementSibling?.getBoundingClientRect?.().height||30;
   const height=()=>Math.max(1,(viewport.clientHeight||prefs.layout.resultHeight)-headerHeight());
@@ -37,14 +37,43 @@
    return row;
   }
 
+  function refresh(){
+   if(!indices.length||viewport.hidden)return;
+   if(viewport.clientWidth&&width!==viewport.clientWidth)configure(prefs);
+   else render(scroll(),false,viewport.scrollHeight>viewport.clientHeight&&viewport.scrollHeight-viewport.clientHeight-scroll()<=2);
+  }
+
+  function cancelPending(){
+   const job=pending;
+   if(!job)return;
+   pending=null;
+   window.clearTimeout?.(job.timer);
+   window.cancelAnimationFrame?.(job.frame);
+  }
+
+  // Keep a single pending frame. If both scroll events and frames stall
+  // after a jump, reconcile the current offset without polling during idle.
   function schedule() {
-   if(scheduled)return;
-   scheduled=true;
-   frame(()=>{
-    scheduled=false;
-    if(viewport.clientWidth&&width!==viewport.clientWidth)configure(prefs);
-    else render(scroll(),false,viewport.scrollHeight>viewport.clientHeight&&viewport.scrollHeight-viewport.clientHeight-scroll()<=2);
+   if(pending||!indices.length)return;
+   const job=pending={};
+   job.frame=frame(()=>{
+    if(pending!==job)return;
+    pending=null;
+    window.clearTimeout?.(job.timer);
+    refresh();
    });
+   if(pending!==job||!window.setTimeout)return;
+   let remaining=20,lastTop=scroll();
+   function fallback(){
+    if(pending!==job)return;
+    if(viewport.hidden||document.hidden){cancelPending();return;}
+    if(lastTop!==scroll()){lastTop=scroll();remaining=20;}
+    refresh();
+    if(pending!==job)return;
+    if(--remaining>0)job.timer=window.setTimeout(fallback,250);
+    else cancelPending();
+   }
+   job.timer=window.setTimeout(fallback,100);
   }
 
   function render(top,move=false,atEnd=false) {
@@ -119,16 +148,22 @@
    else if(top>0&&remaining<=2&&last<indices.length)render(top,false,true);
    else schedule();
   },{passive:true});
+  document.addEventListener?.('visibilitychange',()=>{
+   if(document.hidden)cancelPending();else schedule();
+  });
+  window.addEventListener?.('focus',schedule);
   if(typeof window.ResizeObserver==='function')new window.ResizeObserver(schedule).observe(viewport);
   return {
    configure,
    set(source,visible,next,anchor){
+    cancelPending();
     rows=source;indices=visible;geometry='';
     const position=anchor===undefined?-1:indices.findIndex(entry=>
      typeof anchor==='number'?entry===anchor:entry?.start===anchor.start);
     if(position<0)viewport.scrollTop=0;
     offsets=new Float64Array(1);
     configure(next,Math.max(0,position));
+    if(position>=0)schedule();
    },
    jump(index,nearest=false){
     if(!nearest){

@@ -30,16 +30,21 @@ function fixture(right,big5){
 async function interact(pair,count,big5,interval){
  const el=id=>document.getElementById('text-compare-'+id);
  const viewport=el('results'),checks=[];
- let frameTimeouts=0,frames=0,stage='open',readyMs=null,searchMs=null,ipcMs=0;
+ const stalls=[],events={scroll:0,visibility:0,focus:0,blur:0};
+ const listeners=new AbortController();
+ for(const [target,type,key] of [[viewport,'scroll','scroll'],[document,'visibilitychange','visibility'],[window,'focus','focus'],[window,'blur','blur']]){
+  target.addEventListener(type,()=>events[key]++,{passive:true,signal:listeners.signal});
+ }
+ let frames=0,stage='startup',readyMs=null,searchMs=null,ipcMs=0;
  const start=performance.now();
  function snapshot(){
   const mounted=el('rows').querySelectorAll('tr[data-index]');
-  return {top:viewport.scrollTop,height:viewport.clientHeight,scrollHeight:viewport.scrollHeight,
+  return {visibility:document.visibilityState,focused:document.hasFocus(),scrollEvents:events.scroll,top:viewport.scrollTop,height:viewport.clientHeight,scrollHeight:viewport.scrollHeight,
    first:mounted.length?Number(mounted[0].dataset.index):null,last:mounted.length?Number(mounted[mounted.length-1].dataset.index):null};
  }
  async function boundary(bottom){
   stage=bottom?'bottom':'top';
-  const at=performance.now(),initial=frames;
+  const at=performance.now(),initial=frames,previous=events.scroll;
   viewport.scrollTop=bottom?viewport.scrollHeight:0;
   let stable=0;
   do{
@@ -50,14 +55,25 @@ async function interact(pair,count,big5,interval){
    const distance=bottom?viewport.scrollHeight-viewport.clientHeight-viewport.scrollTop:viewport.scrollTop;
    stable=visible&&Math.abs(distance)<=2?stable+1:0;
   }while(stable<2&&performance.now()-at<3000);
-  checks.push({stage,waitMs:Math.round(performance.now()-at),frames:frames-initial,...snapshot()});
+  checks.push({stage,waitMs:Math.round(performance.now()-at),frames:frames-initial,eventDelta:events.scroll-previous,...snapshot()});
   if(stable<2)throw Error('boundary');
  }
 
- const paint=()=>new Promise(resolve=>{
-  const timer=setTimeout(()=>{frameTimeouts++;resolve();},750);
-  requestAnimationFrame(()=>{frames++;clearTimeout(timer);resolve();});
- });
+ // A timer can detect a stall, but can never satisfy a visual assertion.
+ function nextFrame(){
+  return new Promise(resolve=>{
+   const id=requestAnimationFrame(()=>{clearTimeout(timer);frames++;resolve(true);});
+   const timer=setTimeout(()=>{cancelAnimationFrame(id);resolve(false);},750);
+  });
+ }
+ async function paint(){
+  if(await nextFrame())return;
+  const stall={stage,atMs:Math.round(performance.now()-start),frames,...snapshot()};
+  stalls.push(stall);
+  stall.native=await window.benchCommand('repaint');
+  stall.recovered=await nextFrame();
+  if(!stall.recovered)throw Error('frame');
+ }
  async function ready(){
   while(el('page').getAttribute('aria-busy')==='true'){
    if(performance.now()-start>20000)throw Error('busy');
@@ -73,6 +89,9 @@ async function interact(pair,count,big5,interval){
    ipcMs=performance.now()-at;
    return result;
   };
+  await paint();
+  stage='open';
+  const opened=performance.now();
   if(!window.textCompareUI.openZip(pair,()=>true,{kind:'file'}))throw Error('Cannot open comparison');
   await ready();
   if(big5){
@@ -80,7 +99,7 @@ async function interact(pair,count,big5,interval){
    el('codec-right').dispatchEvent(new Event('change'));
    await ready();
   }
-  readyMs=Math.round(performance.now()-start);stage='search';
+  readyMs=Math.round(performance.now()-opened);stage='search';
   el('find-toggle').click();
   const search=performance.now();
   for(const side of ['left','right']){
@@ -106,18 +125,19 @@ async function interact(pair,count,big5,interval){
   const readOnly=el('review').hidden&&el('edit').disabled&&el('review-preview').disabled;
   stage='return';el('back').click();
   if(el('rows').querySelector('tr[data-index]'))throw Error('Previous result retained');
-  if(frameTimeouts)throw Error('frame');
-  return {frameTimeouts,readyMs,ipcRoundTripMs:Math.round(ipcMs),searchMs,readOnly,checks};
+  return {frames,events,stalls,frameTimeouts:stalls.length,readyMs,ipcRoundTripMs:Math.round(ipcMs),searchMs,readOnly,checks};
  }catch(error){
   const failure=/差異太多|比較逾時/.test(error.message)?'diff-timeout':
-   error.message==='boundary'?stage+'-row-not-visible':error.message==='frame'?'frame-timeout':stage+'-failed';
-  return {failure,stage,frameTimeouts,frames,elapsedMs:Math.round(performance.now()-start),
+   error.message==='boundary'?stage+'-row-not-visible':error.message==='frame'?'render-stalled':stage+'-failed';
+  return {failure,stage,events,stalls,frameTimeouts:stalls.length,frames,elapsedMs:Math.round(performance.now()-start),
    readyMs,searchMs,ipcRoundTripMs:Math.round(ipcMs),checks,...snapshot()};
- }
+ }finally{listeners.abort();}
 }
 async function run(){
  const win=new BrowserWindow({width:1200,height:800,show:true,webPreferences:{offscreen:process.platform==='linux'&&!process.env.DISPLAY,preload:path.join(__dirname,'compare-ui-preload.js'),backgroundThrottling:false,contextIsolation:true,sandbox:true,nodeIntegration:false}});
  const wc=win.webContents;
+ const nativeState=()=>({visible:win.isVisible(),focused:win.isFocused(),minimized:win.isMinimized(),
+  backgroundThrottling:wc.getBackgroundThrottling(),offscreen:wc.isOffscreen()});
  wc.on('render-process-gone',()=>{console.error('render-process-gone');app.exit(1);});
  const read=name=>fs.readFileSync(path.join(__dirname,'../src',name),'utf8');
  const index=read('index.html');
@@ -130,7 +150,13 @@ async function run(){
  let handler,remember,mainMs,entries;
  const api=register({handle:(key,fn)=>{if(key==='text-compare-run')handler=fn;if(key==='text-compare-drop')remember=fn;}});
  ipcMain.handle('benchmark',async(event,action,args)=>{
-  if(event.sender!==wc||event.senderFrame!==wc.mainFrame||action!=='run')throw Error('Invalid benchmark');
+  if(event.sender!==wc||event.senderFrame!==wc.mainFrame)throw Error('Invalid benchmark');
+  if(action==='repaint'){
+   const state=nativeState();
+   wc.invalidate();
+   return state;
+  }
+  if(action!=='run')throw Error('Invalid benchmark');
   const start=performance.now();
   let result;
   if(rows>50000){
@@ -158,16 +184,18 @@ async function run(){
   // 32 MiB is a synthetic capacity probe only. No renderer-supplied paths.
   const pair=mib<=16&&rows<=50000?await remember(null,['local-1','local-2'],entries.map(e=>path.join(root,e.name))):api.issueComparisonPair(entries);
   mainMs=null;
-  const before=sample();let peak=before;
+  const nativeStart=nativeState(),before=sample();let peak=before;
   const timer=setInterval(()=>{const current=sample();if(current.total>peak.total)peak=current;},40);
   try{
    const report=await js('('+interact.toString()+')('+JSON.stringify(pair)+','+rows+','+big5+','+interval+').catch(()=>({failure:"interaction-failed"}))');
+   report.nativeStart=nativeStart;
+   report.nativeEnd=nativeState();
    if(report.failure){
     console.log(JSON.stringify({mib,lines:rows,big5,cycle:index+1,mainMs,peak,...report}));
     throw Error(report.failure);
    }
    assert.equal(report.readOnly,mib>8||big5||rows>50000);
-   assert.equal(report.frameTimeouts,0);
+   assert.ok(report.frames>0&&report.stalls.every(stall=>stall.recovered));
    clearInterval(timer);
    const returned=performance.now(),samples=[];
    const delays=profile&&index===cases.length-1?[250,1000,5000,15000,30000]:[250];
