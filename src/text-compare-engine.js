@@ -54,6 +54,37 @@ function preview(input,mode,lineLimit){
  return {...decoded,encoding,issues};
 }
 
+const maxEditLength=30000,diffTimeout=2500;
+
+// If every shared key occurs once on each side and in the same order,
+// all matches belong to the unique longest common subsequence. The gaps
+// can contain only removals and additions. Never guess around duplicate
+// or reordered matches: defer those inputs to the original algorithm.
+function orderedParts(left,right){
+ const positions=new Map();
+ for(let i=0;i<left.length;i++)positions.set(left[i],positions.has(left[i])?-1:i);
+ let l=0,r=0,edits=0;
+ const parts=[];
+ function gap(i,j){
+  if(i>l)parts.push({removed:true,count:i-l});
+  if(j>r)parts.push({added:true,count:j-r});
+  edits+=(i-l)+(j-r);
+ }
+ for(let j=0;j<right.length;j++){
+  const i=positions.get(right[j]);
+  if(i===undefined)continue;
+  if(i<l)return null;
+  if(i===l&&j===r&&parts.length)parts.at(-1).count++;
+  else{
+   gap(i,j);
+   parts.push({count:1});
+  }
+  l=i+1;r=j+1;
+ }
+ gap(left.length,right.length);
+ return edits<=maxEditLength?parts:undefined;
+}
+
 function compare(leftBytes,rightBytes,ignoreEol=false,previewModes,compact=false,lineLimit=50000) {
  const [left,right]=[leftBytes,rightBytes].map((bytes,index)=>{
   try{return previewModes?preview(bytes,previewModes[index],Array.isArray(lineLimit)?lineLimit[index]:lineLimit):decode(bytes);}
@@ -67,7 +98,19 @@ function compare(leftBytes,rightBytes,ignoreEol=false,previewModes,compact=false
   for(const line of issues||[])keys[line-1]=Symbol();
   return keys;
  });
- const parts=diffArrays(leftKeys,rightKeys,{timeout:2500,maxEditLength:30000});
+ // Indexing long strings costs more than a sparse diff. This count
+ // selects an algorithm only, never establishes equality or alignment.
+ const deadline=performance.now()+diffTimeout;
+ let parts=null,mismatches=0;
+ for(let i=0;i<Math.min(leftKeys.length,rightKeys.length);i++){
+  if(leftKeys[i]!==rightKeys[i]&&++mismatches===512){
+   parts=orderedParts(leftKeys,rightKeys);
+   break;
+  }
+ }
+ const remaining=deadline-performance.now();
+ if(remaining<=0)parts=undefined;
+ else if(parts===null)parts=diffArrays(leftKeys,rightKeys,{timeout:Math.ceil(remaining),maxEditLength});
  if(!parts)throw Error('差異太多，未能在時限內完成比較。請縮小比較範圍。');
  const rows=[],differences=[];
  let leftIndex=0,rightIndex=0;
@@ -119,4 +162,4 @@ if(!isMainThread){
  catch(error){parentPort.postMessage({error:error.message});}
 }
 
-module.exports={compare,decode,encode};
+module.exports={compare,decode,encode,orderedParts};
