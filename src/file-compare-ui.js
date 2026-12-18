@@ -424,17 +424,23 @@
    description.textContent='SHA-256 '+group.hash+(keep?' · 保留 '+keep:' · 尚未選擇保留檔案');
    const head=node('tr');head.append(node('th','決定'),node('th','保留'),node('th','完整路徑'));table.replaceChildren(head);
    for(const file of paths.slice(current*100,current*100+100)){
-    const tr=node('tr'),td=node('td'),pick=button(keep===file?'已保留':'選擇',()=>{chosen.set(index,file);render();});
+    const tr=node('tr'),td=node('td'),pick=button(keep===file?'已保留':'選擇',()=>{chosen.set(index,file);render();table.querySelector('[aria-pressed=true]').focus({preventScroll:true});});
     pick.setAttribute('aria-label','保留 '+file);pick.setAttribute('aria-pressed',String(keep===file));td.append(pick);
     tr.append(node('td',!keep?'待選':keep===file?'保留':'候選'),td,node('td',file));table.append(tr);
    }
    container.scrollTop=0;
   }
-  render();document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
+  render();document.body.append(dialog);dialog.onclose=()=>{dialog.remove();$('duplicates').focus({preventScroll:true});};dialog.showModal();
  }
+ let inspection;
  on('inspect',async()=>{
   status('正在讀取唯讀內容…');
-  await window.compareContentUI(await api.command('inspect-content'));
+  inspection=new AbortController();
+  try{
+   const result=await api.command('inspect-content');
+   if(inspection.signal.aborted)throw Error('已取消內容比較');
+   await window.compareContentUI(result,inspection.signal,n=>status('正在核對像素 '+n+'%'));
+  }finally{inspection=null;}
   status('內容檢視已完成，未更改比較決定。');
  });
  function on(id,fn){$(id).addEventListener('click',()=>void task(fn));}
@@ -481,7 +487,13 @@
   status('比較方式已變更，請重新比較。');
  });
  $('exclude').addEventListener('input',()=>{if(plan)reset();});for(const [id,value] of [['exclude-flutter','.git\n.dart_tool\n.fvm\nbuild\ncoverage'],['exclude-dotnet','.git\n**/bin\n**/obj\n.vs']])$(id).addEventListener('click',()=>{$('exclude').value=value;if(plan)reset();});
- for(const id of ['query','status-filter'])$(id).addEventListener(id==='query'?'input':'change',()=>{if(busy)return;page=0;selection.clear();void refresh().catch(error=>status(error.message,true));});
+ function filterRows(event){
+  if(busy||event?.isComposing)return;
+  page=0;selection.clear();void refresh().catch(error=>status(error.message,true));
+ }
+ $('query').addEventListener('input',filterRows);
+ $('query').addEventListener('compositionend',filterRows);
+ $('status-filter').addEventListener('change',filterRows);
  for(const header of root.querySelectorAll('[data-file-compare-sort]'))header.addEventListener('click',()=>{const key=header.getAttribute('data-file-compare-sort');direction=sort===key&&direction==='asc'?'desc':'asc';sort=key;savePrefs({sort,direction});page=0;void task(refresh);});
  on('tree',async()=>{tree=!tree;savePrefs({tree});scope='';page=0;$('tree').setAttribute('aria-pressed',String(tree));$('tree').textContent=tree?'平面檢視':'樹狀瀏覽';await refresh();});on('up',async()=>{scope=scope.split('/').slice(0,-1).join('/');page=0;await refresh();});
  on('prev-diff',()=>jumpDifference(-1));on('next-diff',()=>jumpDifference(1));
@@ -515,7 +527,11 @@
   }
   if(value.canceled)return;
   sync(await api.command('state'));showResult(value);
- });$('cancel').addEventListener('click',()=>void api.command('cancel').catch(error=>status(error.message,true)));
+ });
+ $('cancel').addEventListener('click',()=>{
+  inspection?.abort();status('正在停止…');
+  void api.command('cancel').catch(error=>status(error.message,true));
+ });
  api.onProgress?.(value=>status((value.phase==='extract'?'校驗 ZIP':value.phase==='scan'?'掃描比較':value.phase==='apply'?'更新寫入':'還原')+' '+value.current+'／'+value.total+' · '+value.name));
  window.fileCompareUI={open:()=>window.favoritesUI.show('file-compare'),isBusy:()=>busy,activate:()=>task(async()=>{layout();if(!plan){tree=prefs().tree;$('tree').setAttribute('aria-pressed',String(tree));$('tree').textContent=tree?'平面檢視':'樹狀瀏覽';}const pending=pendingImport;pendingImport=null;const next=pending?await api.command(pending.action,pending.value):await api.command('state');sync(next,{keep:!pending&&Boolean(next.plan)});if(next.plan)await refresh();return true;}).then(loaded=>{
   const target=returnScroll;returnScroll=null;

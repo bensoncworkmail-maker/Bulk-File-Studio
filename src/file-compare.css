@@ -42,3 +42,16 @@ dialog.compare-content[open]{display:flex;flex-direction:column;gap:10px;width:9
 .content-stage{position:relative}
 .content-stage canvas{position:absolute;inset:0}
 .content-panes canvas{display:block;max-width:none;image-rendering:pixelated}
+.compare-content .zip-update-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:0}
+.compare-content .zip-update-toolbar>*{min-width:0;max-width:100%}
+.compare-content input[type=search]{flex:1 1 180px}
+.compare-content :focus-visible,.compare-content tr[aria-current]{outline:2px solid var(--accent);outline-offset:-2px}
+.compare-content tr[aria-current]{background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
+.compare-content small{max-height:12vh;overflow:auto}
+#file-compare-preview-rows td{overflow-wrap:anywhere;white-space:normal}
+#file-compare-page :is(.zip-update-actions,.zip-update-toolbar){flex-wrap:wrap}
+@media(max-width:900px){
+ dialog.compare-content[open]{width:98vw;max-width:98vw;max-height:96vh;height:96vh;padding:10px}
+ .compare-content .content-panes{flex-direction:column;min-height:320px}
+ .compare-content table{min-width:540px}
+}

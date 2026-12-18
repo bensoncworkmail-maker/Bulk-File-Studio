@@ -83,3 +83,10 @@ test('sync selects isolated folder checks without changing the default run',()=>
  assert.deepEqual(selectGroups('--sync').map(g=>g.name),['compare-sync-tests','compare-ui-benchmark-sync']);
  assert.ok(!selectGroups().some(g=>g.mode==='sync'));
 });
+
+test('candidate verification includes all legacy and new comparison groups exactly once',()=>{
+ const checks=selectGroups('--final').map(g=>g.name);
+ assert.equal(checks.length,17);assert.equal(new Set(checks).size,17);
+ for(const mode of [undefined,'--phase1','--methods','--threeway','--content','--sync'])
+  for(const {name} of selectGroups(mode))assert.ok(checks.includes(name));
+});

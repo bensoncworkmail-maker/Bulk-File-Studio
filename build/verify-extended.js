@@ -29,7 +29,7 @@ function matrix(text){
  });
  return {concurrency,repeats,results};
 }
-function run(){
+function run(show=process.argv.includes('--show-report')){
  const temp=assertLocalPath(os.tmpdir());
  const drive=process.platform==='win32'?localDrive(temp):'unclassified';
  const dir=fs.mkdtempSync(path.join(temp,'bfs-extended-'));
@@ -67,9 +67,10 @@ function run(){
  fs.writeFileSync(file,JSON.stringify(report,null,2),{flag:'wx'});
  for(const row of report.checks[0].detail?.results||[])console.log(row.name,(row.stats.ms||row.stats.cancelMs).median.toFixed(2),'ms',row.withinGoal===false?'above reference':'');
  console.log('Extended checks:',report.automated,'| Share:',file);
- if(process.platform==='win32'&&process.argv.includes('--show-report')){
+ if(process.platform==='win32'&&show){
   require('node:child_process').spawn(path.join(process.env.SystemRoot,'explorer.exe'),['/select,',file],{detached:true,stdio:'ignore'}).on('error',()=>console.error('Open the evidence directory manually.')).unref();
  }
+ return report;
 }
-module.exports={matrix};
+module.exports={matrix,run};
 if(require.main===module)run();
