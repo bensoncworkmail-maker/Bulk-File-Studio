@@ -6,6 +6,7 @@ const {FileCompare}=require('../src/file-compare-core');
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-ui-'));
 app.setPath('userData',root);
 async function run(){
+ const content=process.argv.includes('--content');
  const navigation=process.argv.includes('--navigation');
  const engine=new FileCompare(path.join(root,'profile'),{concurrency:process.argv.includes('--serial')?1:undefined});
  await engine.setPair(['left','right'].map(side=>{
@@ -19,6 +20,7 @@ async function run(){
  win.webContents.on('render-process-gone',(_,details)=>{console.error(details);app.exit(1);});
  ipcMain.handle('benchmark',async(event,action,value)=>{
   if(event.sender!==win.webContents)throw Error('Unexpected sender');
+  if(content&&action==='inspect-content')return {result:await engine.guard(()=>require('../src/compare-content').inspectPair(engine)),mainMs:0};
   if(navigation&&action==='stage-review')return {result:await engine.stageReview(value),mainMs:0};
   if(navigation&&action==='decide')return {result:engine.decide(value),mainMs:0};
   if(navigation&&action==='decision-counts')return {result:engine.decisionRows(value).counts,mainMs:0};
@@ -32,6 +34,11 @@ async function run(){
  const css=['style.css','themes.css','zip-update.css','file-compare.css'].map(read).join('\n');
  await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><style>'+css+'</style>'+page));
  const loadMs=performance.now()-windowStart;
+ if(content){
+  const checks=await require('./compare-content-check')(win,engine,root,read);
+  console.log(JSON.stringify({platform:process.platform,electron:process.versions.electron,...checks}));
+  return;
+ }
  const result=await win.webContents.executeJavaScript(`(async()=>{
   const calls=[],frames=[];
   async function paint(phase){

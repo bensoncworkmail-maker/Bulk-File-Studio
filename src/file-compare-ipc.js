@@ -104,6 +104,7 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
     if(next.length>50)throw Error('合併後超過 50 個範本');
     service.update.history.compareProfiles=next;service.update.save();return state();
    }
+   case 'inspect-content':return service.guard(()=>require('./compare-content').inspectPair(service));
    case 'state':return state();case 'cancel':return service.cancel();case 'mode':service.setMode(value);return state();
    case 'choose-folder':if(service.mode!=='archive'||![0,1].includes(value))throw Error('無效來源');return select(value,'folder');
    case 'choose':if(![0,1].includes(value))throw Error('無效來源欄位');return select(value,service.mode);

@@ -69,6 +69,10 @@
       "src/intranet-path.js",
       "src/notes-location-links.js",
       "src/text-compare-engine.js",
+      "src/compare-workbook.js",
+      "src/xlsx-parts.js",
+      "node_modules/xml-js/**",
+      "node_modules/sax/**",
       "node_modules/diff/**"
     ]
   },

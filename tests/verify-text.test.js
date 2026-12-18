@@ -74,3 +74,7 @@ test('threeway only runs the isolated synthetic review suite',()=>{
  assert.deepEqual(selectGroups('--threeway').map(g=>[g.name,g.count]),[['compare-three-way',1]]);
  assert.ok(!selectGroups().some(g=>g.name==='compare-three-way'));
 });
+
+test('content selects bounded parsing and the Electron content viewer',()=>{
+ assert.deepEqual(selectGroups('--content').map(g=>g.name),['compare-content-tests','compare-ui-benchmark-content']);
+});

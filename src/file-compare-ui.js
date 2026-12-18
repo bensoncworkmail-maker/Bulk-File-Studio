@@ -16,6 +16,8 @@
  function control(){
   for(const field of root.querySelectorAll('button,input,select,textarea'))field.disabled=busy||field.dataset?.permanentDisabled==='true';
   const ready=model.sources.every(Boolean),hasPlan=Boolean(plan),allowed=Boolean(plan?.complete&&!plan.readOnly),selected=selection.selected.size;
+  $('inspect').hidden=model.mode!=='file';
+  $('inspect').disabled=busy||!ready;
   $('run').disabled=$('rerun').disabled=busy||!ready;$('swap').disabled=busy||!ready;
   $('save-profile').disabled=busy||!ready||!$('profile-name').value.trim();$('remove-profile').disabled=busy||!$('profiles').value;
   const locked=busy||!currentList();
@@ -390,6 +392,11 @@
   restoreReview(target,true);
  }
  function renderPreview(operations){$('preview-rows').replaceChildren(...operations.map(item=>{const tr=node('tr');tr.append(node('td',item.action),node('td',item.destination),node('td',size(item.size)));return tr;}));$('preview-page').textContent=preview?`${preview.total} 個 · ${previewPage+1}／${Math.max(1,Math.ceil(preview.total/100))} 頁`:'';control();}
+ on('inspect',async()=>{
+  status('正在讀取唯讀內容…');
+  await window.compareContentUI(await api.command('inspect-content'));
+  status('內容檢視已完成，未更改比較決定。');
+ });
  function on(id,fn){$(id).addEventListener('click',()=>void task(fn));}
  for(const [index,side] of sides.entries()){
   on('directory-'+side,()=>updateState('choose-folder',index));

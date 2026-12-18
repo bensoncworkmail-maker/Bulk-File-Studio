@@ -27,3 +27,18 @@
 .file-compare-decisions .btn { flex:0 1 auto; height:auto; min-height:34px; white-space:normal; }
 .file-compare-decisions.is-staged select { color:var(--accent); border-color:var(--accent); font-weight:650; }
 .file-compare-decisions.is-staged .btn { color:var(--accent); }
+
+dialog.compare-content[open]{display:flex;flex-direction:column;gap:10px;width:94vw;max-width:94vw;height:88vh;max-height:92vh;overflow:auto;overflow-wrap:anywhere}
+.compare-content :is(p,h2){margin:0}
+.compare-content h2{margin-right:auto}
+.compare-content select{max-width:100%}
+.compare-content table{width:100%;table-layout:fixed;border-collapse:collapse}
+.compare-content :is(th,td){padding:8px;white-space:pre-wrap;border:1px solid var(--line);text-align:left;vertical-align:top}
+.compare-content th{position:sticky;top:0;background:var(--panel)}
+.compare-content th:nth-child(-n+2){width:16%}
+.content-panes{display:flex;gap:10px;flex:1;min-height:160px}
+.compare-content .content-scroll{flex:1;min-width:0;min-height:150px;overflow:auto;border:1px solid var(--line)}
+.content-panes .content-scroll{background:repeating-conic-gradient(#aaa 0 25%,#eee 0 50%) 0/20px 20px}
+.content-stage{position:relative}
+.content-stage canvas{position:absolute;inset:0}
+.content-panes canvas{display:block;max-width:none;image-rendering:pixelated}
