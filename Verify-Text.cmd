@@ -1,11 +1,12 @@
 @echo off
 setlocal DisableDelayedExpansion
 cd /d "%~dp0" || exit /b 1
+echo Drop an old text-results.json on this script to rerun failed groups only.
 echo Synthetic text and recovery tests. Keep over 6 GiB free on TEMP.
 echo Includes 10 Big5 cycles, a 30-second idle sample and synthetic 1 GiB writes.
 echo Allow several minutes. Only share text-results.json.
 echo Leave the test window open and do not interact until finished.
-node build\verify-text.js
+node build\verify-text.js "%~1"
 set "code=%errorlevel%"
 pause
 exit /b %code%

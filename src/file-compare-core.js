@@ -29,14 +29,17 @@ function pair(left,right,kind){
 const DEFAULT_FOLDER_CONCURRENCY=8;
 class FileCompare{
  constructor(root,{now=Date.now,progress=()=>{},concurrency=DEFAULT_FOLDER_CONCURRENCY,limits,localScanLimits=limits??source.LOCAL_SCAN_LIMITS}={}){
+  // The shared journal must also restore large local backups after a mode change.
+  const localFileLimit=limits?.file??source.LOCAL_SCAN_LIMITS.file;
   limits??=source.LIMITS;
   this.concurrency=[1,2,4,8].includes(concurrency)?concurrency:1;
   this.root=path.resolve(root);this.now=now;this.limits=limits;
   this.localScanLimits=localScanLimits;this.progress=progress;
-  this.update=new ZipUpdate(path.join(root,'file-compare-updates'),{protectedRoot:root,limits:{...limits,entries:Math.min(limits.entries,5000),archive:128*1024*1024},now,progress});
+  this.update=new ZipUpdate(path.join(root,'file-compare-updates'),{protectedRoot:root,limits:{...limits,file:localFileLimit,entries:Math.min(limits.entries,5000),archive:128*1024*1024},now,progress});
   this.update.sessionDir=this.update.work;this.stages=new Set();
   this.mode='folder';this.sources=[null,null];this.exclude='';this.output='right';this.outputFolder=null;this.plan=null;this.prepared=null;this.busy=false;this.canceled=false;
  }
+ get writeLimit(){return this.mode==='archive'?this.limits.file:this.update.limits.file;}
  check(){if(this.canceled){const e=Error('操作已取消');e.code='CANCELED';throw e;}}
  async guard(task){if(this.busy||this.update.busy)throw Error('檔案比較正在執行');this.busy=true;this.canceled=false;try{return await task();}finally{this.busy=false;}}
  cancel(){if(this.busy)this.canceled=true;const result=this.update.cancel();return {requested:this.busy||result.requested};}
@@ -81,7 +84,7 @@ class FileCompare{
   this.measure?.('pair',performance.now()-pairStart);
   let largeFiles=0;
   for(const row of rows){
-   row.large=row.left?.size>this.limits.file||row.right?.size>this.limits.file;
+   row.large=row.left?.size>this.writeLimit||row.right?.size>this.writeLimit;
    if(row.large)largeFiles++;
   }
   const readOnly=largeFiles>0;
@@ -93,7 +96,7 @@ class FileCompare{
  get(token,revision){const p=this.plan;if(!p||p.token!==token||this.now()-p.at>TTL||revision!==undefined&&revision!==p.revision)throw Error('比較已失效或決定已變更，請重新比較');return p;}
  writable(token,revision){
   const plan=this.get(token,revision);
-  if(plan.readOnly)throw Error('含超過 512 MiB 的檔案，整批比較僅供唯讀。請排除大檔後重新比較。');
+  if(plan.readOnly)throw Error('含超過寫入上限的檔案，整批比較僅供唯讀。請排除大檔後重新比較。');
   return plan;
  }
  summary(){const p=this.plan,counts={};for(const r of p.rows)counts[r.status]=(counts[r.status]||0)+1;return {token:p.token,revision:p.revision,complete:p.complete,readOnly:p.readOnly,largeFiles:p.largeFiles,errors:p.errors,excluded:p.excluded,counts,total:p.rows.length,selected:p.rows.filter(r=>r.decision!=='skip').length};}
@@ -190,6 +193,10 @@ class FileCompare{
     const content=row.review.manual?row.review.text.replace(/\r\n?|\n/g,ending):row.review.text;const bytes=encode(content,original,decoded.encoding);if(bytes.length>maxBytes)throw Error('合併內容超過上限');
     const file=path.join(reviewDir,crypto.randomUUID());await fsp.writeFile(file,bytes,{flag:'wx',mode:0o600});return {file,size:bytes.length,hash:hash(bytes)};
  }
+ async checkSpace({target,backupBytes,writeBytes}){
+  const [sourceDisk,targetDisk]=await Promise.all([fsp.statfs(this.update.root,{bigint:true}),fsp.statfs(target,{bigint:true})]);const [srcStat,tarStat]=await Promise.all([fsp.stat(this.update.root,{bigint:true}),fsp.stat(target,{bigint:true})]);const sameDisk=srcStat.dev===tarStat.dev;
+  if(sourceDisk.bavail*sourceDisk.bsize<BigInt(backupBytes+(sameDisk?writeBytes:0))||targetDisk.bavail*targetDisk.bsize<BigInt(writeBytes+(sameDisk?backupBytes:0)))throw Error('可用空間不足，未執行寫入');
+ }
  async preview({token,revision}){return this.guard(async()=>{
   if(!Number.isInteger(revision))throw Error('缺少比較決定版本');const p=this.writable(token,revision);this.delivery=null;this.prepared=null;if(!p.complete)throw Error('掃描不完整，禁止更新');const targetSide=this.output==='new'?null:this.output;if(this.mode==='archive'&&targetSide)throw Error('ZIP 比較只可輸出至獨立位置');
   const targetSource=targetSide?this.sources[targetSide==='left'?0:1]:this.outputFolder;if(!targetSource)throw Error('請選擇輸出資料夾');
@@ -204,7 +211,7 @@ class FileCompare{
    const relative=this.mode==='file'?(targetSide?path.basename(targetSource.path):path.basename((selected||row.left).file)):row.relative;
    entryPath(relative);const destination=await source.verifyDestination(target,path.join(target,...relative.split('/')),this.root,()=>this.check(),directoryCache);
    if(!within(target,destination)||destination===target)throw Error('輸出路徑超出指定位置');
-   let actual=null;try{actual=await source.verifiedFile(destination,this.root,()=>this.check(),this.limits.file);}catch(e){if(e.code!=='ENOENT')throw e;}
+   let actual=null;try{actual=await source.verifiedFile(destination,this.root,()=>this.check(),this.writeLimit);}catch(e){if(e.code!=='ENOENT')throw e;}
    if(actual&&(actual.mode&0o222)===0)throw Error('目標是唯讀檔案：'+relative);
    if(before){if(!actual||actual.identity!==before.identity||!source.same(actual,before))throw Error('目標已變更，請重新比較：'+relative);}else if(actual)throw Error('新輸出或新增路徑已存在，請重新比較：'+relative);
    let payload=selected;
@@ -217,8 +224,7 @@ class FileCompare{
    operations.push({id:row.id,relative,destination,action:actual?'覆寫（先備份）':'新增',size:payload.size});backupBytes+=actual?.size||0;writeBytes+=payload.size;
   }
   if(rows.length>this.update.limits.entries)throw Error('單次更新超過 5,000 個檔案上限');
-  const [sourceDisk,targetDisk]=await Promise.all([fsp.statfs(this.update.root,{bigint:true}),fsp.statfs(target,{bigint:true})]);const [srcStat,tarStat]=await Promise.all([fsp.stat(this.update.root,{bigint:true}),fsp.stat(target,{bigint:true})]);const sameDisk=srcStat.dev===tarStat.dev;
-  if(sourceDisk.bavail*sourceDisk.bsize<BigInt(backupBytes+(sameDisk?writeBytes:0))||targetDisk.bavail*targetDisk.bsize<BigInt(writeBytes+(sameDisk?backupBytes:0)))throw Error('可用空間不足，未執行寫入');
+  await this.checkSpace({target,backupBytes,writeBytes});
   const prepared={token:crypto.randomUUID(),planToken:p.token,revision:p.revision,target,targetIdentity:root.identity,rows,operations,backupBytes,writeBytes,at:this.now()};this.prepared=prepared;
   return {token:prepared.token,target,operations:operations.slice(0,100),total:operations.length,backupBytes,writeBytes};
  });}
@@ -226,8 +232,9 @@ class FileCompare{
  preparedPlan(token){const prepared=this.prepared;if(!prepared||prepared.token!==token||this.now()-prepared.at>TTL)throw Error('操作預覽已失效，請重新預覽');this.writable(prepared.planToken,prepared.revision);return prepared;}
  async apply(token){return this.guard(async()=>{
   const prepared=this.preparedPlan(token);if(!prepared.rows.length)throw Error('沒有需要寫入的檔案');this.prepared=null;
+  await this.checkSpace(prepared);this.check();
   const validate=async(row,destination)=>{this.check();await source.verifyDestination(prepared.target,destination,this.root,()=>this.check());if((await source.inspect(prepared.target,'folder',this.root)).identity!==prepared.targetIdentity)throw Error('輸出資料夾已變更');await Promise.all(this.sources.map(item=>this.verifyRoot(item)));await this.verifyRow(row.original);
-   let actual=null;try{actual=await source.verifiedFile(destination,this.root,()=>this.check(),this.limits.file);}catch(e){if(e.code!=='ENOENT')throw e;}
+   let actual=null;try{actual=await source.verifiedFile(destination,this.root,()=>this.check(),this.writeLimit);}catch(e){if(e.code!=='ENOENT')throw e;}
    if(actual&&(actual.mode&0o222)===0)throw Error('目標是唯讀檔案');
    if(!source.same(actual,row.before)||actual&&actual.identity!==row.before.identity)throw Error('目標已變更，請重新比較');};
   // Use the same per-file backup, journal, atomic/exclusive write and undo engine as ZIP updates.

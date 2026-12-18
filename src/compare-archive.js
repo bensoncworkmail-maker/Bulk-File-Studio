@@ -59,7 +59,7 @@ async function scan(service,item,options,budget,exclude,check){
  return {entries,complete:true,errors:[],excluded};
 }
 async function verify(service,entry){
- if(!entry.archive)return source.verifyFile(entry,service.root,()=>service.check(),service.limits.file);
+ if(!entry.archive)return source.verifyFile(entry,service.root,()=>service.check(),service.writeLimit);
  await service.verifyRoot(entry.archive);
  if(!service.stages.has(path.dirname(entry.file))||!within(service.update.work,entry.file))throw Error('ZIP 暫存已過期');
  const stat=await fs.lstat(entry.file);

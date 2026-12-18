@@ -2,82 +2,123 @@
 // Only generated pairs and text-compare-run are reachable in this isolated window.
 const {app,BrowserWindow,ipcMain}=require('electron');
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
-const {register}=require('../src/text-compare-ipc');
+const {register,compareInWorker}=require('../src/text-compare-ipc');
 const {readStableBytesAsync}=require('../src/bounded-file-read');
 const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'text-ui-'));
 app.setPath('userData',root);
 const profile=process.argv.includes('--profile');
-const mib=Number(process.argv.at(-1)),rows=mib*1024;
-assert.ok([8,16,32].includes(mib));
+const highLines=process.argv.includes('--lines'),value=Number(process.argv.at(-1));
+assert.ok((highLines?[50000,75000,100000]:[8,16,32]).includes(value));
+const rows=highLines?value:value*1024,stride=highLines?96:1024,interval=highLines?100:16;
+const mib=rows*stride/1024**2;
 
 function fixture(right,big5){
- const bytes=Buffer.alloc(rows*1024,32);
+ const bytes=Buffer.alloc(rows*stride,32);
  for(let i=0;i<rows;i++){
-  const start=i*1024,last=i===rows-1;
-  bytes.write('select '+i+' as id, '+(right&&i%16===15?'2':'1')+' as value; -- '+(last?'ENDMARK ':''),start);
-  if(!big5||i%16===15){
+  const start=i*stride,last=i===rows-1;
+  bytes.write('select '+i+' as id, '+(right&&(i+1)%interval===0?'2':'1')+' as value; -- '+(last?'ENDMARK ':''),start);
+  if(!big5||(i+1)%interval===0){
    if(big5&&right)Buffer.from('a4a4a4e5','hex').copy(bytes,start+58);
    else bytes.write('中文',start+58);
   }
-  bytes[start+1023]=10;
+  bytes[start+stride-1]=10;
  }
  const name=(big5?'legacy':'unicode')+(right?'right':'left')+'.sql',file=path.join(root,name);
  fs.writeFileSync(file,bytes);
  return {name,read:()=>readStableBytesAsync(file,{maxBytes:mib*1024**2})};
 }
-async function interact(pair,count,big5){
+async function interact(pair,count,big5,interval){
  const el=id=>document.getElementById('text-compare-'+id);
- let frameTimeouts=0;
+ const viewport=el('results'),checks=[];
+ let frameTimeouts=0,frames=0,stage='open',readyMs=null,searchMs=null,ipcMs=0;
+ const start=performance.now();
+ function snapshot(){
+  const mounted=el('rows').querySelectorAll('tr[data-index]');
+  return {top:viewport.scrollTop,height:viewport.clientHeight,scrollHeight:viewport.scrollHeight,
+   first:mounted.length?Number(mounted[0].dataset.index):null,last:mounted.length?Number(mounted[mounted.length-1].dataset.index):null};
+ }
+ async function boundary(bottom){
+  stage=bottom?'bottom':'top';
+  const at=performance.now(),initial=frames;
+  viewport.scrollTop=bottom?viewport.scrollHeight:0;
+  let stable=0;
+  do{
+   await paint();
+   const row=el('row-'+(bottom?count-1:0)),bounds=viewport.getBoundingClientRect();
+   const rect=row?.getBoundingClientRect(),header=viewport.querySelector('thead')?.getBoundingClientRect();
+   const visible=rect&&rect.height>0&&rect.bottom>Math.max(bounds.top,header?.bottom||0)&&rect.top<bounds.bottom;
+   const distance=bottom?viewport.scrollHeight-viewport.clientHeight-viewport.scrollTop:viewport.scrollTop;
+   stable=visible&&Math.abs(distance)<=2?stable+1:0;
+  }while(stable<2&&performance.now()-at<3000);
+  checks.push({stage,waitMs:Math.round(performance.now()-at),frames:frames-initial,...snapshot()});
+  if(stable<2)throw Error('boundary');
+ }
+
  const paint=()=>new Promise(resolve=>{
   const timer=setTimeout(()=>{frameTimeouts++;resolve();},750);
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(timer);resolve();}));
+  requestAnimationFrame(()=>{frames++;clearTimeout(timer);resolve();});
  });
  async function ready(){
-  while(el('page').getAttribute('aria-busy')==='true')await new Promise(resolve=>setTimeout(resolve,10));
+  while(el('page').getAttribute('aria-busy')==='true'){
+   if(performance.now()-start>20000)throw Error('busy');
+   await new Promise(resolve=>setTimeout(resolve,10));
+  }
   if(!el('error').hidden)throw Error(el('error').textContent);
-  await paint();
+  await paint();await paint();
  }
- let ipcMs=0;
- window.favoritesUI={show:()=>true};
- window.textCompareAPI.compare=async(...args)=>{
-  const at=performance.now(),result=await window.benchCommand('run',args);
-  ipcMs=performance.now()-at;
-  return result;
- };
- const start=performance.now();
- if(!window.textCompareUI.openZip(pair,()=>true,{kind:'file'}))throw Error('Cannot open comparison');
- await ready();
- if(big5){
-  el('codec-right').value='big5';
-  el('codec-right').dispatchEvent(new Event('change'));
+ try{
+  window.favoritesUI={show:()=>true};
+  window.textCompareAPI.compare=async(...args)=>{
+   const at=performance.now(),result=await window.benchCommand('run',args);
+   ipcMs=performance.now()-at;
+   return result;
+  };
+  if(!window.textCompareUI.openZip(pair,()=>true,{kind:'file'}))throw Error('Cannot open comparison');
   await ready();
+  if(big5){
+   stage='codec';el('codec-right').value='big5';
+   el('codec-right').dispatchEvent(new Event('change'));
+   await ready();
+  }
+  readyMs=Math.round(performance.now()-start);stage='search';
+  el('find-toggle').click();
+  const search=performance.now();
+  for(const side of ['left','right']){
+   const input=el('find-'+side);
+   input.value='ENDMARK';input.dispatchEvent(new Event('input'));
+   el('find-next-'+side).click();await paint();await paint();
+   if(!el('find-count-'+side).textContent.includes('1／1'))throw Error('Search failed');
+  }
+  searchMs=Math.round(performance.now()-search);
+  await boundary(false);
+  await boundary(true);
+  // Reverse a pending jump before the next frame. Exercise wrapped and unwrapped heights.
+  el('wrap').click();
+  viewport.scrollTop=viewport.scrollHeight;
+  await boundary(false);
+  el('wrap').click();
+  await boundary(true);
+  stage='content';
+  const last=el('row-'+(count-1));
+  if(!last||!last.textContent.includes('中文')||last.getBoundingClientRect().top>=viewport.getBoundingClientRect().bottom)throw Error('Bottom row missing');
+  if(big5&&(!el('warning').textContent.includes('唯讀')||!last.lastElementChild.textContent.includes('中文')))throw Error('Big5 failed');
+  if(!el('status').textContent.includes(count/interval+' 處差異'))throw Error('Difference count: '+el('status').textContent);
+  const readOnly=el('review').hidden&&el('edit').disabled&&el('review-preview').disabled;
+  stage='return';el('back').click();
+  if(el('rows').querySelector('tr[data-index]'))throw Error('Previous result retained');
+  if(frameTimeouts)throw Error('frame');
+  return {frameTimeouts,readyMs,ipcRoundTripMs:Math.round(ipcMs),searchMs,readOnly,checks};
+ }catch(error){
+  const failure=/差異太多|比較逾時/.test(error.message)?'diff-timeout':
+   error.message==='boundary'?stage+'-row-not-visible':error.message==='frame'?'frame-timeout':stage+'-failed';
+  return {failure,stage,frameTimeouts,frames,elapsedMs:Math.round(performance.now()-start),
+   readyMs,searchMs,ipcRoundTripMs:Math.round(ipcMs),checks,...snapshot()};
  }
- const readyMs=performance.now()-start;
- el('find-toggle').click();
- const search=performance.now();
- for(const side of ['left','right']){
-  const input=el('find-'+side);
-  input.value='ENDMARK';input.dispatchEvent(new Event('input'));
-  el('find-next-'+side).click();await paint();
-  if(!el('find-count-'+side).textContent.includes('1／1'))throw Error('Search failed');
- }
- const searchMs=performance.now()-search,viewport=el('results');
- viewport.scrollTop=0;await paint();
- if(!el('row-0'))throw Error('Top row missing');
- viewport.scrollTop=viewport.scrollHeight;await paint();await paint();
- const last=el('row-'+(count-1));
- if(!last||!last.textContent.includes('中文')||last.getBoundingClientRect().top>=viewport.getBoundingClientRect().bottom)throw Error('Bottom row missing');
- if(big5&&(!el('warning').textContent.includes('唯讀')||!last.lastElementChild.textContent.includes('中文')))throw Error('Big5 failed');
- if(!el('status').textContent.includes(count/16+' 處差異'))throw Error('Difference count: '+el('status').textContent);
- const readOnly=el('review').hidden&&el('edit').disabled&&el('review-preview').disabled;
- el('back').click();
- if(el('rows').querySelector('tr[data-index]'))throw Error('Previous result retained');
- return {frameTimeouts,readyMs:Math.round(readyMs),ipcRoundTripMs:Math.round(ipcMs),searchMs:Math.round(searchMs),readOnly};
 }
 async function run(){
  const win=new BrowserWindow({width:1200,height:800,show:true,webPreferences:{offscreen:process.platform==='linux'&&!process.env.DISPLAY,preload:path.join(__dirname,'compare-ui-preload.js'),backgroundThrottling:false,contextIsolation:true,sandbox:true,nodeIntegration:false}});
  const wc=win.webContents;
- wc.on('render-process-gone',()=>app.exit(1));
+ wc.on('render-process-gone',()=>{console.error('render-process-gone');app.exit(1);});
  const read=name=>fs.readFileSync(path.join(__dirname,'../src',name),'utf8');
  const index=read('index.html');
  const body=index.slice(index.indexOf('<body')).replace(/<script[^>]*>[^<]*<\/script>/g,'').replace('text-compare-page zip-update-page hidden','text-compare-page zip-update-page');
@@ -86,11 +127,18 @@ async function run(){
  const js=code=>wc.mainFrame.executeJavaScript(code);
  await js('window.textCompareAPI={};true');
  for(const n of ['view','merge','scroll','ui'])await js(read('text-compare-'+n+'.js'));
- let handler,remember,mainMs;
+ let handler,remember,mainMs,entries;
  const api=register({handle:(key,fn)=>{if(key==='text-compare-run')handler=fn;if(key==='text-compare-drop')remember=fn;}});
  ipcMain.handle('benchmark',async(event,action,args)=>{
   if(event.sender!==wc||event.senderFrame!==wc.mainFrame||action!=='run')throw Error('Invalid benchmark');
-  const start=performance.now(),result=await handler(event,...args,true);
+  const start=performance.now();
+  let result;
+  if(rows>50000){
+   // Only synthetic fixtures. The application IPC never accepts a line limit.
+   const inputs=await Promise.all(entries.map(entry=>entry.read()));
+   result=await compareInWorker([...inputs,false,['auto','auto'],true,100000]);
+   result.readOnly=true;
+  }else result=await handler(event,...args,true);
   mainMs=Math.round(performance.now()-start);
   assert.equal(result.rows.length,rows);
   return result;
@@ -104,17 +152,21 @@ async function run(){
   const main=read(process.pid),renderer=read(wc.getOSProcessId());
   return {main,renderer,total:main.workingKiB+renderer.workingKiB};
  }
- const cases=profile?Array(10).fill(true):[false,true];
+ const cases=highLines?[false]:profile?Array(10).fill(true):[false,true];
  for(const [index,big5] of cases.entries()){
-  const entries=[fixture(false,big5),fixture(true,big5)];
+  entries=[fixture(false,big5),fixture(true,big5)];
   // 32 MiB is a synthetic capacity probe only. No renderer-supplied paths.
-  const pair=mib<=16?await remember(null,['local-1','local-2'],entries.map(e=>path.join(root,e.name))):api.issueComparisonPair(entries);
+  const pair=mib<=16&&rows<=50000?await remember(null,['local-1','local-2'],entries.map(e=>path.join(root,e.name))):api.issueComparisonPair(entries);
+  mainMs=null;
   const before=sample();let peak=before;
   const timer=setInterval(()=>{const current=sample();if(current.total>peak.total)peak=current;},40);
   try{
-   const report=await js('('+interact.toString()+')('+JSON.stringify(pair)+','+rows+','+big5+').catch(e=>({failure:e.message}))');
-   if(report.failure)throw Error(report.failure);
-   assert.equal(report.readOnly,mib>8||big5);
+   const report=await js('('+interact.toString()+')('+JSON.stringify(pair)+','+rows+','+big5+','+interval+').catch(()=>({failure:"interaction-failed"}))');
+   if(report.failure){
+    console.log(JSON.stringify({mib,lines:rows,big5,cycle:index+1,mainMs,peak,...report}));
+    throw Error(report.failure);
+   }
+   assert.equal(report.readOnly,mib>8||big5||rows>50000);
    assert.equal(report.frameTimeouts,0);
    clearInterval(timer);
    const returned=performance.now(),samples=[];
@@ -123,7 +175,7 @@ async function run(){
     await new Promise(resolve=>setTimeout(resolve,Math.max(0,delay-(performance.now()-returned))));
     samples.push({ms:Math.round(performance.now()-returned),...sample()});
    }
-   console.log(JSON.stringify({mib,big5,cycle:index+1,blocks:rows/16,mainMs,...report,before,peak,samples,sampledPeakKiB:peak.total,afterReturnKiB:samples[0].total,electron:process.versions.electron,node:process.versions.node,platform:process.platform}));
+   console.log(JSON.stringify({mib,lines:rows,big5,cycle:index+1,blocks:rows/interval,mainMs,...report,before,peak,samples,sampledPeakKiB:peak.total,afterReturnKiB:samples[0].total,electron:process.versions.electron,node:process.versions.node,platform:process.platform}));
   }finally{clearInterval(timer);}
  }
 }

@@ -240,10 +240,16 @@ test('large local entries lock the complete plan across filters, staging, delive
  const blocked=await run();assert.equal(blocked.complete,false);assert.equal(blocked.counts.blocked,1);
 });
 
-test('local 1 GiB ceiling stays separate from ZIP, total budget and write checks',async t=>{
+test('local 1 GiB updates preserve separate ZIP and total budgets',async t=>{
  const {compare,left,right,write}=await fixture(t);
  assert.equal(compare.localScanLimits.file,1024**3);assert.equal(compare.localScanLimits.total,4*1024**3);
- assert.equal(compare.update.limits.file,512*1024**2);
+ assert.equal(compare.update.limits.file,1024**3);
+ assert.equal(compare.writeLimit,1024**3);
+ compare.setMode('archive');
+ assert.equal(compare.writeLimit,512*1024**2);
+ assert.equal(require('../src/zip-update').LIMITS.file,128*1024**2);
+ await compare.setPair([left,right]);
+ assert.equal(compare.writeLimit,1024**3);
  const a=await write(left,'big','12345');await write(right,'big','12345');
  compare.localScanLimits={...LIMITS,file:8,total:4};
  const plan=await compare.compare();assert.equal(plan.complete,false);assert.match(plan.errors[0],/總大小/);
@@ -311,4 +317,17 @@ test('local text review reads 16 MiB but rejects staging on either side and pres
  assert.equal(blocked.rows[0].canReview,false);
  await assert.rejects(compare.readReview(blocked.token,blocked.rows[0].id,'right'),/16 MiB/);
  assert.equal(maxBytes,8*1024**2);
+});
+
+test('space exhausted after preview blocks apply and consumes the preview',async t=>{
+ const {left,right,write,run,choose,compare}=await fixture(t);
+ await write(left,'x','new');const dest=await write(right,'x','old');
+ const p=await run(),preview=await compare.preview(choose(p,[p.rows[0].id],'left'));
+ const statfs=fsp.statfs;
+ try{
+  fsp.statfs=async()=>({bavail:0n,bsize:4096n});
+  await assert.rejects(compare.apply(preview.token),/空間不足/);
+ }finally{fsp.statfs=statfs;}
+ assert.equal(await fsp.readFile(dest,'utf8'),'old');
+ await assert.rejects(compare.apply(preview.token),/失效/);
 });

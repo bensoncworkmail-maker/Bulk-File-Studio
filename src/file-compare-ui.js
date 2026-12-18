@@ -217,7 +217,7 @@
   $('counts').textContent=plan?Object.entries(labels).map(([key,label])=>label+' '+(plan.counts[key]||0)).join(' · ')+' · 排除 '+plan.excluded+' · 已決定 '+plan.selected:'尚未比較';
   if(plan?.complete&&plan.readOnly){
    $('errors').hidden=false;
-   $('errors').textContent='整批唯讀 · '+plan.largeFiles+' 項超過 512 MiB。可比較至 1 GiB，無法暫存、更新或匯出。請排除大檔或改選來源後重新比較。';
+   $('errors').textContent='整批唯讀 · '+plan.largeFiles+' 項超過寫入上限。無法暫存、更新或匯出。請排除大檔或改選來源後重新比較。';
    return;
   }
   $('errors').hidden=!plan||plan.complete;$('errors').textContent=plan&&!plan.complete?'掃描不完整，禁止執行更新。\n'+plan.errors.join('\n'):'';
