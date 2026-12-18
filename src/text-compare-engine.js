@@ -12,8 +12,12 @@ function decode(input) {
   catch{throw Error('無法識別文字編碼。請使用 UTF-8 或帶 BOM 的 UTF-16 檔案。');}
  }
  if(/[\u0000-\u0008\u000b\u000e-\u001f\u007f]/.test(text))throw Error('此檔案含二進位資料或無法顯示的控制字元。');
- const lines=text.match(/[^\r\n]*(?:\r\n|[\r\n])|[^\r\n]+/g)||[];
- if(lines.length>50000||lines.some(line=>line.length>65536))throw Error('每份檔案最多 50,000 行，每行最多 65,536 個字元（含換行）。');
+ // Stop at the line limit instead of allocating millions of empty rows.
+ const lines=[];
+ for(const [line] of text.matchAll(/[^\r\n]*(?:\r\n|[\r\n])|[^\r\n]+/g)){
+  if(lines.length>=50000||line.length>65536)throw Error('每份檔案最多 50,000 行，每行最多 65,536 個字元（含換行）。');
+  lines.push(line);
+ }
  return {encoding,lines};
 }
 

@@ -10,11 +10,13 @@ const {compose,preferredEnding}=require('./text-compare-merge');
 const {decode,encode}=require('./text-compare-engine');
 
 const maxMiB=8,maxBytes=maxMiB*1024*1024;
+// Local display only. Snapshots, clipboard, ZIP and output keep the original ceiling.
+const previewBytes=16*1024*1024;
 const slots=['local-1','local-2'];
 
-async function readBytes(filename) {
+async function readBytes(filename,limit=maxBytes) {
  const absolute=assertLocalPath(filename);
- const bytes=await readStableBytesAsync(absolute,{maxBytes,label:'比較檔案'});
+ const bytes=await readStableBytesAsync(absolute,{maxBytes:limit,label:'比較檔案'});
  assertLocalPath(absolute);
  return bytes;
 }
@@ -113,9 +115,9 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
    const filename=path.resolve(assertLocalPath(file));
    const stat=await fs.lstat(filename);
    if(!stat.isFile())throw Error('請選擇一般文字檔案：'+path.basename(filename));
-   if(stat.size>maxBytes)throw Error('比較檔案超過 '+maxMiB+' MiB：'+path.basename(filename));
+   if(stat.size>previewBytes)throw Error('比較檔案超過 16 MiB：'+path.basename(filename));
    const source={id:ids[index],name:path.basename(filename),location:filename};
-   return {source,read:()=>readBytes(filename)};
+   return {source,read:()=>readBytes(filename,previewBytes)};
   }));
   for(const entry of inputs)local.set(entry.source.id,entry);
   review=null;
@@ -239,6 +241,10 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
     catch(error){throw Error(item.source.name+'：'+(error.code==='ENOENT'?'找不到原本選取的檔案。':error.message));}
    }));
    const result=await compareInWorker([...content,ignoreEol,modes]);
+   if(content.some(value=>typeof value!=='string'&&value.byteLength>maxBytes)){
+    result.readOnly=true;
+    result.largeText=true;
+   }
    input.forEach((item,index)=>{
     if(local.get(item.source.id)===item)item.observed=result.readOnly?null:content[index];
    });
@@ -337,4 +343,4 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
  return {issueComparisonPair,issueZipPair:issueComparisonPair};
 }
 
-module.exports={maxBytes,readBytes,compareInWorker,register};
+module.exports={maxBytes,previewBytes,readBytes,compareInWorker,register};

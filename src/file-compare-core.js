@@ -3,7 +3,7 @@ const fs=require('node:fs'),fsp=fs.promises,path=require('node:path'),crypto=req
 const {assertLocalPath}=require('./offline-policy');
 const {ZipUpdate,within,entryPath,zipNameKey}=require('./zip-update');
 const source=require('./file-compare-source'),archive=require('./compare-archive');
-const {readBytes,compareInWorker,maxBytes}=require('./text-compare-ipc');
+const {readBytes,compareInWorker,maxBytes,previewBytes}=require('./text-compare-ipc');
 const {compose}=require('./text-compare-merge');
 const {encode,decode}=require('./text-compare-engine');
 const TTL=30*60*1000,MODES=['file','folder','archive'],CHOICES=['skip','left','right'];
@@ -97,7 +97,8 @@ class FileCompare{
   return plan;
  }
  summary(){const p=this.plan,counts={};for(const r of p.rows)counts[r.status]=(counts[r.status]||0)+1;return {token:p.token,revision:p.revision,complete:p.complete,readOnly:p.readOnly,largeFiles:p.largeFiles,errors:p.errors,excluded:p.excluded,counts,total:p.rows.length,selected:p.rows.filter(r=>r.decision!=='skip').length};}
- rowData(row){return {id:row.id,relativePath:row.relative,status:row.status,error:row.error,decision:row.decision,left:summarize(row.left),right:summarize(row.right),large:row.large,canReview:!this.plan.readOnly&&row.status==='different'&&row.left?.kind==='file'&&row.right?.kind==='file'&&row.left.size<=maxBytes&&row.right.size<=maxBytes};}
+ get textLimit(){return this.mode==='archive'?maxBytes:previewBytes;}
+ rowData(row){return {id:row.id,relativePath:row.relative,status:row.status,error:row.error,decision:row.decision,left:summarize(row.left),right:summarize(row.right),large:row.large,canReview:!this.plan.readOnly&&row.status==='different'&&row.left?.kind==='file'&&row.right?.kind==='file'&&row.left.size<=this.textLimit&&row.right.size<=this.textLimit};}
  filtered(p,{query='',status='all',scope='',tree=false}={}){
   if(typeof query!=='string'||query.length>1000||typeof scope!=='string'||scope.length>1000||!['all','changes','same','different','left-only','right-only','type-conflict','blocked','unverified'].includes(status)||typeof tree!=='boolean')throw Error('比較篩選選項無效');
   const filter=query.toLowerCase(),matches=r=>status==='all'||status==='changes'&&r.status!=='same'||r.status===status;
@@ -164,9 +165,10 @@ class FileCompare{
   return {...this.summary(),...counts};
  }
  async documentPath(token,id,side){this.assertIdle();if(!['left','right'].includes(side))throw Error('無效文件來源');const entry=this.get(token).byId.get(id)?.[side];if(entry?.archive||entry?.kind!=='file')throw Error('文件已失效或不可預覽');await archive.verify(this,entry);return entry.file;}
- async readReview(token,id,side){const row=this.get(token).byId.get(id);if(row?.status!=='different'||!row.left||!row.right||row.left.kind!=='file'||row.right.kind!=='file')throw Error('請選擇兩側皆有的不同檔案');const entry=row[side];if(entry.size>maxBytes)throw Error('文字檔案超過 8 MiB 上限');await archive.verify(this,entry);const bytes=await readBytes(entry.file);if(bytes.length!==entry.size||hash(bytes)!==entry.hash)throw Error('文字來源已變更');return bytes;}
+ async readReview(token,id,side){const row=this.get(token).byId.get(id);if(row?.status!=='different'||!row.left||!row.right||row.left.kind!=='file'||row.right.kind!=='file')throw Error('請選擇兩側皆有的不同檔案');const entry=row[side];if(entry.size>this.textLimit)throw Error('文字檔案超過 '+this.textLimit/1024**2+' MiB 上限');await archive.verify(this,entry);const bytes=await readBytes(entry.file,this.textLimit);if(bytes.length!==entry.size||hash(bytes)!==entry.hash)throw Error('文字來源已變更');return bytes;}
  async stageReview({token,revision,id,choices,whole,customText,reset}){return this.guard(async()=>{
   if(!Number.isInteger(revision))throw Error('缺少比較決定版本');const p=this.writable(token,revision),row=p.byId.get(id);if(!p.complete||row?.status!=='different')throw Error('比較項目不可審查');
+  if(row.left?.size>maxBytes||row.right?.size>maxBytes)throw Error('文字超過 8 MiB，僅供唯讀比較，不可暫存合併。');
   if(reset){delete row.review;row.decision='skip';}else{
    const [left,right]=await Promise.all([this.readReview(token,id,'left'),this.readReview(token,id,'right')]);const compared=await compareInWorker([left,right,false]);const draft=compose(compared,choices,whole,true);if(customText!==undefined&&(typeof customText!=='string'||!customText.isWellFormed()||Buffer.byteLength(customText)>maxBytes))throw Error('合併文字超過上限');
    if(customText===undefined&&draft.whole){row.decision=draft.whole==='incoming'?'left':'right';delete row.review;}else{const text=customText??draft.text;const total=p.rows.reduce((sum,item)=>sum+(item!==row&&item.review?Buffer.byteLength(item.review.text):0),0)+Buffer.byteLength(text);if(total>64*1024*1024)throw Error('暫存合併內容超過 64 MiB 上限');row.decision='merge';row.review={choices:[...choices],whole:choices.length?null:whole,manual:customText!==undefined,text:customText??draft.text,customText};}
