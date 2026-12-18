@@ -30,3 +30,20 @@ test('history keeps prior failures apart from retries and strips logs and paths'
  assert.ok(!JSON.stringify(runs).includes('secret'));
  assert.throws(()=>historyOf([{...retry,tests:[{script:'evil',ok:true}]}]));
 });
+
+test('lost startup frames do not count as cycles and remain visible after a rebuild',()=>{
+ const first={frames:0,failure:'render-stalled'};
+ const run=(row,status)=>collect({status,stdout:JSON.stringify(row)},1);
+ const recovered=run({startup:[first,{frames:2}]},0);
+ assert.equal(recovered.ok,true);
+ assert.equal(recovered.startupFailures,1);
+ assert.equal(recovered.startupRecovered,1);
+ const stopped=run({startup:[first,first,first],failure:'render-stalled',phase:'startup'},1);
+ assert.equal(stopped.ok,false);
+ assert.equal(stopped.startupFailures,3);
+ assert.equal(stopped.startupRecovered,0);
+ assert.equal(stopped.phase,'startup');
+ const later=run({startup:[{frames:2}],failure:'diff-timeout',phase:'compare'},1);
+ assert.equal(later.phase,'compare');
+ assert.equal(later.ok,false);
+});

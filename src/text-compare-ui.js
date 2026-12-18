@@ -14,7 +14,7 @@
  const isZipReview=()=>reviewSession?.kind==='zip';
  const isStagedReview=()=>['zip','file'].includes(reviewSession?.kind);
  const reviewLabels=()=>isZipReview()?merge.labels:{incoming:'保留左側',current:'保留右側',both:'保留兩者'};
- let changedLines=[],ignoreEol=false;
+ let changedLines=[],allIndices=null,ignoreEol=false;
  const expandedGaps=new Set();
  const searches=sides.map(()=>({query:'',pattern:null,hits:[],active:-1}));
  let prefs=view.normalize(window.settingsUI?.get()?.textCompareView),wrap=prefs.wrap;
@@ -323,7 +323,7 @@
   const rows=result?.rows||[];
   const mode=$('display').value;
   const indices=mode==='context'?view.contextRows(rows.length,changedLines,expandedGaps):
-   mode==='changes'?changedLines:rows.map((_,index)=>index);
+   mode==='changes'?changedLines:rows.length?(allIndices??=rows.map((_,index)=>index)):[];
   for(const [index,side] of sides.entries()){
    const column=$(side+'-column');
    column.textContent=sideTitle(index)+' · '+label(index)+(edits[index]===null?'':'（已編輯）');
@@ -344,6 +344,7 @@
   result=null;
   differenceSummary=null;
   changedLines=[];
+  allIndices=null;
   expandedGaps.clear();
   activeChange=-1;
   searches.forEach((_,index)=>scanFind(index));
@@ -365,7 +366,7 @@
   // Values crossing contextBridge can be frozen. Rebuild omitted cells locally.
   result=comparison.compact?{...comparison,compact:false,rows:comparison.rows.map(row=>
    row[3]===null?[row[0],row[1],row[2],row[1],row[4]]:row)}:comparison;
-  if(result.issues){
+  if(result.issues?.some(lines=>lines.length)){
    const [left,right]=result.issues.map(lines=>new Set(lines));
    result.rows.forEach(([l,,r],i)=>{
     if(left.has(l)||right.has(r)){
@@ -377,11 +378,12 @@
   }
   edits[0]=next[0];edits[1]=next[1];
   result.rows.forEach((row,index)=>{if(row[4])changedLines.push(index);});
-  differenceSummary=merge?.summary(result)||null;
+  // Bound read-only previews hide merge controls and never use block metadata.
+  differenceSummary=reviewSession&&result.readOnly?null:merge?.summary(result)||null;
   if(reviewSession){
    const saved=reviewSession.saved;
    reviewSession.summary=differenceSummary;
-   reviewSession.decisions=saved?.choices?.length===result.differences.length?[...saved.choices]:result.differences.map(()=>null);
+   reviewSession.decisions=result.readOnly?[]:saved?.choices?.length===result.differences.length?[...saved.choices]:result.differences.map(()=>null);
    reviewSession.whole=saved?.whole||null;
    reviewSession.customText=saved?.manual?saved.customText:undefined;
    if(result.differences.length)activeChange=0;

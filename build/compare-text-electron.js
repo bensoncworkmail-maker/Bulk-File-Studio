@@ -35,7 +35,7 @@ async function interact(pair,count,big5,interval){
  for(const [target,type,key] of [[viewport,'scroll','scroll'],[document,'visibilitychange','visibility'],[window,'focus','focus'],[window,'blur','blur']]){
   target.addEventListener(type,()=>events[key]++,{passive:true,signal:listeners.signal});
  }
- let frames=0,stage='startup',readyMs=null,searchMs=null,ipcMs=0;
+ let frames=0,stage='open',readyMs=null,searchMs=null,ipcMs=0;
  const start=performance.now();
  function snapshot(){
   const mounted=el('rows').querySelectorAll('tr[data-index]');
@@ -89,8 +89,7 @@ async function interact(pair,count,big5,interval){
    ipcMs=performance.now()-at;
    return result;
   };
-  await paint();
-  stage='open';
+
   const opened=performance.now();
   if(!window.textCompareUI.openZip(pair,()=>true,{kind:'file'}))throw Error('Cannot open comparison');
   await ready();
@@ -129,13 +128,38 @@ async function interact(pair,count,big5,interval){
  }catch(error){
   const failure=/差異太多|比較逾時/.test(error.message)?'diff-timeout':
    error.message==='boundary'?stage+'-row-not-visible':error.message==='frame'?'render-stalled':stage+'-failed';
-  return {failure,stage,events,stalls,frameTimeouts:stalls.length,frames,elapsedMs:Math.round(performance.now()-start),
+  const phase=error.message==='frame'||error.message==='boundary'?'render':
+   stage==='open'||stage==='codec'?'compare':'interaction';
+  return {failure,phase,stage,events,stalls,frameTimeouts:stalls.length,frames,elapsedMs:Math.round(performance.now()-start),
    readyMs,searchMs,ipcRoundTripMs:Math.round(ipcMs),checks,...snapshot()};
  }finally{listeners.abort();}
 }
-async function run(){
- const win=new BrowserWindow({width:1200,height:800,show:true,webPreferences:{offscreen:process.platform==='linux'&&!process.env.DISPLAY,preload:path.join(__dirname,'compare-ui-preload.js'),backgroundThrottling:false,contextIsolation:true,sandbox:true,nodeIntegration:false}});
+// Require two real frames after show. A timeout only requests a repaint.
+async function firstFrames(){
+ const start=performance.now();
+ let frames=0;
+ const waits=[];
+ for(const delay of [1500,2500]){
+  const painted=await new Promise(resolve=>{
+   let id=requestAnimationFrame(tick);
+   function tick(){
+    if(++frames===2){clearTimeout(timer);resolve(true);}
+    else id=requestAnimationFrame(tick);
+   }
+   const timer=setTimeout(()=>{cancelAnimationFrame(id);resolve(false);},delay);
+  });
+  if(painted)break;
+  waits.push(Math.round(performance.now()-start));
+  if(waits.length===1)await window.benchCommand('repaint');
+ }
+ return {frames,waits,elapsedMs:Math.round(performance.now()-start),visibility:document.visibilityState,focused:document.hasFocus()};
+}
+
+async function run(startup=[]){
+ const win=new BrowserWindow({width:1200,height:800,show:false,webPreferences:{offscreen:process.platform==='linux'&&!process.env.DISPLAY,preload:path.join(__dirname,'compare-ui-preload.js'),backgroundThrottling:false,contextIsolation:true,sandbox:true,nodeIntegration:false}});
  const wc=win.webContents;
+ const created=performance.now();
+ const ready=new Promise(resolve=>win.once('ready-to-show',()=>resolve(true)));
  const nativeState=()=>({visible:win.isVisible(),focused:win.isFocused(),minimized:win.isMinimized(),
   backgroundThrottling:wc.getBackgroundThrottling(),offscreen:wc.isOffscreen()});
  wc.on('render-process-gone',()=>{console.error('render-process-gone');app.exit(1);});
@@ -172,6 +196,24 @@ async function run(){
   const main=read(process.pid),renderer=read(wc.getOSProcessId());
   return {main,renderer,total:main.workingKiB+renderer.workingKiB};
  }
+ // Offscreen Linux and slow compositors may not send ready-to-show.
+ let timeout;
+ const readyToShow=await Promise.race([ready,new Promise(resolve=>{timeout=setTimeout(()=>resolve(false),2000);})]);
+ clearTimeout(timeout);
+ win.show();
+ const attempt={attempt:startup.length+1,readyToShow,showMs:Math.round(performance.now()-created),
+  ...await js('('+firstFrames.toString()+')()'),native:nativeState()};
+ startup.push(attempt);
+ if(attempt.frames!==2){
+  attempt.failure='render-stalled';
+  if(startup.length<3){
+   ipcMain.removeHandler('benchmark');
+   win.destroy();
+   return run(startup);
+  }
+  console.log(JSON.stringify({mib,lines:rows,phase:'startup',stage:'startup',failure:attempt.failure,startup,mainMs:null}));
+  throw Error(attempt.failure);
+ }
  const cases=highLines?[false]:profile?Array.from({length:10},(_,i)=>!stress||i%2===1):[false,true];
  for(const [index,big5] of cases.entries()){
   entries=[fixture(false,big5),fixture(true,big5)];
@@ -179,9 +221,16 @@ async function run(){
   const pair=mib<=16?await remember(null,['local-1','local-2'],entries.map(e=>path.join(root,e.name))):api.issueComparisonPair(entries);
   mainMs=null;
   const nativeStart=nativeState(),before=sample();let peak=before;
-  const timer=setInterval(()=>{const current=sample();if(current.total>peak.total)peak=current;},40);
+  let rendererPeakKiB=before.renderer.workingKiB;
+  const timer=setInterval(()=>{
+   const current=sample();
+   rendererPeakKiB=Math.max(rendererPeakKiB,current.renderer.workingKiB);
+   if(current.total>peak.total)peak=current;
+  },40);
   try{
-   const report=await js('('+interact.toString()+')('+JSON.stringify(pair)+','+rows+','+big5+','+interval+').catch(()=>({failure:"interaction-failed"}))');
+   const report=await js('('+interact.toString()+')('+JSON.stringify(pair)+','+rows+','+big5+','+interval+').catch(()=>({failure:"interaction-failed",phase:"interaction"}))');
+   if(index===0)report.startup=startup;
+   report.rendererPeakKiB=rendererPeakKiB;
    report.nativeStart=nativeStart;
    report.nativeEnd=nativeState();
    if(report.failure){
@@ -202,4 +251,5 @@ async function run(){
  }
 }
 setTimeout(()=>app.exit(1),profile?210000:90000).unref();
-app.whenReady().then(run).then(()=>app.quit(),e=>{console.error(e.message);app.exit(1);});
+app.on('window-all-closed',()=>{}); // Rebuilds can briefly leave no windows.
+app.whenReady().then(()=>run()).then(()=>app.quit(),e=>{console.error(e.message);app.exit(1);});
