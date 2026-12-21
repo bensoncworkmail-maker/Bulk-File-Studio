@@ -73,6 +73,7 @@
           if(Number.isInteger(t.width)&&t.width>=240&&t.width<=720)item.width=t.width;
           if(typeof t.expanded==='boolean')item.expanded=t.expanded;
           if(typeof t.expand==='boolean')item.expand=t.expand;
+          if(typeof t.summary==='string')item.summary=t.summary.slice(0,300);
           tables[k]=item;
         }
         const snapshot={};
@@ -84,7 +85,7 @@
             else if(typeof src[k]===typeof DEFAULTS[k]&&(typeof src[k]!=='string'||choices[k]?.includes(src[k])))snapshot[k]=src[k];
           }
         }
-        if(['new','legacy'].includes(v.profile))out[key]={profile:v.profile,pinsConfigured:v.pinsConfigured===true,hideQuick:v.hideQuick===true,columns:v.columns===true,overview:v.overview===true,tables,snapshot,last:Object.fromEntries(entries(v.last).filter(([,x])=>id(x))),pins:Array.isArray(v.pins)?[...new Set(v.pins.filter(x=>typeof x==='string'&&/^tab-[a-z-]+$/.test(x)))].slice(0,100):[]};
+        if(['new','legacy'].includes(v.profile))out[key]={profile:v.profile,...Object.fromEntries(['mini','twoLines','mask','hideLocation','foldFiles','foldRelated','foldNote'].filter(k=>typeof v[k]==='boolean').map(k=>[k,v[k]])),pinsConfigured:v.pinsConfigured===true,hideQuick:v.hideQuick===true,columns:v.columns===true,overview:v.overview===true,tables,snapshot,last:Object.fromEntries(entries(v.last).filter(([,x])=>id(x))),pins:Array.isArray(v.pins)?[...new Set(v.pins.filter(x=>typeof x==='string'&&/^tab-[a-z-]+$/.test(x)))].slice(0,100):[]};
       }
       else if(key==='notesTableViews')out[key]=(globalThis.notesTableState||require('./notes-table-state')).normalizeViewModes(input[key]);
       else if(key==='notesStatusFilters')out[key]=(globalThis.notesTableState||require('./notes-table-state')).normalizeFilters(input[key]);

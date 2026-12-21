@@ -189,7 +189,7 @@
   bookmark.hidden=!api.batchBookmarks||!sheet||Boolean(sheet.deletedAt)||trash||searchScope()!=='sheet';
   if(!bookmark.hidden)renderBookmark(bookmark,'sheet',sheet.id,'目前表格');
   for(const id of ['notes-edit-sheet','notes-delete-sheet','notes-new-record'])$(id).disabled=!currentSheet()||trash;
-  $('notes-new-record').disabled=['all','masters','details'].includes(searchScope())||!currentSheet()||trash||Boolean(M.parentField(doc(),currentSheet())&&!masterId);$('notes-new-record').textContent=currentSheet()&&M.parentField(doc(),currentSheet())?'＋ 新增明細':'＋ 新增紀錄';$('notes-add-detail-sheet').disabled=!masterSheet()||Boolean(masterSheet()?.deletedAt);
+  $('notes-new-record').disabled=['all','masters','details'].includes(searchScope())||!currentSheet()||trash||Boolean(M.parentField(doc(),currentSheet())&&!masterId);$('notes-new-record').textContent=currentSheet()&&M.parentField(doc(),currentSheet())?(modern()?'＋ 新增'+currentSheet().name:'＋ 新增明細'):'＋ 新增紀錄';$('notes-add-detail-sheet').disabled=!masterSheet()||Boolean(masterSheet()?.deletedAt);
   const blocked=needsParent();$('notes-layout').dataset.blocked=String(blocked);$('notes-filters').hidden=blocked;$('notes-quickbar').hidden=blocked||!prefs().notesShowQuickBar;$('notes-share-quick').hidden=!prefs().notesShareQuickActions;$('notes-pagination').hidden=blocked;$('notes-edit-sheet').hidden=blocked;$('notes-delete-sheet').hidden=blocked;
   $('notes-trash-view').setAttribute('aria-pressed',String(trash));$('notes-trash-view').textContent=trash?'返回資料':'回收筒';$('notes-trash-view').title='查看或還原已回收的工作區表格與紀錄，沒有獨立的標籤回收筒';
   const selectedTag=$('notes-tag-filter').value;$('notes-tag-filter').replaceChildren();const all=el('option','全部標籤');all.value='';$('notes-tag-filter').append(all);for(const tag of [...new Set(doc().records.filter(live).flatMap(record=>record.tags))].sort()){const option=el('option',tag);option.value=tag;$('notes-tag-filter').append(option);}$('notes-tag-filter').value=selectedTag;
@@ -204,7 +204,7 @@
   const label=modern()?sheet.name:sheet.role==='master'?(sheet.name.endsWith('清單')?sheet.name:sheet.name+'清單'):sheet.name;
   node.append(el('span',(sheet.role==='master'?'▣ ':sheet.role==='detail'?'↳ ':'▤ ')+label),el('span',prefs().notesShowCounts?String(sheet.count):'','count-pill'));node.children[1].hidden=!prefs().notesShowCounts;
   if(modern()){
-   node.firstChild.textContent=label;
+   node.firstChild.textContent=label;node.setAttribute('aria-label',label);
    node.prepend(W.icon(/客戶/.test(label)?'people':/專案/.test(label)?'box':/備忘錄/.test(label)?'file':/Document/.test(label)?'folder':'stack'));
   }
   if(context)node.append(el('small',context,'notes-flat-context'));
@@ -253,6 +253,7 @@
   $('notes-filter-trigger').setAttribute('aria-pressed',String(Boolean(filterCount)));
   $('notes-view-tools-summary').textContent=filters?'（'+filters+' 項篩選已啟用）':'';
   $('notes-clear-filters').hidden=!filters&&!$('notes-date-field').value&&searchScope()==='sheet';
+  $('notes-page').classList.toggle('w-no-results',false);$('notes-page').classList.toggle('w-no-data',false);
   cardObserver?.disconnect();cardObserver=null;$('notes-layout-label').hidden=true;
   gridEditing=false;activeGridEditor=null;const area=$('notes-table');area.tabIndex=viewMode()==='grid'?0:-1;area.replaceChildren();area.dataset.view=viewMode();const sortOption=$('notes-sort-column'),sort=activeSort(),scoped=columnSort&&columnSort.sheetId===sheetId&&columnSort.scope===searchScope();sortOption.hidden=!scoped;if(scoped){sortOption.textContent='欄位：'+({title:'名稱',updatedAt:'修改日期',tags:'標籤',context:'群組／表格',masters:'所屬主檔',summary:'摘要'}[sort.key]||currentSheet()?.fields.find(field=>field.id===sort.key)?.label||'自訂')+(sort.direction==='asc'?' ▲':' ▼');$('notes-sort').value='column';}else if($('notes-sort').value==='column')$('notes-sort').value='updated';$('notes-view-list').setAttribute('aria-pressed',String(viewMode()==='list'));$('notes-view-cards').setAttribute('aria-pressed',String(viewMode()==='cards'));$('notes-view-grid').setAttribute('aria-pressed',String(viewMode()==='grid'));recordRows=new Map();pageSelector=null;renderSelection();
   if(trash){
@@ -265,6 +266,7 @@
    if(!deletedSheets.length&&!deletedRecords.length)recycle.append(el('div','回收筒是空的','notes-empty'));renderPanelSummary([]);return;
   }
   const found=list();
+  if(modern()&&!found.length)$('notes-page').classList.add('w-no-results');
   // Validate against the entire filtered scope, not only the visible page.
   if(focusedRecordId&&!found.some(row=>row.id===focusedRecordId)){
    if(recordId===focusedRecordId){recordId=null;renderDetail();}
@@ -273,14 +275,15 @@
   $('notes-selection-bar').hidden=needsParent();renderSelection(found);$('notes-copy-table').disabled=!found.length;$('notes-export-excel').disabled=!found.length||searchScope()!=='sheet'||!currentSheet();const pages=Math.max(1,Math.ceil(found.length/pageSize()));page=Math.max(0,Math.min(page,pages-1));$('notes-count').textContent=modern()?`${found.length} 筆`:`${found.length} 筆紀錄`;$('notes-page-info').textContent=`${page+1} / ${pages}`;$('notes-prev').disabled=page===0;$('notes-next').disabled=page===pages-1;
   if(needsParent()){const card=el('div',undefined,'notes-parent-required');card.append(el('div','▣','notes-empty-icon'),el('h3','尚未選取'+masterSheet().name));if(prefs().notesShowContextHelp)card.append(el('p','「'+currentSheet().name+'」是個別'+masterSheet().name+'的明細，請先選取主紀錄，再查看或新增資料。'));const actions=el('div',undefined,'notes-tools');actions.append(button('前往'+masterSheet().name+'清單',returnToMaster,'btn btn-primary'),button('＋ 新增'+masterSheet().name,()=>editRecord(null,masterSheet().id),'btn btn-secondary'));card.append(actions);area.append(card);$('notes-count').textContent='等待選取主紀錄';renderCurrent();return;}
   if(viewMode()==='grid'&&searchScope()==='sheet'){renderGrid(found.slice(page*pageSize(),(page+1)*pageSize()));renderCurrent();return;}
-  if(!found.length&&modern()&&currentSheet()&&viewMode()==='cards'){
+  if(!found.length&&modern()&&currentSheet()&&viewMode()!=='grid'){
    const label=$('notes-layout-label');
    label.hidden=false;label.textContent=W.current().name;
    const empty=el('div',undefined,'notes-empty w-empty');
    const filtered=filters||$('notes-search').value||searchScope()!=='sheet';
-   empty.append(W.icon('folder'),el('h3',filtered?'找不到符合條件的紀錄':'尚無紀錄'));
+   if(!filtered)$('notes-page').classList.add('w-no-data');
+   empty.append(W.icon('folder'),el('h3',(filtered?'找不到符合條件的':'尚未建立任何')+currentSheet().name));
    if(filtered)empty.append(button('清除搜尋及篩選',()=>{clearSearch();page=0;render();},'btn btn-ghost'));
-   else empty.append(button(isDetail()?'＋ 新增第一筆明細':'＋ 新增第一筆紀錄',()=>editRecord(),'btn btn-primary'));
+   else empty.append(button(isDetail()?'＋ 新增第一筆'+currentSheet().name:'＋ 新增第一筆紀錄',()=>editRecord(),'btn btn-primary'));
    area.append(empty);return;
   }
   if(!found.length){const empty=el('div',undefined,'notes-empty');empty.append(el('p',currentSheet()?'尚無符合條件的紀錄。新增一筆，或調整搜尋條件。':'自由建立表格，或使用客戶、聯絡人、合約及跟進紀錄範本。'));empty.append(button(currentSheet()?'＋ 新增紀錄':'建立客戶管理範本',()=>currentSheet()?editRecord():requestTemplate(),'btn btn-primary'));area.append(empty);return;}
@@ -376,6 +379,7 @@
    if(grid.clientWidth===previousWidth)return;
    previousWidth=grid.clientWidth;
    const columns=Math.max(1,Math.min(grid.children.length,Math.floor((grid.clientWidth+gap)/(minimum+gap))||1));
+   if(cardLayout){const track=T.autoTracks(grid.clientWidth,grid.children.length,cardLayout);grid.style.gridTemplateColumns='repeat('+track.columns+',minmax(0,'+track.width+'px))';}
    grid.style.setProperty('--notes-columns',String(columns));
    label.textContent='自動排列 · '+columns+' 欄';
   };
@@ -423,17 +427,31 @@
    if(options.notesCardShowParent&&context.masters.length)body.append(el('p','所屬：'+context.masters.join('、'),'notes-card-parent'));
    const sheet=sheetMap.get(record.sheetId),chosen=options.notesCardFields[record.sheetId];
    const positions=options.notesCardFieldPositions[record.sheetId]||{};
-   const fields=orderedCardFields(sheet,chosen,options.notesCardShowRelations),footerFields=cardFooterFields(fields,sheet,positions,options);
+   const masked=style&&W.config().mask;
+   const fields=orderedCardFields(sheet,chosen,options.notesCardShowRelations).filter(f=>!masked||!/電話|地址|聯絡|郵件|IP|帳號|密碼|email|phone/i.test(f.label));
+   const statusId=cardStatusField(sheet,options)?.id;
+   const inHeader=f=>!positions[f.id]&&cardFooterValue(f,record);
+   const badge=style&&(fields.find(f=>f.id===statusId&&inHeader(f))||fields.find(f=>f.label==='類別'&&inHeader(f)));
+   const footerFields=cardFooterFields(fields,sheet,positions,options);
+   if(badge&&!footerFields.includes(badge))footerFields.push(badge);
    const custom=Array.isArray(chosen);
    const limit=custom?50:style?[0,2,4][style.d]:3;
-   const compactSummary=style?.d===1&&!custom&&roots.has(record.sheetId)&&sheet.fields.some(field=>field.label==='客戶代號');
+   const summaryOrder=style&&W.config().tables?.[sheet.id]?.summary;
+   const compactSummary=style?.d===1&&!custom&&!Object.keys(positions).length&&(summaryOrder||sheet.fields.some(field=>field.label==='客戶代號'));
+   let showNotes=options.notesCardShowNotes&&record.notes;
+   if(compactSummary){
+    const availableNote=showNotes;showNotes=false;
+    for(const key of (summaryOrder||'筆記,負責人,客戶代號,聯絡人').split(/[,，]/).map(x=>x.trim())){
+     if(key==='筆記'&&availableNote&&record.notes.trim()){showNotes=true;break;}
+     const field=fields.find(f=>f.label===key&&!footerFields.includes(f)&&cardFooterValue(f,record));
+     if(field){body.append(el('p',key+' · '+cardFooterValue(field,record),'notes-card-note'));showNotes=false;break;}
+    }
+   }
    const data=cardFieldList(fields.filter(field=>!footerFields.includes(field)),record,options.notesCardValuePositions[record.sheetId],{limit:compactSummary?1:limit,positions});
-   if(!limit||compactSummary&&options.notesCardShowNotes&&record.notes.trim())data.replaceChildren();
-   if(compactSummary&&data.children.length){
-    const summary=el('p',[...data.firstChild.children].map(node=>node.textContent.trim()).join(' · '),'notes-card-note');
-    summary.title=summary.textContent;body.append(summary);
-   }else if(data.children.length&&grid.dataset.widthMode!=='list')body.append(data);
-   if(options.notesCardShowNotes&&record.notes){
+   if(!limit||compactSummary||style?.d===1&&!custom&&badge?.label==='類別'&&showNotes&&!Object.keys(positions).length)data.replaceChildren();
+   if(data.children.length&&grid.dataset.widthMode!=='list')body.append(data);
+   if(showNotes&&masked)body.append(el('p','摘要已隱藏','notes-card-note'));
+   else if(showNotes){
     const excerpt=record.notes.slice(0,1000).split(/\r?\n/);
     if(excerpt.length>1&&excerpt[0].trim()===record.title.trim())excerpt.shift();
     const text=excerpt.join('\n').replace(/^[-_─]{5,}\s*/,'').trim()||record.notes;
@@ -445,9 +463,8 @@
    const foot=el('div',undefined,'notes-card-footer'),metadata=[options.notesCardShowDate?record.updatedAt.slice(0,10):'',!style&&options.notesCardShowLinks&&(record.fileLinks.length||options.notesCardShowEmptyLinks)?record.fileLinks.length+' 個位置':''].filter(Boolean).join(' · ');
    const meta=el('div',undefined,'notes-card-meta');
    if(metadata)meta.append(el('small',metadata));
-   const statusId=cardStatusField(sheet,options)?.id;
-   const headerStatus=footerFields.find(field=>field.id===statusId&&!positions[field.id]);
-   if(headerStatus)appendCardFooterFields(top,[headerStatus],record,statusId);
+   const headerStatus=badge||footerFields.find(field=>field.id===statusId&&!positions[field.id]);
+   if(headerStatus){appendCardFooterFields(top,[headerStatus],record,headerStatus.id);if(style&&headerStatus.label==='類別')top.classList.add('w-category');}
    appendCardFooterFields(meta,footerFields.filter(field=>field!==headerStatus),record,statusId);
    if(meta.children.length)foot.append(meta);
    const commands=el('div',undefined,'notes-card-commands');
@@ -611,7 +628,7 @@
  function renderBookmark(control,kind,id,label){
   const tracked=kind==='record'?window.workspaceBookmarkModel?.trackingBookmark(doc(),tools,id):tools.bookmarks?.some(item=>item.kind==='sheet'&&item.id===id&&item.followRecords);
   const saved=Boolean(tools.bookmarks?.some(item=>item.kind===kind&&item.id===id)||tracked);
-  control.textContent=kind==='sheet'?(saved?'★':'☆'):tracked?'★ 整表收藏':saved?'★ 已收藏':'☆ 收藏';
+  control.textContent=modern()&&kind==='record'?(tracked?'★ 已透過整表收藏':saved?'★ 已收藏此紀錄':'☆ 收藏此紀錄'):kind==='sheet'?(saved?'★':'☆'):tracked?'★ 整表收藏':saved?'★ 已收藏':'☆ 收藏';
   control.title=(saved?'編輯收藏與標籤：':'收藏與標籤：')+label;
   control.setAttribute('aria-haspopup','dialog');
   control.setAttribute('aria-label',control.title);
@@ -737,6 +754,7 @@
   notesHeading.append(el('h3','筆記'));
   if(showCopy&&record.notes.trim())notesHeading.append(copyRecordText(record,'notes','筆記'));
   if(data.children.length)body.append(data);
+  if(modern()&&!record.notes.trim())empty.append(el('dt','筆記'),el('dd','—'));
   if(empty.children.length){
    const fields=el('details',undefined,'notes-empty-detail');
    fields.append(el('summary','空白欄位（'+empty.children.length/2+'）'),empty);
@@ -744,8 +762,8 @@
   }
   if(record.notes.trim()){
    body.append(notesHeading);
-   renderNotePreview(body,record,options.notesDetailPreviewLines);
-  }else emptyDetail(body,'筆記','尚未加入筆記');
+   renderNotePreview(body,record,modern()&&options.notesDetailPreviewLines===6?5:options.notesDetailPreviewLines);
+  }else if(!modern())emptyDetail(body,'筆記','尚未加入筆記');
   recordImages?.gallery(body,record);
 
   if(prefs().notesShowFavoriteTagLinks){
@@ -757,7 +775,14 @@
   else emptyDetail(body,'相關檔案／資料夾','編輯紀錄後可加入路徑或連結現有收藏。');
   record.fileLinks.forEach((link,index)=>{
    const current=favorites.find(item=>item.id===link.favoriteId),row=el('div',undefined,'notes-file'),filepath=current?.path||link.path;
-   const action=kind=>run(()=>api.openLink(record.id,index,kind),kind==='copy'?'已複製路徑':undefined);
+   const action=kind=>run(async()=>{
+    try{return await api.openLink(record.id,index,kind);}
+    catch(error){
+     if(!modern()||!/不存在|沒有存取權|已變更|ENOENT/.test(error.message))throw error;
+     W.unavailable(record.id,index);
+     status(error.message);
+    }
+   },kind==='copy'?'已複製路徑':undefined);
    const name=button(current?.label||link.label||window.favoritesModel.basename(filepath),()=>action('open'),'notes-file-link notes-file-name');
    name.title=link.type==='folder'?'開啟資料夾':'開啟檔案';
    const location=button(filepath,()=>action('show'),'notes-file-link notes-file-location');
@@ -767,7 +792,20 @@
    if(options.notesShowFileLinkButtons)actions.append(button('開啟',()=>action('open')),button('定位',()=>action('show')));
    if(showCopy)actions.append(button('複製路徑',()=>action('copy')));
    if(link.type==='file')actions.append(button('預覽',()=>window.productivityUI?.previewLink(record.id,index)));
-   row.append(actions);body.append(row);
+   row.append(actions);
+   if(modern())W.attachment(row,{record,index,link,filepath,sheet:sheetMap.get(record.sheetId).name,action,
+    change:remove=>{
+     if(navigationBlocked())return;
+     editRecord(record,record.sheetId);setFormTab('links');
+     if(current)selectedFavorites.delete(link.favoriteId);
+     else unlinkedPaths=unlinkedPaths.filter(x=>x!==link.path);
+     renderRecordFiles();
+     $('notes-record-links-heading').textContent=remove?'已暫時移除關聯，儲存後生效':'請替換下方直接連結並儲存，取消可保留原關聯';
+     if(!remove){
+      $('notes-direct-paths').value=filepath;$('notes-direct-paths').focus();$('notes-direct-paths').select();
+     }
+    }});
+   body.append(row);
   });
   const relatedStart=body.children.length;
   const quick=el('div',undefined,'notes-tools');for(const sheet of doc().sheets.filter(sheet=>!sheet.deletedAt&&sheet.fields.some(field=>field.type==='relation'&&field.targetSheetId===record.sheetId))){const seed=Object.fromEntries(sheet.fields.filter(field=>field.type==='relation'&&field.targetSheetId===record.sheetId).map(field=>[field.id,[record.id]]));quick.append(button('＋ '+sheet.name,()=>editRecord(null,sheet.id,seed)));}if(quick.children.length){body.append(el('h3','快速新增相關資料'),quick);}
@@ -779,7 +817,8 @@
   }
   body.append(relatedHeading);if(!related.length)body.append(el('p','在其他紀錄的關聯欄位選取此項目，即會出現在這裡。','notes-hint'));
   for(const sheet of doc().sheets.filter(sheet=>!sheet.deletedAt)){const records=related.filter(record=>record.sheetId===sheet.id);if(!records.length)continue;body.append(el('strong',`${sheet.name} · ${records.length}`));for(const other of records){const node=button('',()=>chooseRecord(other.id),'notes-related');node.append(el('strong',other.title));const summary=sheet.fields.filter(field=>field.type!=='relation').map(field=>({field,value:display(field,other.values[field.id])})).filter(item=>item.value).slice(0,4).map(item=>item.field.label+'：'+item.value).join(' · ');if(summary||other.notes)node.append(el('small',summary||other.notes.slice(0,120)));body.append(node);}}
-  W?.detail(body,record,filesStart,relatedStart,related.length);
+  const shown=new Set(sheetMap.get(record.sheetId).fields.filter(f=>f.type==='relation').flatMap(f=>record.values[f.id]||[]));
+  W?.detail(body,record,filesStart,relatedStart,related.length,related.filter(r=>!shown.has(r.id)),id=>chooseRecord(id));
  }
  function confirm(title,text,task){batchContext=null;$('notes-delete-file-option').hidden=true;$('notes-delete-files').checked=false;$('notes-delete-options').hidden=true;$('notes-delete-details').checked=false;confirmAction=task;$('notes-confirm-title').textContent=title;$('notes-confirm-text').textContent=text;$('notes-confirm-dialog').showModal();}
  function requestTemplate(){
@@ -1382,7 +1421,7 @@
  }
  function init(options){initBulk();initSheetReview();$('notes-copy-across').addEventListener('change',updateRecordTargetCount);$('notes-copy-count').addEventListener('input',()=>{if(editingRecord)updateRecordTargetCount();});
   callbacks=options;
-  W?.init({sheet:currentSheet,blocked:navigationBlocked});
+  W?.init({failure:message=>status(message,true),sheet:currentSheet,blocked:navigationBlocked});
   const drop=window.studioFileDrop;
   drop?.bind('notes-record-dialog',stageRecordPaths);
   drop?.bind('notes-path-choice',paths=>{if(!busy)drop.append($('notes-path-input'),paths);});
