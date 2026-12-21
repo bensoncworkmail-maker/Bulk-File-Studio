@@ -52,6 +52,12 @@
   if(request!==refreshRequest)return;
   const firstLoad=!loaded;
   state=data;loaded=true;dirty=snippetRefreshPending;
+  if(firstLoad&&!selectedTools.snippets&&$('snippet-form').dataset.dirty!=='true'){
+   let id;
+   try{id=window.localStorage.getItem('bfs-last-snippet-id');}catch{}
+   const previous=state.data.snippets.find(item=>item.id===id);
+   if(previous)setSnippet(previous);
+  }
   if(firstLoad&&state.data.rules.length){
    const first=state.data.rules[0];selectedTools.rules=first.id;editRule(first);$('rule-editor').open=false;
   }
@@ -370,6 +376,9 @@
  }
  function setSnippet(value){
   selectedTools.snippets=value?.id||null;
+  if(value?.id){
+   try{window.localStorage.setItem('bfs-last-snippet-id',value.id);}catch{}
+  }
   $('snippet-form').dataset.dirty='false';
   for(const key of ['id','name','category','body'])$('snippet-'+key).value=value?.[key]||'';
   window.shortcutControls.set($('snippet-shortcut'),value?.shortcut||'');

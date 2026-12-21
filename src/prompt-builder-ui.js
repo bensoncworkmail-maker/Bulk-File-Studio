@@ -149,7 +149,13 @@
    if(change.draft)draft={...draft,...change.draft};
    renderDraft();
   }
+  const showPreview=!quick&&window.promptLibrary?.mount(root,text=>{
+   if(!appendField('req',text))return false;
+   focusEditor('req');
+   return true;
+  });
   function pane(name){
+   if(!quick&&name==='preview')showPreview?.();
    if(!quick)return;
    if(root.dataset.pane===name)return;
    root.dataset.pane=name;
@@ -160,6 +166,7 @@
    for(const group of groups){
     const key=group.dataset.viewGroup;
     const change=pendingGroups.get(key);
+    if(showPreview&&key==='templates'&&!group.hidden)continue;
     group.open=change?.open??model.isGroupOpen(viewGroups,mode,key);
    }
   }
@@ -422,7 +429,10 @@
    }
    control.addEventListener('click',()=>{
     if(quick)pane(control.dataset.pane);
-    else $(editPane?'objective':'preview').focus();
+    else{
+     if(!editPane)showPreview?.();
+     $(editPane?'objective':'preview').focus();
+    }
    });
   }
   $('fix-field').addEventListener('click',()=>{if(fixField)focusEditor(fixField);});

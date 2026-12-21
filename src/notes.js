@@ -274,7 +274,7 @@
   parent.append(rail);
  }
  function renderCards(records){
-  const grid=el('div',undefined,'notes-card-grid'),options=prefs();grid.dataset.widthMode=options.notesCardWidthMode==='title'&&searchScope()==='sheet'?'title':'uniform';grid.dataset.cardSize=options.notesCardSize;grid.setAttribute('style','--notes-card-max-width:'+(options.notesCardMaxWidth||420)+'px');
+  const grid=el('div',undefined,'notes-card-grid'),options=prefs();grid.dataset.widthMode=options.notesCardWidthMode==='title'&&searchScope()==='sheet'?'title':'uniform';grid.dataset.cardSize=options.notesCardSize;grid.style.setProperty('--notes-card-max-width',(options.notesCardMaxWidth||420)+'px');
   for(const record of records){
    const context=M.recordContext(doc(),record),card=el('article',undefined,'notes-card'),top=el('div',undefined,'notes-card-top'),body=el('div',undefined,'notes-card-body'),check=recordCheckbox(record),chip=el('span','目前','notes-current-chip');
    const title=button(record.title,event=>{event?.stopPropagation();recordClick(record,event);},'notes-card-title');title.title=record.title;top.append(check,title);if(options.notesCardShowType)top.append(el('small',context.isMaster?'主檔':'明細'));top.append(chip);card.append(top);

@@ -150,6 +150,8 @@
     $('favorite-page-prev').disabled=busy||!page.hasPrevious;$('favorite-page-next').disabled=busy||!page.hasNext;
     $('tag-panel-resizer').setAttribute('aria-valuenow',String(window.settingsUI.get().tagPanelWidth));
     $('favorite-count').textContent=loaded?items.length:'—';
+    const total=$('favorite-total-files');
+    if(total)total.textContent=loaded?'('+items.length+')':'';
     const settings=window.settingsUI.get(),keys=model.columns(settings.favoriteColumns);renderColumns(keys);
     const list=settings.favoriteView==='list',table=$('favorite-table-scroll');
     table.dataset.view=settings.favoriteView;

@@ -229,6 +229,8 @@
   const data=displayed.filter(item=>(item.saved||settings.favoriteIncludeLogPins)&&(!item.tracked||item.manual!==false||settings.favoriteShowTableRecords!==false||item.logPinned&&settings.favoriteIncludeLogPins));
   const ruleCount=items.filter(item=>item.kind==='sheet'&&item.followRecords).length,rules=$('workspace-favorite-table-rules');
   rules.textContent='管理同步表格（'+ruleCount+'）';rules.disabled=saving||loading||!ruleCount;
+  const total=$('favorite-total-workspace');
+  if(total)total.textContent=loading?'':'('+data.length+')';
   renderTags(data);
   $('workspace-favorite-tag-resizer').setAttribute('aria-valuenow',String(settings.tagPanelWidth));
   const state=$('workspace-favorite-state').value,type=$('workspace-favorite-type').value,query=$('workspace-favorite-search').value.trim().toLocaleLowerCase();
@@ -310,6 +312,12 @@
  }
  function init(options){
   callbacks=options;
+  const summary=$('workspace-summary');
+  summary?.addEventListener('click',()=>{
+   const compact=summary.getAttribute('aria-pressed')!=='true';
+   summary.setAttribute('aria-pressed',String(compact));
+   $('workspace-favorite-list').classList.toggle('summary-only',compact);
+  });
   detail()?.init({
    open,edit:item=>edit([item]),remove,isBusy:()=>saving||loading||Boolean(editing)||Boolean(managing),
    onSelect:render,onTag:tag=>{activeTag=tag.toLocaleLowerCase();render();},

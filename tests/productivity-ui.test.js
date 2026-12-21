@@ -366,3 +366,17 @@ test('file tool selection is transferred without directory expansion or stale ap
  assert.deepEqual(Array.from(ui.ruleSources().paths),['/data/two.txt']);
  assert.equal(h.$('rule-result-table').hidden,true);
 });
+
+test('month agenda can collapse and re-open without changing display preferences',async()=>{
+ const h=harness();
+ await h.load();
+ const root=h.$('planning-content'),agenda=root.querySelector('.planning-agenda');
+ const toggle=root.querySelector('.planning-calendar-summary').querySelector('button');
+ assert.equal(toggle.getAttribute('aria-expanded'),'true');
+ await toggle.dispatch('click');
+ assert.equal(agenda.hidden,true);
+ await root.querySelector('.productivity-day').dispatch('click');
+ assert.equal(agenda.hidden,false);
+ assert.equal(toggle.getAttribute('aria-expanded'),'true');
+ assert.equal(h.state.preferences?.calendarShowAgenda,undefined);
+});

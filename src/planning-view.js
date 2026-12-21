@@ -21,6 +21,7 @@
   const sheet=$('planning-sheet'),field=$('planning-field'),query=$('planning-query');
   const today=()=>new Date().toLocaleDateString('sv-SE');
   let state,draggedRecord=null,mode='calendar',selectedDate='';
+  let agendaCollapsed=false,calendarWidth;
   const selectedSheets={calendar:'',board:''};
   month.value=today().slice(0,7);
 
@@ -84,6 +85,19 @@
    agenda.setAttribute('aria-label','所選日期的行程');
    const dateLabel=new Intl.DateTimeFormat('zh-Hant',{month:'long',day:'numeric',weekday:'short'});
    const days=new Map();
+   const showAgenda=prefs.calendarShowAgenda!==false;
+   const agendaButton=button('',()=>{
+    agendaCollapsed=!agendaCollapsed;
+    updateAgenda();
+   });
+   function updateAgenda(){
+    const closed=!showAgenda||agendaCollapsed;
+    agendaButton.textContent=closed?'展開詳情':'收合詳情';
+    agendaButton.setAttribute('aria-expanded',String(!closed));
+    region.classList.toggle('planning-agenda-hidden',closed);
+    agenda.hidden=closed;
+   }
+   if(showAgenda)summary.append(agendaButton);
    function select(date){
     days.get(selectedDate)?.setAttribute('aria-pressed','false');
     selectedDate=date;
@@ -107,7 +121,7 @@
    }
    for(let day=1;day<=nextMonth.getDate();day++){
     const date=month.value+'-'+String(day).padStart(2,'0'),rows=byDate.get(date)||[];
-    const cell=button('',()=>{select(date);if(prefs.calendarShowAgenda===false){let dialog=$('planning-day-dialog');if(!dialog){dialog=node('dialog');dialog.id='planning-day-dialog';const close=button('關閉',()=>dialog.close());dialog.append(close);document.body.append(dialog);}const content=agenda.cloneNode(true);content.hidden=false;content.classList.add('planning-day-popup');dialog.replaceChildren(button('關閉',()=>dialog.close()),content);for(const [index,control] of [...content.querySelectorAll('.productivity-event')].entries())control.addEventListener('click',()=>{dialog.close();openEvent(rows[index]);});dialog.showModal();}},'productivity-day');
+    const cell=button('',()=>{select(date);if(showAgenda&&agendaCollapsed){agendaCollapsed=false;updateAgenda();}if(!showAgenda){let dialog=$('planning-day-dialog');if(!dialog){dialog=node('dialog');dialog.id='planning-day-dialog';const close=button('關閉',()=>dialog.close());dialog.append(close);document.body.append(dialog);}const content=agenda.cloneNode(true);content.hidden=false;content.classList.add('planning-day-popup');dialog.replaceChildren(button('關閉',()=>dialog.close()),content);for(const [index,control] of [...content.querySelectorAll('.productivity-event')].entries())control.addEventListener('click',()=>{dialog.close();openEvent(rows[index]);});dialog.showModal();}},'productivity-day');
     cell.dataset.today=String(currentDate===date);
     cell.dataset.date=date;
     cell.setAttribute('aria-label',dateLabel.format(new Date(date+'T12:00:00'))+'，'+rows.length+' 項行程');
@@ -135,7 +149,14 @@
     calendar.append(cell);
    }
    select(selectedDate);
-   if(prefs.calendarShowAgenda===false){region.classList.add('planning-agenda-hidden');agenda.hidden=true;}region.append(calendar,agenda);
+   updateAgenda();
+   region.append(calendar,agenda);
+   if(showAgenda&&window.resizableSplit){
+    window.resizableSplit.attach(region,{
+     label:'月曆寬度',width:calendarWidth||Math.max(540,Math.round(root.clientWidth*.72)),
+     min:540,max:2600,save:width=>{calendarWidth=width;}
+    });
+   }
    if(prefs.calendarScope?.scope==='selected')summary.append(node('span','已套用指定表格範圍','notes-hint'));
    root.append(summary,region);
   }
