@@ -949,7 +949,7 @@
             <div id="notes-search-context" class="notes-search-context" hidden><strong id="notes-search-heading">全域搜尋</strong><small id="notes-search-context-help"></small></div>
             <div id="notes-master-context" class="notes-master-context" hidden>
               <div class="notes-master-title-row">
-                <div class="notes-master-leading">
+                <div class="notes-master-leading" role="navigation" aria-label="主檔導覽">
                   <button id="notes-master-back" class="btn btn-ghost" title="返回主檔清單">← 主檔清單</button>
                   <small id="notes-master-badge">目前主檔</small>
                   <div class="notes-master-identity">
@@ -969,20 +969,22 @@
             <div id="notes-detail-tabs" class="notes-detail-tabs" role="tablist" aria-label="目前主紀錄的明細表" hidden></div>
             <div id="notes-panel-controls" class="notes-panel-controls">
               <div id="notes-panel-header" class="notes-panel-header">
+                <span id="notes-area-crumb" hidden></span>
                 <h2 id="notes-sheet-title">選取或新增表格</h2>
+                <span id="notes-count" class="notes-sub"></span>
                 <span id="notes-panel-tools-summary"></span>
-
                 <div id="notes-status-filter-wrap" class="notes-status-filter" role="group" aria-label="目前表格狀態篩選" hidden><label for="notes-status-filter" id="notes-status-filter-label">狀態</label><select id="notes-status-filter" aria-label="依目前表格狀態篩選"></select><button id="notes-status-clear" type="button" aria-label="清除此表狀態篩選" title="清除此表狀態篩選" hidden>×</button></div>
                 <button id="notes-bookmark-sheet" class="btn btn-ghost" type="button" hidden>☆ 收藏表格</button>
               <div id="notes-table-actions-slot"><div id="notes-table-actions" class="notes-tools">
-            <details id="notes-quickbar" class="notes-overflow"><summary class="btn btn-ghost">複製與匯出 ▾</summary><div class="notes-overflow-menu">
+                <button type="button" class="btn btn-ghost" popovertarget="notes-view-actions" title="載入、儲存或管理檢視">檢視 ▾</button>
+            <details id="notes-quickbar" class="notes-overflow"><summary class="btn btn-ghost" title="複製與匯出" aria-label="複製與匯出">•••</summary><div class="notes-overflow-menu">
               <button id="notes-copy-table" class="btn btn-ghost">複製篩選表格</button>
               <button id="notes-export-excel" class="btn btn-ghost" disabled title="匯出目前表格的篩選結果，可用貼上／Excel／CSV 建立紀錄重新匯入">匯出篩選表格（Excel）</button>
               <button id="notes-export-area" class="btn btn-ghost">匯出主表與明細</button>
               <span class="notes-hint">可複製表格或匯出目前表格的 Excel 檔案。</span>
             </div></details>
                 <label id="notes-grid-paste-label" hidden>儲存格貼上：<select id="notes-grid-paste-mode"><option value="create">建立新紀錄</option><option value="update">更新既有儲存格</option></select></label>
-                <button type="button" class="btn btn-ghost" popovertarget="notes-sheet-options">表格設定 ▾</button>
+                <button type="button" class="btn btn-ghost" popovertarget="notes-sheet-options" title="表格設定" aria-label="表格設定"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 11-4 0 2 2 0 114 0M17 17a2 2 0 11-4 0 2 2 0 114 0"/></svg></button>
                 <button id="notes-new-record" class="btn btn-primary">＋ 紀錄</button>
               </div></div>
                 <div id="notes-header-more-slot"><details id="notes-compact-more" class="notes-overflow" hidden>
@@ -993,7 +995,7 @@
               </div>
             <div id="notes-panel-tools" class="notes-panel-tools" role="region" aria-labelledby="notes-panel-toggle">
             <div class="notes-searchbar">
-              <input id="notes-search" type="search" maxlength="256" placeholder="搜尋主檔、明細、欄位、筆記、標籤或位置…" aria-label="搜尋資料工作區">
+              <input id="notes-search" type="search" maxlength="256" placeholder="搜尋紀錄…" title="搜尋主檔、明細、欄位、筆記、標籤或位置" aria-label="搜尋資料工作區">
               <select id="notes-search-scope" aria-label="搜尋範圍">
                 <option value="sheet">目前表格</option>
                 <option id="notes-scope-master" value="master">目前主紀錄與明細</option>
@@ -1001,12 +1003,10 @@
                 <option value="all">全域：所有主表與明細</option>
                 <option value="masters">全域：只搜尋主檔</option><option value="details">全域：只搜尋明細</option>
               </select>
-              <div id="notes-status-slot"></div>
+
               <div id="notes-filters" class="notes-filters">
                 <label hidden><input id="notes-global-search" type="checkbox">跨表搜尋</label>
-                <select id="notes-tag-filter" aria-label="依標籤篩選">
-                  <option value="">全部標籤</option>
-                </select>
+                <button class="btn btn-ghost" id="notes-filter-trigger" type="button" popovertarget="notes-filter-menu">篩選<span id="notes-filter-count"></span></button>
                 <select id="notes-sort" aria-label="資料排序">
                   <option value="updated">最近修改</option>
                   <option value="title">名稱</option>
@@ -1019,11 +1019,17 @@
                 <button id="notes-view-grid" class="btn btn-ghost" aria-pressed="false" title="儲存格編輯，支援多格貼上">▦ 儲存格</button>
               </div>
             </div>
-            <div class="notes-filter-row">
+            <div id="notes-filter-menu" class="notes-action-popup" popover role="group" aria-label="篩選紀錄">
+              <strong>篩選紀錄</strong>
+              <div id="notes-status-slot"></div>
+              <label>標籤
+                <select id="notes-tag-filter" aria-label="依標籤篩選">
+                  <option value="">全部標籤</option>
+                </select>
+              </label>
             <details id="notes-view-tools" class="notes-view-tools">
-              <summary title="日期與狀態欄位，括號為已套用的搜尋及篩選總數">進階篩選 <span id="notes-view-tools-summary"></span></summary>
+              <summary title="到期條件及更新日期範圍，括號為已套用的搜尋及篩選總數">進階篩選 <span id="notes-view-tools-summary"></span></summary>
               <div class="notes-workbar">
-                <label>狀態篩選欄位 <select id="notes-status-field" aria-label="指定此表格的狀態篩選欄位"></select></label>
                 <select id="notes-date-field" aria-label="日期篩選欄位">
                   <option value="">所有日期欄位</option>
                   <option value="updatedAt">修改日期</option>
@@ -1035,20 +1041,17 @@
                   <option value="30">未來 30 日</option>
                   <option value="90">未來 90 日</option>
                 </select>
+                <label>更新日期從<input id="notes-updated-from" type="date"></label>
+                <label>至（包含當日）<input id="notes-updated-to" type="date"></label>
+                <small id="notes-date-warning" role="alert" hidden>結束日期不可早於開始日期</small>
               </div>
             </details>
-              <div id="notes-view-actions" class="notes-view-actions">
                 <button id="notes-clear-filters" hidden class="btn btn-ghost">清除篩選</button>
-                <select id="notes-saved-views" aria-label="載入檢視">
-                  <option value="">載入檢視…</option>
-                </select>
-                <button id="notes-manage-tools" class="btn btn-ghost">儲存檢視／範本</button>
-              </div>
+                <button type="button" class="btn btn-primary" id="notes-filter-done" popovertarget="notes-filter-menu" popovertargetaction="hide">完成</button>
             </div>
             <div class="notes-content-top">
               <div>
                 <p id="notes-context" class="notes-context"></p>
-                <span id="notes-count" class="notes-sub"></span>
               <div class="notes-current-bar">
                 <strong id="notes-current-record">尚未選取紀錄</strong>
                 <div id="notes-current-actions-slot"><div id="notes-current-actions">
@@ -1070,7 +1073,15 @@
             </div>
             </div>
             </div>
+            <div id="notes-view-actions" class="notes-action-popup" popover role="group" aria-label="檢視管理">
+                <strong>檢視</strong>
+                <select id="notes-saved-views" aria-label="載入檢視">
+                  <option value="">載入檢視…</option>
+                </select>
+                <button id="notes-manage-tools" class="btn btn-ghost">儲存檢視／範本</button>
+            </div>
             <div id="notes-sheet-options" class="notes-action-popup" popover aria-label="表格設定" role="group">
+                <label>狀態篩選欄位 <select id="notes-status-field" aria-label="指定此表格的狀態篩選欄位"></select></label>
                 <button id="notes-tabular-open" class="btn btn-ghost" title="貼上 CSV 或 Excel 儲存格，也可選擇 .xlsx 檔案">貼上／Excel／CSV 建立</button>
                 <button id="notes-open-drafts" type="button" class="btn btn-ghost">草稿筆記</button>
                 <button id="notes-card-config" class="btn btn-ghost" title="調整卡片高度、顯示內容與各表格欄位">卡片設定</button>
@@ -1541,7 +1552,7 @@
                   </label>
                 </section>
                 <section class="settings-card">
-                  <h2>卡片顯示內容</h2><label class="field"><span>主表與明細卡片寬度</span><select id="settings-notes-card-width-mode"><option value="title">隨標題調整（有上限）</option><option value="uniform">整齊等寬</option></select></label><label class="field"><span>主表與明細卡片寬度上限（240–720 px）</span><input id="settings-notes-card-max-width" type="number" min="240" max="720" value="420"></label>
+                  <h2>卡片顯示內容</h2><label class="field"><span>主表與明細卡片寬度</span><select id="settings-notes-card-width-mode"><option value="auto">自動排列（依筆數與可用寬度）</option><option value="fixed">固定寬度</option><option value="title">隨標題調整（有上限）</option><option value="uniform">整齊等寬</option></select></label><label class="field"><span>主表與明細卡片寬度（自動排列不套用，240–720 px）</span><input id="settings-notes-card-max-width" type="number" min="240" max="720" value="420"></label>
                   <label class="field">
                     <span>卡片高度（px；0 為自動）</span>
                     <input id="settings-notes-card-height" type="number" min="0" max="600" step="1" value="0">
@@ -3259,7 +3270,7 @@
     <dialog id="notes-card-dialog" class="modal notes-modal notes-small-modal" aria-labelledby="notes-card-dialog-title">
       <h2 id="notes-card-dialog-title">卡片版面與顯示欄位</h2>
       <details id="notes-card-display" open>
-        <summary>所有紀錄卡片的顯示設定</summary><label class="field"><span>主表與明細卡片寬度</span><select id="notes-card-width-mode"><option value="title">隨標題調整（有上限）</option><option value="uniform">整齊等寬</option></select></label><label class="field"><span>寬度上限（240–720 px）</span><input id="notes-card-max-width" type="number" min="240" max="720" value="420"></label><p class="notes-hint">短標題保留基本寬度，長標題可加寬至上限並換行。主表與明細均套用此設定。跨表搜尋維持等寬。</p>
+        <summary>所有紀錄卡片的顯示設定</summary><label class="field"><span>主表與明細卡片寬度</span><select id="notes-card-width-mode"><option value="auto">自動排列（依筆數與可用寬度）</option><option value="fixed">固定寬度</option><option value="title">隨標題調整（有上限）</option><option value="uniform">整齊等寬</option></select></label><label class="field"><span>寬度（自動排列不套用，240–720 px）</span><input id="notes-card-max-width" type="number" min="240" max="720" value="420"></label><p class="notes-hint">短標題保留基本寬度，長標題可加寬至上限並換行。主表與明細均套用此設定。跨表搜尋維持等寬。</p>
         <label class="field">
           <span>卡片高度（px；0 為自動）</span>
           <input id="notes-card-height" type="number" min="0" max="600" step="1" value="0">

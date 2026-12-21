@@ -366,7 +366,7 @@ test('manually selected scopes remain explicit while typing or clearing and reop
 });
 test('startup chooses a root even when imported sheets are stored with a detail first, and handles an empty workspace',async t=>{
  const empty=setup(t,{settings:{notesSearchScope:'all'}});empty.ui.activate();await flush();assert.equal(empty.els.get('notes-master-context').hidden,true);assert.match(empty.els.get('notes-table').textContent,/建立客戶管理範本/);assert.deepEqual(empty.errors,[]);
- const h=setup(t),state=h.store.addTemplate(),root=state.document.sheets[0];h.store.change(doc=>doc.sheets.reverse());h.ui.activate();await flush();assert.equal(h.els.get('notes-master-context').hidden,false);assert.equal(h.els.get('notes-master-heading').textContent,'客戶清單');assert.equal(h.els.get('notes-new-record').textContent,'＋ 客戶');assert.equal(h.els.get('notes-detail-tabs').hidden,true);assert.deepEqual(h.errors,[]);
+ const h=setup(t),state=h.store.addTemplate(),root=state.document.sheets[0];h.store.change(doc=>doc.sheets.reverse());h.ui.activate();await flush();assert.equal(h.els.get('notes-master-context').hidden,false);assert.equal(h.els.get('notes-master-heading').textContent,'客戶清單');assert.equal(h.els.get('notes-new-record').textContent,'＋ 新增紀錄');assert.equal(h.els.get('notes-detail-tabs').hidden,true);assert.deepEqual(h.errors,[]);
 });
 test('active status has a clear action that preserves the keyword, date, table, mode and other tables filters',async t=>{
  const h=setup(t),state=h.store.addTemplate(),root=state.document.sheets[0],status=root.fields.find(field=>field.label==='狀態'),other=crypto.randomUUID();h.preferences.notesStatusFilters[other]={fieldId:'none',forField:'',value:''};for(const [title,value] of [['Acme active',status.options[0]],['Acme pending',status.options[1]]])h.store.saveRecord({sheetId:root.id,title,notes:'',tags:[],values:{[status.id]:value},fileLinks:[]});h.ui.activate();await flush();assert.equal(h.els.get('notes-status-clear').hidden,true);h.els.get('notes-view-cards').events.click();h.els.get('notes-search').value='Acme';h.els.get('notes-search').events.input();h.els.get('notes-status-filter').value='v:'+status.options[0];h.els.get('notes-status-filter').events.change();assert.equal(h.els.get('notes-status-filter-wrap').dataset.active,'true');assert.equal(h.els.get('notes-status-clear').hidden,false);assert.equal(h.els.get('notes-status-clear').disabled,false);assert.equal(h.els.get('notes-status-filter').attrs['aria-label'],'依狀態篩選');assert.doesNotMatch(h.els.get('notes-panel-tools-summary').textContent,/狀態：/);
@@ -903,7 +903,8 @@ test('overview keeps edit visible and groups secondary commands without losing t
  const panel=body.children.find(node=>node.id===trigger.attrs.popovertarget);
  assert.equal(panel.attrs.popover,'auto');
  for(const label of ['複製紀錄','修改歷史','設定提醒','匯出此紀錄','移至回收筒'])assert.ok(findButton(panel,label));
- assert.equal(body.children.filter(node=>node.tagName==='DETAILS'&&!node.open).length,2);
+ const sections=body.children.filter(node=>node.tagName==='DETAILS'&&!node.open);
+ for(const label of ['空白欄位','筆記','相關檔案'])assert.ok(sections.some(node=>node.textContent.includes(label)));
  assert.equal(h.els.get('notes-selection-bar').dataset.empty,'true');
  assert.equal(h.els.get('notes-inspect-current').hidden,true);
  h.els.get('notes-detail-close').events.click();
@@ -975,7 +976,7 @@ test('status moves with search while filters, view actions and compact controls 
  get('clear-filters').events.click();
  setToolbarOpen(h,true);
  assert.equal(get('status-filter-wrap').parentElement,get('status-slot'));
- assert.equal(get('clear-filters').parentElement,get('view-actions'));
+ assert.equal(get('clear-filters').parentElement,get('filter-menu'));
  assert.equal(get('view-tools-summary').textContent,'');
  assert.equal(get('clear-filters').hidden,true);
  assert.equal(get('panel-tools-summary').hidden,true);
@@ -992,4 +993,74 @@ test('load and save controls are accessible with advanced filters closed',()=>{
  }
  assert.equal(get('panel-toggle').getAttribute('aria-label'),'搜尋與操作');
  assert.equal(get('panel-header').contains(get('sheet-title')),true);
+});
+
+test('card overview remains current when another checkbox changes; breadcrumb restores the master query',async t=>{
+ const h=setup(t,{settings:{notesMasterView:'cards'}}),[root,contacts]=h.store.addTemplate().document.sheets;
+ for(const title of ['Test A','Test B']){
+  const {id}=h.store.saveRecord({sheetId:root.id,title,notes:'',tags:[],values:{},fileLinks:[]}).result;
+  h.store.saveRecord({sheetId:contacts.id,title:'Detail '+title,values:{[contacts.fields[0].id]:[id]},notes:'',tags:[],fileLinks:[]});
+ }
+ h.ui.activate();await flush();
+ const get=id=>h.els.get('notes-'+id);
+ get('search').value='Test';get('search').events.input();
+ const cards=()=>descendants(get('table')).filter(node=>node.tagName==='ARTICLE');
+ const [first,second]=cards();
+ const check=descendants(second).find(node=>node.tagName==='INPUT');
+ assert.equal(check.disabled,false);
+ findButton(first,'總覽').events.click({stopPropagation(){}});
+ const viewed=h.ui.context().recordId;
+ check.checked=true;check.events.change();
+ assert.equal(h.ui.context().recordId,viewed);
+ assert.equal(first.attrs['aria-current'],'true');
+ assert.equal(second.attrs['aria-selected'],'true');
+ assert.equal(second.attrs['aria-current'],'false');
+ findButton(first,'明細 ›').events.click({stopPropagation(){}});
+ assert.equal(h.ui.context().masterId,viewed);
+ assert.match(get('master-heading').textContent,/^Test [AB]$/);
+ assert.equal(get('new-record').textContent,'＋ 新增明細');
+ get('master-back').events.click();
+ assert.equal(get('search').value,'Test');
+ assert.equal(cards().length,2);
+ assert.deepEqual(h.errors,[]);
+});
+
+test('update range is inclusive, round-trips in saved views, and clears without leaving stale filters',async t=>{
+ const h=setup(t),root=h.store.saveSheet({name:'Range',fields:[]}).document.sheets[0];
+ const record=h.store.saveRecord({sheetId:root.id,title:'Today',values:{},notes:'',tags:[],fileLinks:[]}).document.records[0];
+ h.ui.activate();await flush();
+ const get=id=>h.els.get('notes-'+id),day=record.updatedAt.slice(0,10);
+ get('updated-from').value=day;get('updated-to').value=day;get('updated-to').events.change();
+ assert.match(get('table').textContent,/Today/);
+ get('manage-tools').events.click();get('tool-name').value='Day';get('tool-save-view').events.click();await flush();
+ const option=get('saved-views').children.find(node=>node.textContent==='Day');
+ get('tools-close').events.click();
+ get('updated-from').value='9999-12-31';get('updated-from').events.change();
+ assert.equal(get('date-warning').hidden,false);
+ assert.equal(get('filter-done').disabled,true);
+ assert.doesNotMatch(get('table').textContent,/Today/);
+ get('clear-filters').events.click();
+ assert.equal(get('updated-from').value,'');
+ assert.equal(get('updated-to').value,'');
+ get('saved-views').value=option.value;get('saved-views').events.change();
+ assert.equal(get('updated-from').value,day);
+ assert.equal(get('updated-to').value,day);
+ assert.equal(get('filter-done').disabled,false);
+ assert.deepEqual(h.errors,[]);
+});
+
+test('empty disclosure keeps zero and false visible; legacy widths are preserved',async t=>{
+ const h=setup(t,{settings:{notesView:'cards',notesCardWidthMode:'fixed',notesCardMaxWidth:325}});
+ const sheet=h.store.saveSheet({name:'Fields',fields:['number','checkbox','text'].map((type,i)=>({type,id:crypto.randomUUID(),label:['Amount','Flag','Optional'][i]}))}).document.sheets[0];
+ h.store.saveRecord({sheetId:sheet.id,title:'Card',notes:'',tags:[],fileLinks:[],values:{[sheet.fields[0].id]:0,[sheet.fields[1].id]:false}});
+ h.ui.activate();await flush();
+ const table=h.els.get('notes-table'),grid=descendants(table).find(n=>n.className==='notes-card-grid');
+ assert.equal(grid.dataset.widthMode,'fixed');
+ assert.equal(grid.style['--notes-card-max-width'],'325px');
+ findButton(table,'Card').events.click();
+ const body=h.els.get('notes-detail-body'),fields=body.children.find(n=>n.tagName==='DL');
+ assert.match(fields.textContent,/Amount0.*Flag/);
+ const empty=body.children.find(n=>n.tagName==='DETAILS'&&n.textContent.includes('Optional'));
+ assert.ok(empty&&!empty.open);
+ assert.doesNotMatch(empty.textContent,/Amount|Flag/);
 });
