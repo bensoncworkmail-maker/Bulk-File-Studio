@@ -30,7 +30,7 @@
 #workspace-favorite-clear-selection:disabled {display:none}
 #notes-page .notes-card-grid{gap:var(--studio-gap);padding:var(--studio-gap);align-items:stretch}
 #notes-page .notes-card-grid[data-width-mode=title]>.notes-card{
- flex-grow:1;max-inline-size:min(100%,var(--notes-card-max-width,420px));
+ flex-grow:0;max-inline-size:min(100%,var(--notes-card-max-width,420px));
 }
 #notes-page .notes-card{border-radius:10px;background:var(--panel);border-color:var(--line)}
 #notes-page .notes-card:is(:hover,:focus-within){border-color:var(--accent)}
@@ -284,9 +284,9 @@
 #notes-filter-menu #notes-status-filter-wrap{max-width:100%;width:100%}
 #notes-panel-controls #notes-status-slot:has(>[hidden]){display:none}
 #notes-page #notes-table[data-view=cards]{background:var(--surface);border-color:transparent}
-#notes-page .notes-card-grid[data-width-mode=auto]{--auto-min:276px;grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--auto-min)),1fr))}
-#notes-page .notes-card-grid[data-width-mode=auto][data-card-size=small]{--auto-min:216px}
-#notes-page .notes-card-grid[data-width-mode=auto][data-card-size=large]{--auto-min:340px}
+#notes-page .notes-card-grid[data-width-mode=auto]{
+ grid-template-columns:repeat(var(--notes-columns,1),minmax(0,1fr));gap:14px;padding:0;margin:12px;
+}
 #notes-page .notes-card-grid[data-width-mode=fixed]{grid-template-columns:repeat(auto-fill,min(100%,var(--notes-card-max-width,420px)))}
 #notes-page .notes-card-grid>.notes-card{min-width:0;gap:8px;padding:clamp(10px,var(--studio-gap),16px);border-radius:12px;box-shadow:0 2px 4px #18124205}
 #notes-page .notes-card-grid .notes-card-title{font-size:calc(15px * var(--font-scale,1));line-height:1.4}
@@ -334,3 +334,60 @@
 #notes-page #notes-table[data-view=cards] .notes-card-title{flex-basis:95px}
 #notes-page #notes-table .notes-card-grid[data-width-mode=title] .notes-card-title{flex-basis:auto}
 #notes-detail-body .notes-related{width:100%;min-width:0;overflow-wrap:anywhere}
+
+/* Workspace cards and collapsed commands */
+#notes-panel-tools #notes-selection-slot{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:36px}
+#notes-selection-slot #notes-selection-bar{flex:1 1 200px;width:auto}
+#notes-layout-label{order:2;margin-inline-start:auto;color:var(--muted);font-size:12px}
+#notes-page .notes-card-grid[data-width-mode=auto]>.notes-card{padding:16px;gap:10px;cursor:pointer}
+#notes-page #notes-table .notes-card-grid[data-width-mode=auto] .notes-card-title{flex:1 1 100%;order:5;font-size:calc(16px * var(--font-scale,1));line-height:1.45}
+#notes-page .notes-card-grid .notes-card-top{align-items:center;gap:8px}
+#notes-page .notes-card-top .notes-card-footer-fields{order:-1;flex:0 1 auto;max-width:65%}
+#notes-page .notes-card-top input{order:-2}
+#notes-page .notes-card-top .notes-card-tags{display:flex;flex-wrap:wrap;margin-inline-start:auto;gap:4px;min-width:0;max-width:100%}
+#notes-page .notes-card-top .notes-chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#notes-page .notes-card-grid .notes-card-note{color:var(--muted);line-height:1.65;overflow-wrap:anywhere}
+#notes-page .notes-card-grid .notes-card-footer small{font-size:calc(12px * var(--font-scale,1));white-space:normal}
+#notes-page .notes-card-grid .notes-card-footer{padding-top:10px}
+#notes-page .notes-card-grid .notes-card:hover:not(.notes-current,.notes-marked){background:color-mix(in srgb,var(--accent) 4%,var(--panel))}
+@media not (pointer:coarse){
+ #notes-page .notes-card:not(:hover,:focus-within) .notes-inline-edit{opacity:0;pointer-events:none}
+}
+#notes-detail-body>dl{font-size:calc(14px * var(--font-scale,1));grid-template-columns:minmax(65px,25%) minmax(0,1fr);gap:10px 12px}
+#notes-detail-body .notes-wide-label,#notes-detail-body .notes-wide-label+dd{grid-column:1/-1}
+#notes-detail-body .notes-wide-label+dd{line-height:1.75}
+#notes-detail-body .notes-copy-heading{flex-wrap:wrap;align-items:center}
+#notes-detail-body .notes-copy-heading h2{flex:1 1 155px;margin:0}
+#notes-table-actions-slot .notes-menu-text,#notes-compact-actions .notes-wide-icon{display:none}
+#notes-table-actions-slot [popovertarget=notes-sheet-options]{order:-1}
+#notes-table-actions-slot [popovertarget=notes-view-actions]{order:-2}
+#notes-page #notes-compact-actions{padding:8px;width:min(248px,calc(100vw - 40px));text-align:left}
+#notes-page #notes-compact-actions :is(#notes-table-actions,#notes-selection-bar,#notes-current-actions):not([hidden]){
+ display:grid;grid-template-columns:minmax(0,1fr);justify-items:stretch;width:100%;gap:3px;justify-content:stretch;
+}
+#notes-page #notes-compact-actions :is(.btn,.notes-select-all):not([hidden]){
+ display:flex;justify-content:flex-start;align-items:center;gap:9px;min-height:36px;width:100%;padding:7px 10px;
+ font-size:calc(14px * var(--font-scale,1));border:0;box-shadow:none;letter-spacing:normal;text-align:left;cursor:pointer;
+}
+#notes-page #notes-compact-actions .btn-ghost:not(:hover,:focus-visible){background:transparent}
+#notes-page #notes-compact-actions :is(.btn-ghost,.notes-select-all):hover{background:var(--studio-tint)}
+#notes-compact-actions #notes-quickbar>summary:after{content:'▾';margin-left:auto}
+#notes-compact-actions #notes-quickbar[open]>summary:after{content:'▴'}
+#notes-compact-actions #notes-quickbar{width:100%}
+#notes-compact-actions #notes-quickbar .notes-overflow-menu{width:100%;padding:4px}
+#notes-compact-actions #notes-selection-bar{margin-top:6px}
+@container(max-width:760px){
+ #notes-page .notes-card-grid[data-width-mode=auto]{gap:10px;margin:8px}
+ #notes-page .notes-card-grid[data-width-mode=auto]>.notes-card{padding:13px}
+}
+#notes-page #notes-compact-actions #notes-current-actions:has(#notes-record-reminder:disabled):has(#notes-inspect-current[hidden]),
+#notes-layout[data-blocked=true] #notes-panel-tools #notes-selection-slot{display:none}
+#notes-page #notes-table .notes-card-grid>.notes-card:only-child .notes-card-note{white-space:pre-line}
+#notes-page .notes-card-grid>.notes-card:not(:only-child) .notes-card-note{white-space:normal}
+#notes-detail-tabs:not([hidden])~#notes-panel-controls #notes-sheet-title{
+ position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+}
+#notes-page #notes-table .notes-card-grid>.notes-card .notes-card-top .notes-card-tags{max-inline-size:100%}
+#notes-page .notes-card-grid[data-width-mode=auto] .notes-card-top .notes-card-tags{color:var(--muted)}
+#notes-page .notes-card-grid[data-width-mode=auto] .notes-card-top .notes-chip{background:transparent;border:none;color:inherit;font-size:12px}
+#notes-page .notes-card-grid[data-width-mode=auto] .notes-card-top .notes-chip:before{content:'#';opacity:.8;margin-right:2px}

@@ -977,14 +977,14 @@
                 <button id="notes-bookmark-sheet" class="btn btn-ghost" type="button" hidden>☆ 收藏表格</button>
               <div id="notes-table-actions-slot"><div id="notes-table-actions" class="notes-tools">
                 <button type="button" class="btn btn-ghost" popovertarget="notes-view-actions" title="載入、儲存或管理檢視">檢視 ▾</button>
-            <details id="notes-quickbar" class="notes-overflow"><summary class="btn btn-ghost" title="複製與匯出" aria-label="複製與匯出">•••</summary><div class="notes-overflow-menu">
+            <details id="notes-quickbar" class="notes-overflow"><summary class="btn btn-ghost" title="複製與匯出" aria-label="複製與匯出"><span class="notes-wide-icon">•••</span><span class="notes-menu-text">複製與匯出</span></summary><div class="notes-overflow-menu">
               <button id="notes-copy-table" class="btn btn-ghost">複製篩選表格</button>
               <button id="notes-export-excel" class="btn btn-ghost" disabled title="匯出目前表格的篩選結果，可用貼上／Excel／CSV 建立紀錄重新匯入">匯出篩選表格（Excel）</button>
               <button id="notes-export-area" class="btn btn-ghost">匯出主表與明細</button>
               <span class="notes-hint">可複製表格或匯出目前表格的 Excel 檔案。</span>
             </div></details>
                 <label id="notes-grid-paste-label" hidden>儲存格貼上：<select id="notes-grid-paste-mode"><option value="create">建立新紀錄</option><option value="update">更新既有儲存格</option></select></label>
-                <button type="button" class="btn btn-ghost" popovertarget="notes-sheet-options" title="表格設定" aria-label="表格設定"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 11-4 0 2 2 0 114 0M17 17a2 2 0 11-4 0 2 2 0 114 0"/></svg></button>
+                <button type="button" class="btn btn-ghost" popovertarget="notes-sheet-options" title="表格設定" aria-label="表格設定"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 11-4 0 2 2 0 114 0M17 17a2 2 0 11-4 0 2 2 0 114 0"/></svg><span class="notes-menu-text">表格設定</span></button>
                 <button id="notes-new-record" class="btn btn-primary">＋ 紀錄</button>
               </div></div>
                 <div id="notes-header-more-slot"><details id="notes-compact-more" class="notes-overflow" hidden>
@@ -1063,6 +1063,7 @@
               </div>
             </div>
             <div id="notes-selection-slot" class="notes-selection-top">
+              <small id="notes-layout-label" hidden></small>
               <div id="notes-selection-bar" class="notes-selection-bar">
                 <small id="notes-card-select-hint" hidden>單擊開啟 · 多選時單擊只保留該筆 · Shift 範圍／Ctrl 增減</small>
                 <span id="notes-selected-count">已選 0 筆</span>
@@ -1084,6 +1085,7 @@
                 <label>狀態篩選欄位 <select id="notes-status-field" aria-label="指定此表格的狀態篩選欄位"></select></label>
                 <button id="notes-tabular-open" class="btn btn-ghost" title="貼上 CSV 或 Excel 儲存格，也可選擇 .xlsx 檔案">貼上／Excel／CSV 建立</button>
                 <button id="notes-open-drafts" type="button" class="btn btn-ghost">草稿筆記</button>
+                <button type="button" class="btn btn-ghost" id="notes-use-auto" title="只切換卡片寬度模式，保留欄位、高度和自訂寬度">套用自動排列</button>
                 <button id="notes-card-config" class="btn btn-ghost" title="調整卡片高度、顯示內容與各表格欄位">卡片設定</button>
                 <button id="notes-edit-sheet" class="btn btn-ghost">欄位與表格</button>
                 <button id="notes-delete-sheet" class="btn btn-ghost">將表格移至回收筒</button>

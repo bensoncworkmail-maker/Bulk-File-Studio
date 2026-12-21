@@ -100,7 +100,7 @@ test('card field choices are per table, persist through views and allow an empty
  const h=setup(t,{settings:{notesView:'cards'}}),state=h.store.addTemplate(),[root,contacts]=state.document.sheets;
  const client=h.store.saveRecord({sheetId:root.id,title:'Acme',notes:'',tags:[],values:{},fileLinks:[]}).result.id;
  const phone=contacts.fields.find(field=>field.type==='phone'),email=contacts.fields.find(field=>field.type==='email');
- h.store.saveRecord({sheetId:contacts.id,title:'Alice',notes:'Private note',tags:['VIP'],values:{[contacts.fields[0].id]:[client],[phone.id]:'12345',[email.id]:'alice@example.com'},fileLinks:[]});h.ui.activate();await flush();findButton(h.els.get('notes-table'),'Acme').events.click();
+ h.store.saveRecord({sheetId:contacts.id,title:'Alice',notes:'Private note',tags:['VIP'],values:{[contacts.fields[0].id]:[client],[phone.id]:'12345',[email.id]:'alice@example.com'},fileLinks:[]});h.ui.activate();await flush();findButton(h.els.get('notes-table'),'1 筆明細').events.click({stopPropagation(){}});
  h.els.get('notes-card-config').events.click();await flush();assert.equal(h.els.get('notes-card-dialog').open,true);
  const labels=h.els.get('notes-card-fields').children;for(const row of labels)row.children[1].children[0].checked=row.children[1].textContent===email.label;
  const position=h.els.get('notes-card-value-position');
@@ -137,7 +137,7 @@ test('card display dialog applies compact height and visibility together and ref
 });
 test('sparse cards omit empty bodies and zero link counts, and custom relation fields can be hidden separately',async t=>{
  const h=setup(t,{settings:{notesView:'cards',notesCardShowContext:false,notesCardShowParent:false,notesCardShowDate:false}}),state=h.store.addTemplate(),[root,contacts]=state.document.sheets;
- const parent=h.store.saveRecord({sheetId:root.id,title:'Acme',notes:'',tags:[],values:{},fileLinks:[]}).result.id;h.store.saveRecord({sheetId:contacts.id,title:'Alice',notes:'',tags:[],values:{[contacts.fields[0].id]:[parent]},fileLinks:[]});h.preferences.notesCardFields={...h.preferences.notesCardFields,[contacts.id]:[contacts.fields[0].id]};h.ui.activate();await flush();findButton(h.els.get('notes-table'),'Acme').events.click();assert.match(h.els.get('notes-table').textContent,/Acme/);h.preferences.notesCardShowRelations=false;h.ui.settingsChanged(['notesCardShowRelations']);assert.doesNotMatch(h.els.get('notes-table').textContent,/Acme|0 個位置/);assert.equal(descendants(h.els.get('notes-table')).some(node=>node.className==='notes-card-body'),false);h.preferences.notesCardShowEmptyLinks=true;h.ui.settingsChanged(['notesCardShowEmptyLinks']);assert.match(h.els.get('notes-table').textContent,/0 個位置/);assert.deepEqual(h.errors,[]);
+ const parent=h.store.saveRecord({sheetId:root.id,title:'Acme',notes:'',tags:[],values:{},fileLinks:[]}).result.id;h.store.saveRecord({sheetId:contacts.id,title:'Alice',notes:'',tags:[],values:{[contacts.fields[0].id]:[parent]},fileLinks:[]});h.preferences.notesCardFields={...h.preferences.notesCardFields,[contacts.id]:[contacts.fields[0].id]};h.ui.activate();await flush();findButton(h.els.get('notes-table'),'1 筆明細').events.click({stopPropagation(){}});assert.match(h.els.get('notes-table').textContent,/Acme/);h.preferences.notesCardShowRelations=false;h.ui.settingsChanged(['notesCardShowRelations']);assert.doesNotMatch(h.els.get('notes-table').textContent,/Acme|0 個位置/);assert.equal(descendants(h.els.get('notes-table')).some(node=>node.className==='notes-card-body'),false);h.preferences.notesCardShowEmptyLinks=true;h.ui.settingsChanged(['notesCardShowEmptyLinks']);assert.match(h.els.get('notes-table').textContent,/0 個位置/);assert.deepEqual(h.errors,[]);
 });
 test('external detail tabs hide when no master context is available, in trash or in global search',async t=>{
  const h=setup(t),state=h.store.addTemplate(),root=state.document.sheets[0];h.store.saveRecord({sheetId:root.id,title:'Acme',notes:'',tags:[],values:{},fileLinks:[]});h.ui.activate();await flush();findButton(h.els.get('notes-table'),'Acme').events.click();assert.equal(h.els.get('notes-detail-tabs').hidden,false);h.els.get('notes-search-scope').value='all';h.els.get('notes-search-scope').events.change();assert.equal(h.els.get('notes-detail-tabs').hidden,true);assert.equal(h.els.get('notes-table').attrs.role,'region');h.els.get('notes-search-scope').value='sheet';h.els.get('notes-search-scope').events.change();assert.equal(h.els.get('notes-detail-tabs').hidden,false);h.els.get('notes-trash-view').events.click();assert.equal(h.els.get('notes-detail-tabs').hidden,true);h.els.get('notes-area-select').value='ungrouped';h.els.get('notes-area-select').events.change();assert.equal(h.els.get('notes-detail-tabs').hidden,true);assert.deepEqual(h.errors,[]);
@@ -164,11 +164,11 @@ test('Excel source worksheet can be chosen and edited text invalidates earlier p
  const h=setup(t),state=h.store.addTemplate();h.ui.activate();await flush();h.api.chooseTableFile=async()=>({name:'Clients.xlsx',sheets:[{name:'First',rows:[['Name'],['A']]},{name:'Second',rows:[['Name'],['B']]}],warnings:['Only stored values']});h.els.get('notes-tabular-open').events.click();h.els.get('notes-table-file').events.click();await flush();assert.equal(h.els.get('notes-table-sheet').hidden,false);h.els.get('notes-table-sheet').value='1';h.els.get('notes-table-sheet').events.change();h.els.get('notes-table-preview-button').events.click();await flush();assert.match(h.els.get('notes-table-preview').textContent,/B/);assert.equal(h.els.get('notes-table-apply').disabled,false);h.els.get('notes-table-text').value='Name\nC';h.els.get('notes-table-text').events.input();assert.equal(h.els.get('notes-table-apply').disabled,true);assert.equal(h.els.get('notes-table-mapping').children.length,0);h.els.get('notes-table-read').events.click();h.els.get('notes-table-preview-button').events.click();await flush();assert.match(h.els.get('notes-table-preview').textContent,/C/);h.els.get('notes-table-cancel').events.click();assert.equal(h.store.get().document.records.length,0);assert.deepEqual(h.errors,[]);
 });
 
-test('clicking a title opens the master and a single click on a detail card opens its overview',async t=>{
+test('clicking a title previews the master, the detail action navigates and a single click on a detail card opens its overview',async t=>{
  const h=setup(t,{settings:{notesView:'cards',notesOpenMode:'double',notesCardSelection:true}}),state=h.store.addTemplate(),[root,contacts]=state.document.sheets;
  const parent=h.store.saveRecord({sheetId:root.id,title:'Acme',values:{},notes:'',tags:[],fileLinks:[]}).result.id;h.store.saveRecord({sheetId:contacts.id,title:'Alice',values:{[contacts.fields[0].id]:[parent]},notes:'',tags:[],fileLinks:[]});h.ui.activate();await flush();
  let card=descendants(h.els.get('notes-table')).find(n=>n.tagName==='ARTICLE');assert.equal(descendants(card).some(n=>n.tagName==='BUTTON'&&n.textContent==='查看'),false);assert.equal(h.els.has('notes-card-mode'),false);assert.equal(h.els.has('settings-notes-card-selection'),false);
- findButton(card,'Acme').events.click();assert.equal(h.els.get('notes-detail-tabs').hidden,false);assert.match(h.els.get('notes-master-heading').textContent,/Acme/);assert.match(h.els.get('notes-selected-count').textContent,/0 筆/);
+ findButton(card,'Acme').events.click();assert.match(h.els.get('notes-detail-body').textContent,/Acme/);assert.equal(h.els.get('notes-detail-tabs').hidden,true);findButton(card,'1 筆明細').events.click({stopPropagation(){}});assert.equal(h.els.get('notes-detail-tabs').hidden,false);assert.match(h.els.get('notes-master-heading').textContent,/Acme/);assert.match(h.els.get('notes-selected-count').textContent,/0 筆/);
  card=descendants(h.els.get('notes-table')).find(n=>n.tagName==='ARTICLE');card.events.click({detail:1});assert.equal(h.els.get('notes-detail').hidden,false);assert.match(h.els.get('notes-detail-body').textContent,/Alice/);assert.match(h.els.get('notes-selected-count').textContent,/0 筆/);assert.deepEqual(h.errors,[]);
 });
 test('card checkboxes and Shift/Ctrl select without opening, with checkbox anchor and range across pages',async t=>{
@@ -278,7 +278,7 @@ test('master and detail card widths both honor the configured title mode',async 
 test('detail tools collapse without clearing filters or selection, persist their state, and leave table tabs visible',async t=>{
  const h=setup(t),s=h.store.addTemplate(),[root,contacts]=s.document.sheets,client=h.store.saveRecord({sheetId:root.id,title:'Client',notes:'',tags:[],values:{},fileLinks:[]}).result.id;
  h.store.saveRecord({sheetId:contacts.id,title:'Alice',notes:'',tags:[],values:{[contacts.fields[0].id]:[client]},fileLinks:[]});h.ui.activate();await flush();findButton(h.els.get('notes-table'),'Client').events.click();
- const panel=h.els.get('notes-panel-tools');assert.equal(panel.hidden,true);assert.equal(h.els.get('notes-detail-tabs').hidden,false);assert.match(h.els.get('notes-panel-tools-summary').textContent,/聯絡人.*1 筆/);
+ const panel=h.els.get('notes-panel-tools');assert.equal(panel.hidden,true);assert.equal(h.els.get('notes-detail-tabs').hidden,false);assert.match(h.els.get('notes-detail-tabs').textContent,/聯絡人/);assert.match(h.els.get('notes-panel-tools-summary').textContent,/^1 筆/);
  setToolbarOpen(h,true);assert.equal(h.preferences.notesDetailToolsExpanded,true);h.els.get('notes-search').value='Alice';h.els.get('notes-search').events.input();h.els.get('notes-select-filtered').events.click();
  setToolbarOpen(h,false);assert.equal(h.preferences.notesDetailToolsExpanded,false);assert.equal(h.els.get('notes-search').value,'Alice');assert.match(h.els.get('notes-panel-tools-summary').textContent,/搜尋：Alice.*已勾選 1 筆/);assert.match(h.els.get('notes-table').textContent,/Alice/);
  h.els.get('notes-master-back').events.click();assert.equal(panel.hidden,false);assert.equal(h.preferences.notesDetailToolsExpanded,false);assert.deepEqual(h.errors,[]);
@@ -295,7 +295,7 @@ test('direct shared locations stay editable and offer open/show without a favori
 
 test('master and detail toolbars collapse independently and view modes do not overwrite another group',async t=>{
  const h=setup(t),state=h.store.addTemplate(),[root,detail]=state.document.sheets,master=h.store.saveRecord({sheetId:root.id,title:'Acme',notes:'',tags:[],values:{},fileLinks:[]}).result.id;h.store.saveRecord({sheetId:detail.id,title:'Contact',notes:'',tags:[],values:{[detail.fields[0].id]:[master]},fileLinks:[]});h.ui.activate();await flush();const panel=h.els.get('notes-panel-tools');assert.equal(panel.hidden,false);setToolbarOpen(h,false);assert.equal(h.preferences.notesMasterToolsExpanded,false);h.els.get('notes-view-cards').events.click();assert.equal(h.preferences.notesTableViews[root.id],'cards');assert.equal(h.preferences.notesDetailView,'list');assert.equal(h.els.get('notes-table').dataset.view,'cards');
- findButton(h.els.get('notes-table'),'Acme').events.click();assert.equal(panel.hidden,true);assert.equal(h.els.get('notes-table').dataset.view,'list');setToolbarOpen(h,true);h.els.get('notes-view-grid').events.click();assert.equal(h.preferences.notesTableViews[detail.id],'grid');assert.equal(h.preferences.notesTableViews[root.id],'cards');assert.equal(h.els.get('notes-table').dataset.view,'grid');h.els.get('notes-master-back').events.click();assert.equal(panel.hidden,true);assert.equal(h.els.get('notes-table').dataset.view,'cards');assert.equal(h.preferences.notesDetailToolsExpanded,true);assert.deepEqual(h.errors,[]);
+ findButton(h.els.get('notes-table'),'1 筆明細').events.click({stopPropagation(){}});assert.equal(panel.hidden,true);assert.equal(h.els.get('notes-table').dataset.view,'list');setToolbarOpen(h,true);h.els.get('notes-view-grid').events.click();assert.equal(h.preferences.notesTableViews[detail.id],'grid');assert.equal(h.preferences.notesTableViews[root.id],'cards');assert.equal(h.els.get('notes-table').dataset.view,'grid');h.els.get('notes-master-back').events.click();assert.equal(panel.hidden,true);assert.equal(h.els.get('notes-table').dataset.view,'cards');assert.equal(h.preferences.notesDetailToolsExpanded,true);assert.deepEqual(h.errors,[]);
 });
 test('each master and detail table keeps its own view mode across navigation',async t=>{
  const h=setup(t,{settings:{notesMasterView:'list',notesDetailView:'list'}});
@@ -307,7 +307,7 @@ test('each master and detail table keeps its own view mode across navigation',as
  const mode=()=>h.els.get('notes-table').dataset.view;
  await h.ui.openSearchTarget('sheet',clients.id);
  h.els.get('notes-view-cards').events.click();
- findButton(h.els.get('notes-table'),'Acme').events.click();
+ findButton(h.els.get('notes-table'),'0 筆明細').events.click({stopPropagation(){}});
  assert.equal(mode(),'list');
  h.els.get('notes-view-grid').events.click();
  const selectDetail=name=>h.els.get('notes-detail-tabs').children.find(tab=>tab.textContent.startsWith(name)).events.click();
@@ -534,10 +534,10 @@ test('card field ordering survives apply and the color editor leaves names in a 
  const drag={dataTransfer:{setData(){}},preventDefault(){}};
  addressRow.children[0].events.dragstart(drag);
  codeRow.events.dragover(drag);codeRow.events.drop(drag);
- assert.match(h.els.get('notes-card-preview').textContent,/地址HK客戶代號A-10.*合作中/);
+ assert.match(h.els.get('notes-card-preview').textContent,/合作中.*地址HK客戶代號A-10/);
  h.els.get('notes-card-apply').events.click();h.els.get('notes-card-cancel').events.click();
  assert.deepEqual([...h.preferences.notesCardFields[root.id]].slice(0,2),[address.id,code.id]);
- assert.match(h.els.get('notes-table').textContent,/地址HK客戶代號A-10.*合作中/);
+ assert.match(h.els.get('notes-table').textContent,/合作中.*地址HK客戶代號A-10/);
  h.els.get('notes-edit-sheet').events.click();
  const editor=h.els.get('notes-field-editor');
  const entry=descendants(editor).find(node=>node.className==='notes-option-color-row');
@@ -731,12 +731,15 @@ test('record overview copies only the requested text, preserving whitespace and 
  assert.deepEqual(h.errors,[]);
 });
 
-test('cards place selected status next to the date and omit it when hidden by the card layout',async t=>{
+test('cards place selected status in the header unless explicitly positioned and omit it when hidden by the card layout',async t=>{
  const h=setup(t,{settings:{notesView:'cards'}}),sheet=h.store.addTemplate().document.sheets[0],[code,status]=sheet.fields;
  h.store.saveRecord({sheetId:sheet.id,title:'Card',notes:'',tags:[],values:{[code.id]:'001',[status.id]:'合作中'},fileLinks:[]});
  h.ui.activate();await flush();
  const card=()=>descendants(h.els.get('notes-table')).find(node=>node.tagName==='ARTICLE');
  const footer=()=>card().children.find(node=>node.className==='notes-card-footer');
+ assert.match(card().children[0].textContent,/合作中/);
+ assert.doesNotMatch(footer().textContent,/合作中/);
+ h.preferences.notesCardFieldPositions={[sheet.id]:{[status.id]:'footer'}};h.ui.settingsChanged(['notesCardFieldPositions']);
  assert.match(footer().textContent,/\d{4}-\d{2}-\d{2}合作中/);
  assert.doesNotMatch(card().children.find(node=>node.className==='notes-card-body').textContent,/合作中/);
  h.preferences.notesCardFields={[sheet.id]:[code.id]};h.ui.settingsChanged(['notesCardFields']);
@@ -1008,14 +1011,14 @@ test('card overview remains current when another checkbox changes; breadcrumb re
  const [first,second]=cards();
  const check=descendants(second).find(node=>node.tagName==='INPUT');
  assert.equal(check.disabled,false);
- findButton(first,'總覽').events.click({stopPropagation(){}});
+ first.events.click({detail:1});assert.ok(h.ui.context().recordId);
  const viewed=h.ui.context().recordId;
  check.checked=true;check.events.change();
  assert.equal(h.ui.context().recordId,viewed);
  assert.equal(first.attrs['aria-current'],'true');
  assert.equal(second.attrs['aria-selected'],'true');
  assert.equal(second.attrs['aria-current'],'false');
- findButton(first,'明細 ›').events.click({stopPropagation(){}});
+ findButton(first,'1 筆明細').events.click({stopPropagation(){}});
  assert.equal(h.ui.context().masterId,viewed);
  assert.match(get('master-heading').textContent,/^Test [AB]$/);
  assert.equal(get('new-record').textContent,'＋ 新增明細');
@@ -1063,4 +1066,55 @@ test('empty disclosure keeps zero and false visible; legacy widths are preserved
  const empty=body.children.find(n=>n.tagName==='DETAILS'&&n.textContent.includes('Optional'));
  assert.ok(empty&&!empty.open);
  assert.doesNotMatch(empty.textContent,/Amount|Flag/);
+});
+
+test('auto layout follows the prototype width thresholds, limits columns by row count and disconnects after filtering',async t=>{
+ const h=setup(t,{settings:{notesView:'cards',notesCardWidthMode:'title',notesCardMaxWidth:720,notesCardHeight:180}});
+ let resize,observed;
+ h.window.ResizeObserver=class {
+  constructor(fn){resize=fn;}
+  observe(grid){observed=grid;}
+  disconnect(){observed=null;}
+ };
+ h.window.requestAnimationFrame=fn=>fn();
+ const sheet=h.store.saveSheet({name:'Cards',fields:[]}).document.sheets[0];
+ for(let i=0;i<6;i++)h.store.saveRecord({sheetId:sheet.id,title:'Project '+i,notes:'Project '+i+'\n------\nSummary\n\nMore',values:{},tags:[],fileLinks:[]});
+ h.ui.activate();await flush();
+ const get=id=>h.els.get('notes-'+id);
+ assert.equal(get('table').children[0].dataset.widthMode,'title');
+ get('use-auto').events.click();
+ assert.equal(h.preferences.notesCardWidthMode,'auto');
+ assert.equal(h.preferences.notesCardMaxWidth,720);
+ assert.equal(h.preferences.notesCardHeight,180);
+ const grid=get('table').children[0];
+ assert.equal(observed===grid,true);
+ grid.isConnected=true;
+ for(const [width,cols] of [[1334,4],[855,2],[856,3],[1800,6],[320,1]]){
+  grid.clientWidth=width;resize();
+  assert.equal(grid.style['--notes-columns'],String(cols));
+ }
+ get('search').value='Project 4';get('search').events.input();
+ assert.equal(observed===grid,false);
+ observed.isConnected=true;observed.clientWidth=1334;resize();
+ assert.equal(observed.style['--notes-columns'],'1');
+ assert.equal(descendants(observed).find(n=>n.className==='notes-card-note').textContent,'Summary\n\nMore');
+ get('view-list').events.click();
+ assert.equal(observed===null,true);
+ assert.equal(get('layout-label').hidden,true);
+});
+
+test('collapsed export menu closes when the toolbar is restored and its labels remain available',async t=>{
+ const h=setup(t,{settings:{notesMasterToolsExpanded:true,notesShowQuickBar:true}});
+ h.store.addTemplate();h.ui.activate();await flush();
+ const get=id=>h.els.get('notes-'+id);
+ setToolbarOpen(h,false);
+ const quick=get('quickbar');
+ assert.equal(get('compact-actions').children.includes(get('table-actions')),true);
+ quick.open=true;
+ setToolbarOpen(h,true);
+ assert.equal(quick.open,false);
+ assert.equal(get('table-actions-slot').children.includes(get('table-actions')),true);
+ const {documentFromHTML}=require('./helpers/dom');
+ const doc=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
+ assert.match(doc.getElementById('notes-table-actions').textContent,/複製與匯出.*表格設定/s);
 });
