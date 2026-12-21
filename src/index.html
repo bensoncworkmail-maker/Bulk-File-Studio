@@ -30,7 +30,9 @@
     <script src="operation-ui.js" defer></script>
   <link rel="stylesheet" href="graphite-theme.css"><link rel="stylesheet" href="text-compare.css"><link rel="stylesheet" href="prompt-builder.css"><link rel="stylesheet" href="record-browser.css"><link rel="stylesheet" href="floating-workspace.css"></head>
   <body>
+    <div id="w-menu" popover="auto"></div><dialog id="w-dialog" aria-label="工作區顯示設定"></dialog>
     <div class="app-shell">
+      <div id="w-header" hidden></div>
       <header class="app-header">
         <div class="brand-wrap">
           <div class="brand-icon">↗</div>
@@ -903,6 +905,7 @@
         <section id="logs-page" class="productivity-page tool-view hidden" aria-label="查看紀錄"></section>
       </section>
       <section id="notes-page" class="notes-page hidden" aria-labelledby="notes-title">
+        <div id="w-welcome" hidden></div>
         <div class="notes-top">
           <div>
             <h1 id="notes-title">資料工作區</h1>
@@ -918,6 +921,7 @@
             <details id="notes-tools-menu" class="notes-overflow">
               <summary class="btn btn-secondary">更多操作 ▾</summary>
               <div class="notes-overflow-menu">
+                <button id="w-preferences" class="btn btn-ghost">新版介面與顯示偏好</button>
                 <button id="notes-menu-preview" type="button" class="btn btn-ghost">選檔預覽</button>
                 <button id="notes-menu-ocr" type="button" class="btn btn-ghost" aria-haspopup="dialog">離線 OCR</button>
                 <button id="notes-template" class="btn btn-secondary">範本庫</button>
@@ -937,8 +941,8 @@
           <aside id="notes-sidebar" class="notes-sidebar">
             <div class="notes-sidebar-head"><strong>主表</strong><button id="notes-sidebar-new-master" class="btn btn-ghost" title="新增主表">＋</button><button id="notes-organize" class="btn btn-ghost" title="批次管理主表及明細表">批次</button><button id="notes-panel-view" class="btn btn-ghost" title="切換側欄清單／卡片" aria-pressed="false">▦</button></div>
             <div class="notes-nav-search"><input id="notes-nav-search" type="search" maxlength="120" placeholder="搜尋主表名稱…" aria-label="搜尋主表"><button id="notes-nav-clear" class="btn btn-ghost" aria-label="清除側欄搜尋" hidden>✕</button></div>
-            <div id="notes-sheets"></div>
-            <button id="notes-open-storage" class="btn btn-ghost">本機資料位置 ↗</button>
+            <div id="w-shortcuts" hidden></div><div id="notes-sheets"></div>
+            <div id="w-sidebar-bottom" hidden></div><button id="notes-open-storage" class="btn btn-ghost">本機資料位置 ↗</button>
             <div id="notes-legacy-group-controls" hidden aria-hidden="true">
               <button id="notes-new-area" hidden></button><button id="notes-edit-area" hidden></button><button id="notes-group-menu" hidden></button><button id="notes-nav-focus" hidden></button><button id="notes-nav-collapse-all" hidden></button><p id="notes-nav-current" hidden></p>
               <label id="notes-master-picker"><span id="notes-master-label"></span><select id="notes-master-select"></select></label><label id="notes-nav-category-field"><select id="notes-nav-category"></select></label><select id="notes-nav-layout"><option value="flat">主表</option><option value="masters">保留</option><option value="groups">保留</option></select><select id="notes-area-select"></select>
@@ -985,6 +989,7 @@
             </div></details>
                 <label id="notes-grid-paste-label" hidden>儲存格貼上：<select id="notes-grid-paste-mode"><option value="create">建立新紀錄</option><option value="update">更新既有儲存格</option></select></label>
                 <button type="button" class="btn btn-ghost" popovertarget="notes-sheet-options" title="表格設定" aria-label="表格設定"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 11-4 0 2 2 0 114 0M17 17a2 2 0 11-4 0 2 2 0 114 0"/></svg><span class="notes-menu-text">表格設定</span></button>
+                <button id="w-more" type="button" hidden aria-label="其他操作"></button>
                 <button id="notes-new-record" class="btn btn-primary">＋ 紀錄</button>
               </div></div>
                 <div id="notes-header-more-slot"><details id="notes-compact-more" class="notes-overflow" hidden>
@@ -1063,7 +1068,7 @@
               </div>
             </div>
             <div id="notes-selection-slot" class="notes-selection-top">
-              <small id="notes-layout-label" hidden></small>
+              <div id="w-layout" hidden></div><small id="notes-layout-label" hidden></small>
               <div id="notes-selection-bar" class="notes-selection-bar">
                 <small id="notes-card-select-hint" hidden>單擊開啟 · 多選時單擊只保留該筆 · Shift 範圍／Ctrl 增減</small>
                 <span id="notes-selected-count">已選 0 筆</span>
@@ -1085,6 +1090,7 @@
                 <label>狀態篩選欄位 <select id="notes-status-field" aria-label="指定此表格的狀態篩選欄位"></select></label>
                 <button id="notes-tabular-open" class="btn btn-ghost" title="貼上 CSV 或 Excel 儲存格，也可選擇 .xlsx 檔案">貼上／Excel／CSV 建立</button>
                 <button id="notes-open-drafts" type="button" class="btn btn-ghost">草稿筆記</button>
+                <button id="w-config" class="btn btn-ghost">排列、密度與單擊行為</button>
                 <button type="button" class="btn btn-ghost" id="notes-use-auto" title="只切換卡片寬度模式，保留欄位、高度和自訂寬度">套用自動排列</button>
                 <button id="notes-card-config" class="btn btn-ghost" title="調整卡片高度、顯示內容與各表格欄位">卡片設定</button>
                 <button id="notes-edit-sheet" class="btn btn-ghost">欄位與表格</button>
@@ -1104,7 +1110,7 @@
               <button id="notes-bookmark-record" type="button" class="btn btn-ghost" aria-haspopup="dialog">☆ 收藏</button>
               <button id="notes-detail-close" class="btn btn-ghost" aria-label="關閉紀錄總覽">✕</button>
             </div>
-            <div id="notes-detail-body"></div>
+            <div id="w-heading"></div><div id="w-tabs" hidden></div><div id="notes-detail-body"></div>
           </aside>
         </div>
       </section>
@@ -3629,6 +3635,8 @@
     <script src="share-view-model.js" defer></script>
     <script src="share-receive-ui.js" defer></script>
     <script src="menu-dismiss.js" defer></script><script src="workspace-images-ui.js"></script>
+    <link rel="stylesheet" href="workspace-206.css">
+    <script src="workspace-206.js" defer></script>
     <script src="notes.js" defer></script>
     <script src="app-search.js" defer></script>
     <script src="workflow-model.js" defer></script><script src="organize-condition-editor.js" defer></script><script src="productivity-model.js" defer></script><script src="tool-views-ui.js" defer></script><script src="snippet-picker-model.js" defer></script><script src="snippet-picker-settings.js" defer></script><script src="calendar-scope.js" defer></script><script src="calendar-scope-settings.js" defer></script><script src="log-view-settings.js" defer></script><script src="dialog-sizes.js" defer></script><script src="planning-view.js" defer></script><script src="productivity.js" defer></script>

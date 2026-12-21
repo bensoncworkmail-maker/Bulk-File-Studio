@@ -257,7 +257,7 @@ const config={
     "notesSearchPaths": "notes",
     "notesSearchParent": "notes",
     "notesView": "notes",
-    "notesMasterView":"notes","notesDetailView":"notes","notesMasterToolsExpanded":"notes","notesStatusFilters":"notes","notesTableViews":"notes",
+    "notesMasterView":"notes","notesDetailView":"notes","notesMasterToolsExpanded":"notes","notesStatusFilters":"notes","notesWorkspace":"notes","notesTableViews":"notes",
     "notesCompact": "notes",
     "notesCardSize": "notes",
     "notesPanelWidth": "notes",

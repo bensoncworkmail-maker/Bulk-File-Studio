@@ -14,5 +14,18 @@
  }
  function viewGroup(scope,detail){return ['all','area','master'].includes(scope)?'mixed':scope==='masters'?'master':scope==='details'?'detail':detail?'detail':'master';}
  function viewKey(group){return group==='master'?'notesMasterView':group==='detail'?'notesDetailView':'notesView';}
- const exports={modes,eligible,normalizeFilter,normalizeFilters,statusField,statusOptions,selection,filter,normalizeViewModes,viewGroup,viewKey};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else globalThis.notesTableState=Object.freeze(exports);
+ function workspaceLayout(options,sheet){
+  const saved=options.notesWorkspace?.tables?.[sheet?.id]||{};
+  const d=saved.d??(/參考資料|備忘錄/.test(sheet?.name)?0:/^專案(清單)?$/.test(sheet?.name)?2:1);
+  const layout=saved.layout||options.notesCardWidthMode;
+  return {d,layout,width:saved.width||300,expand:saved.expand||false,min:[220,260,320][d],gap:[8,10,14][d]};
+ }
+ function workspaceProfile(options,profile){
+  const target={notesMasterView:'cards',notesDetailView:'cards',notesTableViews:{},notesMasterToolsExpanded:true,notesDetailToolsExpanded:true,notesPanelView:'list',notesCardHeight:0,notesCardWidthMode:'auto',notesPanelWidth:224,notesDetailWidth:380,notesCardShowContext:false,notesCardShowParent:false,notesCardShowType:false};
+  const cfg=options.notesWorkspace||{};
+  const snapshot=profile==='new'?Object.fromEntries(Object.keys(target).map(k=>[k,options[k]])):cfg.snapshot||{};
+  const patch=profile==='new'?target:cfg.profile==='new'?snapshot:{};
+  return {...patch,notesWorkspace:{...cfg,profile,snapshot}};
+ }
+ const exports={workspaceLayout,workspaceProfile,modes,eligible,normalizeFilter,normalizeFilters,statusField,statusOptions,selection,filter,normalizeViewModes,viewGroup,viewKey};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else globalThis.notesTableState=Object.freeze(exports);
 })();
