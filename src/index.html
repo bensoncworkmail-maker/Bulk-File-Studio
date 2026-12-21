@@ -972,6 +972,18 @@
                 <button id="notes-panel-toggle" class="notes-panel-toggle" type="button" aria-expanded="true" aria-controls="notes-panel-tools"><span id="notes-panel-arrow" aria-hidden="true">▾</span><span class="notes-panel-toggle-label">搜尋與操作</span><span id="notes-panel-tools-summary"></span></button>
                 <div id="notes-status-filter-wrap" class="notes-status-filter" role="group" aria-label="目前表格狀態篩選" hidden><label for="notes-status-filter" id="notes-status-filter-label">狀態</label><select id="notes-status-filter" aria-label="依目前表格狀態篩選"></select><button id="notes-status-clear" type="button" aria-label="清除此表狀態篩選" title="清除此表狀態篩選" hidden>×</button></div>
                 <button id="notes-bookmark-sheet" class="btn btn-ghost" type="button" hidden>☆ 收藏表格</button>
+              <div id="notes-table-actions-slot"><div id="notes-table-actions" class="notes-tools">
+            <details id="notes-quickbar" class="notes-overflow"><summary class="btn btn-ghost">資料操作 ▾</summary><div class="notes-overflow-menu">
+              <button id="notes-copy-table" class="btn btn-ghost">複製篩選表格</button>
+              <button id="notes-export-excel" class="btn btn-ghost" disabled title="匯出目前表格的篩選結果，可用貼上／Excel／CSV 建立紀錄重新匯入">匯出篩選表格（Excel）</button>
+              <button id="notes-export-area" class="btn btn-ghost">匯出主表與明細</button>
+              <button id="notes-clear-filters" class="btn btn-ghost">清除篩選</button>
+              <span class="notes-hint">可複製表格或匯出目前表格的 Excel 檔案。</span>
+            </div></details>
+                <label id="notes-grid-paste-label" hidden>儲存格貼上：<select id="notes-grid-paste-mode"><option value="create">建立新紀錄</option><option value="update">更新既有儲存格</option></select></label>
+                <button type="button" class="btn btn-ghost" popovertarget="notes-sheet-options">表格操作 ▾</button>
+                <button id="notes-new-record" class="btn btn-primary">＋ 紀錄</button>
+              </div></div>
                 <div id="notes-header-more-slot"><details id="notes-compact-more" class="notes-overflow" hidden>
                   <summary class="btn btn-ghost" aria-label="更多表格與批次操作">更多 ▾</summary>
                   <div id="notes-compact-actions" class="notes-overflow-menu"></div>
@@ -1039,24 +1051,12 @@
               </div>
 
               </div>
-              <div id="notes-table-actions-slot"><div id="notes-table-actions" class="notes-tools">
-            <details id="notes-quickbar" class="notes-overflow"><summary class="btn btn-ghost">資料操作 ▾</summary><div class="notes-overflow-menu">
-              <button id="notes-copy-table" class="btn btn-ghost">複製篩選表格</button>
-              <button id="notes-export-excel" class="btn btn-ghost" disabled title="匯出目前表格的篩選結果，可用貼上／Excel／CSV 建立紀錄重新匯入">匯出篩選表格（Excel）</button>
-              <button id="notes-export-area" class="btn btn-ghost">匯出主表與明細</button>
-              <button id="notes-clear-filters" class="btn btn-ghost">清除篩選</button>
-              <span class="notes-hint">可複製表格或匯出目前表格的 Excel 檔案。</span>
-            </div></details>
-                <label id="notes-grid-paste-label" hidden>儲存格貼上：<select id="notes-grid-paste-mode"><option value="create">建立新紀錄</option><option value="update">更新既有儲存格</option></select></label>
-                <button type="button" class="btn btn-ghost" popovertarget="notes-sheet-options">表格操作 ▾</button>
-                <button id="notes-new-record" class="btn btn-primary">＋ 紀錄</button>
-              </div></div>
             </div>
             <div id="notes-selection-slot" class="notes-selection-top">
               <div id="notes-selection-bar" class="notes-selection-bar">
                 <small id="notes-card-select-hint" hidden>單擊開啟 · 多選時單擊只保留該筆 · Shift 範圍／Ctrl 增減</small>
                 <span id="notes-selected-count">已選 0 筆</span>
-                <button id="notes-select-filtered" class="btn btn-ghost">選取全部篩選結果</button>
+                <label class="notes-select-all" title="跨頁選取或取消勾選全部篩選結果"><input type="checkbox" id="notes-select-filtered"><span id="notes-filtered-label">全選篩選結果</span></label>
                 <button id="notes-unselect" class="btn btn-ghost" disabled>取消選取</button>
                 <button id="notes-bulk-edit" class="btn btn-ghost" disabled>批次編輯欄位</button><button id="notes-batch-delete" class="btn btn-ghost" disabled>批次移至回收筒</button>
               </div>

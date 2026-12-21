@@ -31,3 +31,13 @@ test('prompt library loads on demand, ignores stale replies and appends literal 
  assert.deepEqual(values,['<b>{{date}}</b>']);
  assert.equal(tabs[0].getAttribute('aria-pressed'),'true');
 });
+
+test('uniform card defaults retain explicitly configured widths and layout modes',()=>{
+ assert.equal(settings.normalize({}).notesCardWidthMode,'uniform');
+ for(const mode of ['title','uniform']){
+  const prefs=settings.normalize({notesCardWidthMode:mode,notesCardMaxWidth:720,notesCardSize:'large'});
+  assert.equal(prefs.notesCardWidthMode,mode);
+  assert.equal(prefs.notesCardMaxWidth,720);
+  assert.equal(prefs.notesCardSize,'large');
+ }
+});

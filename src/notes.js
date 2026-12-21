@@ -80,7 +80,7 @@
  }
  function renderCurrent(){const current=recordMap.get(focusedRecordId),valid=current&&live(current);$('notes-current-record').textContent=valid?'目前：'+current.title:'未選取';$('notes-current-record').title=valid?current.title:'目前紀錄與批次勾選分開標示';$('notes-record-reminder').disabled=!valid;$('notes-inspect-current').disabled=!valid;$('notes-inspect-current').hidden=!valid||recordId===focusedRecordId;for(const [id,{row,chip,check}] of recordRows){row.classList.toggle('notes-current',id===focusedRecordId);row.classList.toggle('notes-marked',checkedRecords.has(id));row.setAttribute('aria-selected',String(checkedRecords.has(id)));row.setAttribute('aria-current',String(id===focusedRecordId));chip.hidden=id!==focusedRecordId;if(check)check.checked=checkedRecords.has(id);}}
  function clearSearch(){searchUsesDefault=true;$('notes-nav-search').value='';focusedRecordId=null;$('notes-search-scope').value='sheet';$('notes-search').value='';$('notes-tag-filter').value='';$('notes-due').value='all';$('notes-date-field').value='';$('notes-global-search').checked=false;page=0;clearChecks();}
- function returnToMaster(){const prior=masterListReturn,root=masterSheet()?.id;masterListReturn=null;masterId=null;recordId=null;sheetId=root||sheetId;trash=false;if(prior&&prior.state.sheetId===root){applyView({name:'主檔清單',state:prior.state},{restoreMode:false});columnSort=prior.columnSort;page=prior.page;renderTable();$('notes-table').scrollTop=prior.scrollTop;$('notes-table').scrollLeft=prior.scrollLeft;}else{clearSearch();render();}}
+ function returnToMaster(){focusedRecordId=null;const prior=masterListReturn,root=masterSheet()?.id;masterListReturn=null;masterId=null;recordId=null;sheetId=root||sheetId;trash=false;if(prior&&prior.state.sheetId===root){applyView({name:'主檔清單',state:prior.state},{restoreMode:false});columnSort=prior.columnSort;page=prior.page;renderTable();$('notes-table').scrollTop=prior.scrollTop;$('notes-table').scrollLeft=prior.scrollLeft;}else{clearSearch();render();}}
  const area=()=>doc().areas.find(value=>value.id===areaId),sheetsInArea=()=>doc().sheets.filter(sheet=>!sheet.deletedAt&&(areaId==='all'||(sheet.areaId||'ungrouped')===areaId));
  const doc=()=>state.document,currentSheet=()=>sheetMap.get(sheetId),live=record=>M.live(doc(),record),status=(message,error=false)=>{$('notes-status').textContent=message;$('notes-status').classList.toggle('error',error);};
  const openDialogs=()=>['workspace-favorite-tag-dialog','notes-sheet-review-dialog','notes-bulk-dialog','notes-table-dialog','notes-tools-dialog','notes-organize-dialog','notes-card-dialog','notes-card-footer-dialog','notes-sheet-dialog','notes-record-dialog','notes-favorites-dialog','notes-confirm-dialog','notes-transfer-dialog','notes-history-dialog','notes-area-dialog','notes-template-dialog','notes-share-dialog'].some(id=>$(id).open);
@@ -187,13 +187,21 @@
   $('notes-view-tools').open=prefs().notesExpandFilters;const due=$('notes-due');$('notes-view-tools-summary').textContent=due.value&&due.value!=='all'?' · 日期條件已啟用':'';
   gridEditing=false;activeGridEditor=null;const area=$('notes-table');area.tabIndex=viewMode()==='grid'?0:-1;area.replaceChildren();area.dataset.view=viewMode();const sortOption=$('notes-sort-column'),sort=activeSort(),scoped=columnSort&&columnSort.sheetId===sheetId&&columnSort.scope===searchScope();sortOption.hidden=!scoped;if(scoped){sortOption.textContent='欄位：'+({title:'名稱',updatedAt:'修改日期',tags:'標籤',context:'群組／表格',masters:'所屬主檔',summary:'摘要'}[sort.key]||currentSheet()?.fields.find(field=>field.id===sort.key)?.label||'自訂')+(sort.direction==='asc'?' ▲':' ▼');$('notes-sort').value='column';}else if($('notes-sort').value==='column')$('notes-sort').value='updated';$('notes-view-list').setAttribute('aria-pressed',String(viewMode()==='list'));$('notes-view-cards').setAttribute('aria-pressed',String(viewMode()==='cards'));$('notes-view-grid').setAttribute('aria-pressed',String(viewMode()==='grid'));recordRows=new Map();pageSelector=null;renderSelection();
   if(trash){
+   focusedRecordId=null;
+   renderCurrent();
    const recycle=el('div',undefined,'notes-trash-list');area.append(recycle);recycle.append(el('p','這裡保留已回收的工作區紀錄及其標籤，沒有獨立的標籤回收筒。收藏中刪除的標籤不會列在這裡。','notes-hint'));$('notes-copy-table').disabled=true;$('notes-export-excel').disabled=true;$('notes-selection-bar').hidden=true;const deletedSheets=doc().sheets.filter(sheet=>sheet.deletedAt),deletedRecords=doc().records.filter(record=>record.deletedAt||sheetMap.get(record.sheetId)?.deletedAt);
    $('notes-count').textContent=`${deletedSheets.length} 張表格 · ${deletedRecords.length} 筆紀錄`;$('notes-page-info').textContent='回收筒只還原資料，不影響實體檔案';$('notes-prev').disabled=$('notes-next').disabled=true;
    for(const sheet of deletedSheets){const row=el('div',undefined,'notes-file-row notes-trash-entry');row.append(el('span','表格：'+sheet.name),button('還原表格',()=>run(()=>api.trash('sheet',sheet.id,sheet.version,true),'已還原表格')));recycle.append(row);}
    for(const record of deletedRecords){const row=el('div',undefined,'notes-file-row notes-trash-entry'),restore=button('還原紀錄',()=>run(()=>api.trash('record',record.id,record.version,true),'已還原紀錄'));restore.disabled=Boolean(sheetMap.get(record.sheetId)?.deletedAt)||!record.deletedAt;const info=el('div',undefined,'notes-trash-info');info.append(el('strong',`${sheetMap.get(record.sheetId)?.name} · ${record.title}`));if(record.tags.length){const tags=el('div',undefined,'notes-trash-tags');for(const tag of record.tags)tags.append(el('span',tag,'notes-chip'));info.append(tags);}if(sheetMap.get(record.sheetId)?.deletedAt)info.append(el('small','請先還原所屬表格，再還原此紀錄。'));if(record.deletedAt)info.append(el('small','回收時間：'+new Date(record.deletedAt).toLocaleString()));row.append(info,restore);recycle.append(row);}
    if(!deletedSheets.length&&!deletedRecords.length)recycle.append(el('div','回收筒是空的','notes-empty'));renderPanelSummary([]);return;
   }
-  const found=list();$('notes-selection-bar').hidden=needsParent();renderSelection(found);$('notes-copy-table').disabled=!found.length;$('notes-export-excel').disabled=!found.length||searchScope()!=='sheet'||!currentSheet();const pages=Math.max(1,Math.ceil(found.length/pageSize()));page=Math.max(0,Math.min(page,pages-1));$('notes-count').textContent=`${found.length} 筆紀錄`;$('notes-page-info').textContent=`${page+1} / ${pages}`;$('notes-prev').disabled=page===0;$('notes-next').disabled=page===pages-1;
+  const found=list();
+  // Validate against the entire filtered scope, not only the visible page.
+  if(focusedRecordId&&!found.some(row=>row.id===focusedRecordId)){
+   if(recordId===focusedRecordId){recordId=null;renderDetail();}
+   focusedRecordId=null;
+  }
+  $('notes-selection-bar').hidden=needsParent();renderSelection(found);$('notes-copy-table').disabled=!found.length;$('notes-export-excel').disabled=!found.length||searchScope()!=='sheet'||!currentSheet();const pages=Math.max(1,Math.ceil(found.length/pageSize()));page=Math.max(0,Math.min(page,pages-1));$('notes-count').textContent=`${found.length} 筆紀錄`;$('notes-page-info').textContent=`${page+1} / ${pages}`;$('notes-prev').disabled=page===0;$('notes-next').disabled=page===pages-1;
   if(needsParent()){const card=el('div',undefined,'notes-parent-required');card.append(el('div','▣','notes-empty-icon'),el('h3','尚未選取'+masterSheet().name));if(prefs().notesShowContextHelp)card.append(el('p','「'+currentSheet().name+'」是個別'+masterSheet().name+'的明細，請先選取主紀錄，再查看或新增資料。'));const actions=el('div',undefined,'notes-tools');actions.append(button('前往'+masterSheet().name+'清單',returnToMaster,'btn btn-primary'),button('＋ 新增'+masterSheet().name,()=>editRecord(null,masterSheet().id),'btn btn-secondary'));card.append(actions);area.append(card);$('notes-count').textContent='等待選取主紀錄';renderCurrent();return;}
   if(viewMode()==='grid'&&searchScope()==='sheet'){renderGrid(found.slice(page*pageSize(),(page+1)*pageSize()));renderCurrent();return;}
   if(!found.length){const empty=el('div',undefined,'notes-empty');empty.append(el('p',currentSheet()?'尚無符合條件的紀錄。新增一筆，或調整搜尋條件。':'自由建立表格，或使用客戶、聯絡人、合約及跟進紀錄範本。'));empty.append(button(currentSheet()?'＋ 新增紀錄':'建立客戶管理範本',()=>currentSheet()?editRecord():requestTemplate(),'btn btn-primary'));area.append(empty);return;}
@@ -337,14 +345,22 @@
  function renderSelection(found=list()){
   $('notes-import-save-default').disabled=busy||$('notes-import-mode').value===prefs()[importDefaultKey()];$('notes-status-filter').disabled=busy||gridEditing;$('notes-status-clear').disabled=busy||gridEditing;
   renderPanelSummary(found);
+  const selector=$('notes-select-filtered');
+  const selected=checkedRecords.size?found.reduce((n,row)=>n+Number(checkedRecords.has(row.id)),0):0;
+  selector.checked=found.length>0&&selected===found.length;
+  selector.indeterminate=selected>0&&selected<found.length;
+  $('notes-filtered-label').textContent='全選篩選結果（'+found.length+'）';
   $('notes-selection-bar').dataset.empty=String(!checkedRecords.size);
-  $('notes-selected-count').textContent='已勾選 '+checkedRecords.size+' 筆';$('notes-card-select-hint').title=$('notes-card-select-hint').textContent;$('notes-selection-bar').title=$('notes-card-select-hint').textContent;$('notes-batch-delete').disabled=!checkedRecords.size||trash||busy;$('notes-bulk-edit').disabled=!checkedRecords.size||trash||busy;$('notes-select-filtered').disabled=!found.length||trash;$('notes-unselect').disabled=!checkedRecords.size;
+  $('notes-selected-count').textContent='已勾選 '+checkedRecords.size+' 筆';$('notes-card-select-hint').title=$('notes-card-select-hint').textContent;$('notes-selection-bar').title=$('notes-card-select-hint').textContent;$('notes-batch-delete').disabled=!checkedRecords.size||trash||busy;$('notes-bulk-edit').disabled=!checkedRecords.size||trash||busy;selector.disabled=!found.length||trash||busy||gridEditing;$('notes-unselect').disabled=!checkedRecords.size;
   renderCurrent();if(pageSelector){const rows=found.slice(page*pageSize(),(page+1)*pageSize()),count=rows.filter(record=>checkedRecords.has(record.id)).length;pageSelector.checked=Boolean(rows.length)&&count===rows.length;pageSelector.indeterminate=count>0&&count<rows.length;}
  }
- function selectFilteredRecords(){
+ function selectFilteredRecords(event){
   if(busy||gridEditing||trash)return;
   const rows=list();
-  for(const record of rows)checkedRecords.set(record.id,record.version);
+  for(const record of rows){
+   if(event?.currentTarget?.checked===false)checkedRecords.delete(record.id);
+   else checkedRecords.set(record.id,record.version);
+  }
   cardAnchor=focusedRecordId||rows[0]?.id;renderSelection(rows);
  }
  function batchDelete(){if(busy||!checkedRecords.size)return;confirmDeleteEntries([...checkedRecords].map(([id,version])=>({id,version})));}

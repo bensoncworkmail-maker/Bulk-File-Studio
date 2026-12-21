@@ -912,3 +912,43 @@ test('overview keeps edit visible and groups secondary commands without losing t
  assert.equal(h.els.get('notes-detail').hidden,false);
  assert.deepEqual(h.errors,[]);
 });
+
+test('returning to master clears detail actions while keeping the original master list',async t=>{
+ const h=setup(t),[root,contacts]=h.store.addTemplate().document.sheets;
+ const client=h.store.saveRecord({sheetId:root.id,title:'Client',notes:'',tags:[],values:{},fileLinks:[]}).result.id;
+ h.store.saveRecord({sheetId:contacts.id,title:'Contact',notes:'',tags:[],values:{[contacts.fields[0].id]:[client]},fileLinks:[]});
+ h.ui.activate();await flush();
+ const get=id=>h.els.get('notes-'+id);
+ findButton(get('table'),'Client').events.click();
+ findButton(get('table'),'Contact').events.click();
+ assert.match(get('current-record').textContent,/Contact/);
+ get('master-back').events.click();
+ assert.match(get('table').textContent,/Client/);
+ assert.doesNotMatch(get('current-record').textContent,/Contact/);
+ assert.equal(get('record-reminder').disabled,true);
+ assert.equal(get('inspect-current').hidden,true);
+ assert.equal(get('detail').hidden,true);
+});
+
+test('filtered checkbox covers all pages and unchecks the filtered set',async t=>{
+ const h=setup(t,{settings:{notesPageSize:25}}),sheet=h.store.saveSheet({name:'Data',fields:[]}).document.sheets[0];
+ for(let i=0;i<26;i++)h.store.saveRecord({sheetId:sheet.id,title:'Item '+i,values:{},tags:[],notes:'',fileLinks:[]});
+ h.ui.activate();await flush();
+ const get=id=>h.els.get('notes-'+id),selector=get('select-filtered');
+ assert.match(get('filtered-label').textContent,/26/);
+ const rowCheck=descendants(get('table')).filter(node=>node.tagName==='INPUT')[1];
+ rowCheck.checked=true;
+ rowCheck.events.change();
+ assert.equal(selector.checked,false);
+ assert.equal(selector.indeterminate,true);
+ selector.events.click({currentTarget:{checked:true}});
+ assert.equal(selector.checked,true);
+ assert.equal(selector.indeterminate,false);
+ get('next').events.click();
+ assert.equal(selector.checked,true);
+ assert.match(get('selected-count').textContent,/26 筆/);
+ selector.events.click({currentTarget:{checked:false}});
+ assert.equal(selector.checked,false);
+ assert.equal(selector.indeterminate,false);
+ assert.equal(get('selection-bar').dataset.empty,'true');
+});
