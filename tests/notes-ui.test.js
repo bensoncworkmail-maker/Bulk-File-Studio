@@ -888,3 +888,27 @@ test('shared update banner opens the pending source and highlights every pending
  await pending.children[0].children[1].children[0].events.click();
  assert.deepEqual(calls,[customer.id,projects.id,[notice.name,customer.id]]);assert.deepEqual(h.errors,[]);
 });
+
+test('overview keeps edit visible and groups secondary commands without losing the current record',async t=>{
+ const h=setup(t),state=h.store.addTemplate(),root=state.document.sheets[0];
+ const contact=state.document.sheets[1];
+ const client=h.store.saveRecord({sheetId:root.id,title:'Client',notes:'',tags:[],values:{},fileLinks:[]}).result;
+ h.store.saveRecord({sheetId:contact.id,title:'Solo',notes:'',tags:[],values:{[contact.fields[0].id]:[client.id]},fileLinks:[]});
+ h.ui.activate();await flush();
+ findButton(h.els.get('notes-table'),'Client').events.click();
+ findButton(h.els.get('notes-table'),'Solo').events.click();
+ const body=h.els.get('notes-detail-body'),heading=body.children[0];
+ assert.ok(findButton(heading,'編輯'));
+ const trigger=findButton(heading,'更多操作 ▾');
+ const panel=body.children.find(node=>node.id===trigger.attrs.popovertarget);
+ assert.equal(panel.attrs.popover,'auto');
+ for(const label of ['複製紀錄','修改歷史','設定提醒','匯出此紀錄','移至回收筒'])assert.ok(findButton(panel,label));
+ assert.equal(body.children.filter(node=>node.tagName==='DETAILS'&&!node.open).length,2);
+ assert.equal(h.els.get('notes-selection-bar').dataset.empty,'true');
+ assert.equal(h.els.get('notes-inspect-current').hidden,true);
+ h.els.get('notes-detail-close').events.click();
+ assert.equal(h.els.get('notes-inspect-current').hidden,false);
+ h.els.get('notes-inspect-current').events.click();
+ assert.equal(h.els.get('notes-detail').hidden,false);
+ assert.deepEqual(h.errors,[]);
+});

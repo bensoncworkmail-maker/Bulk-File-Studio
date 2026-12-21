@@ -43,7 +43,7 @@
         <nav class="studio-tabs" aria-label="主要功能">
           <button id="tab-home" class="studio-tab" aria-pressed="false">⌂ 首頁</button>
           <button id="tab-notes" class="studio-tab" aria-pressed="false">▦ 資料工作區 <span id="share-update-badge" class="count-pill" hidden>有更新</span></button>
-          <button id="tab-favorites" class="studio-tab" aria-pressed="false">☆ 我的收藏 <span id="favorite-count" title="檔案與資料夾收藏數" class="count-pill">0</span></button>
+          <button id="tab-favorites" class="studio-tab" aria-pressed="false">☆ 我的收藏 <span id="favorite-count" hidden title="檔案與資料夾收藏數" class="count-pill">0</span></button>
           <button id="tab-tracking" class="studio-tab" aria-pressed="false">⌕ Everything 追蹤</button>
           <button id="tab-planning" class="studio-tab" aria-pressed="false">日曆／看板</button>
           <button id="tab-snippets" class="studio-tab" type="button" aria-pressed="false">常用文字片段</button>
@@ -1002,11 +1002,10 @@
                 <button id="notes-view-list" class="btn btn-ghost" aria-pressed="true" title="清單檢視">☷ 清單</button>
                 <button id="notes-view-cards" class="btn btn-ghost" aria-pressed="false" title="卡片檢視">▦ 卡片</button>
                 <button id="notes-view-grid" class="btn btn-ghost" aria-pressed="false" title="儲存格編輯，支援多格貼上">▦ 儲存格</button>
-                <button id="notes-card-config" class="btn btn-ghost" title="調整卡片高度、顯示內容與各表格欄位">卡片設定</button>
               </div>
             </div>
             <details id="notes-view-tools" class="notes-view-tools">
-              <summary>檢視、日期與狀態欄位 <span id="notes-view-tools-summary"></span></summary>
+              <summary title="檢視、日期與狀態欄位">進階篩選 <span id="notes-view-tools-summary"></span></summary>
               <div class="notes-workbar">
                 <label>狀態篩選欄位 <select id="notes-status-field" aria-label="指定此表格的狀態篩選欄位"></select></label>
                 <select id="notes-saved-views" aria-label="儲存檢視">
@@ -1048,11 +1047,8 @@
               <button id="notes-clear-filters" class="btn btn-ghost">清除篩選</button>
               <span class="notes-hint">可複製表格或匯出目前表格的 Excel 檔案。</span>
             </div></details>
-                <button id="notes-edit-sheet" class="btn btn-ghost">欄位與表格</button>
-                <button id="notes-delete-sheet" class="btn btn-ghost">移至回收筒</button>
                 <label id="notes-grid-paste-label" hidden>儲存格貼上：<select id="notes-grid-paste-mode"><option value="create">建立新紀錄</option><option value="update">更新既有儲存格</option></select></label>
-                <button id="notes-open-drafts" type="button" class="btn btn-ghost">草稿筆記</button>
-                <button id="notes-tabular-open" class="btn btn-ghost" title="貼上 CSV 或 Excel 儲存格，也可選擇 .xlsx 檔案">貼上／Excel／CSV 建立</button>
+                <button type="button" class="btn btn-ghost" popovertarget="notes-sheet-options">表格操作 ▾</button>
                 <button id="notes-new-record" class="btn btn-primary">＋ 紀錄</button>
               </div></div>
             </div>
@@ -1066,6 +1062,13 @@
               </div>
             </div>
             </div>
+            </div>
+            <div id="notes-sheet-options" class="notes-action-popup" popover aria-label="表格操作" role="group">
+                <button id="notes-tabular-open" class="btn btn-ghost" title="貼上 CSV 或 Excel 儲存格，也可選擇 .xlsx 檔案">貼上／Excel／CSV 建立</button>
+                <button id="notes-open-drafts" type="button" class="btn btn-ghost">草稿筆記</button>
+                <button id="notes-card-config" class="btn btn-ghost" title="調整卡片高度、顯示內容與各表格欄位">卡片設定</button>
+                <button id="notes-edit-sheet" class="btn btn-ghost">欄位與表格</button>
+                <button id="notes-delete-sheet" class="btn btn-ghost">將表格移至回收筒</button>
             </div>
             <div id="notes-table" class="notes-table" role="region" aria-label="紀錄列表"></div>
             <div id="notes-pagination" class="notes-pagination">

@@ -97,3 +97,59 @@
 #notes-page .notes-content-top{flex-wrap:wrap;gap:var(--studio-gap)}
 #notes-page .notes-content-top>div:first-child{min-width:0;flex:1 1 210px}
 #notes-page .notes-content-top #notes-table-actions-slot{min-width:0;max-width:100%}
+
+/* Keep the search and the primary action visible as records change. */
+#notes-panel-controls{gap:4px}
+#notes-panel-controls .notes-panel-header{padding:0;border:0;background:transparent}
+#notes-panel-tools:not([hidden]){display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+#notes-panel-tools>.notes-searchbar{flex:1 1 730px;min-width:0;gap:5px;align-items:center}
+#notes-panel-tools .notes-searchbar>input{flex:1 1 155px;min-width:min(145px,100%)}
+#notes-panel-tools .notes-searchbar>select{flex:0 1 145px}
+#notes-panel-tools .notes-filters{flex:0 1 auto;gap:4px;min-width:0}
+#notes-panel-tools .notes-filters select{width:100px;max-width:100%}
+#notes-view-tools[open],#notes-view-tools:has(#notes-view-tools-summary:not(:empty)){flex-basis:100%}
+#notes-view-tools>summary{font-size:calc(12px * var(--font-scale,1));color:var(--text)}
+#notes-panel-tools>.notes-content-top{flex:1 1 445px;gap:5px;min-width:0}
+#notes-panel-tools>.notes-selection-top{padding:0;max-width:100%}
+#notes-selection-slot:has([data-empty=false]){flex-basis:100%}
+#notes-selection-bar[data-empty=true] :is(#notes-selected-count,#notes-card-select-hint),
+#notes-current-actions #notes-record-reminder:disabled,
+#notes-layout[data-detail=true] #notes-current-actions:has(#notes-inspect-current[hidden]) #notes-record-reminder,
+#tab-favorites #favorite-count{display:none}
+#notes-selection-bar .btn{font-size:calc(12px * var(--font-scale,1));height:auto}
+#notes-detail-body>.notes-copy-heading:first-child{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#notes-detail-body .notes-copy-heading h2{flex:1 1 100px;min-width:0;overflow-wrap:anywhere;margin:0}
+.notes-empty-detail{margin-block:10px;color:var(--muted)}
+.notes-empty-detail>summary{cursor:pointer;padding-block:4px}
+.notes-action-popup{
+ margin:auto;padding:6px;background:var(--panel);color:var(--text);border:1px solid var(--line);
+ border-radius:10px;box-shadow:0 6px 24px #0002;width:min(245px,90vw);max-height:80vh;overflow:auto;
+}
+.notes-action-popup:popover-open{display:grid;gap:3px}
+.notes-action-popup .btn{text-align:left;justify-content:flex-start;white-space:normal;height:auto;min-height:32px}
+.notes-action-popup .btn:last-child{border-top:1px solid var(--line)}
+#notes-page .notes-card .notes-card-title{color:var(--text);font-weight:650}
+#notes-page .notes-card .notes-card-title:hover{text-decoration:underline}
+#notes-page .notes-card .notes-card-field :is(dt,dd){font-size:calc(13px * var(--font-scale,1));line-height:1.45}
+#notes-page .notes-card .notes-card-field dd{color:var(--text)}
+#notes-page .notes-card.notes-current{box-shadow:inset 3px 0 var(--accent)}
+#notes-page .notes-master-context[data-selected=true]{border-color:var(--line);box-shadow:none}
+#notes-page #notes-table:focus:not(:focus-visible){outline:none}
+
+/* Use the available centre column, including when the inspector is open. */
+@container (max-width:720px){
+ #notes-panel-tools>.notes-searchbar{flex-basis:100%}
+ #notes-panel-tools>.notes-content-top{flex-basis:395px}
+ #notes-page .notes-content-top>div:first-child{flex-basis:125px}
+ #notes-panel-tools .notes-view-toggle{flex-wrap:wrap}
+ #notes-panel-tools .notes-current-bar{flex-wrap:wrap;max-width:100%}
+ #notes-panel-tools #notes-current-record{max-width:100%}
+}
+#notes-panel-tools :is(#notes-sheet-title,#notes-view-tools-summary){overflow-wrap:anywhere}
+@supports (position-area:bottom span-left){
+ .notes-action-popup{position:fixed;inset:auto;position-area:bottom span-left;position-try-fallbacks:flip-block,flip-inline;
+  justify-self:end;margin:4px 0;max-height:min(70vh,calc(100% - 8px))}
+}
+/* The parent menu closes on click. Anchor to its persistent summary instead. */
+#notes-compact-more:not([hidden])>summary{anchor-name:--notes-compact-trigger}
+#notes-layout:has(#notes-panel-tools[hidden]) #notes-sheet-options{position-anchor:--notes-compact-trigger}
