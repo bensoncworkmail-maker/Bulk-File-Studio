@@ -23,9 +23,32 @@
  function workspaceProfile(options,profile){
   const target={notesMasterView:'cards',notesDetailView:'cards',notesTableViews:{},notesMasterToolsExpanded:true,notesDetailToolsExpanded:true,notesPanelView:'list',notesCardHeight:0,notesCardWidthMode:'auto',notesPanelWidth:224,notesDetailWidth:380,notesCardShowContext:false,notesCardShowParent:false,notesCardShowType:false};
   const cfg=options.notesWorkspace||{};
-  const snapshot=profile==='new'?Object.fromEntries(Object.keys(target).map(k=>[k,options[k]])):cfg.snapshot||{};
-  const patch=profile==='new'?target:cfg.profile==='new'?snapshot:{};
-  return {...patch,notesWorkspace:{...cfg,profile,snapshot}};
+  if(profile===cfg.profile)return {};
+  const workspace={...cfg,profile};
+  const current=Object.fromEntries(Object.keys(target).map(k=>[k,options[k]]));
+  const slot={new:'modernSnapshot',classic:'classicSnapshot'};
+  if(slot[cfg.profile]){
+   workspace[slot[cfg.profile]]={...current,tables:cfg.tables,last:cfg.last,overview:cfg.overview,columns:cfg.columns};
+  }else if(slot[profile])workspace.snapshot=current;
+  if(profile==='legacy'){
+   const patch=slot[cfg.profile]?cfg.snapshot:{};
+   return {...patch,notesWorkspace:workspace};
+  }
+  const classic=profile==='classic',saved=workspace[slot[profile]];
+  // Older builds kept the modern table overrides in place when restoring legacy.
+  if(classic&&cfg.profile==='legacy'&&!cfg.modernSnapshot){
+   workspace.modernSnapshot={...target,tables:cfg.tables,last:cfg.last,columns:cfg.columns,overview:cfg.overview};
+  }
+  const defaults=classic?{...target,notesPanelWidth:246,notesMasterView:'list',notesDetailView:'list'}:target;
+  const {tables,last,overview,columns,...layout}=saved||{};
+  const upgrading=!classic&&!cfg.classicSnapshot&&!saved;
+  workspace.tables=tables??(upgrading?cfg.tables:{});
+  workspace.last=last??(upgrading?cfg.last:{});
+  workspace.overview=overview??(classic||!!(upgrading&&cfg.overview));
+  workspace.columns=columns??!!(upgrading&&cfg.columns);
+  delete workspace[slot[profile]];
+  const patch={...defaults,...layout};
+  return {...patch,notesWorkspace:workspace};
  }
  function headerPins(config,available){
   const defaults=['tab-notes','tab-favorites','tab-tracking','tab-zip','tab-snippets'];
@@ -34,7 +57,7 @@
  }
  function toolbarExpanded(options,id,detail){
   const fallback=detail?options.notesDetailToolsExpanded:options.notesMasterToolsExpanded;
-  return options.notesWorkspace?.profile==='new'?(options.notesWorkspace.tables?.[id]?.expanded??fallback):fallback;
+  return ['new','classic'].includes(options.notesWorkspace?.profile)?(options.notesWorkspace.tables?.[id]?.expanded??fallback):fallback;
  }
  function attachmentLocation(path,sheet){
   const sep=path.includes('\\')?'\\':'/';

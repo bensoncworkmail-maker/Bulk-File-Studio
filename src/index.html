@@ -1264,7 +1264,34 @@
                   <p class="notes-hint">自訂顯示只影響這台電腦的偏好，不會刪除資料；小視窗會自動減少實際欄數。</p>
                 </section>
               </div>
-              <div id="settings-panel-appearance" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-appearance"><section class="settings-card navigation-settings-card"><h2>導覽列與更多選單</h2><p>選擇頁面直接顯示於導覽列，或收進「更多」。上下移動會同步調整兩處的排列；設定與資訊保留於右側固定入口。</p><div id="settings-navigation"></div></section><section class="settings-card"><h2>主視窗版面預設</h2><label class="check-row"><input id="settings-layout-editing" type="checkbox"><span>啟用首頁區塊與檔案側欄的拖曳版面編輯</span></label><label class="field"><span>檔案工具側欄位置</span><select id="settings-file-panel-side"><option value="source-left">來源在左、規則在右</option><option value="rules-left">規則在左、來源在右</option></select></label><button id="settings-layout-reset" class="btn btn-ghost">還原區塊順序與尺寸</button><p class="rule-hint">首頁可拖曳標題調整順序、拖曳右下角調整高度，並切換區塊寬度；檔案工具可將來源／規則標題互相拖放以交換側欄。工作區與收藏側欄仍用分隔線調寬，不提供任意疊放的自由座標版面。</p><p class="rule-hint">套用後仍可逐項調整密度、字體及各面板寬度；不改資料。</p><div class="notes-tools"><button id="layout-main-compact" class="btn btn-secondary">精簡</button><button id="layout-main-standard" class="btn btn-secondary">標準</button><button id="layout-main-readable" class="btn btn-secondary">大字易讀</button></div><div class="settings-inline"><label>視窗寬<input id="settings-main-width" type="number" min="800" max="8000" value="1400"></label><label>視窗高<input id="settings-main-height" type="number" min="500" max="8000" value="900"></label></div><button id="settings-main-size-apply" class="btn btn-secondary">套用視窗尺寸</button><p id="settings-main-size-status" class="rule-hint"></p>
+              <div id="settings-panel-appearance" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-appearance"><section id="workspace-appearance" class="settings-card">
+                <div class="row"><h2>介面樣式</h2><button type="button" id="workspace-back">返回工作區</button></div>
+                <p>選擇後立即套用。兩種介面各自記住側欄、卡片、檢視及明細版面。</p>
+                <div class="looks">
+                  <button type="button" id="workspace-look-0" class="look" data-option="look" data-choice="0" aria-label="現代介面">
+                    <div aria-hidden="true" class="thumb t0"><div class="th"><b>Bulk File Studio</b><em></em><em></em></div>
+                      <div class="tn"><div>客戶</div><div>專案</div><div>HR Document</div><div>備忘錄</div></div>
+                      <div class="tc"><strong>客戶</strong><i></i><div class="tf"></div><div class="tt"><div>Ligo<u></u></div><div>CSI<u></u></div><div>St John<u></u></div><div>Succeed<u></u></div><div>IFB<u></u></div><div>Daisy<u></u></div></div></div>
+                    </div>
+                    <div class="row"><b>現代介面</b><small>推薦</small><i></i></div>
+                    <small>無框按鈕、簡潔導覽與卡片</small>
+                  </button>
+                  <button type="button" id="workspace-look-1" class="look" data-option="look" data-choice="1" aria-label="經典介面">
+                    <div aria-hidden="true" class="thumb t1"><div class="th"><b>Bulk File Studio</b><em></em><em></em></div>
+                      <div class="tn"><div>客戶</div><div>專案</div><div>HR Document</div><div>備忘錄</div></div>
+                      <div class="tc"><strong>客戶</strong><i></i><div class="tf"></div><div class="tt"><div>Ligo<u></u></div><div>CSI<u></u></div><div>St John<u></u></div><div>Succeed<u></u></div><div>IFB<u></u></div><div>Daisy<u></u></div></div></div>
+                    </div>
+                    <div class="row"><b>經典介面</b><i></i></div>
+                    <small>分區導覽、傳統表格與清單</small>
+                  </button></div>
+                <h2 id="side-heading">側欄</h2>
+                <div class="zl"><div><b>項目密度</b><small>僅調整側欄高度，卡片密度保持不變。</small></div><div class="seg"><button type="button" id="workspace-density-0" data-option="density" data-choice="0">精簡</button><button type="button" id="workspace-density-1" data-option="density" data-choice="1">標準</button><button type="button" id="workspace-density-2" data-option="density" data-choice="2">舒適</button></div></div>
+                <div class="zsample">客戶<b>18</b></div>
+                <div class="zl"><div><b>長名稱</b><small>滑鼠停留可查看完整名稱及紀錄數量。</small></div><div class="seg"><button type="button" id="workspace-two-0" data-option="two" data-choice="0">單行</button><button type="button" id="workspace-two-1" data-option="two" data-choice="1">最多兩行</button></div></div>
+                <div class="zl"><div><b>側欄模式</b><small>收合時可按加號新增主表。</small></div><div class="seg"><button type="button" id="workspace-mini-0" data-option="mini" data-choice="0">展開</button><button type="button" id="workspace-mini-1" data-option="mini" data-choice="1">僅圖示</button></div></div>
+                <div class="zl"><small>兩種介面共用主題、字體、資料及快捷導覽。</small><button id="workspace-other" type="button">更多偏好</button></div>
+              </section>
+              <section class="settings-card navigation-settings-card"><h2>導覽列與更多選單</h2><p>選擇頁面直接顯示於導覽列，或收進「更多」。上下移動會同步調整兩處的排列；設定與資訊保留於右側固定入口。</p><div id="settings-navigation"></div></section><section class="settings-card"><h2>主視窗版面預設</h2><label class="check-row"><input id="settings-layout-editing" type="checkbox"><span>啟用首頁區塊與檔案側欄的拖曳版面編輯</span></label><label class="field"><span>檔案工具側欄位置</span><select id="settings-file-panel-side"><option value="source-left">來源在左、規則在右</option><option value="rules-left">規則在左、來源在右</option></select></label><button id="settings-layout-reset" class="btn btn-ghost">還原區塊順序與尺寸</button><p class="rule-hint">首頁可拖曳標題調整順序、拖曳右下角調整高度，並切換區塊寬度；檔案工具可將來源／規則標題互相拖放以交換側欄。工作區與收藏側欄仍用分隔線調寬，不提供任意疊放的自由座標版面。</p><p class="rule-hint">套用後仍可逐項調整密度、字體及各面板寬度；不改資料。</p><div class="notes-tools"><button id="layout-main-compact" class="btn btn-secondary">精簡</button><button id="layout-main-standard" class="btn btn-secondary">標準</button><button id="layout-main-readable" class="btn btn-secondary">大字易讀</button></div><div class="settings-inline"><label>視窗寬<input id="settings-main-width" type="number" min="800" max="8000" value="1400"></label><label>視窗高<input id="settings-main-height" type="number" min="500" max="8000" value="900"></label></div><button id="settings-main-size-apply" class="btn btn-secondary">套用視窗尺寸</button><p id="settings-main-size-status" class="rule-hint"></p>
                 <details id="settings-window-sizes" class="notes-disclosure">
                   <summary>對話框與浮動視窗尺寸</summary>
                   <p class="rule-hint">拖曳對話框右下角或浮動視窗邊緣，尺寸會按視窗類型儲存。這裡可直接修改或還原。</p>

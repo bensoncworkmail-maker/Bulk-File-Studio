@@ -13,6 +13,7 @@
     compareField('focus').checked=autoFocusResults;
   }
   function syncControls() {
+    window.workspace206?.syncAppearance();
     for(const tab of tabs){const current=settings.settingsTab===tab;const button=$('settings-tab-'+tab);button.setAttribute('aria-selected',String(current));button.tabIndex=current?0:-1;$('settings-panel-'+tab).hidden=!current;}
     navigationSettings?.sync();window.favoritesUI?.configureNavigation?.(settings.navigation);workbench?.sync();window.everythingLayout?.sync();applyRoot(document.documentElement,settings);for(const [key,id] of [['notesPanelWidth','settings-notes-panel-width-value'],['notesDetailWidth','settings-notes-detail-width-value'],['notesRowHeight','settings-notes-row-height-value']])$(id).textContent=settings[key]+' px';
     $('settings-source-width-value').textContent=settings.sourcePanelWidth+' px';

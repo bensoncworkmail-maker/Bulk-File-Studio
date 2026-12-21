@@ -203,13 +203,15 @@
   node.id='notes-nav-sheet-'+sheet.id;node.hidden=hidden;node.dataset.role=sheet.role;node.setAttribute('aria-pressed',String(active));
   const label=modern()?sheet.name:sheet.role==='master'?(sheet.name.endsWith('清單')?sheet.name:sheet.name+'清單'):sheet.name;
   node.append(el('span',(sheet.role==='master'?'▣ ':sheet.role==='detail'?'↳ ':'▤ ')+label),el('span',prefs().notesShowCounts?String(sheet.count):'','count-pill'));node.children[1].hidden=!prefs().notesShowCounts;
+  if(active)node.setAttribute('aria-current','page');
   if(modern()){
-   node.firstChild.textContent=label;node.setAttribute('aria-label',label);
+   node.firstChild.textContent=label;
    node.prepend(W.icon(/客戶/.test(label)?'people':/專案/.test(label)?'box':/備忘錄/.test(label)?'file':/Document/.test(label)?'folder':'stack'));
   }
   if(context)node.append(el('small',context,'notes-flat-context'));
   else if(prefs().notesPanelView==='cards')node.append(el('small',(sheet.role==='master'?'主檔清單':sheet.role==='detail'?'明細表':'其他表格')+' · '+sheet.fields+' 欄位','notes-panel-summary'));
-  node.title=(context?context+' ／ ':'')+label+' · 右鍵：表格選單';node.addEventListener('contextmenu',event=>openContext(event,'sheet',sheet.id));node.addEventListener('keydown',event=>{if(event.key==='ContextMenu'||event.shiftKey&&event.key==='F10')openContext(event,'sheet',sheet.id);});sidebarSheetButtons.set(sheet.id,node);return node;
+  node.title=(context?context+' ／ ':'')+label+(prefs().notesShowCounts?' · '+sheet.count+' 筆':'')+' · 右鍵：表格選單';
+  node.setAttribute('aria-label',node.title);node.addEventListener('contextmenu',event=>openContext(event,'sheet',sheet.id));node.addEventListener('keydown',event=>{if(event.key==='ContextMenu'||event.shiftKey&&event.key==='F10')openContext(event,'sheet',sheet.id);});sidebarSheetButtons.set(sheet.id,node);return node;
  }
  function sidebarMasterResults(sidebar,group){
   if(!group.masters.length)return;

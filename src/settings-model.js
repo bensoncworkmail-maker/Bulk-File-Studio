@@ -64,28 +64,43 @@
       else if(key==='notesWorkspace'){
         const v=input[key]||{},id=x=>typeof x==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(x);
         const entries=map=>Object.entries(map&&typeof map==='object'?map:{}).filter(([k])=>id(k)).slice(-500);
-        const tables={};
-        for(const [k,t] of entries(v.tables)){
-          if(!t||typeof t!=='object')continue;
-          const item={};
-          if([0,1,2].includes(t.d))item.d=t.d;
-          if(['title','auto','uniform','fixed'].includes(t.layout))item.layout=t.layout;
-          if(Number.isInteger(t.width)&&t.width>=240&&t.width<=720)item.width=t.width;
-          if(typeof t.expanded==='boolean')item.expanded=t.expanded;
-          if(typeof t.expand==='boolean')item.expand=t.expand;
-          if(typeof t.summary==='string')item.summary=t.summary.slice(0,300);
-          tables[k]=item;
-        }
-        const snapshot={};
-        if(v.snapshot&&typeof v.snapshot==='object'){
-          const src=v.snapshot;
+        const readTables=source=>{
+          const tables={};
+          for(const [k,t] of entries(source)){
+            if(!t||typeof t!=='object')continue;
+            const item={};
+            if([0,1,2].includes(t.d))item.d=t.d;
+            if(['title','auto','uniform','fixed'].includes(t.layout))item.layout=t.layout;
+            if(Number.isInteger(t.width)&&t.width>=240&&t.width<=720)item.width=t.width;
+            if(typeof t.expanded==='boolean')item.expanded=t.expanded;
+            if(typeof t.expand==='boolean')item.expand=t.expand;
+            if(typeof t.summary==='string')item.summary=t.summary.slice(0,300);
+            tables[k]=item;
+          }
+          return tables;
+        };
+        const tables=readTables(v.tables);
+        const readLast=source=>Object.fromEntries(entries(source).filter(([,x])=>id(x)));
+        const readLayout=src=>{
+          const snapshot={};
+          if(!src||typeof src!=='object')return snapshot;
           for(const k of ['notesMasterView','notesDetailView','notesPanelView','notesMasterToolsExpanded','notesDetailToolsExpanded','notesCardHeight','notesCardWidthMode','notesPanelWidth','notesDetailWidth','notesCardShowType','notesCardShowContext','notesCardShowParent','notesTableViews']){
             if(!Object.hasOwn(src,k))continue;
             if(k==='notesTableViews')snapshot[k]=(globalThis.notesTableState||require('./notes-table-state')).normalizeViewModes(src[k]);
             else if(typeof src[k]===typeof DEFAULTS[k]&&(typeof src[k]!=='string'||choices[k]?.includes(src[k])))snapshot[k]=src[k];
           }
+          return snapshot;
+        };
+        const snapshot=readLayout(v.snapshot);
+        const saved={};
+        for(const key of ['modernSnapshot','classicSnapshot']){
+          const src=v[key],layout=readLayout(src);
+          if(Object.keys(layout).length)saved[key]={...layout,tables:readTables(src.tables),last:readLast(src.last),overview:src.overview===true,columns:src.columns===true};
         }
-        if(['new','legacy'].includes(v.profile))out[key]={profile:v.profile,...Object.fromEntries(['mini','twoLines','mask','hideLocation','foldFiles','foldRelated','foldNote'].filter(k=>typeof v[k]==='boolean').map(k=>[k,v[k]])),pinsConfigured:v.pinsConfigured===true,hideQuick:v.hideQuick===true,columns:v.columns===true,overview:v.overview===true,tables,snapshot,last:Object.fromEntries(entries(v.last).filter(([,x])=>id(x))),pins:Array.isArray(v.pins)?[...new Set(v.pins.filter(x=>typeof x==='string'&&/^tab-[a-z-]+$/.test(x)))].slice(0,100):[]};
+        const sidebar={};
+        for(const k of ['legacyMini','legacyTwoLines'])if(typeof v[k]==='boolean')sidebar[k]=v[k];
+        for(const k of ['sideDensity','legacyDensity'])if([0,1,2].includes(v[k]))sidebar[k]=v[k];
+        if(['new','legacy','classic'].includes(v.profile))out[key]={profile:v.profile,...saved,...sidebar,...Object.fromEntries(['mini','twoLines','mask','hideLocation','foldFiles','foldRelated','foldNote'].filter(k=>typeof v[k]==='boolean').map(k=>[k,v[k]])),pinsConfigured:v.pinsConfigured===true,hideQuick:v.hideQuick===true,columns:v.columns===true,overview:v.overview===true,tables,snapshot,last:readLast(v.last),pins:Array.isArray(v.pins)?[...new Set(v.pins.filter(x=>typeof x==='string'&&/^tab-[a-z-]+$/.test(x)))].slice(0,100):[]};
       }
       else if(key==='notesTableViews')out[key]=(globalThis.notesTableState||require('./notes-table-state')).normalizeViewModes(input[key]);
       else if(key==='notesStatusFilters')out[key]=(globalThis.notesTableState||require('./notes-table-state')).normalizeFilters(input[key]);
