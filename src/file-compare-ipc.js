@@ -104,6 +104,8 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
     if(next.length>50)throw Error('合併後超過 50 個範本');
     service.update.history.compareProfiles=next;service.update.save();return state();
    }
+   case 'duplicates':return service.duplicates(value);
+   case 'inspect-content':return service.guard(()=>require('./compare-content').inspectPair(service));
    case 'state':return state();case 'cancel':return service.cancel();case 'mode':service.setMode(value);return state();
    case 'choose-folder':if(service.mode!=='archive'||![0,1].includes(value))throw Error('無效來源');return select(value,'folder');
    case 'choose':if(![0,1].includes(value))throw Error('無效來源欄位');return select(value,service.mode);
@@ -113,7 +115,7 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
    case 'favorites':{if(!Array.isArray(value)||!value.length||value.length>2)throw Error('請選擇一或兩筆收藏');const store=favorites(),items=store.selection(store.read(),value);for(const item of items){safePath(item.path,root);const checked=store.state(item);if(checked.status!=='ready')throw Error('收藏位置已變更，請重新連結後使用');}await service.setPair(items.map(x=>x.path));return state();}
    case 'tracking':{if(!Array.isArray(value?.indices)||!value.indices.length||value.indices.length>2)throw Error('請選擇一或兩筆追蹤項目');await service.setPair(tracking().selection(value.id,value.token,value.indices).paths);return state();}
    case 'swap':service.swap();return state();
-   case 'compare':return service.compare(value?.exclude,value?.archives);
+   case 'compare':return service.compare(value?.exclude,value?.archives,value?.method);
    case 'list':return service.list(value||{});
    case 'decision-counts':return service.decisionRows(value||{}).counts;
    case 'decide':return service.decide(value||{});
@@ -132,7 +134,7 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
    case 'stage-review':return service.stageReview(value||{});
    case 'apply':{
     idle();const prepared=service.preparedPlan(value);if(!prepared.rows.length)throw Error('沒有需要寫入的檔案');
-    const confirmed=await dialog.showMessageBox(parent(),{type:'warning',title:'確認檔案比較更新',message:`將 ${prepared.rows.length} 個檔案寫入以下輸出位置？`,detail:prepared.target+'\n覆寫 '+prepared.rows.filter(x=>x.before).length+' 個；新增 '+prepared.rows.filter(x=>!x.before).length+' 個。覆寫前備份，不刪除額外檔案。',buttons:['取消','確認寫入'],defaultId:0,cancelId:0,noLink:true});
+    const confirmed=await dialog.showMessageBox(parent(),{type:'warning',title:prepared.bidirectional?'確認雙向同步':'確認檔案比較更新',message:`將 ${prepared.rows.length} 個檔案寫入以下輸出位置？`,detail:prepared.target+'\n覆寫 '+prepared.rows.filter(x=>x.before).length+' 個；新增 '+prepared.rows.filter(x=>!x.before).length+' 個。覆寫前備份，不刪除額外檔案。',buttons:['取消',prepared.bidirectional?'確認雙向同步':'確認寫入'],defaultId:0,cancelId:0,noLink:true});
     if(confirmed.response!==1)return {canceled:true};return fileOperation(()=>service.apply(value));
    }
    case 'history':return service.result(value);

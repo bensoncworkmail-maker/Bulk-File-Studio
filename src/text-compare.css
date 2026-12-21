@@ -348,3 +348,7 @@
 .text-compare-table tr[data-encoding-issue=true] td:nth-child(odd) {
  color: var(--bad); font-weight: bold; box-shadow: inset 3px 0 var(--bad);
 }
+
+#text-compare-three-dialog textarea { height:min(23vh,220px); }
+#text-compare-three-base { background:var(--panel); }
+#text-compare-three-dialog { max-height:94vh; overflow:auto; }

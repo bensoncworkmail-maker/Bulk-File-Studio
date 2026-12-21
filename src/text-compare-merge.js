@@ -20,8 +20,15 @@
   return {counts,blocks};
  }
  function validate(result,decisions,whole){
+  let customLength=0;
+  const valid=choice=>{
+   if(choices.includes(choice))return true;
+   if(!result.threeWay||typeof choice?.text!=='string'||!choice.text.isWellFormed())return false;
+   customLength+=choice.text.length;
+   return customLength<=8*1024*1024;
+  };
   if(!Array.isArray(decisions)||decisions.length!==result.differences.length||
-    Array.from(decisions).some(choice=>!choices.includes(choice))||
+    Array.from(decisions).some(choice=>!valid(choice))||
     (!decisions.length&&!['current','incoming'].includes(whole)))throw Error('請先處理所有差異區塊。');
  }
  function preferredEnding(result,leftFirst=false){
@@ -54,6 +61,7 @@
     if(entry[0])incoming.push(entry[1]);
    }
    const choice=decisions[change-1];
+   if(typeof choice==='object'){append(choice.text);continue;}
    if(leftFirst){
     if(choice!=='current')append(incoming.join(''));
     if(choice!=='incoming')append(current.join(''));

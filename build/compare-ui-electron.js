@@ -6,11 +6,14 @@ const {FileCompare}=require('../src/file-compare-core');
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-ui-'));
 app.setPath('userData',root);
 async function run(){
+ const sync=process.argv.includes('--sync');
+ const content=process.argv.includes('--content');
  const navigation=process.argv.includes('--navigation');
  const engine=new FileCompare(path.join(root,'profile'),{concurrency:process.argv.includes('--serial')?1:undefined});
  await engine.setPair(['left','right'].map(side=>{
   const dir=path.join(root,side);fs.mkdirSync(dir);
-  for(let i=0;i<1000;i++)fs.writeFileSync(path.join(dir,String(i)),Buffer.alloc(1024,i%256));
+  for(let i=0;i<(sync?100:1000);i++)fs.writeFileSync(path.join(dir,String(i)),Buffer.alloc(1024,i%256));
+  if(sync)fs.writeFileSync(path.join(dir,side+'-only'),side);
   if(navigation&&side==='right')for(const i of [1,2,805])fs.writeFileSync(path.join(dir,String(i)),'changed');
   return dir;
  }));
@@ -19,12 +22,15 @@ async function run(){
  win.webContents.on('render-process-gone',(_,details)=>{console.error(details);app.exit(1);});
  ipcMain.handle('benchmark',async(event,action,value)=>{
   if(event.sender!==win.webContents)throw Error('Unexpected sender');
+  if(content&&action==='inspect-content')return {result:await engine.guard(()=>require('../src/compare-content').inspectPair(engine)),mainMs:0};
   if(navigation&&action==='stage-review')return {result:await engine.stageReview(value),mainMs:0};
-  if(navigation&&action==='decide')return {result:engine.decide(value),mainMs:0};
+  if(sync&&action==='duplicates')return {result:await engine.duplicates(value),mainMs:0};
+  if(sync&&action==='preview')return {result:await engine.preview(value),mainMs:0};
+  if((navigation||sync)&&action==='decide')return {result:engine.decide(value),mainMs:0};
   if(navigation&&action==='decision-counts')return {result:engine.decisionRows(value).counts,mainMs:0};
   if(!['state','compare','list'].includes(action))throw Error('Unexpected request');
   const start=performance.now();
-  const result=action==='state'?{...engine.state(),locations:[]}:action==='compare'?await engine.compare():engine.list(value);
+  const result=action==='state'?{...engine.state(),locations:[]}:action==='compare'?await engine.compare(value.exclude,value.archives,value.method):engine.list(value);
   return {result,mainMs:performance.now()-start};
  });
  const read=name=>fs.readFileSync(path.join(__dirname,'../src',name),'utf8');
@@ -32,6 +38,11 @@ async function run(){
  const css=['style.css','themes.css','zip-update.css','file-compare.css'].map(read).join('\n');
  await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><style>'+css+'</style>'+page));
  const loadMs=performance.now()-windowStart;
+ if(content){
+  const checks=await require('./compare-content-check')(win,engine,root,read);
+  console.log(JSON.stringify({platform:process.platform,electron:process.versions.electron,...checks}));
+  return;
+ }
  const result=await win.webContents.executeJavaScript(`(async()=>{
   const calls=[],frames=[];
   async function paint(phase){
@@ -66,6 +77,23 @@ async function run(){
   const ready=performance.now();
   if(el('rows').querySelectorAll('[data-compare-row]').length!==100)throw Error(el('status').textContent);
   const rendered=await paint('results');
+  if(${sync}){
+   const idle=async()=>{while(window.fileCompareUI.isBusy())await new Promise(resolve=>setTimeout(resolve,8));};
+   el('duplicates').click();await idle();
+   const dialog=document.querySelector('dialog[open]');
+   if(!dialog||!dialog.textContent.includes('100 組'))throw Error('Duplicate groups: '+el('status').textContent);
+   dialog.querySelector('td button').click();
+   if(!dialog.querySelector('table').textContent.includes('候選'))throw Error('Candidate missing');
+   dialog.close();
+   el('next').click();await idle();
+   for(const side of ['left','right']){
+    const row=[...el('rows').children].find(r=>r.children[1].textContent===side+'-only');
+    const select=row.querySelector('select');select.value=side;select.dispatchEvent(new Event('change'));await idle();
+   }
+   el('sync').click();await idle();
+   if(el('preview-rows').children.length!==2||!el('preview-summary').textContent.includes('雙向同步')||el('apply').disabled)throw Error('Directions: '+el('status').textContent);
+   return {duplicateGroups:100,candidates:true,previewDirections:2};
+  }
   if(${navigation}){
    const step=async(id,name,lists)=>{
     const before=calls.length;
@@ -81,6 +109,21 @@ async function run(){
    await step('next-diff','805',1);
    await step('prev-diff','2',1);
    const reviewChecks=await (${require('./compare-ui-review').toString()})(el);
+   el('query').value='';
+   const runMethod=async id=>{
+    el(id).click();
+    while(window.fileCompareUI.isBusy())await new Promise(resolve=>setTimeout(resolve,8));
+   };
+   for(const method of ['basic','quick']){
+    el('method').value=method;el('method').dispatchEvent(new Event('change'));
+    await runMethod('run');
+    if(el('full').hidden||!el('errors').textContent.includes('唯讀')||
+       ['preview','apply','delivery-preview','filtered-action','output'].some(id=>!el(id).disabled)||
+       el('rows').querySelector('[data-review-action],select')||
+       !el('rows').textContent.includes(method==='basic'?'未驗證':'不同'))throw Error('Comparison mode: '+method+' '+el('status').textContent);
+   }
+   await runMethod('full');
+   if(!el('full').hidden||el('method').value!=='full'||!el('rows').querySelector('[data-review-action]')||!el('preview').disabled)throw Error('Full rescan failed');
    // Exercise renderer guards independently of the expensive 1 GiB disk test.
    const command=window.fileCompareAPI.command;
    window.fileCompareAPI.command=async(action,value)=>{
@@ -96,7 +139,7 @@ async function run(){
    if(el('errors').hidden||!el('errors').textContent.includes('超過寫入上限')||
       ['preview','apply','delivery-preview','filtered-action','output'].some(id=>!el(id).disabled)||
       el('rows').querySelector('[data-review-action],select')||!el('rows').textContent.includes('大檔唯讀'))throw Error('Read-only controls failed: '+el('status').textContent+' '+el('errors').textContent+' '+el('rows').textContent.slice(0,80));
-   return {navigation:true,steps:5,reviewChecks,readOnlyChecks:true};
+   return {navigation:true,steps:5,reviewChecks,readOnlyChecks:true,methodChecks:true};
   }
   return {frames,activateMs:first?firstPaint-start:null,activateTaskMs:activated-start,frameWaitMs:firstPaint-activated,warmActivateMs:warm?click-firstPaint:null,interactiveMs:ready-click,renderMs:rendered?performance.now()-click:null,calls};
  })()`);

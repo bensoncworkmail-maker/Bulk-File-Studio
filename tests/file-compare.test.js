@@ -300,10 +300,10 @@ test('shared volume needs space for backup and replacement together, and rejects
  assert.equal(await fsp.readFile(dest,'utf8'),'old!');
 });
 
-test('local text review reads 32 MiB but rejects staging on either side and preserves originals',async t=>{
+test('local text review reads 64 MiB but rejects staging on either side and preserves originals',async t=>{
  const {compare,write,left,right,run}=await fixture(t);
  const {maxBytes,previewBytes}=require('../src/text-compare-ipc');
- assert.equal(previewBytes,32*1024**2);
+ assert.equal(previewBytes,64*1024**2);
  const file=await write(right,'query.sql',Buffer.alloc(previewBytes,65));
  await write(left,'query.sql','small');
  const p=await run(),id=p.rows[0].id;
@@ -317,8 +317,8 @@ test('local text review reads 32 MiB but rejects staging on either side and pres
  await assert.rejects(compare.readReview(p.token,id,'right'),/變更/);
  const blocked=await run();
  assert.equal(blocked.rows[0].canReview,false);
- assert.equal(blocked.rows[0].textLimitMiB,32);
- await assert.rejects(compare.readReview(blocked.token,blocked.rows[0].id,'right'),/32 MiB/);
+ assert.equal(blocked.rows[0].textLimitMiB,64);
+ await assert.rejects(compare.readReview(blocked.token,blocked.rows[0].id,'right'),/64 MiB/);
  assert.equal(maxBytes,8*1024**2);
 });
 
@@ -367,4 +367,151 @@ test('keeping both valid blocks cannot produce a merged file over the editable l
  const p=await run();
  const staged=await compare.stageReview({...p,id:p.rows[0].id,choices:['both']});
  await assert.rejects(compare.preview(staged),/50,000/);
+});
+
+test('quick reads through the last byte, basic never asserts equality, both require a new full plan',async t=>{
+ const {left,right,output,write,compare}=await fixture(t);
+ for(const [name,pos] of [['same',-1],['first',0],['middle',65536],['last',131074]]){
+  const bytes=Buffer.alloc(131075),a=await write(left,name,bytes);
+  if(pos>=0)bytes[pos]=1;
+  const b=await write(right,name,bytes);
+  for(const file of [a,b])await fsp.utimes(file,1700000000,1700000000);
+ }
+ for(const side of [left,right])await write(side,'empty','');
+ await write(left,'short','x');await write(right,'short','xx');await write(left,'extra','x');
+ for(const method of ['basic','quick']){
+  const p=await compare.compare('',[],method),{rows}=compare.list(p);
+  assert.ok(p.readOnly&&p.complete);
+  const row=rows.find(r=>r.relativePath==='last');
+  if(method==='basic'){
+   assert.deepEqual(p.counts,{unverified:6,'left-only':1});
+   assert.match(row.basis,/相同/);
+   assert.match(rows.find(r=>r.relativePath==='short').basis,/大小不同/);
+  }else assert.deepEqual(p.counts,{same:2,different:4,'left-only':1});
+  assert.throws(()=>compare.decide({...p,ids:[row.id],choice:'left'}),/完整比較/);
+  await assert.rejects(compare.stageReview({...p,id:row.id,choices:['both']}),/完整比較/);
+  await assert.rejects(compare.preview(p),/完整比較/);
+  await assert.rejects(require('../src/compare-delivery').prepare(compare,{...p,from:'left',archive:true},output),/完整比較/);
+  const full=await compare.compare();
+  assert.equal(full.readOnly,false);assert.equal(full.selected,0);
+  assert.deepEqual(full.counts,{same:2,different:4,'left-only':1});
+  assert.throws(()=>compare.list(p),/失效/);
+ }
+ await assert.rejects(compare.compare('',[],'other'),/無效比較方式/);
+});
+
+test('quick comparison blocks replacement after enumeration, honors cancellation and releases handles',async t=>{
+ let action;
+ const {left,right,compare,write}=await fixture(t,{progress:p=>{if(p.name==='快速比較內容')action?.();}});
+ const a=await write(left,'a',Buffer.alloc(150000)),b=await write(right,'b',Buffer.alloc(150000));
+ await compare.setPair([a,b]);
+ action=()=>fs.writeFileSync(a,'new');
+ const changed=await compare.compare('',[],'quick');
+ assert.equal(changed.complete,false);assert.equal(changed.counts.blocked,1);
+ action=()=>compare.cancel();
+ await assert.rejects(compare.compare('',[],'quick'),/取消/);
+ assert.equal(compare.plan,null);
+ action=null;
+ await fsp.writeFile(a,Buffer.alloc(150000));
+ assert.equal((await compare.compare('',[],'quick')).counts.same,1);
+ await fsp.rename(a,a+'.moved');await fsp.rename(b,b+'.moved');
+});
+
+test('quick checks short reads, early exit, read errors and cancellation with both handles open',async t=>{
+ const {left,right,write,compare}=await fixture(t);
+ const a=await write(left,'a',Buffer.alloc(131072)),b=await write(right,'b',Buffer.alloc(131072));
+ await compare.setPair([a,b]);
+ const original=fsp.open;
+ let fault='',opened=0,read=0,closed=0;
+ t.mock.method(fsp,'open',async(file,...args)=>{
+  const handle=await original(file,...args);
+  if(file!==a&&file!==b)return handle;
+  opened++;
+  return {
+   stat:opts=>handle.stat(opts),
+   close:async()=>{await handle.close();closed++;},
+   read:async(buffer,start,length,position)=>{
+    if(fault==='cancel')compare.cancel();
+    if(fault==='error')throw Error('simulated read failure');
+    const r=await handle.read(buffer,start,Math.min(length,8192),position);
+    read+=r.bytesRead;return r;
+   }
+  };
+ });
+ const run=()=>compare.compare('',[],'quick');
+ assert.equal((await run()).counts.same,1);assert.equal(read,262144);
+ const changed=Buffer.alloc(131072);changed[0]=1;await fsp.writeFile(b,changed);
+ read=0;assert.equal((await run()).counts.different,1);assert.equal(read,131072);
+ fault='error';const result=await run();assert.equal(result.complete,false);assert.equal(result.counts.blocked,1);
+ fault='cancel';await assert.rejects(run(),/取消/);
+ assert.equal(opened,8);assert.equal(closed,opened);
+});
+
+test('phase4 two-way preview shows sources, applies only explicit choices and restores both journals',async t=>{
+ const {root,left,right,write,run,choose,compare}=await fixture(t);
+ await write(left,'add-l','1');await write(right,'add-r','2');await write(left,'skip','preserve');
+ for(const dir of [left,right])for(const file of ['a','b'])await write(dir,file,dir===left?'L':'R');
+ const first=await run(),ids=names=>first.rows.filter(r=>names.includes(r.relativePath)).map(r=>r.id);
+ let plan=choose(first,ids(['a','add-l']),'left');plan=choose(plan,ids(['b','add-r']),'right');
+ const pre=await compare.preview({...plan,bidirectional:true});
+ assert.equal(pre.total,4);assert.equal(pre.backupBytes,2);
+ assert.ok(pre.operations.some(r=>r.from.includes(path.join(left,'a'))&&r.destination===path.join(right,'a')));
+ assert.equal(fs.existsSync(path.join(right,'add-l')),false);
+ const done=await compare.apply(pre.token);assert.equal(done.status,'completed');assert.equal(done.runIds.length,2);
+ for(const dir of [left,right])for(const [name,value] of Object.entries({a:'L',b:'R','add-l':'1','add-r':'2'}))assert.equal(fs.readFileSync(path.join(dir,name),'utf8'),value);
+ assert.ok(!fs.existsSync(path.join(right,'skip')));
+ const restarted=new FileCompare(root);
+ for(const id of done.runIds)assert.equal((await restarted.undo(id)).restored,2);
+ assert.equal(fs.readFileSync(path.join(right,'a'),'utf8'),'R');assert.equal(fs.readFileSync(path.join(left,'b'),'utf8'),'L');
+ assert.ok(!fs.existsSync(path.join(right,'add-l'))&&!fs.existsSync(path.join(left,'add-r')));
+});
+test('phase4 stale second direction prevents the first write and incomplete or read-only scans cannot sync',async t=>{
+ const {left,right,write,run,choose,compare}=await fixture(t,{limits:{...LIMITS,entries:2}});
+ await write(left,'a','L');await write(right,'b','R');
+ const first=await run();let p=choose(first,first.rows.map(r=>r.id),'left');p=choose(p,first.rows.map(r=>r.id),'right');
+ const pre=await compare.preview({...p,bidirectional:true});await write(right,'b','changed');
+ await assert.rejects(compare.apply(pre.token),/變更/);assert.ok(!fs.existsSync(path.join(right,'a')));
+ for(const method of ['basic','quick'])await assert.rejects(compare.preview({...await compare.compare('',[],method),bidirectional:true}),/完整比較/);
+ await write(left,'c','c');await write(left,'d','d');await assert.rejects(compare.preview({...await run(),bidirectional:true}),/不完整/);
+ await compare.setPair([right,right]);await assert.rejects(compare.preview({...await run(),bidirectional:true}),/重疊/);
+});
+for(const failure of ['cancel','partial'])test('phase4 stops between directions on '+failure+' and keeps a restorable journal',async t=>{
+ let changed=false;
+ const {compare,left,right,write,run,choose}=await fixture(t,{progress:e=>{
+  if(e.phase==='apply'&&!changed){
+   changed=true;
+   if(failure==='cancel')compare.cancel();else fs.writeFileSync(path.join(right,'b'),'changed');
+  }
+ }});
+ await write(left,'a','L');await write(right,'b','R');
+ const first=await run(),ids=first.rows.map(r=>r.id);
+ const plan=choose(choose(first,ids,'left'),ids,'right');
+ const pre=await compare.preview({...plan,bidirectional:true}),done=await compare.apply(pre.token);
+ assert.equal(done.applied,1);assert.equal(done.status,failure==='cancel'?'canceled':'partial');
+ assert.ok(!fs.existsSync(path.join(left,'b')));assert.equal((await compare.undo(done.runIds[0])).restored,1);
+});
+test('phase4 duplicates hash only repeated sizes, compare empty and cross-folder files and leave decisions intact',async t=>{
+ const {compare,left,right,write,run}=await fixture(t);
+ for(const dir of [left,right])await write(dir,'empty','');
+ await write(left,'a','abc');await write(right,'sub/b','abc');await write(right,'c','xyz');await write(right,'single','z');await write(left,'skip.tmp','abc');
+ const plan=await run();
+ const result=await compare.duplicates('*.tmp');
+ assert.equal(result.count,6);assert.equal(result.hashed,5);assert.equal(result.groups.length,2);
+ assert.deepEqual(result.groups.map(x=>x.paths.length),[2,2]);
+ assert.ok(result.groups.every(g=>/^[a-f0-9]{64}$/.test(g.hash)));
+ assert.equal(compare.summary().token,plan.token);assert.ok(fs.existsSync(path.join(left,'a')));
+ await compare.setPair([right]);assert.equal((await compare.duplicates()).groups.length,0);
+ await compare.setPair([right,path.join(right,'sub')]);await assert.rejects(compare.duplicates(),/重疊/);
+});
+test('phase4 duplicates reject links, changed files and cancellation without returning partial results',async t=>{
+ let action='change';
+ const {compare,left,right,write}=await fixture(t,{progress:()=>{
+  if(action==='change')fs.writeFileSync(path.join(left,'a'),'changed');
+  if(action==='cancel')compare.cancel();
+ }});
+ const a=await write(left,'a','abc');await write(right,'b','abc');
+ await assert.rejects(compare.duplicates(),/變更/);
+ action='cancel';await write(left,'a','abc');await assert.rejects(compare.duplicates(),/取消/);
+ action='link';await fsp.link(a,path.join(right,'hard'));await assert.rejects(compare.duplicates(),/不完整/);
+ assert.equal(compare.busy,false);
 });

@@ -21,12 +21,14 @@ function inspectAsar(file){
  const pkg=JSON.parse(asar.extractFile(file,'package.json'));
  assert.equal(pkg.version,manifest.version);
  assert.equal(pkg.main,manifest.main);
- const files=['main','ipc-sender','offline-policy','packaged-check','preload','file-compare-core','file-compare-ipc','text-compare-ipc','text-compare-engine','zip-update'];
- for(const name of files){
-  const relative='src/'+name+'.js';
+ const files=['main','ipc-sender','offline-policy','packaged-check','preload','file-compare-core','file-compare-ipc','text-compare-ipc','text-compare-engine','zip-update',
+  'file-compare-ui','file-compare-quick','text-compare-ui','text-compare-merge','compare-content','compare-content-ui','compare-workbook','xlsx-parts','compare-duplicates'];
+ const assets=[...files.map(name=>name+'.js'),'index.html','file-compare.css','text-compare.css'];
+ for(const name of assets){
+  const relative='src/'+name;
   assert.ok(asar.extractFile(file,relative).equals(fs.readFileSync(path.join(__dirname,'..',relative))),relative+' mismatch');
  }
- return {version:pkg.version,matched:files.length};
+ return {version:pkg.version,matched:assets.length};
 }
 function smoke(unpacked,parent,stage={}){
  const dir=fs.mkdtempSync(path.join(parent,'package-ui-'));

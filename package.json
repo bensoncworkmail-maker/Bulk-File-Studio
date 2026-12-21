@@ -1,6 +1,6 @@
 {
   "name": "bulk-rename-studio",
-  "version": "1.202.1",
+  "version": "1.203.0",
   "description": "離線收藏、標籤、自訂資料工作區、批次重新命名與檔案搬移工具",
   "main": "src/main.js",
   "author": "Bulk File Studio",
@@ -69,6 +69,10 @@
       "src/intranet-path.js",
       "src/notes-location-links.js",
       "src/text-compare-engine.js",
+      "src/compare-workbook.js",
+      "src/xlsx-parts.js",
+      "node_modules/xml-js/**",
+      "node_modules/sax/**",
       "node_modules/diff/**"
     ]
   },
