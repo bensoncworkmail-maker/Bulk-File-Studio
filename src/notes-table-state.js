@@ -27,5 +27,14 @@
   const patch=profile==='new'?target:cfg.profile==='new'?snapshot:{};
   return {...patch,notesWorkspace:{...cfg,profile,snapshot}};
  }
- const exports={workspaceLayout,workspaceProfile,modes,eligible,normalizeFilter,normalizeFilters,statusField,statusOptions,selection,filter,normalizeViewModes,viewGroup,viewKey};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else globalThis.notesTableState=Object.freeze(exports);
+ function headerPins(config,available){
+  const defaults=['tab-notes','tab-favorites','tab-tracking','tab-zip','tab-snippets'];
+  const order=config.pinsConfigured||config.pins?.length?config.pins:defaults;
+  return [...new Set(order)].filter(id=>available.includes(id));
+ }
+ function toolbarExpanded(options,id,detail){
+  const fallback=detail?options.notesDetailToolsExpanded:options.notesMasterToolsExpanded;
+  return options.notesWorkspace?.profile==='new'?(options.notesWorkspace.tables?.[id]?.expanded??fallback):fallback;
+ }
+ const exports={headerPins,toolbarExpanded,workspaceLayout,workspaceProfile,modes,eligible,normalizeFilter,normalizeFilters,statusField,statusOptions,selection,filter,normalizeViewModes,viewGroup,viewKey};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else globalThis.notesTableState=Object.freeze(exports);
 })();

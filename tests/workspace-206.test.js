@@ -42,3 +42,34 @@ test('malformed imported preferences cannot overwrite unrelated settings on rest
  assert.deepEqual(value.notesWorkspace.pins,['tab-notes']);
  assert.deepEqual(value.notesWorkspace.snapshot,{});
 });
+
+const {headerPins,toolbarExpanded}=require('../src/notes-table-state');
+const standard=['tab-notes','tab-favorites','tab-tracking','tab-zip','tab-snippets'];
+const available=[...standard,'tab-search','tab-settings','tab-planning'];
+test('shortcut defaults, migrated pins and explicit empty rail are distinct',()=>{
+ assert.deepEqual(headerPins({},available),standard);
+ const old=normalize({notesWorkspace:{profile:'new',pins:['tab-zip','tab-notes']}});
+ assert.deepEqual(headerPins(old.notesWorkspace,available),['tab-zip','tab-notes']);
+ const empty=normalize({notesWorkspace:{profile:'new',pinsConfigured:true,pins:[]}});
+ assert.deepEqual(headerPins(empty.notesWorkspace,available),[]);
+ assert.deepEqual(headerPins({},['tab-zip']),['tab-zip']);
+});
+test('more than four shortcuts round trip in user order, independently of visibility',()=>{
+ const order=available.slice().reverse();
+ const saved=normalize({notesWorkspace:{profile:'new',pinsConfigured:true,pins:[...order,'tab-zip','tab-removed','invalid'],hideQuick:true}});
+ const restored=normalize(JSON.parse(JSON.stringify(saved)));
+ assert.deepEqual(headerPins(restored.notesWorkspace,available),order);
+ assert.equal(restored.notesWorkspace.hideQuick,true);
+ assert.deepEqual(headerPins(change(change(restored,'legacy'),'new').notesWorkspace,available),order);
+});
+test('each table remembers folding, falling back to original master and detail preferences',()=>{
+ const settings=normalize({notesMasterToolsExpanded:true,notesDetailToolsExpanded:false,
+  notesWorkspace:{profile:'new',tables:{[a]:{expanded:false,d:0,expand:true},[b]:{expanded:true,layout:'title'}}}});
+ assert.equal(toolbarExpanded(settings,a,false),false);
+ assert.equal(toolbarExpanded(settings,b,true),true);
+ assert.equal(toolbarExpanded(settings,null,false),true);
+ assert.equal(toolbarExpanded(settings,null,true),false);
+ assert.equal(workspaceLayout(settings,{id:a}).expand,true);
+ assert.equal(toolbarExpanded(change(settings,'legacy'),a,false),true);
+ assert.equal(normalize({notesWorkspace:{profile:'new',tables:{[a]:{expanded:'false'}}}}).notesWorkspace.tables[a].expanded,undefined);
+});
