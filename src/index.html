@@ -968,26 +968,28 @@
             </div>
             <div id="notes-detail-tabs" class="notes-detail-tabs" role="tablist" aria-label="目前主紀錄的明細表" hidden></div>
             <div id="notes-panel-controls" class="notes-panel-controls">
-              <div class="notes-panel-header">
-                <button id="notes-panel-toggle" class="notes-panel-toggle" type="button" aria-expanded="true" aria-controls="notes-panel-tools"><span id="notes-panel-arrow" aria-hidden="true">▾</span><span class="notes-panel-toggle-label">搜尋與操作</span><span id="notes-panel-tools-summary"></span></button>
+              <div id="notes-panel-header" class="notes-panel-header">
+                <h2 id="notes-sheet-title">選取或新增表格</h2>
+                <span id="notes-panel-tools-summary"></span>
+
                 <div id="notes-status-filter-wrap" class="notes-status-filter" role="group" aria-label="目前表格狀態篩選" hidden><label for="notes-status-filter" id="notes-status-filter-label">狀態</label><select id="notes-status-filter" aria-label="依目前表格狀態篩選"></select><button id="notes-status-clear" type="button" aria-label="清除此表狀態篩選" title="清除此表狀態篩選" hidden>×</button></div>
                 <button id="notes-bookmark-sheet" class="btn btn-ghost" type="button" hidden>☆ 收藏表格</button>
               <div id="notes-table-actions-slot"><div id="notes-table-actions" class="notes-tools">
-            <details id="notes-quickbar" class="notes-overflow"><summary class="btn btn-ghost">資料操作 ▾</summary><div class="notes-overflow-menu">
+            <details id="notes-quickbar" class="notes-overflow"><summary class="btn btn-ghost">複製與匯出 ▾</summary><div class="notes-overflow-menu">
               <button id="notes-copy-table" class="btn btn-ghost">複製篩選表格</button>
               <button id="notes-export-excel" class="btn btn-ghost" disabled title="匯出目前表格的篩選結果，可用貼上／Excel／CSV 建立紀錄重新匯入">匯出篩選表格（Excel）</button>
               <button id="notes-export-area" class="btn btn-ghost">匯出主表與明細</button>
-              <button id="notes-clear-filters" class="btn btn-ghost">清除篩選</button>
               <span class="notes-hint">可複製表格或匯出目前表格的 Excel 檔案。</span>
             </div></details>
                 <label id="notes-grid-paste-label" hidden>儲存格貼上：<select id="notes-grid-paste-mode"><option value="create">建立新紀錄</option><option value="update">更新既有儲存格</option></select></label>
-                <button type="button" class="btn btn-ghost" popovertarget="notes-sheet-options">表格操作 ▾</button>
+                <button type="button" class="btn btn-ghost" popovertarget="notes-sheet-options">表格設定 ▾</button>
                 <button id="notes-new-record" class="btn btn-primary">＋ 紀錄</button>
               </div></div>
                 <div id="notes-header-more-slot"><details id="notes-compact-more" class="notes-overflow" hidden>
                   <summary class="btn btn-ghost" aria-label="更多表格與批次操作">更多 ▾</summary>
                   <div id="notes-compact-actions" class="notes-overflow-menu"></div>
                 </details></div>
+                <button id="notes-panel-toggle" class="notes-panel-toggle" type="button" aria-expanded="true" aria-label="搜尋與操作" title="收合搜尋與操作" aria-controls="notes-panel-tools"><span id="notes-panel-arrow" aria-hidden="true">▾</span></button>
               </div>
             <div id="notes-panel-tools" class="notes-panel-tools" role="region" aria-labelledby="notes-panel-toggle">
             <div class="notes-searchbar">
@@ -999,6 +1001,7 @@
                 <option value="all">全域：所有主表與明細</option>
                 <option value="masters">全域：只搜尋主檔</option><option value="details">全域：只搜尋明細</option>
               </select>
+              <div id="notes-status-slot"></div>
               <div id="notes-filters" class="notes-filters">
                 <label hidden><input id="notes-global-search" type="checkbox">跨表搜尋</label>
                 <select id="notes-tag-filter" aria-label="依標籤篩選">
@@ -1016,14 +1019,11 @@
                 <button id="notes-view-grid" class="btn btn-ghost" aria-pressed="false" title="儲存格編輯，支援多格貼上">▦ 儲存格</button>
               </div>
             </div>
+            <div class="notes-filter-row">
             <details id="notes-view-tools" class="notes-view-tools">
-              <summary title="檢視、日期與狀態欄位">進階篩選 <span id="notes-view-tools-summary"></span></summary>
+              <summary title="日期與狀態欄位，括號為已套用的搜尋及篩選總數">進階篩選 <span id="notes-view-tools-summary"></span></summary>
               <div class="notes-workbar">
                 <label>狀態篩選欄位 <select id="notes-status-field" aria-label="指定此表格的狀態篩選欄位"></select></label>
-                <select id="notes-saved-views" aria-label="儲存檢視">
-                  <option value="">儲存檢視…</option>
-                </select>
-                <button id="notes-manage-tools" class="btn btn-ghost">儲存檢視／範本</button>
                 <select id="notes-date-field" aria-label="日期篩選欄位">
                   <option value="">所有日期欄位</option>
                   <option value="updatedAt">修改日期</option>
@@ -1037,10 +1037,17 @@
                 </select>
               </div>
             </details>
+              <div id="notes-view-actions" class="notes-view-actions">
+                <button id="notes-clear-filters" hidden class="btn btn-ghost">清除篩選</button>
+                <select id="notes-saved-views" aria-label="載入檢視">
+                  <option value="">載入檢視…</option>
+                </select>
+                <button id="notes-manage-tools" class="btn btn-ghost">儲存檢視／範本</button>
+              </div>
+            </div>
             <div class="notes-content-top">
               <div>
                 <p id="notes-context" class="notes-context"></p>
-                <h2 id="notes-sheet-title">選取或新增表格</h2>
                 <span id="notes-count" class="notes-sub"></span>
               <div class="notes-current-bar">
                 <strong id="notes-current-record">尚未選取紀錄</strong>
@@ -1063,7 +1070,7 @@
             </div>
             </div>
             </div>
-            <div id="notes-sheet-options" class="notes-action-popup" popover aria-label="表格操作" role="group">
+            <div id="notes-sheet-options" class="notes-action-popup" popover aria-label="表格設定" role="group">
                 <button id="notes-tabular-open" class="btn btn-ghost" title="貼上 CSV 或 Excel 儲存格，也可選擇 .xlsx 檔案">貼上／Excel／CSV 建立</button>
                 <button id="notes-open-drafts" type="button" class="btn btn-ghost">草稿筆記</button>
                 <button id="notes-card-config" class="btn btn-ghost" title="調整卡片高度、顯示內容與各表格欄位">卡片設定</button>
@@ -1656,7 +1663,7 @@
                   <h2>顯示項目</h2>
                   <label class="check-row">
                     <input id="settings-notes-quick" type="checkbox" checked>
-                    <span>顯示「資料操作」選單（複製、匯出與清除篩選）</span>
+                    <span>顯示「複製與匯出」選單</span>
                   </label>
                   <label class="check-row">
                     <input id="settings-notes-help" type="checkbox" checked>

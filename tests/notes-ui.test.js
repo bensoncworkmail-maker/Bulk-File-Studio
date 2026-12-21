@@ -560,7 +560,7 @@ test('a master without detail tables opens its record and keeps collapsed tools 
  const more=h.els.get('notes-compact-more'),actions=h.els.get('notes-compact-actions');
  assert.equal(more.hidden,false);
  assert.equal(more.parentElement,h.els.get('notes-master-more-slot'));
- assert.deepEqual(actions.children,[h.els.get('notes-current-actions'),h.els.get('notes-table-actions'),h.els.get('notes-selection-bar')]);
+ assert.deepEqual(actions.children,[h.els.get('notes-current-actions'),h.els.get('notes-table-actions'),h.els.get('notes-clear-filters'),h.els.get('notes-selection-bar')]);
  setToolbarOpen(h,true);
  assert.equal(more.hidden,true);
  assert.equal(h.els.get('notes-table-actions').parentElement,h.els.get('notes-table-actions-slot'));
@@ -935,7 +935,8 @@ test('filtered checkbox covers all pages and unchecks the filtered set',async t=
  for(let i=0;i<26;i++)h.store.saveRecord({sheetId:sheet.id,title:'Item '+i,values:{},tags:[],notes:'',fileLinks:[]});
  h.ui.activate();await flush();
  const get=id=>h.els.get('notes-'+id),selector=get('select-filtered');
- assert.match(get('filtered-label').textContent,/26/);
+ assert.match(selector.attrs['aria-label'],/26 筆，包含所有分頁/);
+ assert.match(get('count').textContent,/26 筆/);
  const rowCheck=descendants(get('table')).filter(node=>node.tagName==='INPUT')[1];
  rowCheck.checked=true;
  rowCheck.events.change();
@@ -951,4 +952,44 @@ test('filtered checkbox covers all pages and unchecks the filtered set',async t=
  assert.equal(selector.checked,false);
  assert.equal(selector.indeterminate,false);
  assert.equal(get('selection-bar').dataset.empty,'true');
+});
+
+test('status moves with search while filters, view actions and compact controls keep their state',async t=>{
+ const h=setup(t),root=h.store.addTemplate().document.sheets[0];
+ const get=id=>h.els.get('notes-'+id);
+ h.ui.activate();await flush();
+ assert.equal(get('status-filter-wrap').parentElement,get('status-slot'));
+ assert.equal(get('clear-filters').hidden,true);
+ assert.equal(get('view-tools-summary').textContent,'');
+ get('search').value='Acme';get('search').events.input();
+ get('due').value='7';get('due').events.change();
+ assert.match(get('view-tools-summary').textContent,/2 項/);
+ assert.equal(get('clear-filters').hidden,false);
+ const value=root.fields.find(x=>x.label==='狀態').options[0];
+ get('status-filter').value='v:'+value;get('status-filter').events.change();
+ assert.match(get('view-tools-summary').textContent,/3 項/);
+ setToolbarOpen(h,false);
+ assert.equal(get('status-filter-wrap').parentElement,get('panel-header'));
+ assert.equal(get('clear-filters').parentElement,get('compact-actions'));
+ assert.equal(get('panel-tools-summary').hidden,false);
+ get('clear-filters').events.click();
+ setToolbarOpen(h,true);
+ assert.equal(get('status-filter-wrap').parentElement,get('status-slot'));
+ assert.equal(get('clear-filters').parentElement,get('view-actions'));
+ assert.equal(get('view-tools-summary').textContent,'');
+ assert.equal(get('clear-filters').hidden,true);
+ assert.equal(get('panel-tools-summary').hidden,true);
+ assert.deepEqual(h.errors,[]);
+});
+
+test('load and save controls are accessible with advanced filters closed',()=>{
+ const {documentFromHTML}=require('./helpers/dom');
+ const doc=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
+ const get=id=>doc.getElementById('notes-'+id);
+ for(const id of ['saved-views','manage-tools']){
+  assert.equal(get('view-actions').contains(get(id)),true);
+  assert.equal(get('view-tools').contains(get(id)),false);
+ }
+ assert.equal(get('panel-toggle').getAttribute('aria-label'),'搜尋與操作');
+ assert.equal(get('panel-header').contains(get('sheet-title')),true);
 });
