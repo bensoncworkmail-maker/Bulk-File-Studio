@@ -23,5 +23,20 @@
   });
  }
  function sizeLabel(value){if(value==null)return '—';if(value===0)return '0 B';const units=['B','KB','MB','GB','TB'];const index=Math.min(4,Math.floor(Math.log(value)/Math.log(1024)));return (value/1024**index).toLocaleString('zh-Hant',{maximumFractionDigits:index?1:0})+' '+units[index];}
- const exports={COLUMNS,DEFAULT_COLUMNS,columns,tagList,typeLabel,sortItems,sizeLabel,basename};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else globalThis.favoritesModel=Object.freeze(exports);
+ // A page toggle must leave selections from other pages intact.
+ function togglePageSelection(selected,visible){
+  const remove=visible.every(item=>selected.has(item.id));
+  for(const {id} of visible)if(remove)selected.delete(id);else selected.add(id);
+ }
+ function recentUsage(history,id){
+  return [id,...history.filter(entry=>entry!==id)].slice(0,50);
+ }
+ function shortenLabel(text,limit){
+  if(text.length<=limit)return text;
+  const chars=Array.from(text);
+  if(chars.length<=limit)return text;
+  const leading=Math.floor(limit*.54);
+  return chars.slice(0,leading).join('')+'…'+chars.slice(leading-limit).join('');
+ }
+ const exports={togglePageSelection,recentUsage,shortenLabel,COLUMNS,DEFAULT_COLUMNS,columns,tagList,typeLabel,sortItems,sizeLabel,basename};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else globalThis.favoritesModel=Object.freeze(exports);
 })();

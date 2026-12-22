@@ -127,6 +127,7 @@
    if(settings.notesShowDetailCopy)actions.append(button('複製總覽',async()=>{await api.copy({kind:'overview',ids:[record.id]});callbacks.showToast('已複製紀錄總覽');}),button('複製 CSV',async()=>{await api.copy({kind:'csv',ids:[record.id]});callbacks.showToast('已複製 CSV');}));
    recordBody(body,record,sheet,settings);
   }else tableBody(body,sheet);
+  window.favoriteLayout?.workspaceDetails(body,current,record,sheet);
   body.scrollTop=scroll;
  }
  function update(items){

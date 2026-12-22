@@ -26,6 +26,7 @@
    const tab=$('favorite-kind-'+value),active=value===kind;
    tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;
   }
+  window.favoriteLayout?.tab(kind==='workspace');
   if(kind==='workspace'){void refresh();void detail()?.refresh();}
  }
  async function refresh(){
@@ -45,14 +46,16 @@
  }
  async function open(item){
   if(saving)return;
-  try{await window.notesUI.openSearchTarget(item.kind,item.id);}
+  try{await window.notesUI.openSearchTarget(item.kind,item.id);window.favoriteLayout?.used(true,key(item));}
   catch(error){callbacks.showFailure('無法開啟工作區收藏',error);}
  }
  async function remove(item){
   if(saving||editing||managing)return;
+  const operation=window.favoriteLayout?await window.favoriteLayout.confirmRemoval(item):'remove';
+  if(!operation||saving||editing||managing)return;
   saving=true;render();
   try{
-   await api.batchBookmarks([{kind:item.kind,id:item.id}],'remove',[]);
+   await api.batchBookmarks([{kind:item.kind,id:item.id}],operation,[]);
    selected.delete(key(item));detail()?.removed(item);
    await refresh();
    callbacks.showToast(item.logPinned?'已移除收藏，桌面便條仍保留':'已移除收藏');
@@ -79,6 +82,7 @@
   const labels={save:single?.saved?'編輯收藏與標籤':'加入收藏',addTags:'批次加入標籤',clearTags:'清除收藏標籤',remove:'移除收藏'};
   $('workspace-favorite-tag-title').textContent=labels[operation]+' · '+(isSave?single.title:targets.length+' 項');
   $('workspace-favorite-tag-help').textContent=operation==='addTags'?'加入選取的標籤，保留每項原有標籤；釘選項目會一併加入收藏。':operation==='remove'?'移除所選收藏。已釘選的紀錄會保留在「查看紀錄」。':operation==='clearTags'?'清除所選項目的單筆／表格收藏標籤。繼承標籤由表格管理。':single?.saved?'勾選此收藏的標籤，或輸入新標籤；取消全部勾選可清除標籤。':'選擇現有標籤，或輸入新標籤；也可直接收藏而不加標籤。';
+  if(operation==='remove'&&targets.some(t=>t.tracked))$('workspace-favorite-tag-help').textContent+=' 批次移除會排除所選紀錄的整表同步。只想移除單筆收藏時，請逐筆操作。';
   const table=isSave&&single.kind==='sheet';
   $('workspace-favorite-follow-wrap').hidden=!table;
   $('workspace-favorite-follow-records').checked=table&&(single.saved?single.followRecords===true:window.settingsUI.get().favoriteTableDefaultFollow===true);
@@ -249,11 +253,13 @@
   const total=$('favorite-total-workspace');
   if(total)total.textContent=loading?'':'('+data.length+')';
   renderTags(data);
+  window.favoriteLayout?.sync(true,data,activeTag,()=>{activeTag=null;render();});
   $('workspace-favorite-tag-resizer').setAttribute('aria-valuenow',String(settings.tagPanelWidth));
   const state=$('workspace-favorite-state').value,type=$('workspace-favorite-type').value,query=$('workspace-favorite-search').value.trim().toLocaleLowerCase();
   visible=data.filter(item=>(state==='all'||(state==='saved'?item.saved:state==='tracked'?(item.tracked||item.followRecords):!item.saved&&item.logPinned))&&(type==='all'||item.type===type)&&
    (activeTag===null||(activeTag===''?!item.tags.length:item.tags.some(tag=>tag.toLocaleLowerCase()===activeTag)))&&
    (!query||[item.title,item.context||'',...(item.masters||[]).flatMap(master=>[master.title,...master.values]),...item.tags].some(value=>value.toLocaleLowerCase().includes(query))));
+  visible=window.favoriteLayout?.filter(true,visible)||visible;
   const sort=settings.workspaceFavoriteSorts?.[sortKey(activeTag)]||defaultSort;
   $('workspace-favorite-sort').value=sort.column;
   const direction=$('workspace-favorite-direction');
@@ -288,7 +294,7 @@
     if(!modified&&window.getSelection?.()?.toString())return;
     const multiple=selected.size>1;
     selectRow(item,event);render();restoreFocus();
-    if(item.available&&!modified&&!multiple)void detail()?.show(item);
+    if(item.available&&!modified&&!multiple){window.favoriteLayout?.used(true,key(item));void detail()?.show(item);}
    }
    row.addEventListener('click',event=>{if(!event.target.closest?.('button,input,select,textarea,a,label'))choose(event);});
    row.addEventListener('keydown',event=>{
@@ -326,6 +332,7 @@
   }
   if(visible.length>shownLimit)list.append(action('顯示更多（尚有 '+(visible.length-shownLimit)+' 項）',()=>{shownLimit+=200;render();},'btn btn-ghost workspace-favorite-more'));
   list.scrollTop=scroll;
+  window.favoriteLayout?.workspace(visible,chosen,loading,open,edit);
  }
  function init(options){
   callbacks=options;
