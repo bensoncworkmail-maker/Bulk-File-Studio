@@ -112,6 +112,7 @@
    popup(e.currentTarget,options);
   },true);
   s.header=group(btn('展開標籤分類','menu',toggleSide,true),btn('重新整理','sync',refresh,true),more,split,foldButton);
+  s.header.children[1].classList.add('f-refresh');
   s.header.classList.add('f-heading');body.prepend(s.header);
   const tagSearch=node('input','f-tag-search');tagSearch.type='search';tagSearch.placeholder='搜尋標籤';tagSearch.setAttribute('aria-label','搜尋標籤');
   s.tagSearch=tagSearch;tagSearch.oninput=()=>findTags(s);
@@ -189,8 +190,15 @@
   function apply(n){s.cfg.width=Math.max(320,Math.min(640,n));s.host.style.setProperty('--fw',s.cfg.width+'px');grip.setAttribute('aria-valuenow',s.cfg.width);}
   grip.setAttribute('aria-valuemin','320');grip.setAttribute('aria-valuemax','640');apply(s.cfg.width||380);
   grip.onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();apply(s.cfg.width+(e.key==='ArrowLeft'?12:-12));save();}};
-  grip.onpointerdown=e=>{grip.setPointerCapture(e.pointerId);grip.onpointermove=m=>apply(Math.round(s.host.getBoundingClientRect().right-m.clientX));};
-  grip.onlostpointercapture=()=>{grip.onpointermove=null;save();};
+  grip.setAttribute('aria-orientation','vertical');
+  grip.onpointerdown=e=>{
+   if(e.button!==0||!e.isPrimary)return;
+   e.preventDefault();grip.blur();grip.classList.add('f-dragging');
+   grip.setPointerCapture(e.pointerId);grip.onpointermove=m=>apply(Math.round(s.host.getBoundingClientRect().right-m.clientX));};
+  grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=()=>{
+   if(!grip.onpointermove)return;
+   grip.classList.remove('f-dragging');grip.onpointermove=null;save();
+  };
  }
 
 
@@ -375,7 +383,7 @@
     const x=e.clientX,start=th.offsetWidth;grip.setPointerCapture(e.pointerId);
     grip.onpointermove=m=>{widths[k]=Math.round(Math.min(900,Math.max(100,start+m.clientX-x)));grid();};
    };
-   grip.onlostpointercapture=()=>{grip.onpointermove=null;save();shorten();};
+   grip.onlostpointercapture=()=>{grip.classList.remove("f-dragging");grip.onpointermove=null;save();shorten();};
    grip.ondblclick=()=>{delete widths[k];grid();save();shorten();};
   }
   requestAnimationFrame(shorten);
@@ -428,8 +436,14 @@
   s.host.classList.toggle('f-open',!!r);d.hidden=!r;
   if(!r)return;
   const body=node('div','f-details'),name=r.label||window.favoritesModel.basename(r.path);
-  const pin=btn(locked?'解除固定':'固定詳情','pin',()=>{locked=!locked;detail();},true);pin.classList.toggle('f-active',locked);
-  const head=group(node('b','','收藏總覽'),pin,btn('關閉','x',()=>{focusId=null;locked=false;detail();},true));
+  const pin=btn(locked?'解除固定':'固定詳情','pin',()=>{locked=!locked;detail();d.querySelector(".f-panel-title button")?.focus({preventScroll:true});},true);pin.classList.toggle('f-active',locked);
+  pin.setAttribute('aria-pressed',String(locked));
+  const close=btn('關閉收藏詳情','x',()=>{
+   const back=s.list.querySelector('.f-current .f-icon');
+   focusId=null;locked=false;detail();(back||$('favorite-search')).focus({preventScroll:true});
+  },true);
+  styleClose(close);
+  const head=group(node('b','','收藏總覽'),pin,close);
   head.classList.add('f-panel-title');d.replaceChildren(d.firstChild,head);
   if(outside)d.append(node('p','f-outside','已固定 · 此項目不在目前篩選結果內'));
   if(!locked&&selected.size>1&&selected.has(r.id)){
@@ -468,8 +482,11 @@
   head.querySelector('strong').textContent='紀錄總覽';
   const pin=btn(fixed?'解除固定詳情':'固定詳情','pin',toggle,true);
   pin.setAttribute('aria-pressed',String(fixed));pin.classList.toggle('f-active',fixed);
-  head.querySelector('.f-icon')?.remove();
+  const old=head.querySelector('.f-icon:not(.f-close)');
+  const focused=old===document.activeElement;
+  old?.remove();
   head.lastElementChild.before(pin);
+  if(focused)pin.focus({preventScroll:true});
  }
  function sourceBadge(item){
   const label=!item.available?'已移除':item.tracked?(item.manual?'單筆＋整表':'整表同步'):item.followRecords?'整表收藏':item.saved?'單筆收藏':'釘選便條';
@@ -663,6 +680,44 @@
   }).catch(()=>{$('favorite-total-workspace').textContent='—';});
  }
  install(false);install(true);tab(false);root.classList.toggle('f-mini',!!prefs.mini);
+ function styleClose(button){
+  button.className='f-btn f-icon f-close';
+  button.title='關閉收藏詳情（Esc）';
+  button.setAttribute('aria-keyshortcuts','Escape');
+ }
+ const close=$('workspace-favorite-detail-close');
+ styleClose(close);close.replaceChildren(icon('x'));
+ document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||e.defaultPrevented||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+  const s=states[+selectedView];
+  if(!s.panel.offsetWidth||!s.host.classList.contains('f-open')||e.target.closest('input,textarea,select,[contenteditable="true"]'))return;
+  if(document.querySelector('dialog[open],:popover-open,#favorite-context-menu:not(.hidden),#favorites-page .toolbar-more[open]'))return;
+  if(!selectedView){
+   const action=window.studioShortcuts.match(e);
+   if(selectionState.busy||selectionState.selected.size||(action&&action!=='clear'))return;
+  }
+  e.preventDefault();e.stopPropagation();s.panel.querySelector('.f-close').click();
+ },true);
+
+ // Measure intrinsic controls, even when refresh is tucked into More or tabs span a row.
+ const layout=new ResizeObserver(()=>{
+  const head=tabs.parentElement;
+  if(!head.offsetWidth)return;
+  const style=getComputedStyle(head),gap=parseFloat(style.columnGap);
+  const available=head.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+  const width=el=>el.getBoundingClientRect().width;
+  const sum=(els,g)=>[...els].filter(el=>el.offsetWidth).map(width).reduce((n,w)=>n+w+g,-g);
+  const other=[...head.children].filter(el=>el!==tabs);
+  const needed=sum(other,gap)+5+gap+sum(tabs.children,parseFloat(getComputedStyle(tabs).columnGap));
+  const mode=window.favoritesModel.headingMode(available,needed,width(head.querySelector('.f-refresh'))+gap);
+  head.classList.toggle('f-condensed',mode!=='full');
+  head.classList.toggle('f-wrap',mode==='wrap');
+ });
+ for(const s of states){
+  layout.observe(s.header.parentElement);
+  for(const child of s.header.children)if(child!==tabs)layout.observe(child);
+ }
+ for(const child of tabs.children)layout.observe(child);
  const obs=new ResizeObserver(()=>{clearTimeout(obs.delay);obs.delay=setTimeout(shorten,100);});
  obs.observe($('favorite-table-scroll'));obs.observe(states[1].list);
  window.favoriteLayout=Object.freeze({icon,timestamp,panelState,tab,activate,filter,sync,row,rows,selection,workspace,workspaceDetails,confirmRemoval,used,customTag:()=>states[0].custom,

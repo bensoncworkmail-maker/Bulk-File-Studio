@@ -41,3 +41,12 @@ test('FB44 collapse adjacent duplicate context only',()=>{
  assert.equal(uniqueContext('A › B › A'),'A › B › A');
  assert.equal(uniqueContext('香港／台灣 ／ 客戶'),'香港／台灣 › 客戶');
 });
+
+test('FC04–08 keep tabs on the first row until moving refresh to More no longer suffices',()=>{
+ const {headingMode}=require('../src/favorites-model');
+ const widths=[1419,1080,1039,920,779,700,699.9,661,660.9,661,700,1419];
+ assert.deepEqual(widths.map(width=>headingMode(width,700,39)),
+  ['full','full','full','full','full','full','compact','compact','wrap','compact','full','full']);
+ assert.equal(headingMode(710,752,40),'wrap');
+ assert.equal(headingMode(710,749,40),'compact');
+});

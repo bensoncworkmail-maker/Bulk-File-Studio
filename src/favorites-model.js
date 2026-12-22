@@ -50,5 +50,9 @@
   const parts=text.split(/\s+[／›]\s+/);
   return parts.filter((v,i)=>!i||v!==parts[i-1]).join(' › ');
  }
- const exports={hiddenTagCount,uniqueContext,togglePageSelection,recentUsage,shortenLabel,COLUMNS,DEFAULT_COLUMNS,columns,tagList,typeLabel,sortItems,sizeLabel,basename};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else globalThis.favoritesModel=Object.freeze(exports);
+ function headingMode(available,needed,refreshSpace){
+  if(needed<=available)return 'full';
+  return needed-refreshSpace<=available?'compact':'wrap';
+ }
+ const exports={headingMode,hiddenTagCount,uniqueContext,togglePageSelection,recentUsage,shortenLabel,COLUMNS,DEFAULT_COLUMNS,columns,tagList,typeLabel,sortItems,sizeLabel,basename};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else globalThis.favoritesModel=Object.freeze(exports);
 })();
