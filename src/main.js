@@ -891,6 +891,29 @@ app.whenReady().then(() => {
   handle('notes-history',(_,id)=>notesStore().history(id));
   handle('notes-history-restore',(_,id,historyId,version)=>notesChanged(notesStore().restoreHistory(id,historyId,version)));
   handle('notes-favorites',()=>({items:favorites.list()}));
+  handle('notes-choose-links',async(_,kind)=>{
+    if(!['file','folder'].includes(kind))throw new Error('位置類型無效');
+    const result=await dialog.showOpenDialog(win,{title:'選取要連結的位置',properties:[kind==='folder'?'openDirectory':'openFile','multiSelections']});
+    if(result.canceled)return [];
+    return validatedLinkPaths(result.filePaths);
+  });
+  handle('notes-draft-location',async(_,raw,action)=>{
+    if(!['show','open','copy','name'].includes(action))throw new Error('位置操作無效');
+    const links=require('./notes-location-links');
+    const filepath=links.locationPath(raw);
+    if(action==='copy'||action==='name'){
+      await clipboard.writeText(action==='copy'?filepath:path.basename(filepath));
+      return;
+    }
+    if(action==='show'){
+      const item=await require('./intranet-path').withIntranetPaths([filepath],()=>links.inspectLocation(filepath));
+      shell.showItemInFolder(item.path);return;
+    }
+    const result=await dialog.showMessageBox(win,{type:'question',message:'開啟尚未儲存的連結？',detail:filepath,buttons:['取消','開啟'],defaultId:0,cancelId:0});
+    if(result.response!==1)return;
+    const error=await shell.openPath(await links.safeLocationOpen(filepath));
+    if(error)throw new Error(error);
+  });
   handle('notes-inspect-links',(_,paths)=>require('./intranet-path').withIntranetPaths(validatedLinkPaths(paths),()=>require('./notes-location-links').inspectLinks(paths).map(({path,type})=>({path,type}))));
   handle('notes-open-website',(_,recordId,fieldId,action,selected)=>require('./notes-web-links').openRecordWebsite({document:notesStore().get().document,recordId,fieldId,action,selected,shell,clipboard}));
   handle('notes-open-link',(_,recordId,index,action)=>require('./notes-location-links').openRecordLink({document:notesStore().get().document,favorites,recordId,index,action,shell,clipboard}));

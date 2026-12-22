@@ -78,3 +78,14 @@ test('AB custom colors survive switching profiles without retaining invalid entr
  for(const mode of ['classic','new'])s=normalize({...s,...workspaceProfile(s,mode)});
  assert.deepEqual(s.notesWorkspace.tones,{合作中:'amber'});
 });
+
+test('AC summary falls through missing fields without resurfacing sensitive values',()=>{
+ const {summaryKeys}=require('../src/notes-table-state');
+ const fields=['電話','Email','密碼','地區','負責人','客戶代號'].map(label=>({label,type:'text'}));
+ assert.deepEqual(summaryKeys('地區,電話，地區',fields),['地區','筆記','負責人','客戶代號']);
+ assert.deepEqual(summaryKeys('',fields),['筆記','負責人','客戶代號','地區']);
+});
+test('AC tags preserve the spelling of the first occurrence and discard blanks',()=>{
+ const {recordTags}=require('../src/notes-table-state');
+ assert.deepEqual(recordTags([' AWS ','','aws','教材','教材','A B','  ']),['AWS','教材','A B']);
+});

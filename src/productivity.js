@@ -1066,5 +1066,5 @@
  window.productivityUI=Object.freeze({invalidate:()=>{dirty=true;},init,openFileRules,leaveRules,isBusy:()=>busy,isWorking:()=>busy||window.workflowHub?.canLeave?.()===false,openLogs,snippetPicker,openSnippet,openSection,ruleSources,currentSection:()=>section,workflowReady:()=>{if(!$('productivity-page').classList.contains('hidden'))show(section);},canLeave:view=>{
   if(busy||window.workflowHub?.canLeave?.()===false)return false;
   return !view||!Object.hasOwn(T.pages,view)||T.parent(section)===view||canSwitch(view);
- },activate,activateBackup,previewLink:async(recordId,index)=>showPreview(await run(()=>api.previewLink(recordId,index)))});
+ },activate,activateBackup,previewPath:choosePreview,previewLink:async(recordId,index)=>showPreview(await run(()=>api.previewLink(recordId,index)))});
 })();

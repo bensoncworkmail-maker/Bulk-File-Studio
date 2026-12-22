@@ -1,9 +1,9 @@
 /* Scoped to the opt-in workspace. Other pages retain their own themes. */
-body.w206 :is(#notes-page,#w-header,#w-dialog,#w-menu),#w-welcome{
+body.w206 :is(#notes-page,#w-header,#w-dialog,#w-menu,#notes-record-dialog),#w-welcome{
  --w-accent:#6441c4;--w-tint:#f0ebff;--w-bg:#f5f7fb;--w-line:#dce2eb;--w-text:#1c273b;--w-muted:#596982;--w-panel:#fff;--w-blue:#2067c8;--w-check:#e8f2ff;
  color:var(--w-text);font:14px/1.52 "Segoe UI","Microsoft JhengHei",system-ui,sans-serif
 }
-:root:not([data-theme=light]) body.w206 :is(#notes-page,#w-header,#w-dialog,#w-menu),:root:not([data-theme=light]) #w-welcome{
+:root:not([data-theme=light]) body.w206 :is(#notes-page,#w-header,#w-dialog,#w-menu,#notes-record-dialog),:root:not([data-theme=light]) #w-welcome{
  --w-accent:#b99eff;--w-tint:#322956;--w-bg:#10182b;--w-line:#35405a;--w-text:#edf1fd;--w-muted:#b2bfd5;--w-panel:#192239;--w-blue:#8cc3ff;--w-check:#16375c
 }
 body.w206:not(.w-expanded) .app-header{display:none}
@@ -12,7 +12,7 @@ body.w206 .app-shell{padding:0;gap:0}
 #w-header:not([hidden]){padding:11px 18px;gap:10px;flex:none;background:var(--w-panel);border-bottom:1px solid var(--w-line);height:57px}
 #w-welcome:not([hidden]){flex-wrap:wrap;background:var(--w-tint);padding:10px 14px;border-radius:9px;flex:none}
 #w-header .w-logo{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;flex:none;background:#6943cf;color:white}
-body.w206 :is(#notes-page,#w-header,#w-menu,#w-dialog) svg,#w-welcome svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}
+body.w206 :is(#notes-page,#w-header,#w-menu,#w-dialog,#notes-record-dialog) svg,#w-welcome svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}
 body.w206 #w-header .w-logo svg{width:22px;height:22px}
 #w-header .w-brand{font-size:16px;white-space:nowrap;letter-spacing:-.45px}
 .w-brand span,#w-header .w-version{color:var(--w-accent)}
@@ -558,7 +558,7 @@ body.w206 #notes-page #notes-detail :is(.notes-detail-head,#w-heading) button:no
 body.w206 #notes-page #notes-detail :is(.notes-detail-head,#w-heading) button:is(:hover,[aria-pressed=true]){color:var(--accent);background:var(--w-tint)}
 body.w206 #notes-bookmark-record[aria-pressed=true] svg:first-child{fill:currentColor}
 body.w206 #notes-bookmark-record svg+svg{width:13px;height:13px;position:absolute;bottom:1px;right:0;background:var(--w-tint)}
-body.w206 #notes-record-dialog:not(.dialog-has-size){width:min(580px,calc(100vw - 32px));height:min(654px,calc(100dvh - 32px))}
+body.w206 #notes-record-dialog:not(.dialog-has-size){width:min(620px,calc(100vw - 32px));height:min(556px,90dvh)}
 body.w206 #notes-record-dialog .notes-form-tabs{gap:0;border-bottom:1px solid var(--line);padding-bottom:0}
 body.w206 #notes-record-dialog .notes-form-tabs button{padding:8px 12px;border:0;border-bottom:3px solid transparent;border-radius:6px 6px 0 0;background:none;box-shadow:none;height:auto}
 body.w206 #notes-record-dialog .notes-form-tabs button[aria-selected=true]{color:var(--accent);background:var(--w-tint);border-color:var(--accent)}
@@ -587,3 +587,64 @@ body.w206 #notes-page #notes-master-context #notes-master-heading{flex:0 1 auto;
 body.w206 #notes-page #notes-master-context #notes-master-info{flex:0 2 auto;min-width:0}
 body.w206 #notes-page #notes-panel-tools .notes-searchbar #w-current-view button,
 body.w206 #notes-page #notes-panel-header #w-current-view button{background:transparent;border:none;color:var(--accent);box-shadow:none;padding:4px 6px}
+
+/* 1.207.4 · workspace overview and record form */
+body.w206 .notes-card:not(:hover,:focus-within,.notes-marked) .notes-card-top input[type=checkbox]:not(:checked){opacity:.4}
+body.w206 #notes-bookmark-record svg:first-child{width:18px;height:18px}
+body.w206 #notes-bookmark-record svg+svg{width:10px;height:10px;right:4px;bottom:4px;box-shadow:0 0 0 2px var(--w-tint)}
+body.w206 #notes-detail-body .w-doc-text .notes-file-name{overflow-wrap:anywhere;word-break:normal}
+body.w206 #notes-detail-body .w-doc:has(.w-path:not([hidden])) .notes-file-name{-webkit-line-clamp:3}
+body.w206 #notes-record-dialog.w-tall:not(.dialog-has-size){height:min(580px,90dvh)}
+body.w206 #notes-record-dialog .notes-record-fields{grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));align-items:start}
+body.w206 #notes-form-basic .field{min-width:0}
+body.w206 #notes-form-basic :is(input:not([type=checkbox]),select){min-height:36px;min-width:0}
+body.w206 #notes-form-basic label:has(#notes-record-title-label){display:grid;grid-template-columns:max-content 1fr;align-items:center;gap:4px}
+body.w206 #notes-record-title{grid-column:1/-1}
+body.w206 #notes-form-basic #w-help{width:24px;min-height:22px;height:22px;padding:2px}
+body.w206 #notes-form-basic #w-help svg{width:14px;height:14px}
+body.w206 .w-tag-box,.w-tag-list:not([hidden]){display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}
+body.w206 .w-tag-box{border:1px solid var(--line);padding:3px 8px;border-radius:8px;margin-top:5px}
+body.w206 .w-tag-box:focus-within{border-color:var(--accent)}
+body.w206 #notes-form-basic #notes-record-tags{flex:1 1 155px;border:0;background:transparent;outline:0;box-shadow:none;padding:3px;min-height:30px}
+body.w206 .w-tag-list .w-btn{font-size:12px;min-height:25px;height:auto;padding:3px 8px;border-radius:6px;background:var(--w-tint);color:var(--accent);white-space:normal;overflow-wrap:anywhere}
+body.w206 #w-suggestions .w-btn:not(:hover){background:var(--w-bg);color:var(--muted)}
+body.w206 .w-tag-list svg{width:13px;height:13px}
+body.w206 #notes-form-links>.notes-tools{justify-content:space-between}
+body.w206 #w-add{border-color:var(--line);color:var(--text)}
+body.w206 :is(#w-add-menu,.w-file-menu){padding:8px;background:var(--w-bg);border:1px solid var(--line);border-radius:8px;gap:4px;flex-wrap:wrap}
+body.w206 #w-drop{padding:10px;border:1px dashed var(--line);border-radius:8px;text-align:center;background:var(--w-bg);color:var(--muted);font-size:13px}
+body:not(.w206) #w-path-cancel,body.w206 #notes-form-links [hidden]{display:none!important}
+body.w206 #w-direct small{display:block}
+body.w206 #notes-form-links{gap:10px}
+body.w206 #notes-form-links #notes-record-files .w-doc{display:grid;grid-template-columns:16px minmax(0,1fr) 28px 28px;align-items:start;gap:5px;padding:10px 2px;border-bottom:1px solid var(--line)}
+body.w206 #notes-record-files .w-doc>svg{margin-top:4px}
+body.w206 #notes-record-files .w-doc>.w-btn{width:28px;min-height:28px;padding:4px}
+body.w206 #notes-record-files .w-doc-text{min-width:0}
+body.w206 #notes-record-files .w-doc-text button{min-height:22px;height:auto;max-width:100%;padding:0;justify-content:flex-start;text-align:left;line-height:1.45}
+body.w206 #notes-record-files .w-doc-text button:hover{text-decoration:underline}
+body.w206 #notes-record-files .notes-file-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--accent);font-size:14px;white-space:normal;overflow-wrap:anywhere;font-weight:600}
+body.w206 #notes-record-files .w-extension{white-space:nowrap}
+body.w206 #notes-record-files .notes-file-location{font-size:12px}
+body.w206 #notes-record-files .notes-file-location span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.w206 #notes-record-files .w-file-menu{grid-column:1/-1}
+body.w206 #notes-record-files .w-path{font-size:12px;color:var(--muted)}
+body.w206 #notes-record-files .w-path small{overflow-wrap:anywhere}
+@media(max-height:460px){body.w206 #notes-record-dialog .notes-form-footer small{display:none}}
+@container workspace (min-width:671px){
+ body.w206 #notes-page #notes-panel-tools .notes-searchbar #notes-sort{width:102px;padding:5px 10px;text-align:center}
+ body.w206 #notes-page .w-notes-sort{display:none}
+}
+body.w206 #notes-record-fields .notes-wide:has(>.notes-input-controls>select){grid-column:auto}
+body.w206 #notes-record-dialog #notes-form-links:not([hidden]){display:flex;flex-direction:column;gap:10px}
+body.w206 #notes-record-files .w-doc-text .notes-file-location{font-weight:400}
+body.w206 #notes-form-links #w-direct:not([hidden]){display:block;padding:10px;background:var(--w-bg);border:1px solid var(--line);border-radius:8px}
+body.w206 #notes-form-links #w-direct .field{margin-bottom:8px}
+body.w206 #notes-form-links #w-direct small{margin-top:6px}
+body.w206 #notes-record-dialog #w-add-menu button{min-height:30px;height:auto}
+body.w206 #notes-form-basic label[for=notes-record-tags]{margin-bottom:0;color:var(--muted)}
+body.w206 #w-suggestions:not(:empty){margin-top:6px}
+body.w206 #notes-record-dialog .notes-input-controls .notes-field-buttons button{min-height:36px}
+#w-link-feedback:empty{display:none}
+#w-link-feedback{color:var(--accent);overflow-wrap:anywhere}
+body.w206 #notes-drop-transfer:not([hidden]){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+body.w206 #notes-drop-transfer .field{margin:0;min-width:150px}

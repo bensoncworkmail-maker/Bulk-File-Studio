@@ -71,6 +71,19 @@
   if(parts.length===1&&dir.endsWith(':'))return dir+sep;
   return dir.length>27&&parts.length>start+2?[root,'…',...parts.slice(-2)].join(sep):dir;
  }
+ function recordTags(values){
+  const seen=new Set(),tags=[];
+  for(const token of values){
+   const label=token.trim(),key=label.toLocaleLowerCase();
+   if(label&&!seen.has(key)){seen.add(key);tags.push(label);}
+  }
+  return tags;
+ }
+ function summaryKeys(order,fields){
+  return [...new Set([...(order||'').split(/[,，]/).map(x=>x.trim()),'筆記','負責人','客戶代號',
+   ...fields.filter(f=>f.type==='text').map(f=>f.label)])]
+   .filter(k=>k&&!/電話|地址|聯絡|郵件|email|phone|帳號|密碼|密鑰|金鑰|身份|token|password|secret|類別|所屬|^IP/i.test(k));
+ }
  function attachmentName(name){
   return name.length>48?name.slice(0,30)+'…'+name.slice(-15):name;
  }
@@ -103,5 +116,5 @@
   if(Object.hasOwn(overrides,value)&&tones.includes(overrides[value]))return overrides[value];
   return Object.hasOwn(defaults,value)?defaults[value]:'blue';
  }
- const exports={choiceTone,tones,cardNeighbor,privateSummary,autoTracks,attachmentName,attachmentLocation,headerPins,toolbarExpanded,workspaceLayout,workspaceProfile,modes,eligible,normalizeFilter,normalizeFilters,statusField,statusOptions,selection,filter,normalizeViewModes,viewGroup,viewKey};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else globalThis.notesTableState=Object.freeze(exports);
+ const exports={recordTags,summaryKeys,choiceTone,tones,cardNeighbor,privateSummary,autoTracks,attachmentName,attachmentLocation,headerPins,toolbarExpanded,workspaceLayout,workspaceProfile,modes,eligible,normalizeFilter,normalizeFilters,statusField,statusOptions,selection,filter,normalizeViewModes,viewGroup,viewKey};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else globalThis.notesTableState=Object.freeze(exports);
 })();
