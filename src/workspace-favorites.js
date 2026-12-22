@@ -246,7 +246,6 @@
   const settings=window.settingsUI.get(),tables=new Map(items.filter(item=>item.kind==='sheet').map(item=>[item.id,item]));
   const resolved=items.map(item=>item.tracked?{...item,tags:[...new Map([...(item.ownTags||[]),...(settings.favoriteTableInheritTags!==false?tables.get(item.trackedBy.id)?.tags||[]:[])].map(tag=>[tag.toLocaleLowerCase(),tag])).values()]}:item);
   const displayed=resolved.filter(item=>settings.favoriteShowFollowedTables!==false||item.kind!=='sheet'||!item.followRecords);
-  detail()?.update(displayed);
   const data=displayed.filter(item=>(item.saved||settings.favoriteIncludeLogPins)&&(!item.tracked||item.manual!==false||settings.favoriteShowTableRecords!==false||item.logPinned&&settings.favoriteIncludeLogPins));
   const ruleCount=items.filter(item=>item.kind==='sheet'&&item.followRecords).length,rules=$('workspace-favorite-table-rules');
   rules.textContent='管理同步表格（'+ruleCount+'）';rules.disabled=saving||loading||!ruleCount;
@@ -271,6 +270,7 @@
    if(!left||!right)return Number(!left)-Number(!right);
    return collator.compare(left,right)*(sort.direction==='desc'?-1:1);
   });
+  detail()?.update(displayed,visible);
   const shown=new Set(visible.map(key));for(const id of selected)if(!shown.has(id))selected.delete(id);
   const chosen=selectedItems(),all=$('workspace-favorite-select-all');
   all.checked=visible.length>0&&chosen.length===visible.length;all.indeterminate=chosen.length>0&&!all.checked;all.disabled=saving||loading||!visible.length;
@@ -292,13 +292,20 @@
     if(saving||loading||event.defaultPrevented||event.button>0||event.detail>1)return;
     const modified=window.tableSelection?.modifier(event)||event.ctrlKey||event.metaKey||event.shiftKey;
     if(!modified&&window.getSelection?.()?.toString())return;
-    const multiple=selected.size>1;
+    if(!modified&&item.available){
+     if(selected.size>1){selected.clear();selected.add(key(item));}
+     else selected.clear();
+     anchor=key(item);
+     window.favoriteLayout?.used(true,key(item));
+     void detail()?.show(item);restoreFocus();return;
+    }
     selectRow(item,event);render();restoreFocus();
-    if(item.available&&!modified&&!multiple){window.favoriteLayout?.used(true,key(item));void detail()?.show(item);}
+
    }
    row.addEventListener('click',event=>{if(!event.target.closest?.('button,input,select,textarea,a,label'))choose(event);});
    row.addEventListener('keydown',event=>{
     if(saving||loading)return;
+    if(event.target===row&&event.key==='Enter'){choose(event);return;}
     if(window.tableSelection?.selectAll(event)){
      event.preventDefault();event.stopPropagation();selected.clear();for(const entry of visible)selected.add(key(entry));anchor=key(item);render();restoreFocus();
     }else if(event.target===row&&event.key===' '){event.preventDefault();selectRow(item,event,!selected.has(key(item)));render();restoreFocus();}

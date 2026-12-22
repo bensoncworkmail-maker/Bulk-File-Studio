@@ -80,7 +80,7 @@
     const hiddenCount=[...selected].filter(id=>!visibleIds.has(id)).length;
     $('favorite-selection-count').textContent=selected.size?`已選取 ${selected.size} 項${hiddenCount?`（${hiddenCount} 項未顯示）`:''}`:'先選取項目';
     for(const id of ['btn-fav-quick-tag','btn-fav-open','btn-fav-copy','btn-fav-move','btn-fav-edit','btn-fav-remove','btn-fav-rename','btn-fav-select-none'])$(id).disabled=busy||!loaded||!selected.size;
-    window.favoriteLayout?.selection({items,selected,visible,hiddenCount,busy,loaded,edit,open,run,callbacks,
+    window.favoriteLayout?.selection({items,selected,visible,hiddenCount,busy,loaded,edit,open,run,callbacks,showItemMenu,
       togglePage:()=>{model.togglePageSelection(selected,visible);selectionUI();},
       selectResults:()=>{selected=new Set(visibleItems().map(x=>x.id));selectionUI();}});
     for(const row of $('favorite-list').children){if(!row.dataset.id)continue;const checked=selected.has(row.dataset.id);row.classList.toggle('selected',checked);row.querySelector('input[type="checkbox"]').checked=checked;}
@@ -315,35 +315,40 @@
   function closeMenu() {$('favorite-context-menu')?.classList.add('hidden');$('favorite-more').open=false;}
   function menuAt(event,actions) {
     closeMenu();const menu=$('favorite-context-menu');menu.replaceChildren();
-    for(const action of actions){const el=button(action.label,()=>{closeMenu();action.run();},'');el.setAttribute('role','menuitem');el.disabled=Boolean(action.disabled);menu.appendChild(el);}
+    for(const action of actions){
+      if(action.separator&&menu.children.length)menu.append(document.createElement('hr'));
+      const el=button(action.label,()=>{closeMenu();action.run();},'');el.setAttribute('role','menuitem');el.disabled=Boolean(action.disabled);
+      if(action.icon&&window.favoriteLayout)el.prepend(window.favoriteLayout.icon(action.icon));
+      if(action.danger)el.classList.add('f-remove');
+      menu.appendChild(el);}
     menu.classList.remove('hidden');
     const rect=event.currentTarget?.getBoundingClientRect();
     const x=event.clientX||rect?.left||20,y=event.clientY||rect?.bottom||80;
-    menu.style.left=Math.max(8,Math.min(x,window.innerWidth-246))+'px';
+    menu.style.left=Math.max(8,Math.min(x,window.innerWidth-menu.offsetWidth-8))+'px';
     menu.style.top=Math.max(8,Math.min(y,window.innerHeight-menu.getBoundingClientRect().height-8))+'px';
     menu.querySelector('button:not(:disabled)')?.focus();
   }
-  function showItemMenu(event,item) {
-    const ids=selected.has(item.id)?[...selected]:[item.id];
+  function showItemMenu(event,item,single=false) {
+    const ids=!single&&selected.has(item.id)?[...selected]:[item.id];
     menuAt(event,[
-      {label:'開啟',disabled:item.status!=='ready',run:()=>open(item)},
-      ...(window.fileCompareUI?[{label:'帶入檔案比較',disabled:ids.length>2,run:()=>window.fileCompareUI.fromFavorites(ids)}]:[]),
-      {label:'顯示所在位置',disabled:item.status!=='ready',run:()=>run(()=>api.show(item.id))},
-      ...(window.stickerSettingsUI?.enabled('favorites')?[{label:'釘選為桌面便條',run:()=>run(async()=>{
+      {icon:'view',label:'開啟',disabled:item.status!=='ready',run:()=>open(item)},
+      {icon:'folder',label:'顯示所在位置',disabled:item.status!=='ready',run:()=>run(()=>api.show(item.id))},
+      ...(window.fileCompareUI?[{icon:'branch',label:'帶入檔案比較',disabled:ids.length>2,run:()=>window.fileCompareUI.fromFavorites(ids)}]:[]),
+      ...(window.stickerSettingsUI?.enabled('favorites')?[{icon:'pin',label:'釘選為桌面便條',run:()=>run(async()=>{
        await window.stickerSettingsUI.pin('favorites',{id:item.id,kind:'favorite'});
        callbacks.showToast('已釘選桌面便條');
       })}]:[]),
-      {label:`批次開啟所選（${ids.length} 項）`,run:()=>{selected=new Set(ids);requestBulkOpen();}},
-      {label:`批次開啟所選的所在資料夾（去重）`,run:()=>batchFromMenu(ids,'locations')},
-      {label:`搬移所選項目（${ids.length} 項）`,run:()=>{selected=new Set(ids);moveSelected();}},
-      {label:'複製完整路徑',run:()=>run(async()=>{await api.copy(item.id);callbacks.showToast('已複製路徑');})},
-      {label:'複製啟動參數',run:()=>run(async()=>{await window.desktopAPI.copyLaunchItem('favorite',item.id);callbacks.showToast('已複製啟動參數');})},
-      {label:'重新命名顯示名稱…',run:()=>editDisplayLabel(item)},
-      {label:ids.length===1?'編輯標籤／重新連結':`編輯 ${ids.length} 項的標籤`,run:()=>edit(ids)},
-      {label:`快速加入標籤（${ids.length} 項）`,run:()=>quickTag(ids)},
-      {label:'只重新連結此項目',run:()=>edit([item.id])},
-      {label:`加入重新命名（${ids.length} 項）`,run:()=>{selected=new Set(ids);importSelected();}},
-      {label:`移除收藏（${ids.length} 項）`,run:()=>requestRemove(ids)}
+      {icon:'edit',separator:true,label:'重新命名顯示名稱…',run:()=>editDisplayLabel(item)},
+      {icon:'tag',label:ids.length===1?'編輯標籤／重新連結':`編輯 ${ids.length} 項的標籤`,run:()=>edit(ids)},
+      {icon:'plus',label:`快速加入標籤（${ids.length} 項）`,run:()=>quickTag(ids)},
+      {icon:'reset',label:'只重新連結此項目',run:()=>edit([item.id])},
+      {icon:'copy',separator:true,label:'複製完整路徑',run:()=>run(async()=>{await api.copy(item.id);callbacks.showToast('已複製路徑');})},
+      {icon:'play',label:'複製啟動參數',run:()=>run(async()=>{await window.desktopAPI.copyLaunchItem('favorite',item.id);callbacks.showToast('已複製啟動參數');})},
+      {icon:'branch',label:`加入重新命名（${ids.length} 項）`,run:()=>{selected=new Set(ids);importSelected();}},
+      ...(ids.length>1?[{icon:'view',separator:true,label:`批次開啟所選（${ids.length} 項）`,run:()=>{selected=new Set(ids);requestBulkOpen();}}]:[]),
+      ...(ids.length>1?[{icon:'folder',label:`批次開啟所選的所在資料夾（去重）`,run:()=>batchFromMenu(ids,'locations')}]:[]),
+      {icon:'branch',label:`搬移所選項目（${ids.length} 項）`,run:()=>{selected=new Set(ids);moveSelected();}},
+      {icon:'trash',separator:true,danger:true,label:`移除收藏（${ids.length} 項）`,run:()=>requestRemove(ids)}
     ]);
   }
   function manageTag(tag,deleting){
