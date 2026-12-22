@@ -337,6 +337,7 @@
    if(!text&&!preview)continue;
    const row=el('div',undefined,'notes-card-field'),value=el('dd',text||'—');
    value.title=text;
+   if(modern()&&record&&(W.formSpan(record.sheetId,field)===2||text.length>26))row.classList.add('ad-wide');
    paintChoices(value,field,stored);
    if(modern()&&!preview&&text&&/電話|電郵|郵件|email|phone|mobile/i.test(field.label)&&M.COPY_TEXT_TYPES.includes(field.type)){
     const copy=copyRecordText(record,field.id,field.label);
@@ -505,14 +506,14 @@
    if(!limit||compactSummary||style?.d===1&&!custom&&badge?.label==='類別'&&showNotes&&!Object.keys(positions).length)data.replaceChildren();
    if(style&&!custom&&!Object.keys(positions).length&&data.children.length===1&&/^(詳細|內容|說明|摘要)$/.test(data.querySelector('dt').textContent)){
     const text=data.querySelector('dd').textContent;
-    const note=el('p',text,'notes-card-note');note.title=text;body.append(note);
+    const note=el('p',T.compactExcerpt(text),'notes-card-note');note.title=text;body.append(note);
     if(text.trim()===record.notes.trim())showNotes=false;
    }else if(data.children.length&&grid.dataset.widthMode!=='list')body.append(data);
    if(showNotes&&!hideNote){
     const excerpt=record.notes.slice(0,1000).split(/\r?\n/);
     if(excerpt.length>1&&excerpt[0].trim()===record.title.trim())excerpt.shift();
     const text=excerpt.join('\n').replace(/^[-_─]{5,}\s*/,'').trim()||record.notes;
-    const note=el('p',style||records.length===1?text.slice(0,500):text.split('\n')[0].slice(0,120),'notes-card-note');
+    const note=el('p',style?T.compactExcerpt(text.slice(0,500)):records.length===1?text.slice(0,500):text.split('\n')[0].slice(0,120),'notes-card-note');
     note.title=record.notes.slice(0,1000);body.append(note);
    }
    if(options.notesCardShowTags&&record.tags.length){const tags=el('div',undefined,'notes-card-tags');for(const tag of record.tags.slice(0,3))tags.append(el('span',tag,'notes-chip'));(style?body:top).append(tags);}
@@ -827,6 +828,13 @@
       cell.className='notes-copy-row';
       cell.append(copyRecordText(record,field.id,field.label));
      }
+     if(modern()&&(field.type==='longtext'||stored.length>110||stored.includes('\n'))){
+      cell.classList.add('ad-long');
+      cell.append(W.readButton(record,field.label,stored,()=>{
+       editRecord(record);
+       fieldGetters.find(entry=>entry.id===field.id)?.element.focus();
+      },cell.querySelector('.notes-text-copy')));
+     }
     }else{
      cell.textContent=display(field,stored)||'—';
      paintChoices(cell,field,stored);
@@ -846,8 +854,11 @@
    body.append(fields);
   }
   if(record.notes.trim()){
+   if(modern())notesHeading.append(W.readButton(record,'筆記',record.notes,()=>{
+    editRecord(record);setFormTab('notes');$('notes-record-body').focus();
+   },notesHeading.querySelector('.notes-text-copy')));
    body.append(notesHeading);
-   renderNotePreview(body,record,modern()&&options.notesDetailPreviewLines===6?5:options.notesDetailPreviewLines);
+   renderNotePreview(body,record,modern()&&options.notesDetailPreviewLines===6?7:options.notesDetailPreviewLines);
   }else if(!modern())emptyDetail(body,'筆記','尚未加入筆記');
   recordImages?.gallery(body,record);
 
@@ -1052,10 +1063,14 @@
    if(field.type==='longtext'&&window.productivityUI?.snippetPicker){
     label.append(window.productivityUI.snippetPicker(input,snippetCustomer));
    }
+   if(modern())W.editorField(editingRecord.sheetId,field,label,input,controls);
    area.append(label);fieldGetters.push({id:field.id,get,element:input});
   }
   configureRecordTargets(parentField,record);
-  if(modern())W.prepareEditor(editingRecord,doc().records.filter(live));
+  if(modern()){
+   W.prepareEditor(editingRecord,doc().records.filter(live));
+   W.editorMode(record,sheetMap.get(editingRecord.sheetId),snippetCustomer);
+  }
   else W?.resetEditor?.();
   $('notes-record-dialog-title').textContent=(record?'編輯':'新增')+(modern()?'':' ')+sheetMap.get(editingRecord.sheetId).name;$('notes-record-context').textContent=(doc().areas.find(area=>area.id===sheetMap.get(editingRecord.sheetId).areaId)?.name||'未分組')+(parentField?' ／ '+(recordMap.get(editingRecord.values[parentField.id]?.[0])?.title||'待選主檔'):'');saveAndNew=false;setFormTab('basic');renderRecordFiles();$('notes-record-dialog').showModal();$('notes-record-title').focus();
  }

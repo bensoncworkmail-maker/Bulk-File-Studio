@@ -84,6 +84,14 @@
    ...fields.filter(f=>f.type==='text').map(f=>f.label)])]
    .filter(k=>k&&!/電話|地址|聯絡|郵件|email|phone|帳號|密碼|密鑰|金鑰|身份|token|password|secret|類別|所屬|^IP/i.test(k));
  }
+ function compactExcerpt(text){
+  return String(text).replace(/https?:\/\/[^\s]+/gi,raw=>{
+   try{
+    const url=new URL(raw),parts=url.pathname.split('/').filter(Boolean);
+    return [url.host,...(parts.length>2?[parts[0],'…',parts.at(-1)]:parts)].join('/');
+   }catch{return raw;}
+  }).replace(/[\w.-]{26,}\.[a-z0-9]{1,8}/ig,name=>name.slice(0,11)+'…'+name.slice(-16));
+ }
  function attachmentName(name){
   return name.length>48?name.slice(0,30)+'…'+name.slice(-15):name;
  }
@@ -116,5 +124,5 @@
   if(Object.hasOwn(overrides,value)&&tones.includes(overrides[value]))return overrides[value];
   return Object.hasOwn(defaults,value)?defaults[value]:'blue';
  }
- const exports={recordTags,summaryKeys,choiceTone,tones,cardNeighbor,privateSummary,autoTracks,attachmentName,attachmentLocation,headerPins,toolbarExpanded,workspaceLayout,workspaceProfile,modes,eligible,normalizeFilter,normalizeFilters,statusField,statusOptions,selection,filter,normalizeViewModes,viewGroup,viewKey};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else globalThis.notesTableState=Object.freeze(exports);
+ const exports={compactExcerpt,recordTags,summaryKeys,choiceTone,tones,cardNeighbor,privateSummary,autoTracks,attachmentName,attachmentLocation,headerPins,toolbarExpanded,workspaceLayout,workspaceProfile,modes,eligible,normalizeFilter,normalizeFilters,statusField,statusOptions,selection,filter,normalizeViewModes,viewGroup,viewKey};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else globalThis.notesTableState=Object.freeze(exports);
 })();

@@ -89,3 +89,26 @@ test('AC tags preserve the spelling of the first occurrence and discard blanks',
  const {recordTags}=require('../src/notes-table-state');
  assert.deepEqual(recordTags([' AWS ','','aws','教材','教材','A B','  ']),['AWS','教材','A B']);
 });
+test('AD card summaries preserve filename suffixes and do not include URL credentials or queries',()=>{
+ const {compactExcerpt}=require('../src/notes-table-state');
+ assert.equal(compactExcerpt('參考 https://user:pwd@example.org/a/b/c?key=private#x'),'參考 example.org/a/…/c');
+ assert.equal(compactExcerpt('規格_v2.pdf'),'規格_v2.pdf');
+ const original='Bulk_File_Studio_Integration_Plan_zh_hant_v1.html';
+ assert.match(compactExcerpt(original),/^Bulk_File_S….*_v1\.html$/);
+ assert.equal(compactExcerpt('a\nb'),'a\nb');
+});
+test('AD per-sheet form widths, reading preferences and existing table settings survive normalization',()=>{
+ const field='12345678-1234-1234-1234-123456789012';
+ const a={d:1,width:340,summary:'筆記',spans:{[field]:2,[id]:1}};
+ const workspace={profile:'new',readWrap:false,readFont:19,rememberEditor:false,tables:{[id]:a}};
+ const data=normalize({notesWorkspace:workspace,dialogSizes:{'w-reader-dialog':{width:821,height:665}}});
+ const saved=normalize(data);
+ assert.deepEqual(saved.notesWorkspace.tables[id],a);
+ for(const k of ['readWrap','readFont','rememberEditor'])assert.equal(saved.notesWorkspace[k],workspace[k]);
+ assert.deepEqual(saved.dialogSizes['w-reader-dialog'],{width:821,height:665});
+});
+test('AD invalid field widths and reader values do not overwrite defaults',()=>{
+ const result=normalize({notesWorkspace:{profile:'new',tables:{[id]:{spans:{fake:1,[id]:4},width:340}},readFont:99,readWrap:0,rememberEditor:'yes'}}).notesWorkspace;
+ assert.deepEqual(result.tables[id],{spans:{},width:340});
+ for(const key of ['readFont','readWrap','rememberEditor'])assert.equal(result[key],undefined);
+});
