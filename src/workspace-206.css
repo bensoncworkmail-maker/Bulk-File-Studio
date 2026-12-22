@@ -87,7 +87,7 @@ body.w206 #w-layout>.w-btn{padding:5px 8px;min-height:30px}
 body.w206 #notes-master-context[data-selected=true],body.w206 #notes-detail-tabs:not([hidden]){margin:6px 22px 0}
 body.w206 #notes-page #notes-table[data-view=cards]{border:0;border-radius:0;background:var(--surface);padding:4px 22px 24px;scrollbar-width:thin;box-shadow:none}
 body.w206 #notes-page #notes-table .notes-card-grid{--pad:12px;--gap:10px;--title:15px;--body:14px;--lines:2;margin:0;padding:0;gap:var(--gap)}
-body.w206 #notes-page #notes-table .notes-card-grid[data-density="0"]{--pad:8px;--gap:8px;--title:14px;--body:13px;--lines:1}
+body.w206 #notes-page #notes-table .notes-card-grid[data-density="0"]{--pad:10px;--gap:8px;--title:14px;--body:13px;--lines:1}
 body.w206 #notes-page #notes-table .notes-card-grid[data-density="2"]{--pad:16px;--gap:14px;--title:16px;--body:14px;--lines:4}
 body.w206 #notes-page #notes-table .notes-card-grid>.notes-card{
  display:flex;flex-direction:column;gap:7px;padding:var(--pad);background:var(--panel);border:1px solid var(--line);border-radius:11px;box-shadow:0 2px 4px #18234504;min-width:0;cursor:pointer;position:relative;overflow-wrap:anywhere
@@ -110,7 +110,7 @@ body.w206 #notes-page #notes-table .notes-card-footer .btn{font-size:12px;min-he
 body.w206 #notes-page #notes-table .notes-card-footer svg{width:14px;height:14px}
 body.w206 .w-acts{gap:0;margin-left:auto}
 body.w206 .w-clip{gap:4px}
-body.w206 .w-acts .w-btn:has(svg){width:24px;min-height:23px;height:23px;padding:2px}
+body.w206 .w-acts .w-btn:has(svg){width:22px;min-height:22px;height:22px;padding:2px}
 @media not (pointer:coarse){body.w206 .notes-card:not(:hover,:focus-within,.notes-marked) .w-acts{opacity:0;pointer-events:none}}
 body.w206 #notes-page #notes-table .notes-card-grid>.notes-card:hover{border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
 body.w206 #notes-page #notes-table .notes-card-grid>.notes-card.notes-current{background:var(--w-tint);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:inset 3px 0 var(--accent)}
@@ -339,12 +339,12 @@ body.w206 #notes-page #notes-panel-header #notes-new-record:not([hidden]){max-wi
 body.w206 #notes-page #notes-panel-tools #notes-filters #notes-sort:has([value=column]:checked){field-sizing:content;width:auto;max-width:19em;padding:5px 10px;color:var(--text)}
 body.w206 #notes-filters:has(#notes-sort [value=column]:checked) .w-notes-sort{display:none}
 body.w206 #notes-page.w-no-results #notes-selection-slot,body.w206 #notes-page.w-no-data #notes-panel-header #notes-new-record:not([hidden]){display:none}
-body.w206 #notes-page #notes-table .notes-card-field[data-position=right]{grid-template-columns:clamp(80px,22%,110px) minmax(0,1fr);column-gap:10px}
+body.w206 #notes-page #notes-table .notes-card-field[data-position=right]{grid-template-columns:clamp(56px,22%,80px) minmax(0,1fr);column-gap:9px}
 :root:not([data-notes-card-fixed=true]) body.w206 #notes-page #notes-table .notes-card-grid[data-density="1"]:not([data-width-mode=list])>.notes-card{min-height:108px}
 body.w206 #notes-page #notes-table .notes-card-grid>.notes-card{position:relative}
-body.w206 #notes-page #notes-table .notes-card-grid .notes-card-footer:not(:has(.notes-card-footer-fields)){flex-wrap:nowrap}
+body.w206 #notes-page #notes-table .notes-card-grid .notes-card-footer:not(:has(.notes-card-footer-fields)){flex-wrap:wrap;gap:2px 4px}
 body.w206 #notes-page #notes-table .notes-card-meta{margin-right:auto}
-body.w206 #notes-page #notes-table .notes-card-grid .w-acts{position:absolute;bottom:31px;right:8px;border:1px solid var(--line);background:var(--panel);border-radius:7px}
+body.w206 #notes-page #notes-table .notes-card-grid .w-acts{position:static;gap:1px;flex:none}
 #w-menu hr{border:0;border-top:1px solid var(--line);margin:5px}
 #w-menu .w-btn>svg:last-child{margin-left:auto}
 body.w206 #notes-page #w-tabs button:focus:not(:focus-visible){outline:none}
@@ -468,3 +468,43 @@ body.w206.w-classic #notes-page #notes-table{background:var(--panel)}
 body.w206.w-classic #notes-page #notes-table[data-view=list]:has(.notes-card-grid),
 body.w206.w-classic #notes-page #notes-panel-tools #notes-selection-slot{background:var(--w-panel)}
 #workspace-appearance button:disabled{opacity:.55;cursor:default}
+
+/* Separate pointer selection, keyboard focus and batch selection. */
+body.w206:not(.w-keyboard) :is(#notes-page,#w-header) :is(.notes-card,button):focus{outline:none!important}
+body.w206.w-keyboard #notes-page :is(.notes-card,button):focus{outline:2px solid var(--w-blue);outline-offset:-2px}
+body.w206 #notes-page #notes-table .notes-card-grid>.notes-card.notes-marked{border-color:color-mix(in srgb,var(--w-blue) 55%,var(--line))}
+body.w206 #notes-page #notes-table .notes-card-grid>.notes-card.notes-marked.notes-current{box-shadow:inset 3px 0 var(--accent)}
+body.w206 #notes-page #notes-table .notes-card-grid>.notes-card:hover:not(.notes-current){box-shadow:0 2px 7px #1723490c}
+body.w206 #notes-page #notes-panel-controls{padding-top:12px;gap:9px}
+body.w206 #notes-page #notes-panel-tools{gap:9px 8px}
+body.w206 #notes-page #notes-panel-tools #notes-selection-slot{min-height:46px;padding-block:6px;flex-wrap:wrap}
+body.w206 #notes-master-heading{font-size:16px;font-weight:650}
+body.w206 #notes-master-info{font-size:12px;color:var(--muted)}
+body.w206 #notes-master-context :is(#notes-master-edit,#notes-master-overview,#notes-pin-master):not([hidden]){
+ display:flex;align-items:center;justify-content:center;width:30px;height:30px;padding:5px;border:0;box-shadow:none;background:transparent;color:var(--muted)
+}
+body.w206 #notes-master-context :is(#notes-master-edit,#notes-master-overview,#notes-pin-master):not([hidden]):is(:hover,[aria-pressed=true]){background:var(--w-tint);color:var(--accent)}
+:root:not([data-notes-card-fixed=true]) body.w206 #notes-page #notes-table .notes-card-grid[data-density="0"]:not([data-width-mode=list])>.notes-card{min-height:84px}
+:root:not([data-notes-card-fixed=true]) body.w206 #notes-page #notes-table .notes-card-grid[data-density="2"]:not([data-width-mode=list])>.notes-card{min-height:148px}
+body.w206 #notes-page #notes-table .notes-card-grid[data-density="2"] .notes-card-top .notes-card-title{-webkit-line-clamp:3}
+body.w206 #notes-page #notes-table .notes-card-field dd{overflow-wrap:anywhere;white-space:normal}
+body.w206 #notes-page #notes-table .notes-card-field .w-contact{
+ display:block;background:none;border:none;box-shadow:none;color:inherit;padding:0;font:inherit;min-height:0;text-align:left;overflow-wrap:anywhere;white-space:normal;max-width:100%
+}
+body.w206 #notes-page #notes-table .notes-card-field .w-contact:hover{text-decoration:underline;color:var(--accent)}
+body.w206 #notes-page #notes-table .notes-card-footer .w-clip{min-height:22px;padding:0 2px;background:transparent;font-size:12px;color:var(--muted);gap:3px;flex:none}
+body.w206 #notes-page #notes-table .notes-card-footer .w-clip:hover{color:var(--accent)}
+body.w206 #notes-page #notes-detail .notes-detail-head{min-height:44px;padding-block:5px}
+body.w206 #notes-page #notes-detail .notes-detail-head button{min-height:30px}
+body.w206 #notes-page #w-heading{padding:13px 16px 10px}
+body.w206 #notes-page #w-tabs button{min-height:38px}
+body.w206 #notes-detail-body .w-section>dl{grid-template-columns:clamp(56px,22%,80px) minmax(0,1fr);gap:10px 9px}
+body.w206 #notes-detail-body .notes-empty-detail summary{color:var(--muted)}
+body.w206 #notes-detail-body .notes-empty-detail summary:hover{color:var(--accent)}
+#w-dialog .w-privacy{margin-block:10px;padding:8px;border-radius:8px;background:var(--w-bg)}
+#w-dialog .w-privacy label{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere}
+#w-dialog .w-privacy input[type=checkbox]{width:16px;height:16px;flex:none}
+body.w206 #notes-page #notes-panel-controls:has(#notes-detail-tabs:not([hidden])){padding-top:8px}
+body.w206 #notes-page #notes-table .notes-card-field-list .notes-card-field :is(dt,dd){font-size:calc(var(--body) * var(--font-scale,1))}
+body.w206 #notes-page #notes-master-context #notes-master-edit{order:2}
+body.w206 #notes-page #notes-master-context #notes-master-back{display:inline-flex;gap:4px}

@@ -35,3 +35,30 @@ test('preference migration keeps explicit false values, custom layout and prior 
  for(const k of Object.keys(options))assert.deepEqual(saved[k],options[k]);
  assert.equal(normalize({notesWorkspace:{profile:'new',mini:'false'}}).notesWorkspace.mini,undefined);
 });
+const {cardNeighbor,privateSummary}=require('../src/notes-table-state');
+test('AA navigation uses rendered positions including wrapped rows and incomplete last row',()=>{
+ const boxes=[{left:0,top:0},{left:150,top:0},{left:420,top:0},{left:0,top:120},{left:215,top:120}];
+ assert.equal(cardNeighbor(boxes,2,'ArrowDown'),4);
+ assert.equal(cardNeighbor(boxes,4,'ArrowUp'),1);
+ assert.equal(cardNeighbor(boxes,4,'ArrowRight'),-1);
+ assert.equal(cardNeighbor(boxes,0,'ArrowLeft'),-1);
+ assert.equal(cardNeighbor(boxes,2,'ArrowRight'),3);
+ assert.equal(cardNeighbor(boxes,3,'ArrowUp'),0);
+ assert.equal(cardNeighbor(boxes,4,'ArrowDown'),-1);
+});
+test('AA card-only masking survives profile switching and filters malformed fields',()=>{
+ const table=require('../src/notes-table-state');
+ const raw={profile:'new',tables:{[id]:{hiddenFields:[id,'notes',id,34,'other'],d:1,summary:'筆記,負責人'}}};
+ let data=normalize({notesWorkspace:raw});
+ const change=profile=>{data=normalize({...data,...table.workspaceProfile(data,profile)});};
+ change('classic');assert.deepEqual(data.notesWorkspace.tables,{});
+ change('new');assert.deepEqual(data.notesWorkspace.tables[id],{hiddenFields:[id,'notes'],summary:'筆記,負責人',d:1});
+ assert.equal(privateSummary('日常筆記',false,['notes']),true);
+ assert.equal(privateSummary('TeamViewer 存取',false),true);
+ assert.equal(privateSummary('一般紀錄',false),false);
+ assert.equal(privateSummary('一般紀錄',true),true);
+});
+test('AA attachment names keep file extensions and short titles',()=>{
+ assert.equal(attachmentName('a'.repeat(43)+'.html'),'a'.repeat(43)+'.html');
+ assert.equal(attachmentName('a'.repeat(60)+'.html'),'a'.repeat(30)+'…'+'a'.repeat(10)+'.html');
+});

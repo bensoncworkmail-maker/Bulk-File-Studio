@@ -84,6 +84,15 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
    width.type='number';width.min='240';width.max='720';width.required=true;width.value=cfg.width;field.append(width);dlg.append(field);
    const lines=select('側欄名稱',['單行','最多兩行'],Number(side().two));
    const mask=select('卡片隱私遮罩',['關閉','隱藏筆記與敏感欄位'],Number(!!config().mask));
+   const privacy=el('details','w-privacy');
+   privacy.append(el('summary','','隱私遮罩 · 卡片及摘要清單'),el('small','','勾選要隱藏的欄位。總覽、儲存格及匯出仍保留原值。'));
+   const hidden=config().tables?.[sheet?.id]?.hiddenFields||[];
+   for(const f of [{id:'notes',label:'筆記'},...sheet?.fields||[]]){
+    const row=el('label'),check=el('input');
+    check.type='checkbox';check.value=f.id;check.checked=hidden.includes(f.id);
+    row.append(check,el('span','',f.label));privacy.append(row);
+   }
+   dlg.append(privacy);
    const loc=select('檔案所在位置',['顯示簡化位置','隱藏位置'],Number(!!config().hideLocation));
    const priority=el('input'),label=el('label','','標準卡片摘要順序（逗號分隔）');
    priority.maxLength=300;priority.placeholder='筆記,負責人,客戶代號,聯絡人';
@@ -94,7 +103,7 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
    dlg.append(button('check','儲存設定',()=>{
     if(!width.reportValidity())return;
     dlg.close();
-    update({[modern()?'twoLines':'legacyTwoLines']:lines.value==='1',mask:mask.value==='1',hideLocation:loc.value==='1',overview:action.value==='1',tables:sheet?{...tables,[sheet.id]:{...tables[sheet.id],summary:priority.value.trim(),layout:layout.value,d:+d.value,width:+width.value,expand:expand.value==='1'}}:tables});
+    update({[modern()?'twoLines':'legacyTwoLines']:lines.value==='1',mask:mask.value==='1',hideLocation:loc.value==='1',overview:action.value==='1',tables:sheet?{...tables,[sheet.id]:{...tables[sheet.id],hiddenFields:[...privacy.querySelectorAll('input:checked')].map(b=>b.value),summary:priority.value.trim(),layout:layout.value,d:+d.value,width:+width.value,expand:expand.value==='1'}}:tables});
    },'儲存設定','w-primary'),button('reset','本表套用推薦版面',()=>{dlg.close();saveTable({layout:'auto',d:undefined});}),
    button('settings','自訂顯示欄位與高度',()=>{dlg.close();$('notes-card-config').click();}),
    button('settings','進階設定',()=>{dlg.close();$('notes-settings-open').click();}),button('reset','還原備份',()=>{dlg.close();$('notes-restore-backup').click();}),
@@ -390,6 +399,8 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
  }
 
  function init(api){
+  document.addEventListener('pointerdown',()=>document.body.classList.remove('w-keyboard'),true);
+  document.addEventListener('keydown',()=>document.body.classList.add('w-keyboard'),true);
   context=api;header();toolbar=initToolbar();
   for(const [id,key] of [['notes-search','search'],['notes-nav-search','search'],['notes-sort','sort'],['notes-filter-trigger','filter']]){
    const svg=icon(key);
@@ -474,6 +485,8 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
   const nodes=[...body.children];
   const heading=$('w-heading');
   heading.replaceChildren(nodes[0]);
+  const edit=nodes[0].querySelector('button:not([popovertarget])');
+  if(edit?.textContent.trim()==='編輯')decorate(edit,'edit','','編輯紀錄');
   const more=nodes[0].querySelector('[popovertarget]');
   if(more)decorate(more,'more','','更多操作');
   const groups=[nodes.slice(3,filesStart),nodes.slice(relatedStart),nodes.slice(filesStart,relatedStart)];
@@ -517,5 +530,5 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
   if(blank)panels[0].append(blank);
   select(tab);
  }
- window.workspace206={syncAppearance,attachment,unavailable,init,toolbar:fold=>toolbar(fold),active,current,refresh,config,icon,button,saveTable,detail};
+ window.workspace206={decorate,syncAppearance,attachment,unavailable,init,toolbar:fold=>toolbar(fold),active,current,refresh,config,icon,button,saveTable,detail};
 })();

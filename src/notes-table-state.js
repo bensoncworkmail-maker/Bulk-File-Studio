@@ -72,11 +72,29 @@
   return dir.length>27&&parts.length>start+2?[root,'…',...parts.slice(-2)].join(sep):dir;
  }
  function attachmentName(name){
-  return name.length>35?name.slice(0,18)+'…'+name.slice(-14):name;
+  return name.length>48?name.slice(0,30)+'…'+name.slice(-15):name;
  }
  function autoTracks(width,count,{min,gap,d}){
   const columns=Math.max(1,Math.min(count,Math.floor((width+gap)/(min+gap))));
   return {columns,width:Math.min([320,420,560][d],Math.max(0,(width-gap*(columns-1))/columns))};
  }
- const exports={autoTracks,attachmentName,attachmentLocation,headerPins,toolbarExpanded,workspaceLayout,workspaceProfile,modes,eligible,normalizeFilter,normalizeFilters,statusField,statusOptions,selection,filter,normalizeViewModes,viewGroup,viewKey};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else globalThis.notesTableState=Object.freeze(exports);
+ function privateSummary(note,mask,hidden=[]){
+  return hidden.includes('notes')||mask||/TeamViewer|伺服器|遠端連線|密碼/i.test(note||'');
+ }
+ function cardNeighbor(boxes,index,key){
+  if(index<0||!boxes[index])return -1;
+  if(key==='ArrowLeft'||key==='ArrowRight'){
+   const next=index+(key==='ArrowLeft'?-1:1);
+   return boxes[next]?next:-1;
+  }
+  const dir=key==='ArrowDown'?1:key==='ArrowUp'?-1:0;
+  const from=boxes[index];
+  let best=-1,dy=Infinity,dx=Infinity;
+  boxes.forEach((box,i)=>{
+   const y=dir*(box.top-from.top),x=Math.abs(box.left-from.left);
+   if(y>1&&(y<dy||y===dy&&x<dx)){best=i;dy=y;dx=x;}
+  });
+  return best;
+ }
+ const exports={cardNeighbor,privateSummary,autoTracks,attachmentName,attachmentLocation,headerPins,toolbarExpanded,workspaceLayout,workspaceProfile,modes,eligible,normalizeFilter,normalizeFilters,statusField,statusOptions,selection,filter,normalizeViewModes,viewGroup,viewKey};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else globalThis.notesTableState=Object.freeze(exports);
 })();

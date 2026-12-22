@@ -74,6 +74,7 @@
             if(Number.isInteger(t.width)&&t.width>=240&&t.width<=720)item.width=t.width;
             if(typeof t.expanded==='boolean')item.expanded=t.expanded;
             if(typeof t.expand==='boolean')item.expand=t.expand;
+            if(Array.isArray(t.hiddenFields))item.hiddenFields=[...new Set(t.hiddenFields.filter(k=>k==='notes'||id(k)))].slice(0,501);
             if(typeof t.summary==='string')item.summary=t.summary.slice(0,300);
             tables[k]=item;
           }
