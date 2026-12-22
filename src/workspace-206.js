@@ -2,7 +2,7 @@
 (()=>{
 // Vector artwork from the approved 1.206 workspace.
 const paths={file:'M5 3h9l5 5v13H5zM14 3v6h5M8 13h8M8 17h6',
-logo:'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5',menu:'M3 5h18M3 12h18M3 19h18',stack:'M3 3h18v18H3zM9 3v18M3 8h18',folder:'M2 6a2 2 0 012-2h5l3 3h8a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2z',star:'M12 2l3.1 6.4 7 .9-5.1 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5.1-5 7-.9z',sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4L19 5M17 12a5 5 0 11-10 0 5 5 0 1110 0',moon:'M20 15A9 9 0 019 3a9 9 0 1011 12z',plus:'M5 12h14M12 5v14',x:'M6 6l12 12M18 6L6 18',down:'M6 9l6 6 6-6',up:'M6 15l6-6 6 6',next:'M9 6l6 6-6 6',back:'M15 6l-6 6 6 6',search:'M17 10a7 7 0 11-14 0 7 7 0 1114 0M15 15l6 6',filter:'M3 5h18M6 12h12M10 19h4',sort:'M4 6h11M4 12h8M4 18h5M18 5v15l-3-3m3 3 3-3',card:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',list:'M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5',grid:'M3 3h18v18H3zM3 9h18M3 15h18M10 3v18M16 3v18',edit:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',tag:'M3 3h9l10 10-9 9L3 12zM7 7h1',cal:'M3 5h18v16H3zM3 10h18M7 3v4m10-4v4',branch:'M5 3v14q0 2 2 2h12M5 7h14m-3-3 3 3-3 3m0 6 3 3-3 3',save:'M4 3h13l4 4v14H3V3zM8 3v6h8V3M7 21v-7h10v7',view:'M2 12q10-15 20 0-10 15-20 0zM15 12a3 3 0 11-6 0 3 3 0 116 0',settings:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 11-4 0 2 2 0 114 0M17 17a2 2 0 11-4 0 2 2 0 114 0',copy:'M9 9h12v12H9zM5 15H3V3h12v2',check:'M4 12l5 5L20 5',more:'M4 12h1m6 0h1m6 0h1',reset:'M4 10a8 8 0 118 10M4 4v6h6',help:'M22 12a10 10 0 11-20 0 10 10 0 1120 0M9 9a3 3 0 116 0c0 2-3 2-3 5m0 3h.1',play:'M6 4l13 8-13 8z',file:'M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6'};
+save:'M4 3h13l4 4v14H3V3z M8 3v6h8V3 M7 21v-8h10v8',logo:'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5',menu:'M3 5h18M3 12h18M3 19h18',stack:'M3 3h18v18H3zM9 3v18M3 8h18',folder:'M2 6a2 2 0 012-2h5l3 3h8a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2z',star:'M12 2l3.1 6.4 7 .9-5.1 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5.1-5 7-.9z',sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4L19 5M17 12a5 5 0 11-10 0 5 5 0 1110 0',moon:'M20 15A9 9 0 019 3a9 9 0 1011 12z',plus:'M5 12h14M12 5v14',x:'M6 6l12 12M18 6L6 18',down:'M6 9l6 6 6-6',up:'M6 15l6-6 6 6',next:'M9 6l6 6-6 6',back:'M15 6l-6 6 6 6',search:'M17 10a7 7 0 11-14 0 7 7 0 1114 0M15 15l6 6',filter:'M3 5h18M6 12h12M10 19h4',sort:'M4 6h11M4 12h8M4 18h5M18 5v15l-3-3m3 3 3-3',card:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',list:'M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5',grid:'M3 3h18v18H3zM3 9h18M3 15h18M10 3v18M16 3v18',edit:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',tag:'M3 3h9l10 10-9 9L3 12zM7 7h1',cal:'M3 5h18v16H3zM3 10h18M7 3v4m10-4v4',branch:'M5 3v14q0 2 2 2h12M5 7h14m-3-3 3 3-3 3m0 6 3 3-3 3',save:'M4 3h13l4 4v14H3V3zM8 3v6h8V3M7 21v-7h10v7',view:'M2 12q10-15 20 0-10 15-20 0zM15 12a3 3 0 11-6 0 3 3 0 116 0',settings:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 11-4 0 2 2 0 114 0M17 17a2 2 0 11-4 0 2 2 0 114 0',copy:'M9 9h12v12H9zM5 15H3V3h12v2',check:'M4 12l5 5L20 5',more:'M4 12h1m6 0h1m6 0h1',reset:'M4 10a8 8 0 118 10M4 4v6h6',help:'M22 12a10 10 0 11-20 0 10 10 0 1120 0M9 9a3 3 0 116 0c0 2-3 2-3 5m0 3h.1',play:'M6 4l13 8-13 8z',file:'M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6'};
 Object.assign(paths,{sync:'M20 8a9 9 0 0 0-15-2L3 9m0-6v6h6M4 16a9 9 0 0 0 15 2l2-3m0 6v-6h-6',download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',clip:'M21 11 12 20a6 6 0 0 1-9-8L13 2a4 4 0 0 1 6 6L9 18a2 2 0 0 1-3-3l9-9',people:'M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M9 11a4 4 0 1 0 0-8 4 4 0 1 0 0 8M17 4a4 4 0 0 1 0 7m1 4q4 1 4 6',box:'M3 7h18v14H3zM8 7V3h8v4M3 12h18m-10 0v2h2v-2',pin:'M15 3l6 6-4 1-4 5-1 5-8-8 5-1 5-4zM8 16l-5 5',trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',clock:'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0'})
 Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h18v16H3zM9 4v16M14 9l3 3-3 3',gear:'M9 3h6l.5 2.5 2 1.2 2.4-.8 2.1 4-2 1.6v2l2 1.6-2.1 4-2.4-.8-2 1.2L15 22H9l-.5-2.5-2-1.2-2.4.8-2.1-4 2-1.6v-2L2 9.9l2.1-4 2.4.8 2-1.2ZM15.5 12.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0'});
  const $=id=>document.getElementById(id),prefs=()=>window.settingsUI.get(),config=()=>prefs().notesWorkspace||{};
@@ -63,6 +63,77 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
   const source=$(id);if(!source||source.hidden)return null;
   const b=item(key,label||source.textContent.trim(),fire(id));b.disabled=source.disabled;return b;
  }
+ function colors(){
+  const dialog=$('w-dialog'),state=window.notesTableState;
+  const options=[...new Set(['合作中','待跟進','進行中','已完成','待處理','暫停','未設定','已取消','Internal','External','All',...context.options()])];
+  const list=el('div','w-colors');
+  const labels=['綠色','琥珀色','藍色','灰色','紅色','黃色','紫色','青色'];
+  const search=el('input');search.type='search';search.placeholder='搜尋選項';search.setAttribute('aria-label',search.placeholder);
+  let palette={...config().tones};
+  function render(){
+   list.replaceChildren();
+   for(const name of options.filter(x=>x.toLowerCase().includes(search.value.trim().toLowerCase())).slice(0,500)){
+    const row=el('label','w-row'),chip=el('span','notes-choice-chip',name),picker=el('select');
+    for(const [index,key] of state.tones.entries())picker.add(new Option(labels[index],key));
+    picker.value=chip.dataset.tone=state.choiceTone(name,palette);
+    picker.onchange=()=>{
+     if(picker.value===state.choiceTone(name))delete palette[name];
+     else palette={...palette,[name]:picker.value};
+     chip.dataset.tone=picker.value;
+    };
+    row.append(chip,picker);list.append(row);
+   }
+  }
+  search.oninput=render;render();
+  const head=el('div','w-row');head.append(el('h2','','狀態與類別配色'),button('x','',()=>dialog.close(),'關閉'));
+  dialog.replaceChildren(head,el('small','','同名選項共用配色。欄位已指定的顏色優先。'),search,list,
+   button('reset','還原預設配色',()=>{palette={};render();}),
+   button('check','套用配色',()=>{dialog.close();update({tones:palette});},'套用配色','w-primary'));
+  if(!dialog.open)dialog.showModal();
+ }
+ function viewDialog(mode){
+  const dlg=$('w-dialog'),title={save:'儲存目前檢視',rename:'重新命名檢視',remove:'移除檢視'}[mode];
+  const head=el('div','w-row'),name=el('input'),choice=el('select');
+  head.append(el('h2','',title),button('x','',()=>dlg.close(),'關閉'));
+  name.placeholder='檢視名稱';name.maxLength=100;name.required=true;name.setAttribute('aria-label',name.placeholder);
+  choice.setAttribute('aria-label','已儲存的檢視');
+  dlg.replaceChildren(head);
+  if(mode!=='save'){
+   for(const x of context.views())choice.add(new Option(x.name,x.id));
+   if(context.currentView())choice.value=context.currentView().id;
+   choice.onchange=()=>{name.value=choice.selectedOptions[0].textContent;};
+   choice.onchange();dlg.append(choice);
+  }
+  if(mode!=='remove')dlg.append(name);
+  if(mode==='save')dlg.append(el('small','','儲存搜尋、篩選、排序與顯示模式。'));
+  const submit=()=>{
+   if(mode!=='remove'&&!name.value.trim()){name.value='';name.reportValidity();return;}
+   dlg.close();
+   if(mode==='remove')context.removeView(choice.value);
+   else if(mode==='rename')context.renameView(choice.value,name.value.trim());
+   else context.saveView(name.value.trim());
+  };
+  name.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submit();}};
+  dlg.append(button('check',mode==='remove'?'確認移除':'儲存',submit,title,'w-primary'));
+  dlg.showModal();(mode==='save'?name:choice).focus();
+ }
+ function viewsMenu(trigger){
+  const saved=context.views();
+  menu(trigger,[item('back','已儲存的檢視',()=>moreMenu($('w-more'))),el('hr'),
+   item('plus','儲存目前檢視',()=>viewDialog('save')),
+   ...saved.map(x=>item(context.currentView()?.id===x.id?'check':'view',x.name,()=>context.loadView(x))),
+   ...(saved.length?[el('hr'),item('edit','重新命名檢視',()=>viewDialog('rename')),item('trash','移除檢視',()=>viewDialog('remove'))]:[el('small','','尚無已儲存的檢視')]),
+   item('stack','管理檢視與範本',fire('notes-manage-tools'))]);
+ }
+ function activeViewChip(folded){
+  const chip=$('w-current-view')||el('div','w-row'),view=active()&&context.currentView();
+  chip.id='w-current-view';chip.hidden=!view;
+  if(!view)return;
+  const change=button('down',view.name,viewsMenu,'切換檢視 · '+view.name);change.id='w-switch-view';
+  chip.replaceChildren(change,button('x','',context.clearView,'解除檢視'));
+  const location=folded?$('w-fold'):$('notes-search').parentElement;
+  if(chip.parentElement!==location)location.prepend(chip);
+ }
  function preference(){
   if(context.blocked())return;
   const dlg=$('w-dialog'),cfg=current();
@@ -78,7 +149,7 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
     control.value=String(value);row.append(control);dlg.append(row);return control;
    }
    const sheet=context.sheet();
-   dlg.append(el('strong','',sheet?.name||'工作區'));
+   dlg.append(el('strong','',sheet?.name||'工作區'),button('settings','狀態與類別配色',colors));
    const d=select('卡片資訊密度',density,cfg.d),layout=select('卡片排列',layouts,cfg.layout);
    const width=el('input'),field=el('label','','固定寬度或標題模式上限（240–720 px）');
    width.type='number';width.min='240';width.max='720';width.required=true;width.value=cfg.width;field.append(width);dlg.append(field);
@@ -215,7 +286,7 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
   const open=id=>()=>{
    const popup=$(id);popup.showPopover({source:more});popup.querySelector('button:not([disabled]),select')?.focus();
   };
-  const commands=[item('view','檢視',open('notes-view-actions')),
+  const commands=[
    item('sort','排序 · '+sort.selectedOptions[0]?.textContent,()=>menu(more,[...sort.options].filter(o=>!o.disabled&&!o.hidden).map(o=>item(o.selected?'check':'sort',o.textContent,()=>{
     sort.value=o.value;sort.dispatchEvent(new Event('change',{bubbles:true}));
    })))),item('settings','表格設定',open('notes-sheet-options'))];
@@ -245,6 +316,7 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
   compact.id='w-mode';group.append(compact);
   const filter=$('notes-filter-trigger'),home=modes.parentElement;
   return folded=>{
+   activeViewChip(folded);
    oldest.hidden=reverse.hidden=!active();
    title.textContent=active()?'標題 A–Z':originalTitle;
    group.hidden=!folded;
@@ -293,9 +365,11 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
    const b=item(key,title,()=>menu(more,[item('back',title,()=>moreMenu(more)),el('hr'),...children]));
    b.setAttribute('aria-haspopup','menu');b.append(icon('next'));return b;
   };
+  const views=item('save','已儲存的檢視',()=>viewsMenu(more));
+  views.setAttribute('aria-haspopup','menu');views.append(icon('next'));
   menu(more,[
    group('card','顯示與版面',[item('settings','卡片設定與摘要',preference),item('list',config().columns?'清單改用摘要列':'清單顯示完整欄位',()=>update({columns:!config().columns})),command('notes-panel-view','grid','切換側欄模式'),...foldedMenu(more)]),
-   group('star','收藏與提醒',[command('notes-bookmark-sheet','star',$('notes-bookmark-sheet').title),command('notes-record-reminder','clock'),command('notes-inspect-current','view')]),
+   views,group('star','收藏與提醒',[command('notes-bookmark-sheet','star',$('notes-bookmark-sheet').title),command('notes-record-reminder','clock'),command('notes-inspect-current','view')]),
    el('hr'),group('stack','表格管理',[command('notes-new-sheet','plus'),command('notes-add-detail-sheet','branch'),command('notes-organize','stack','批次管理主表')]),
    group('download','資料交換',[
     ...($('notes-layout').dataset.blocked==='true'?[]:[
@@ -517,7 +591,7 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
    heading.replaceWith(group);
   }
   if(files.length)panels[0].append(disclosure('foldFiles','相關檔案',files.length,[preview],()=>select(2)));
-  if(related.length)panels[0].append(disclosure('foldRelated','相關資料',related.length,related.slice(0,3).map(r=>button('branch',r.title,()=>open(r.id))),()=>select(1)));
+  if(related.length)panels[0].append(disclosure('foldRelated','相關資料',related.length,related.slice(0,3).map(r=>{const b=button('branch',r.title,()=>open(r.id));context.relatedBadge(b,r);return b;}),()=>select(1)));
   const link=panels[1].querySelector('.notes-overview-details');
   const shortcuts=el('div','w-row');
   if(link)shortcuts.append(button('branch','進入明細（'+total+'）',()=>link.click()));

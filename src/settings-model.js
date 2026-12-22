@@ -101,7 +101,9 @@
         const sidebar={};
         for(const k of ['legacyMini','legacyTwoLines'])if(typeof v[k]==='boolean')sidebar[k]=v[k];
         for(const k of ['sideDensity','legacyDensity'])if([0,1,2].includes(v[k]))sidebar[k]=v[k];
-        if(['new','legacy','classic'].includes(v.profile))out[key]={profile:v.profile,...saved,...sidebar,...Object.fromEntries(['mini','twoLines','mask','hideLocation','foldFiles','foldRelated','foldNote'].filter(k=>typeof v[k]==='boolean').map(k=>[k,v[k]])),pinsConfigured:v.pinsConfigured===true,hideQuick:v.hideQuick===true,columns:v.columns===true,overview:v.overview===true,tables,snapshot,last:readLast(v.last),pins:Array.isArray(v.pins)?[...new Set(v.pins.filter(x=>typeof x==='string'&&/^tab-[a-z-]+$/.test(x)))].slice(0,100):[]};
+        if(['new','legacy','classic'].includes(v.profile))out[key]={profile:v.profile,
+          ...(v.tones&&typeof v.tones==='object'?{tones:Object.fromEntries(Object.entries(v.tones).filter(([name,tone])=>name.length>0&&name.length<=100&&(globalThis.notesTableState||require('./notes-table-state')).tones.includes(tone)).slice(0,500))}:{}),
+          ...saved,...sidebar,...Object.fromEntries(['mini','twoLines','mask','hideLocation','foldFiles','foldRelated','foldNote'].filter(k=>typeof v[k]==='boolean').map(k=>[k,v[k]])),pinsConfigured:v.pinsConfigured===true,hideQuick:v.hideQuick===true,columns:v.columns===true,overview:v.overview===true,tables,snapshot,last:readLast(v.last),pins:Array.isArray(v.pins)?[...new Set(v.pins.filter(x=>typeof x==='string'&&/^tab-[a-z-]+$/.test(x)))].slice(0,100):[]};
       }
       else if(key==='notesTableViews')out[key]=(globalThis.notesTableState||require('./notes-table-state')).normalizeViewModes(input[key]);
       else if(key==='notesStatusFilters')out[key]=(globalThis.notesTableState||require('./notes-table-state')).normalizeFilters(input[key]);

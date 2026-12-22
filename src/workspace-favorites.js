@@ -65,6 +65,7 @@
  }
  function positionDialog(anchor){
   const dialog=$('workspace-favorite-tag-dialog');
+  if(window.workspace206?.active())anchor=null;
   dialog.classList.toggle('bookmark-popover',Boolean(anchor));
   if(!anchor){dialog.style.left='';dialog.style.top='';return;}
   const rect=anchor.getBoundingClientRect(),box=dialog.getBoundingClientRect();
@@ -95,11 +96,27 @@
    label.append(input,node('span',name));choices.append(label);
   }
   choices.hidden=!isTags;
+  const search=$('workspace-favorite-tag-search');
+  search.hidden=!isTags||names.size<=10;search.value='';
+  search.oninput=()=>{
+   const term=search.value.trim().toLocaleLowerCase();
+   for(const child of choices.children)child.hidden=!child.textContent.toLocaleLowerCase().includes(term);
+  };
   const input=$('workspace-favorite-tag-input');input.value='';input.parentElement.hidden=!isTags;
   $('workspace-favorite-tag-error').textContent='';
   $('workspace-favorite-tag-remove').hidden=!isSave||!single.saved;
-  $('workspace-favorite-tag-without').hidden=!isSave||single.saved;
-  $('workspace-favorite-tag-save').textContent=operation==='remove'?'移除收藏':operation==='clearTags'?'清除標籤':isSave?'儲存收藏':'加入標籤';
+  const modern=window.workspace206?.active();
+  $('workspace-favorite-tag-without').hidden=modern||!isSave||single.saved;
+  const remove=$('workspace-favorite-tag-remove');
+  remove.textContent=modern&&single?.kind==='record'?(single.tracked&&!single.manual?'排除這筆紀錄':'移除單筆收藏'):'移除收藏';
+  if(modern&&single?.tracked&&isSave){
+   const help=$('workspace-favorite-tag-help');
+   help.textContent=single.manual?'此紀錄同時有單筆及整表收藏。移除單筆收藏會保留整表同步。':'已透過整表收藏。儲存可另建單筆收藏，排除後不再同步這筆紀錄。';
+   const manage=node('button','管理整表','btn btn-ghost');manage.type='button';
+   manage.onclick=()=>{const sheet=items.find(x=>x.kind==='sheet'&&x.id===single.trackedBy.id);if(sheet&&editing&&!saving){editing.next=sheet;dialog.close();}};
+   help.append(manage);
+  }
+  $('workspace-favorite-tag-save').textContent=operation==='remove'?'移除收藏':operation==='clearTags'?'清除標籤':isSave?(modern&&!single.saved?'加入收藏':'儲存收藏'):'加入標籤';
   setDialogBusy(false);
   return new Promise(resolve=>{
    editing={targets,operation,resolve,anchor,result:null};
@@ -358,7 +375,11 @@
   manager.addEventListener('close',()=>{managing=null;$('workspace-favorite-tag-list').querySelector('[aria-pressed=true]')?.focus();});
   const dialog=$('workspace-favorite-tag-dialog');
   $('workspace-favorite-tag-close').addEventListener('click',()=>{if(!saving)dialog.close();});
-  $('workspace-favorite-tag-remove').addEventListener('click',()=>void apply('remove',[]));
+  $('workspace-favorite-tag-remove').addEventListener('click',()=>{
+   const target=editing?.targets[0];
+   const direct=window.workspace206?.active()&&target?.tracked&&target.manual;
+   void apply(direct?'removeDirect':'remove',[]);
+  });
   $('workspace-favorite-tag-without').addEventListener('click',()=>void apply('save',[]));
   $('workspace-favorite-tag-form').addEventListener('submit',event=>{
    event.preventDefault();if(!editing||saving)return;
@@ -373,7 +394,8 @@
    if(event.target!==dialog||saving)return;
    const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();
   });
-  dialog.addEventListener('close',()=>{const session=editing;editing=null;session?.resolve(session.result);session?.anchor?.focus();});
+  dialog.addEventListener('close',()=>{const session=editing;editing=null;if(session?.next){session.resolve(edit([session.next],'save',session.anchor));return;}
+   session?.resolve(session.result);session?.anchor?.focus();});
   window.addEventListener('resize',()=>{if(editing?.anchor)positionDialog(editing.anchor);});
   api.onChanged(()=>{if(!$('favorites-page').classList.contains('hidden')){void refresh();void detail()?.refresh();}});
   api.onToolsChanged(()=>{if(!$('favorites-page').classList.contains('hidden'))void refresh();});

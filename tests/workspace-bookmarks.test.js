@@ -100,3 +100,23 @@ test('workspace tag management merges owners atomically and preserves inherited 
  const mock=t.mock.method(fs,'renameSync',()=>{throw Error('disk full');});assert.throws(()=>h.tools.manageBookmarkTag('existing',null,2),/disk full/);mock.mock.restore();assert.deepEqual(h.tools.get(),before);assert.equal(fs.readFileSync(h.tools.filename,'utf8'),disk);
  h.tools.manageBookmarkTag('existing',null,2);assert.equal(h.tools.get().bookmarks.length,2);assert.ok(h.tools.get().bookmarks.every(item=>!item.tags.length));assert.deepEqual(new NotesToolsStore(h.tools.filename).get(),h.tools.get());
 });
+test('removing a direct favorite retains inherited membership and allows explicit exclusion later',t=>{
+ const h=fixture(t),doc=h.doc(),target={kind:'record',id:h.parent};
+ h.tools.batchBookmarks(doc,[h.targets[1]],'save',['全表'],{followRecords:true});
+ h.tools.batchBookmarks(doc,[target],'save',['單筆']);
+ h.tools.batchBookmarks(doc,[target],'removeDirect');
+ const item=workspaceBookmarks(doc,h.tools.get()).find(x=>x.id===h.parent);
+ assert.equal(item.tracked,true);
+ assert.equal(item.manual,false);
+ assert.throws(()=>h.tools.batchBookmarks(doc,h.targets,'removeDirect'));
+ h.tools.batchBookmarks(doc,[target],'remove');
+ assert.equal(workspaceBookmarks(doc,h.tools.get()).some(x=>x.id===h.parent),false);
+});
+test('rename keeps the view ID, sort, scope and filter across reopen',t=>{
+ const {tools,master}=fixture(t);
+ const [original]=tools.saveView('原檢視',{areaId:'all',sheetId:master.id,query:'keyword',scope:'sheet',sortKey:'title',sortDirection:'desc',mode:'cards'}).views;
+ tools.renameView(original.id,'常用檢視');
+ assert.deepEqual(new NotesToolsStore(tools.filename).get().views,[{...original,name:'常用檢視'}]);
+ assert.throws(()=>tools.renameView(original.id,'  '));
+ assert.throws(()=>tools.renameView(master.id,'不存在'));
+});

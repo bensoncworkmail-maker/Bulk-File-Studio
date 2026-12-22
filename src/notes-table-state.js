@@ -96,5 +96,12 @@
   });
   return best;
  }
- const exports={cardNeighbor,privateSummary,autoTracks,attachmentName,attachmentLocation,headerPins,toolbarExpanded,workspaceLayout,workspaceProfile,modes,eligible,normalizeFilter,normalizeFilters,statusField,statusOptions,selection,filter,normalizeViewModes,viewGroup,viewKey};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else globalThis.notesTableState=Object.freeze(exports);
+ const tones=['green','amber','blue','gray','red','yellow','purple','teal'];
+ const defaults={合作中:'green',待跟進:'amber',進行中:'blue',已完成:'gray',待處理:'amber',暫停:'yellow',已取消:'red',未設定:'gray',Internal:'blue',External:'green',All:'gray'};
+ function choiceTone(value,overrides={},colors={}){
+  if(Object.hasOwn(colors,value)&&/^#[a-f0-9]{6}$/i.test(colors[value]))return colors[value];
+  if(Object.hasOwn(overrides,value)&&tones.includes(overrides[value]))return overrides[value];
+  return Object.hasOwn(defaults,value)?defaults[value]:'blue';
+ }
+ const exports={choiceTone,tones,cardNeighbor,privateSummary,autoTracks,attachmentName,attachmentLocation,headerPins,toolbarExpanded,workspaceLayout,workspaceProfile,modes,eligible,normalizeFilter,normalizeFilters,statusField,statusOptions,selection,filter,normalizeViewModes,viewGroup,viewKey};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else globalThis.notesTableState=Object.freeze(exports);
 })();

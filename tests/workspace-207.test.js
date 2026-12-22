@@ -62,3 +62,19 @@ test('AA attachment names keep file extensions and short titles',()=>{
  assert.equal(attachmentName('a'.repeat(43)+'.html'),'a'.repeat(43)+'.html');
  assert.equal(attachmentName('a'.repeat(60)+'.html'),'a'.repeat(30)+'…'+'a'.repeat(10)+'.html');
 });
+test('AB shared status palette respects field colors, custom choices and own keys',()=>{
+ const {choiceTone}=require('../src/notes-table-state');
+ assert.equal(choiceTone('合作中'),'green');
+ assert.equal(choiceTone('待跟進'),'amber');
+ assert.equal(choiceTone('已完成'),'gray');
+ assert.equal(choiceTone('合作中',{合作中:'purple'}),'purple');
+ assert.equal(choiceTone('合作中',{合作中:'purple'},{合作中:'#245390'}),'#245390');
+ assert.equal(choiceTone('constructor'),'blue');
+ assert.equal(choiceTone('合作中',{合作中:'invalid'}),'green');
+});
+test('AB custom colors survive switching profiles without retaining invalid entries',()=>{
+ const {workspaceProfile}=require('../src/notes-table-state');
+ let s=normalize({notesWorkspace:{profile:'new',tones:{合作中:'amber',其他:'invalid'}}});
+ for(const mode of ['classic','new'])s=normalize({...s,...workspaceProfile(s,mode)});
+ assert.deepEqual(s.notesWorkspace.tones,{合作中:'amber'});
+});
