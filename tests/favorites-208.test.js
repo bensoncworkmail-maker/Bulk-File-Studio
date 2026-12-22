@@ -25,3 +25,19 @@ test('FAV51/52 middle elision retains extension, network root and valid Unicode'
  assert.match(shortenLabel('\\\\Server\\department\\archive\\docs',16),/^\\\\Server….*docs$/);
  assert.ok(shortenLabel(name,5).isWellFormed());
 });
+
+test('FB11–13 overflow accounts for the expander without changing tag order',()=>{
+ const {hiddenTagCount}=require('../src/favorites-model');
+ const tags=Object.freeze([30,40,50,60]);
+ assert.equal(hiddenTagCount(tags,192),0);
+ assert.equal(hiddenTagCount(tags,191),1);
+ assert.equal(hiddenTagCount(tags,120),2);
+ assert.equal(hiddenTagCount([210],180),1);
+ assert.equal(hiddenTagCount([],0),0);
+});
+test('FB44 collapse adjacent duplicate context only',()=>{
+ const {uniqueContext}=require('../src/favorites-model');
+ assert.equal(uniqueContext('Bulk App ／ Bulk App'),'Bulk App');
+ assert.equal(uniqueContext('A › B › A'),'A › B › A');
+ assert.equal(uniqueContext('香港／台灣 ／ 客戶'),'香港／台灣 › 客戶');
+});

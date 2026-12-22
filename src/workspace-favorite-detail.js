@@ -82,7 +82,7 @@
     row.append(actions);body.append(row);
    });
   }
-  if(record.updatedAt){const date=new Date(record.updatedAt);body.append(node('p','最後修改：'+(Number.isNaN(date.valueOf())?record.updatedAt:date.toLocaleString('zh-HK')),'notes-hint'));}
+  if(record.updatedAt&&!window.favoriteLayout){const date=new Date(record.updatedAt);body.append(node('p','最後修改：'+(Number.isNaN(date.valueOf())?record.updatedAt:date.toLocaleString('zh-HK')),'notes-hint'));}
  }
  function tableBody(body,sheet){
   const records=documentData.records.filter(item=>item.sheetId===sheet.id&&M.live(documentData,item));
@@ -120,7 +120,7 @@
   }
   if(current.saved)actions.append(button('移除收藏',()=>callbacks.remove(current)));
   body.append(actions);tags(body,'收藏標籤',current.tags);
-  if(current.tracked)body.append(node('p','由「'+current.trackedBy.title+'」整表同步'+(current.manual?'；亦有單筆收藏':''),'notes-hint'));
+  if(current.tracked&&!window.favoriteLayout)body.append(node('p','由「'+current.trackedBy.title+'」整表同步'+(current.manual?'；亦有單筆收藏':''),'notes-hint'));
   if(current.followRecords)body.append(node('p','整表同步 '+(current.followedCount||0)+' 筆紀錄；已排除 '+(current.excludedRecordIds?.length||0)+' 筆。','notes-hint'));
   if(current.logPinned)body.append(node('p',current.saved?'已釘選桌面便條':'僅釘選・尚未加入收藏','notes-hint'));
   if(loading){body.append(node('p','讀取詳情…','notes-hint'));return;}

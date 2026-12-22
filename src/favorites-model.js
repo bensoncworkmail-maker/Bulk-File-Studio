@@ -38,5 +38,17 @@
   const leading=Math.floor(limit*.54);
   return chars.slice(0,leading).join('')+'…'+chars.slice(leading-limit).join('');
  }
- const exports={togglePageSelection,recentUsage,shortenLabel,COLUMNS,DEFAULT_COLUMNS,columns,tagList,typeLabel,sortItems,sizeLabel,basename};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else globalThis.favoritesModel=Object.freeze(exports);
+ // Reserve the expander only if at least one label would be clipped.
+ function hiddenTagCount(widths,available,gap=4,reserve=42){
+  let used=widths.reduce((sum,n)=>sum+n+gap,-gap);
+  if(used<=available)return 0;
+  let visible=widths.length;
+  while(visible&&used+reserve>available)used-=widths[--visible]+gap;
+  return widths.length-visible;
+ }
+ function uniqueContext(text){
+  const parts=text.split(/\s+[／›]\s+/);
+  return parts.filter((v,i)=>!i||v!==parts[i-1]).join(' › ');
+ }
+ const exports={hiddenTagCount,uniqueContext,togglePageSelection,recentUsage,shortenLabel,COLUMNS,DEFAULT_COLUMNS,columns,tagList,typeLabel,sortItems,sizeLabel,basename};if(typeof module!=='undefined'&&module.exports)module.exports=exports;else globalThis.favoritesModel=Object.freeze(exports);
 })();
