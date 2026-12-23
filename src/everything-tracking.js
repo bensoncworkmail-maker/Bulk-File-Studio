@@ -109,7 +109,24 @@ class EverythingTracking{
   const query=this.read().queries.find(item=>item.id===id);if(!query)throw Error('追蹤搜尋已移除');if(!query.enabled)throw Error('此追蹤搜尋已暫停');
   const previous=this.snapshot(query),epoch=this.epoch;
   try{
-   const found=await this.bridge.search(query,{publish:false,metadata:true}),rows=[],seen=new Set(),accepted=new Map(),groups=new Map(),skippedReasons=[...(found.skippedReasons||[])].slice(0,3);let skipped=found.skipped||0;
+   const found={rows:[],skipped:0,skippedReasons:[],truncated:false};
+   const pages=new Set();
+   for(let offset=0;;offset+=500){
+    const chunk=await this.bridge.search(query,{publish:false,metadata:true,...(offset?{offset}:{})});
+    if(epoch!==this.epoch)throw Error('追蹤搜尋已變更，請重新查詢');
+    const signature=JSON.stringify([chunk.rows[0]?.path,chunk.rows.at(-1)?.path]);
+    if(chunk.rows.length&&pages.has(signature))throw Error('ES 回傳重複分頁，請重新整理或更新 ES');
+    pages.add(signature);
+    found.rows.push(...chunk.rows);
+    found.metadataUnavailable ||= chunk.metadataUnavailable===true;
+    found.skipped+=chunk.skipped||0;
+    found.skippedReasons.push(...(chunk.skippedReasons||[]).slice(0,3));
+    if(!chunk.truncated)break;
+    // Keep a bounded snapshot. Never report a partial scan as a complete result.
+    if(offset>=49500){found.truncated=true;break;}
+    await new Promise(resolve=>setImmediate(resolve));
+   }
+   const rows=[],seen=new Set(),accepted=new Map(),groups=new Map(),skippedReasons=[...(found.skippedReasons||[])].slice(0,3);let skipped=found.skipped||0;
    const failed=(error,count=1)=>{skipped+=count;const reason=accessReason(error);if(skippedReasons.length<3&&!skippedReasons.includes(reason))skippedReasons.push(reason);};
    const inspectShared=this.inspectShared||sharedInspector();
    for(const [index,item] of found.rows.entries()){
@@ -119,6 +136,7 @@ class EverythingTracking{
    for(const entries of groups.values()){
     try{await this.withPaths(entries.map(({item})=>item.path),async()=>{
      for(const {index,item} of entries){
+      if(index%250===249)await new Promise(resolve=>setImmediate(resolve));
       try{const checked=network.isUNC(item.path)?await inspectShared(item.path):this.inspect(item.path);accepted.set(index,{...item,...checked});}catch(error){failed(error);}
      }
     });}catch(error){failed(error,entries.length);}

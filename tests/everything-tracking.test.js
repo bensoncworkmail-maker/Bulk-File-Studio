@@ -181,3 +181,23 @@ test('an edited tracking query cannot receive an old response while asynchronous
  const inspecting=new Promise(resolve=>started=resolve);h.tracking.inspectShared=async()=>{started();return new Promise(resolve=>finish=resolve);};
  const query=h.save(),pending=h.tracking.refresh(query.id);await inspecting;h.save({...query,text:'changed'});finish({type:'folder',identity:{dev:'1',ino:'1',birthtimeNs:'1'}});await pending;assert.equal(h.tracking.list().queries[0].snapshot,null);
 });
+test('tracking scans ES pages before publishing and keeps a validated snapshot on a second-page error',async t=>{
+ const h=fixture(t),q=h.save(),offsets=[];
+ let error=false;
+ h.bridge.search=async(_,options)=>{
+  const i=options.offset||0;offsets.push(i);
+  if(error&&i)throw Error('second page unavailable');
+  return {rows:[{path:h.a,name:'a.txt'},...(i?[{path:h.b,name:'b.txt'}]:[])],truncated:!i,skipped:i?1:0};
+ };
+ await h.tracking.refresh(q.id);
+ const current=()=>h.tracking.list().queries[0].snapshot;
+ assert.deepEqual(offsets,[0,500]);assert.deepEqual(current().rows.map(x=>x.path),[h.a,h.b]);assert.equal(current().skipped,1);
+ const token=current().token;error=true;await h.tracking.refresh(q.id);
+ assert.equal(current().token,token);assert.match(current().error,/second page/);assert.equal(current().rows.length,2);
+});
+test('repeated ES pages cannot spin indefinitely or publish duplicate identities',async t=>{
+ const h=fixture(t),q=h.save();let calls=0;
+ h.bridge.search=async()=>{calls++;return {rows:[{path:h.a,name:'a.txt'}],truncated:true};};
+ await h.tracking.refresh(q.id);
+ assert.equal(calls,2);assert.match(h.tracking.list().queries[0].snapshot.error,/重複分頁/);
+});
