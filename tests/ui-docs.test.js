@@ -36,3 +36,19 @@ test('UI changes require meaningful rows in both files',()=>{
 test('deleted renderer is detected from the original DOM usage',()=>{
  const c=scenario();c.before={...original,'src/foo.js':'document.querySelector("main")'};c.changed=['src/foo.js'];assert.ok(validate(c)[3].length);
 });
+test('DV05 checks the newest changed release per page across a cumulative PR',()=>{
+ const c=scenario();
+ c.changed=['src/app.css',history,status];
+ c.before={...original,[history]:'',[status]:''};
+ clean(c);
+ const page=c.files[status].split('\n').find(l=>l.startsWith('|favorites|'));
+ const entry=c.files[history].split('\n').find(l=>l.includes('|favorites|'));
+ c.before[status]=page;
+ assert.ok(validate(c)[4].length,'unchanged status must fail');
+ c.before[status]='';
+ c.files[status]=original[status].replace(page,page.replace(/v\d+\.\d+\.\d+/,'v0.0.1'));
+ assert.ok(validate(c)[4].length,'stale version must fail');
+ c.files[status]=original[status];
+ c.files[history]+='\n'+entry.replace(/v\d+\.\d+\.\d+/,'v999.0.0')+'\n';
+ assert.ok(validate(c)[4].length,'newer release buried below older history must fail');
+});

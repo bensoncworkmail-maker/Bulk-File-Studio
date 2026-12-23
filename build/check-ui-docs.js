@@ -53,7 +53,16 @@ function validate({files,exists,version,changed=[],before={},body}){
   const edits=altered(log,rows).filter(r=>r.length===6&&r.every(Boolean)&&/^\d{4}-\d\d-\d\d$/.test(r[0])&&/^v\d+\.\d+\.\d+$/.test(r[1])&&/DS\d{2}/.test(r[3]));
   const updatedPages=altered(status,pages);
   expect(4,touched(log)&&edits.length,'缺少 UI 沿革 '+ui.slice(0,3));
-  expect(5,touched(status)&&updatedPages.length&&edits.every(h=>h[2].split('、').every(id=>updatedPages.some(r=>r[0]===id&&r[3]===h[1]))),'缺少對應頁面進度');
+  // A PR may include several releases of one page. The status table has one
+  // row per page. Require the newest changed release and reject reversed history.
+  const latest=new Map();
+  for(const h of edits)for(const id of h[2].split('、')){
+   const newer=latest.get(id);
+   if(!newer)latest.set(id,h[1]);
+   else expect(5,newer.localeCompare(h[1],'en',{numeric:true})>=0,id+' 沿革版本順序錯誤');
+  }
+  expect(5,touched(status)&&updatedPages.length&&[...latest].every(([id,v])=>
+   updatedPages.some(r=>r[0]===id&&r[3]===v)),'缺少對應頁面進度');
  }
  const table=pages(get(status)),states=new Map(table.map(r=>[r[0],r]));
  expect(6,get(status).split(/\r?\n/).includes('應用版本 v'+version),'應用版本不符');
