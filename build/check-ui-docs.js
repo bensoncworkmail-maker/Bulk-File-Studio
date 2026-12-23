@@ -12,7 +12,7 @@ const rows=s=>s.split(/\r?\n/).filter(l=>l.startsWith('|')&&l.endsWith('|')).map
 const pages=s=>rows(s).filter(r=>/^[a-z]/.test(r[0]));
 const snapshot=s=>JSON.stringify(Object.fromEntries(pages(s).map(r=>[r[0],[r[4],r[3],r[7]]]))).replaceAll('<','\\u003c');
 const embedded=/<script id="dg-state" type="application\/json">([^<]*)<\/script>/;
-const seq=Array.from({length:100},(_,i)=>'DS'+String(i+1).padStart(2,'0'));
+const seq=Array.from({length:150},(_,i)=>'DS'+String(i+1).padStart(2,'0'));
 function validate({files,exists,version,changed=[],before={},body}){
  const issues=Array.from({length:10},()=>[]);
  const expect=(n,value,msg)=>{if(!value)issues[n-1].push(msg)};
@@ -34,7 +34,7 @@ function validate({files,exists,version,changed=[],before={},body}){
  const titles=[...get(design).matchAll(/^### (DS\d+)　(.+)$/gm)].map(m=>m[1]+' '+m[2]);
  const checklist=[...get(check).matchAll(/^- \[.\] \*\*(DS\d+ [^*]+)\*\*/gm)].map(m=>m[1]);
  const matrix=rows(get(check)).filter(r=>/^DS\d/.test(r[0]));
- expect(3,[titles,checklist,matrix,rules].every(a=>a.length===100),'DS 數量');
+ expect(3,[titles,checklist,matrix,rules].every(a=>a.length===150),'DS 數量');
  seq.forEach((id,i)=>{
   const row=matrix[i],title=id+' '+rules[i]?.[0];
   expect(3,titles[i]===title&&checklist[i]===title&&row?.[0]===id&&row[1]===rules[i]?.[0]&&

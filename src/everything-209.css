@@ -127,7 +127,7 @@ article{border-left:1px solid var(--l);max-width:94vw}article .grab{left:-4px;ri
  .bar button{height:34px}
  .et-total{padding:3px 7px;border-radius:6px;background:var(--bg);white-space:nowrap}
  .filters{gap:8px;padding-block:9px}
- .filters .field{max-width:760px;min-height:36px}
+ .filters .field{max-width:none;min-height:36px}
  .filters .field input{font-size:14px}
  .filters select{max-width:180px}
  .strip{height:53px;gap:8px}

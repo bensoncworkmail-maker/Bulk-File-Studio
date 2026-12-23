@@ -68,7 +68,7 @@ function validateTree(n){
   }
   const ruleGroup=sideGroup('已儲存的搜尋','foldRules',list);
   scroll.append(quick,sideGroup('我的標籤','foldTags',tags),tags,ruleGroup,list);list.append(rules,emptySide);
-  side.append(div('row gap',el('b','grow','追蹤搜尋'),order,btn('新增追蹤','plus',invoke('new'),'ic s'),btn('收合側欄','collapse',toggle,'ic s')),
+  side.append(div('row gap sc-head',el('b','grow','追蹤搜尋'),order,btn('新增追蹤','plus',invoke('new'),'ic s'),btn('收合側欄','collapse',toggle,'ic s')),
    div('row field',icon('search'),search),scroll,label('追蹤與外觀設定',()=>window.settingsUI.openCategory('favorites'),'flat lineTop','settings'));
   function filterSide(){
    const text=search.value.trim().toLowerCase(),sorted=[...rules.children];
@@ -142,17 +142,9 @@ function validateTree(n){
    pagination.replaceChildren(size,prev,jump,'／'+pages,next);
   }
   function context(e,items){
-   const origin={clientX:e.clientX,clientY:e.clientY,currentTarget:e.currentTarget};
-   const root=[],matches=[['複製',/^複製(?!搜尋)/],['傳送至',/^(釘選|帶入|保留)/],['改名與搬移',/^批次/],['選取',/^(全選|反向|取消)/],['追蹤搜尋',/^(編輯搜尋|複製搜尋)/]];
-   const nested=new Set();
-   for(const [title,re] of matches){
-    const children=items.filter(i=>re.test(i.label));
-    if(!children.length)continue;
-    children.forEach(i=>nested.add(i));
-    root.push({label:title+'　›',run:()=>menu(origin,[{label:'‹ 返回',run:()=>menu(origin,root)},...children])});
-   }
-   const rest=items.filter(i=>!nested.has(i));
-   root.unshift(...rest.filter(i=>!i.danger));root.push(...rest.filter(i=>i.danger));menu(origin,root);
+   const groups=[['複製',/^複製(?!搜尋|完整路徑)/],['傳送至',/^(釘選|帶入)/],
+    ['批次操作',/^批次/],['選取',/^(全選|反向|取消)/],['追蹤搜尋',/^(編輯搜尋|複製搜尋)/]];
+   menu(e,window.favoritesUI.groupActions(items,groups));
   }
   function types(){
    if(c.blocked()||!state.query)return;
@@ -197,7 +189,7 @@ function validateTree(n){
   const sort=label('排序',e=>menu(e,c.shownColumns().map(k=>({label:cols.COLUMNS[k].label+(state.sort.key===k?' ↕':''),run:()=>c.changeSort(k)}))),'tight','sort');
   const interval=get('interval');interval.className='wide';interval.setAttribute('aria-label','定時更新');
   for(const opt of interval.options)opt.textContent='定時更新 · '+opt.textContent;
-  const filters=div('row line filters',div('field row',icon('search'),filter,clear,btn('跨頁篩選說明 Ctrl+F','down',()=>c.callbacks.showToast('以空格分隔關鍵字，篩選所有已載入分頁。'),'ic s')),kind,sort,div('push'),interval);
+  const filters=div('row line filters',div('field row',icon('search'),filter,clear,btn('跨頁篩選說明 Ctrl+F','down',()=>c.callbacks.showToast('以空格分隔關鍵字，篩選所有已載入分頁。'),'ic s')),kind,sort,interval);
   const strip=div('row strip'),status=get('status'),badge=el('span','badge'),count=el('span',''),unit=get('size-unit');
   unit.setAttribute('aria-label','大小單位');status.className='cut grow';
   const pauseLink=label('暫停追蹤',invoke('pause'),'flat tight');

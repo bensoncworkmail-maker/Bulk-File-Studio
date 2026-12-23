@@ -121,7 +121,7 @@
    else popup(e.currentTarget,[...$('tag-sort').options].map(o=>btn(o.textContent,'sort',()=>change($('tag-sort'),o.value))).concat(btn('反轉排序','sync',fire('tag-direction'))));
   },true);
   const heading=group(node('b','','標籤分類'),sortTag,btn('新增標籤','plus',()=>newTag(s),true),btn('收合標籤分類','collapse',toggleSide,true));
-  heading.classList.add('f-side-head');side.prepend(heading,tagSearch);
+  heading.classList.add('f-side-head');const tagBox=group(icon('search'),tagSearch);tagBox.classList.add('sc-tag-query');side.prepend(heading,tagBox);
   const tagHeader=group(node('b','','我的標籤'),btn('標籤管理','more',()=>manageTags(s),true));
   tagHeader.classList.add('f-tag-head');s.tagHeader=tagHeader;
   if(w)side.append(btn('收藏與外觀設定','settings',settings));

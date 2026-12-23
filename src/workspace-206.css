@@ -327,7 +327,6 @@ body.w206 #notes-page #notes-panel-header #notes-detail-tabs:not([hidden]){margi
 body.w206 #notes-page #notes-panel-header #notes-detail-tabs button:not([hidden]){border:0;line-height:1.26;border-radius:7px 7px 0 0;border-bottom:2px solid transparent;padding:8px 10px;gap:7px}
 body.w206 #notes-page #notes-panel-header #notes-detail-tabs button[aria-selected=true]:not([hidden]){color:var(--accent);background:var(--w-tint);border-bottom-color:var(--accent)}
 body.w206 #notes-page #notes-panel-header:has(#notes-detail-tabs:not([hidden])) :is(#notes-sheet-title,#notes-count,#notes-bookmark-sheet){display:none}
-body.w206 #notes-page #notes-panel-tools .notes-searchbar #notes-search{max-width:760px}
 body.w206 #notes-page #notes-panel-tools .notes-view-toggle{margin-left:auto}
 body.w206 #notes-page #notes-panel-header #notes-new-record .w-label{overflow:hidden;text-overflow:ellipsis}
 body.w206 #notes-page #notes-panel-header #notes-new-record:not([hidden]){max-width:clamp(96px,22cqw,240px);overflow:hidden;text-overflow:ellipsis}

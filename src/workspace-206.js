@@ -506,7 +506,7 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
    event.preventDefault();event.stopPropagation();
    list[event.key==='Home'?0:event.key==='End'?list.length-1:(i+(event.key==='ArrowDown'?1:-1)+list.length)%list.length].focus();
   });
-  mini.id='w-mini';$('notes-sidebar-new-master').before(mini);
+  mini.id='w-mini';$('notes-sidebar-new-master').after(mini);
   $('w-menu').addEventListener('keydown',e=>{
    const buttons=[...$('w-menu').querySelectorAll('button:not(:disabled)')];
    const i=buttons.indexOf(document.activeElement);
