@@ -49,7 +49,7 @@
 .zj-main #zip-update-setup[open]{margin-bottom:12px}
 .zj-summary{padding:9px 13px;flex-wrap:wrap;border-bottom:var(--zj-edge);gap:5px}
 .zj-count,.zj-only{font-size:12px;border:none;background:transparent;min-height:28px;padding:4px 7px}
-.zj-count.all{background:var(--zj-soft);color:var(--accent)}
+.zj-count.on{background:var(--zj-soft);color:var(--accent)}
 .zj-count:not(.all)::before{content:"";height:6px;width:6px;border-radius:50%;background:var(--muted)}
 .zj-count.added::before{background:#158673}.zj-count.changed::before{background:#bd8426}.zj-count.blocked::before{background:#bd4256}
 .zj-only{margin-left:auto;border:var(--zj-edge)}
@@ -131,3 +131,57 @@
 .zj-main .zj-hide-5 tr>:nth-child(6):not([colspan]){display:none}
 .zj-main .zj-hide-6 tr>:nth-child(7):not([colspan]){display:none}
 .zj-main .zj-hide-7 tr>:nth-child(8):not([colspan]){display:none}
+
+/* ZIP workspace 1.210.1 */
+.zj-bar .zj-names{padding:0;border:0;flex:1}
+.zj-bar .zj-hint,.zj-main .zj-source-dialog,.zj-main #zip-update-summary:empty{display:none}
+.zj-bar strong{max-width:150px}
+.zj-main .zj-split{display:inline-flex;flex:none}
+.zj-split .zj-btn:first-child{border-radius:8px 0 0 8px}
+.zj-split .zj-btn:last-child{border:var(--zj-edge);border-left:0;border-radius:0 8px 8px 0}
+.zj-chevron svg{transition:transform 150ms}
+.zj-chevron[aria-expanded=true] svg{transform:rotate(180deg)}
+@media(prefers-reduced-motion:reduce){.zj-chevron svg{transition:none}}
+.zj-main .zip-normal-card,.zj-main .zip-create-grid>section,.zj-main .zip-update-sources>section{border-top:var(--zj-edge)}
+.zj-main .zip-normal-layout{grid-template-columns:minmax(0,var(--zip-batch-source-fr,69fr)) 14px minmax(290px,var(--zip-batch-target-fr,31fr));align-items:stretch}
+.zj-main .zip-create-grid{grid-template-columns:minmax(0,var(--zip-create-split-first,67fr)) 14px minmax(298px,var(--zip-create-split-second,33fr))}
+.zj-main .zip-normal-layout>section,.zj-main .zip-create-grid>*{min-width:0}
+.zj-main .zip-create-rules{display:block}
+.zj-main .zip-create-rules>.zip-panel-resize{display:none}
+.zj-main .zip-create-rules>div:not(.zip-panel-resize),.zj-main .zip-create-rules textarea{width:100%;min-width:0}
+.zj-rules{width:fit-content;margin:12px 0 5px}
+.zj-main .zj-batch-search{width:100%;margin-block:8px}
+.zj-main #zip-batch-source-table{min-height:clamp(180px,35vh,460px)}
+.zj-dialog.zj-picker{width:min(940px,94vw)}
+.zj-picker .zip-browser{min-width:0;overflow:auto}
+.zj-picker .zip-browser-scroll{max-height:40vh;overflow:auto}
+.zj-picker .zip-browser-scroll table{width:100%}
+.zj-dialog .zj-error{max-height:115px;overflow:auto;overflow-wrap:anywhere}
+.zj-section{color:var(--accent);border-bottom:var(--zj-edge);padding-bottom:5px}
+.zj-fields details summary{cursor:pointer;padding-block:8px}
+#zip-update-page .zj-main #zip-update-rows tr.zip-checked>td{background:color-mix(in srgb,var(--accent) 3%,var(--panel));box-shadow:none}
+#zip-update-page .zj-main #zip-update-rows tr:hover>td{background:var(--surface)}
+#zip-update-page .zj-main #zip-update-rows tr:focus-within>td{background:var(--zj-soft)}
+#zip-update-page .zj-main #zip-update-rows tr:focus-within>td:first-child{box-shadow:inset 3px 0 var(--accent)}
+#zip-update-page #zip-update-rows .zj-empty{text-align:center;height:220px;white-space:normal}
+.zj-empty button{margin:6px}
+.zj-main #zip-update-setup>summary{display:none}
+.zj-main #zip-update-comparison>.zip-update-toolbar #zip-update-query{flex:1;max-width:none}
+@container(max-width:780px){
+ .zj-main .zip-create-grid,.zj-main .zip-normal-layout{grid-template-columns:minmax(0,1fr);gap:10px}
+ .zj-main .zip-normal-layout>.zip-panel-resize,.zj-main .zip-create-grid>.zip-panel-resize{display:none}
+ .zj-main .zip-update-heading,.zj-main .zj-tools{flex-wrap:wrap}
+ .zj-bar .zj-names{flex-basis:100%}
+}
+
+.zj-main .zip-update-sources{align-items:stretch}
+.zj-main #zip-update-source-panel .zip-browser-scroll{height:var(--zip-source-height,clamp(180px,28vh,360px))}
+.zj-main #zip-update-target-panel .zip-browser-scroll{height:var(--zip-target-height,clamp(180px,28vh,360px))}
+.zj-main .zip-update-sources .zip-browser{border:0;background:none;padding:0}
+.zj-picker .zj-source-dialog>summary{display:none}
+.zj-picker .zj-source-dialog{border:0;margin:0}
+.zj-main .zip-create-rules label[for]{display:none}
+.zj-main .zj-rules{max-width:100%;flex-wrap:wrap}
+.zj-main .zj-rules button{white-space:nowrap}
+.zj-main #zip-update-rows td.zj-empty{width:auto}
+.zj-main .zip-update-heading .zj-tools{flex-shrink:0}

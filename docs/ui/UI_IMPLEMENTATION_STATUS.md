@@ -4,7 +4,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
 
-應用版本 v1.210.0
+應用版本 v1.210.1
 
 本表是頁面進度的唯一登記處。版本欄只記錄已導入的設計基準。規劃中的版本放在下一步。批次沿用差距報告，0 代表凍結。待遷移的項目仍有既有功能，未取得新版驗收證據。各列的版本和提交只在該頁改動時更新。
 
@@ -16,9 +16,9 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |favorites|我的收藏|1|v1.209.2|待驗收|DS09、DS12、DS14、DS18、DS24、DS28、DS34、DS45、DS64、DS65、DS68、DS101～150|PR #201 · 共用介面 · Linux Electron 抽驗|Windows 同資料比對、重啟及舊設定|
 |notes|資料工作區|0|v1.209.2|凍結|DS18、DS26、DS41、DS48、DS65、DS101～150|PR #201 · 共用介面 · Linux Electron 抽驗|保留原設定，僅處理獲准例外|
 |search|全域搜尋|1|—|待遷移|DS15、DS17、DS50|實測 · 舊基準|查無結果後清除，開啟結果再返回，保留原查詢。|
-|zip-update-mode-compare|ZIP 比較更新|1|v1.210.0|待驗收|DS16、DS46、DS58、DS59、DS101～175|PR #201 · Linux Electron 抽驗，Windows 待驗|測衝突、略過、取消、備份及復原，確認只處理勾選項。|
-|zip-update-mode-normal|ZIP 一般解壓|1|v1.210.0|待驗收|DS34、DS45、DS58、DS101～175|PR #201 · Linux Electron 抽驗，Windows 待驗|多選三個 ZIP，切換來源、取消解壓後核對清單。|
-|zip-update-mode-create|建立 ZIP|2|v1.210.0|待驗收|DS21、DS55、DS56、DS101～175|PR #201 · Linux Electron 抽驗，Windows 待驗|長檔名、空來源、重名、加密及確認前返回。|
+|zip-update-mode-compare|ZIP 比較更新|1|v1.210.1|待驗收|DS16、DS46、DS58、DS59、DS101～200|PR #201 · Linux Electron 抽驗，最新 ZIP 分割按鈕、路徑折疊、勾選與焦點，Windows 待驗|測衝突、略過、取消、備份及復原，確認只處理勾選項。|
+|zip-update-mode-normal|ZIP 一般解壓|1|v1.210.1|待驗收|DS34、DS45、DS58、DS101～200|PR #201 · Linux Electron 抽驗，加入來源選單及解壓清單搜尋，Windows 待驗|多選三個 ZIP，切換來源、取消解壓後核對清單。|
+|zip-update-mode-create|建立 ZIP|2|v1.210.1|待驗收|DS21、DS55、DS56、DS101～200|PR #201 · Linux Electron 抽驗，分頁規則與獨立輸出摘要，Windows 待驗|長檔名、空來源、重名、加密及確認前返回。|
 |file-compare|檔案與資料夾比較|1|—|待遷移|DS21、DS46、DS58、DS59|實測 · 舊基準|反轉方向後重看預覽，核對新增、覆寫及刪除清單。|
 |text-compare|文字比較|1|—|待遷移|DS14、DS20、DS46、DS64|實測 · 舊基準|雙側貼文、重比、查找、拖曳定位至末行並返回 ZIP。|
 |planning-calendar-mode|日曆|2|—|待遷移|DS26、DS33、DS50|實測 · 舊基準|跨月與空白日切換，驗證日期與議程同步。|

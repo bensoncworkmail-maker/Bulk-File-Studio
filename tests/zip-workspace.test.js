@@ -54,3 +54,28 @@ test('ZP64–68 binary whole-file decisions remain reversible and revision check
  assert.deepEqual(fs.readFileSync(path.join(dest,'app.bin')),Buffer.from([0,255,4]));
  await z.undo(result.id);assert.deepEqual(fs.readFileSync(path.join(dest,'app.bin')),Buffer.from([0,255,1]));
 });
+
+test('ZR56 compact chains preserve relative paths and folder selections',()=>{
+ const row={id:'a',relative:'lib/data/services/a.dart',size:8};
+ const build=require('../src/zip-update-tree').build;
+ const t=build([row],undefined,false,true);
+ assert.deepEqual(t.flatten(new Set()).map(r=>r.name),['lib/data/services']);
+ const entries=t.flatten(new Set(['lib/data/services']));
+ assert.equal(entries[1].row,row);
+ assert.equal(entries[1].depth,1);
+ assert.deepEqual(t.folders.get('lib/data/services').members,[row]);
+ assert.equal(build([row]).flatten(new Set())[0].name,'lib');
+ assert.equal(build([row],undefined,true,true).flatten(new Set())[0].name,row.relative);
+});
+test('ZR57 branching folders and context rows retain real paths',()=>{
+ const rows=['a/b/c/file','a/b/x/other'].map((relative,i)=>({relative,id:String(i),size:5}));
+ const tree=require('../src/zip-update-tree').build(rows,undefined,false,true);
+ const open=new Set(tree.folders.keys());
+ assert.deepEqual(tree.flatten(open).map(x=>x.name),['a/b','c','file','x','other']);
+ assert.deepEqual(tree.page(open,2,1).rows.map(x=>x.path),['a/b','a/b/c','a/b/c/file']);
+});
+test('ZR83 latest matching front end patch skips newer SQL package',()=>{
+ const input=['ELS_4.13A2_DB_SQL.zip','ELS1101_Frontend_Patch_20261220.zip','ELS1101_Optional_RULE_Frontend_Patch_20261214.zip'].map((name,i)=>({name,modified:10-i,size:8}));
+ const result=candidates(input,{type:'檔名萬用字元',mask:'ELS*_Frontend_Patch_*.zip',rank:'修改時間'});
+ assert.deepEqual(result.map(r=>r.name),input.slice(1).map(r=>r.name));
+});
