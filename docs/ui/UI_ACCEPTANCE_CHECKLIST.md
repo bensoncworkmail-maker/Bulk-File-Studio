@@ -5,6 +5,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 原始基準 · v1.207.5 · 2026-12-22 · bb5436645f
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
+[Everything 追蹤 v1.209.0 · ET 與 DS 實測矩陣](TRACKING_209.md) · EX02 圖示按鈕於 Windows 驗收前複核。
 
 使用隔離設定及測試資料，先保存基準。逐頁複製清單，有通過證據才勾選。失敗、阻塞、未測及不適用另記原因。這是後續驗收表，本次只量測差距報告列明的畫面。
 

@@ -4,7 +4,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
 
-應用版本 v1.208.3
+應用版本 v1.209.0
 
 本表是頁面進度的唯一登記處。版本欄只記錄已導入的設計基準。規劃中的版本放在下一步。批次沿用差距報告，0 代表凍結。待遷移的項目仍有既有功能，未取得新版驗收證據。各列的版本和提交只在該頁改動時更新。
 
@@ -12,7 +12,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |---|---|---|---|---|---|---|---|
 |home|工作首頁|2|—|待遷移|DS11、DS21、DS42|實測 · 舊基準|調整小工具再重開，保留排序與隱藏狀態。|
 |rename|批次改名與搬移|1|—|待遷移|DS14、DS34、DS46、DS59|實測 · 舊基準|加入同名檔案，核對衝突、預覽、取消和復原。|
-|tracking|Everything 追蹤|1|—|規劃|DS15、DS16、DS45、DS64|1a6d2722 · 尚未導入|v1.209.0 ET01～ET100 原型與 Windows 查詢驗證|
+|tracking|Everything 追蹤|1|v1.209.0|待驗收|DS09、DS12、DS15、DS16、DS18、DS24、DS45、DS64、DS68|PR #201 · [ET01～100](TRACKING_209.md) · Linux Electron|Windows es.exe、原生圖示、回收及舊設定重啟|
 |favorites|我的收藏|1|v1.208.3|待驗收|DS09、DS12、DS14、DS18、DS24、DS28、DS34、DS45、DS64、DS65、DS68|1a6d2722 · 次基準 · Linux 已抽驗|Windows 同資料比對、重啟及舊設定|
 |notes|資料工作區|0|v1.207.5|凍結|DS18、DS26、DS41、DS48、DS65|bb5436645f · 主基準|保留原設定，僅處理獲准例外|
 |search|全域搜尋|1|—|待遷移|DS15、DS17、DS50|實測 · 舊基準|查無結果後清除，開啟結果再返回，保留原查詢。|

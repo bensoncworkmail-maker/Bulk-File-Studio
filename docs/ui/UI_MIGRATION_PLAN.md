@@ -1,5 +1,7 @@
 # 跨頁差距與遷移計畫
 
+
+v1.209.0 · Everything 追蹤已進入方案 B 視覺驗收，見 [ET01～100](TRACKING_209.md)。完成 Windows 實機查詢與設定相容驗收前維持待驗收。以下差距保留歷史基準。
 DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncworkmail-maker/Bulk-File-Studio/pull/201)
 
 原始基準 · v1.207.5 · 2026-12-22 · bb5436645f
