@@ -4,7 +4,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
 
-應用版本 v1.210.5
+應用版本 v1.211.0
 
 本表是頁面進度的唯一登記處。版本欄只記錄已導入的設計基準。規劃中的版本放在下一步。批次沿用差距報告，0 代表凍結。待遷移的項目仍有既有功能，未取得新版驗收證據。各列的版本和提交只在該頁改動時更新。
 
@@ -24,7 +24,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |planning-calendar-mode|日曆|2|—|待遷移|DS26、DS33、DS50|實測 · 舊基準|跨月與空白日切換，驗證日期與議程同步。|
 |planning-board-mode|看板|1|—|待遷移|DS26、DS42、DS43、DS44|實測 · 舊基準|長標題、多欄、拖放取消及不使用滑鼠的狀態更新。|
 |logs|查看紀錄|1|—|待遷移|DS15、DS20、DS45、DS65|實測 · 舊基準|換日期、開啟指定紀錄並返回，驗證自訂預設。|
-|snippets|常用文字片段|1|v1.209.2|進行中|DS21、DS35、DS55、DS64、DS131～150|PR #201 · 共用介面 · Linux Electron 抽驗|參數預覽、游標插入、切換分類及未儲存離開。|
+|snippets|常用文字片段|1|v1.211.0|進行中|DS01～DS300|PR #201 · Linux Electron 抽驗|SN01～300 · 外部選單與原生貼上待 Windows 驗收。|
 |prompt-builder|提示詞產生器|2|—|待遷移|DS15、DS37、DS55、DS65|實測 · 舊基準|換範本再返回，核對語言、格式、個人內容及複製全文。|
 |info|關於與更新紀錄|3|—|待遷移|DS20、DS38、DS39|實測 · 舊基準|閱讀最舊紀錄後返回原設定分類。|
 |repair|批次修復路徑|1|—|待遷移|DS21、DS49、DS59|實測 · 舊基準|測相似前綴、無效路徑與部分勾選，取消不改連結。|

@@ -35,8 +35,13 @@
   for(const root of [$('items'),$('hint'),$('copy-notice'),$('expand-all').parentElement])root.hidden=true;
   const form=$('parameter-form'),fields=$('parameter-fields'),record=$('parameter-record'),filter=$('parameter-record-filter');
   const preview=$('parameter-preview'),paste=$('parameter-paste'),copy=$('parameter-copy'),generate=$('parameter-generate');
-  const inputs=data.fields.map(({key,label})=>{
-   const wrapper=document.createElement('label'),text=document.createElement('span'),input=document.createElement('input');
+  const inputs=data.fields.map(({key,label,def})=>{
+   const wrapper=document.createElement('label'),text=document.createElement('span');
+   const type=def?.type,options=type==='選單'?def.choices.split(','):type==='是／否'?['是','否']:null;
+   const input=document.createElement(options?'select':type==='多行'?'textarea':'input');
+   if(options)for(const value of ['',...options])input.append(new Option(value,value));
+   else if(type==='日期'||type==='數值')input.type=type==='日期'?'date':'number';
+   if(def){input.required=!def.optional;input.value=def.value;}
    text.textContent=label;input.maxLength=20000;wrapper.append(text,input);fields.append(wrapper);
    return [key,input];
   });
