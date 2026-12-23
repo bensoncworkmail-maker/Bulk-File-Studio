@@ -272,8 +272,14 @@ function register({handle,icon,reveal,copyArchives,root,downloads,dialog,parent,
    }
    if(!items.size)throw Error('ZIP 已移動或不存在');
    assertLocalPath(folder);
+   if(items.size===1&&files.some(file=>items.has(file))&&locate){
+    locate([...items][0]);return {selected:1,missing};
+   }
    if(reveal){
-    try{await reveal(folder,[...items]);return {selected:items.size,missing};}catch{/* Open the verified directory below. */}
+    try{
+     const state=await reveal(folder,[...items]);
+     return {selected:items.size,missing,...(state==='background'?{background:true}:{})};
+    }catch{/* Open the verified directory below. */}
    }else if(items.size===1){locate([...items][0]);return {selected:1,missing};}
    await open(folder);return {selected:0,missing};
   }

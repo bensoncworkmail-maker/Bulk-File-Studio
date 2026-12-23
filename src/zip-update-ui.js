@@ -378,6 +378,10 @@
    const reviewed=changed.filter(row=>row.review).length;
    if(changed.length)$('summary').textContent+=' · 已審查 '+reviewed+'／'+changed.length+' 個不同檔案 · 未審查的勾選檔案將整份採用 ZIP'+(reviewed?' · 重新比較會清除暫存審查':'');
   }
+  if(!plan&&lastResult?.applied&&!lastResult.restored){
+   const title=lastResult.rows.some(row=>row.error)?'更新有異常':'已完成更新';
+   $('summary').textContent=title+'，已套用 '+lastResult.applied+' 個檔案。目標內容已變更，可重新比較以確認最新差異。';
+  }
   if(desk&&plan)$('summary').textContent=plan.rows.some(r=>r.status==='changed'&&!r.review)?'未審查的勾選檔案將整份採用 ZIP。':'';
   renderResults();
  }

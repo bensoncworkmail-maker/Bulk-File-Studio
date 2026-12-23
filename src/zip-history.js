@@ -165,8 +165,8 @@
    paint();
   }
   function notice(r){
-   banner.hidden=false;
-   banner.replaceChildren(badge(label(r.status)),make('span','','已套用 '+r.applied+' · 已還原 '+r.restored+' · 異常 '+r.rows.filter(x=>x.error).length),
+   banner.hidden=false;banner.setAttribute('role','status');
+   banner.replaceChildren(badge(label(r.status)),make('span','zv-message','已套用 '+r.applied+' · 已還原 '+r.restored+' · 異常 '+r.rows.filter(x=>x.error).length),
     button('查看詳情','list',()=>show(r.id)),button('開啟目標','folder',()=>call('open-target',r.id)));
    if(r.status!=='restored')banner.append(button('還原預覽','clock',()=>{show(r.id);const item=all().find(x=>x.id===r.id);if(item)detail(item,true);}));
    banner.append(ico('關閉提示','x',()=>banner.hidden=true));

@@ -4,7 +4,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
 
-應用版本 v1.211.0
+應用版本 v1.211.1
 
 本表是頁面進度的唯一登記處。版本欄只記錄已導入的設計基準。規劃中的版本放在下一步。批次沿用差距報告，0 代表凍結。待遷移的項目仍有既有功能，未取得新版驗收證據。各列的版本和提交只在該頁改動時更新。
 
@@ -16,15 +16,15 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |favorites|我的收藏|1|v1.209.2|待驗收|DS09、DS12、DS14、DS18、DS24、DS28、DS34、DS45、DS64、DS65、DS68、DS101～150|PR #201 · 共用介面 · Linux Electron 抽驗|Windows 同資料比對、重啟及舊設定|
 |notes|資料工作區|0|v1.209.2|凍結|DS18、DS26、DS41、DS48、DS65、DS101～150|PR #201 · 共用介面 · Linux Electron 抽驗|保留原設定，僅處理獲准例外|
 |search|全域搜尋|1|—|待遷移|DS15、DS17、DS50|實測 · 舊基準|查無結果後清除，開啟結果再返回，保留原查詢。|
-|zip-update-mode-compare|ZIP 比較更新|1|v1.210.5|待驗收|DS16、DS46、DS58、DS59、DS101～300|PR #201 · Linux Electron 抽驗，最新 ZIP 分割按鈕、路徑折疊、勾選與焦點，最新檔案、選列與空白引導，穩定切換與唯讀側欄，預設篩選、延遲進度及唯讀快取，歷史明細、還原預覽及表格重驗，Windows 待驗|測衝突、略過、取消、備份及復原，確認只處理勾選項。|
+|zip-update-mode-compare|ZIP 比較更新|1|v1.211.1|待驗收|DS16、DS46、DS58、DS59、DS101～300|PR #201 · Linux Electron 抽驗，更新成功訊息間距與重比引導，最新 ZIP 分割按鈕、路徑折疊、勾選與焦點，最新檔案、選列與空白引導，穩定切換與唯讀側欄，預設篩選、延遲進度及唯讀快取，歷史明細、還原預覽及表格重驗，Windows 待驗|測衝突、略過、取消、備份及復原，確認只處理勾選項。|
 |zip-update-mode-normal|ZIP 一般解壓|1|v1.210.5|待驗收|DS34、DS45、DS58、DS101～300|PR #201 · Linux Electron 抽驗，加入來源選單及解壓清單搜尋，清單引導，檔案圖示，共用 ZIP 設定與圖示，解壓結果紀錄，Windows 待驗|多選三個 ZIP，切換來源、取消解壓後核對清單。|
-|zip-update-mode-create|建立 ZIP|2|v1.210.5|待驗收|DS21、DS55、DS56、DS101～300|PR #201 · Linux Electron 抽驗，分頁規則與獨立輸出摘要，批次工作、草稿及結果，批次輸出及定位，記住輸出、結果統計及分割按鈕，定位本次 ZIP 及分組目錄，Windows 待驗|長檔名、空來源、重名、加密及確認前返回。|
+|zip-update-mode-create|建立 ZIP|2|v1.211.1|待驗收|DS21、DS55、DS56、DS101～300|PR #201 · Linux Electron 抽驗，批次定位、背景提示與狀態欄，分頁規則與獨立輸出摘要，批次工作、草稿及結果，批次輸出及定位，記住輸出、結果統計及分割按鈕，定位本次 ZIP 及分組目錄，Windows 待驗|長檔名、空來源、重名、加密及確認前返回。|
 |file-compare|檔案與資料夾比較|1|—|待遷移|DS21、DS46、DS58、DS59|實測 · 舊基準|反轉方向後重看預覽，核對新增、覆寫及刪除清單。|
 |text-compare|文字比較|1|—|待遷移|DS14、DS20、DS46、DS64|實測 · 舊基準|雙側貼文、重比、查找、拖曳定位至末行並返回 ZIP。|
 |planning-calendar-mode|日曆|2|—|待遷移|DS26、DS33、DS50|實測 · 舊基準|跨月與空白日切換，驗證日期與議程同步。|
 |planning-board-mode|看板|1|—|待遷移|DS26、DS42、DS43、DS44|實測 · 舊基準|長標題、多欄、拖放取消及不使用滑鼠的狀態更新。|
 |logs|查看紀錄|1|—|待遷移|DS15、DS20、DS45、DS65|實測 · 舊基準|換日期、開啟指定紀錄並返回，驗證自訂預設。|
-|snippets|常用文字片段|1|v1.211.0|進行中|DS01～DS300|PR #201 · Linux Electron 抽驗|SN01～300 · 外部選單與原生貼上待 Windows 驗收。|
+|snippets|常用文字片段|1|v1.211.1|進行中|DS01～DS300|PR #201 · Linux Electron 抽驗，共用面板寬度、編輯位置、長文字、F11 及 Markdown 預覽|SN01～300 · 外部選單與原生貼上待 Windows 驗收。|
 |prompt-builder|提示詞產生器|2|—|待遷移|DS15、DS37、DS55、DS65|實測 · 舊基準|換範本再返回，核對語言、格式、個人內容及複製全文。|
 |info|關於與更新紀錄|3|—|待遷移|DS20、DS38、DS39|實測 · 舊基準|閱讀最舊紀錄後返回原設定分類。|
 |repair|批次修復路徑|1|—|待遷移|DS21、DS49、DS59|實測 · 舊基準|測相似前綴、無效路徑與部分勾選，取消不改連結。|

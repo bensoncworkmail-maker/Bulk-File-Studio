@@ -13,6 +13,10 @@ public static class StudioFileIcon {
  [DllImport("shell32.dll",ExactSpelling=true)] static extern IntPtr ILFindLastID(IntPtr pidl);
  [DllImport("shell32.dll",ExactSpelling=true)] static extern void ILFree(IntPtr pidl);
  [DllImport("shell32.dll",ExactSpelling=true)] static extern int SHOpenFolderAndSelectItems(IntPtr folder,uint count,IntPtr[] children,uint flags);
+ [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
+ [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hwnd,int cmd);
+ [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
+ [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
  public static void Reveal(string path,string[] items) {
   IntPtr[] absolute=new IntPtr[items.Length],children=new IntPtr[items.Length];
   IntPtr folder=ILCreateFromPathW(path);
@@ -68,13 +72,43 @@ public static class StudioFileIcon {
  }
 }
 '@
+# Only activate the Explorer window displaying the requested selection.
+function Show-StudioSelection([string]$directory, [string[]]$items) {
+ $shell = $null
+ try {
+  $shell = New-Object -ComObject Shell.Application
+  $root = [IO.Path]::GetFullPath($directory).TrimEnd('\')
+  for ($attempt=0; $attempt -lt 12; $attempt++) {
+   foreach ($window in $shell.Windows()) {
+    try {
+     if ([IO.Path]::GetFileName($window.FullName) -ine 'explorer.exe') { continue }
+     $view = $window.Document
+     if ($view.Folder.Self.Path.TrimEnd('\') -ine $root) { continue }
+     $chosen = $view.SelectedItems()
+     if ($chosen.Count -ne $items.Length -or $items -notcontains $chosen.Item(0).Path) { continue }
+     $handle = [IntPtr]([long]$window.HWND)
+     if ($handle -eq [IntPtr]::Zero) { continue }
+     if ([StudioFileIcon]::IsIconic($handle)) {
+      [void][StudioFileIcon]::ShowWindowAsync($handle,9)
+      Start-Sleep -Milliseconds 75
+     }
+     if ([StudioFileIcon]::GetForegroundWindow() -eq $handle -or [StudioFileIcon]::SetForegroundWindow($handle)) { return 'selected' }
+     return 'background'
+    } catch { continue }
+   }
+   Start-Sleep -Milliseconds 75
+  }
+ } catch { return 'background' }
+ finally { if ($null -ne $shell) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell) } }
+ return 'background'
+}
 [Console]::WriteLine('{"ready":true}')
 while ($null -ne ($line = [Console]::ReadLine())) {
  try {
   $request = $line | ConvertFrom-Json
   if ($request.reveal) {
    [StudioFileIcon]::Reveal([string]$request.reveal,[string[]]$request.items)
-   $value = 'selected'
+   $value = Show-StudioSelection -directory ([string]$request.reveal) -items ([string[]]$request.items)
   } elseif ($request.copyArchives) {
    Add-Type -AssemblyName System.Windows.Forms
    $files = New-Object System.Collections.Specialized.StringCollection

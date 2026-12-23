@@ -226,7 +226,12 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
    const show=async(path,group)=>{
     if(!pref.options.selectOutputs)return invoke('job-open',path);
     const result=await invoke('create-reveal',{root:path,files:group});
-    if(result&&(result.missing||!result.selected))status((result.selected?'已選取 '+result.selected+' 項':'已開啟資料夾，未能選取')+' · 找不到 '+result.missing+' 個 ZIP',true);
+    if(result&&(result.background||result.missing||!result.selected)){
+     const notes=[result.selected?'已選取 '+result.selected+' 項':'已開啟資料夾，未能選取'];
+     if(result.missing)notes.push('找不到 '+result.missing+' 個 ZIP');
+     if(result.background)notes.push('請從工作列切換到檔案總管');
+     status(notes.join(' · '),true);
+    }
    };
    const revealDir=path=>show(path,files.filter(f=>parent(f)===path));
    const locations=[...(base?[op('僅開啟資料夾',()=>invoke('job-open',base))]:[]),...(base?[op('開啟共同輸出位置',()=>show(base,files))]:[]),
@@ -244,7 +249,7 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
    ...(completed?[op('詳細統計',()=>{const d=dialog('批次統計');d.body.append(make('p','',detail.textContent),make('p','',detail.title));})]:[])])));
   if(!running&&rows.some(r=>r.state==='失敗'))actions.append(button(failedOnly?'顯示全部':'只看失敗','filter',()=>{failedOnly=!failedOnly;draw();}));
   const wrap=make('div','zs-scroll'),table=make('table'),head=table.createTHead().insertRow();
-  for(const h of ['工作','進度','輸出路徑','檔案','操作'])head.append(make('th','',h));
+  for(const h of ['工作',running?'進度':'執行狀態','輸出路徑','檔案','操作'])head.append(make('th','',h));
   const body=table.createTBody();
   for(const r of rows){
    if(failedOnly&&r.state!=='失敗')continue;

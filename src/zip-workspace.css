@@ -341,3 +341,13 @@
 .zv-diff{display:grid;grid-template-columns:1fr 1fr;overflow:auto;max-height:370px;gap:8px}
 .zv-diff pre{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
 @container(max-width:780px){.zv-body{flex-direction:column}.zv-body .zv-pane{width:100%!important;max-width:none;flex:2}.zv-grip{display:none}}
+
+#zip-update-page .zv-notice{padding:14px 16px;min-height:60px;gap:8px;margin-bottom:12px}
+.zv-notice .zv-message{flex:1 1 225px;margin-left:2px}
+.zv-notice button{min-height:34px}
+#zip-update-page .zu-state+small{display:block;margin-top:7px}
+@media(max-width:900px){
+ #zip-update-page .zv-notice{padding:12px;row-gap:10px}
+ .zv-notice .zv-message{flex-basis:calc(100% - 96px)}
+ .zv-notice .zv-message+button{margin-left:auto}
+}

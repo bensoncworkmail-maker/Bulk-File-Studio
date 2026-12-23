@@ -276,3 +276,15 @@ test('Explorer selects only successful output files or their direct subfolders',
   assert.equal((await invoke('create-reveal',{files})).missing,1);
   assert.deepEqual(calls[2].items,[b.path]);
 });
+
+test('Batch reveal routes a single file through locate and reports background Explorer for multi-select',async t=>{
+ const {config,start}=fixture(t),located=[];
+ const {invoke}=start({locate:file=>located.push(file),reveal:async()=>'background'});
+ const a=await invoke('create-run',config),b=await invoke('create-run',config);
+ assert.equal((await invoke('create-reveal',{files:[a.path]})).selected,1);
+ assert.deepEqual(located,[a.path]);
+ assert.deepEqual(await invoke('create-reveal',{files:[a.path,b.path]}),{selected:2,missing:0,background:true});
+ fs.unlinkSync(a.path);
+ assert.deepEqual(await invoke('create-reveal',{files:[a.path,b.path]}),{selected:1,missing:1});
+ assert.deepEqual(located,[a.path,b.path]);
+});

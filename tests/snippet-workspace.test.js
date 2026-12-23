@@ -35,3 +35,15 @@ test('SN picker and expansion share repeated parameters without persisting the i
  assert.equal(service.snippet(id,{env:'DEV'}).text,'  DEV / DEV\n');
  assert.equal(full.defs.env.value,'UAT');
 });
+
+test('100k snippet body passes storage, CSV and parameter expansion without truncation',()=>{
+ const {csv,preview}=require('../src/snippet-import'),workflow=require('../src/workflow-model');
+ const body='測'.repeat(99993)+'{{env}}';
+ const rows=csv('name,body\nnotice,"'+body+'"');
+ assert.equal(preview(rows,[]).items[0].body,body);
+ assert.equal(model.entry('snippets',{...item,body}).body.length,100000);
+ assert.equal(workflow.expand(body,{env:'DEV'}).length,99996);
+ assert.throws(()=>model.entry('snippets',{...item,body:body+'!'}));
+ assert.throws(()=>workflow.expand(body,{env:'abcdefgh'}));
+ assert.throws(()=>csv('name,body\nnotice,"'+body+'!"'));
+});

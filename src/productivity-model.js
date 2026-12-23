@@ -27,7 +27,7 @@
  function entry(kind,input){
   if(!input||!ID.test(input.id))throw new Error('工具識別碼無效');
   const out={id:input.id,name:text(input.name,100,'名稱',true)};
-  if(kind==='snippets'){let shortcut=input.shortcut||'';if(shortcut){const S=typeof module!=='undefined'&&module.exports?require('./global-shortcuts'):globalThis.globalShortcutModel;shortcut=S.normalize(shortcut);if(!shortcut)throw new Error('文字片段快捷鍵無效');}return {...out,...snippetDetails(input),...(shortcut?{shortcut}:{}),category:text(input.category||'',60,'分類'),body:(text(input.body,20000,'文字內容',true),input.body)};}
+  if(kind==='snippets'){let shortcut=input.shortcut||'';if(shortcut){const S=typeof module!=='undefined'&&module.exports?require('./global-shortcuts'):globalThis.globalShortcutModel;shortcut=S.normalize(shortcut);if(!shortcut)throw new Error('文字片段快捷鍵無效');}return {...out,...snippetDetails(input),...(shortcut?{shortcut}:{}),category:text(input.category||'',60,'分類'),body:(text(input.body,100000,'文字內容',true),input.body)};}
   if(kind==='worksets'){const favoriteIds=ids(input.favoriteIds),recordIds=ids(input.recordIds);if(favoriteIds.length>20)throw new Error('工作集每次最多開啟 20 個收藏位置');const paths=input.paths||[];if(!Array.isArray(paths)||paths.length+favoriteIds.length>20||paths.some(p=>typeof p!=='string'||!p.trim()||p.length>4096||/[\x00-\x1f]/.test(p)))throw new Error('每個工作集最多 20 個檔案或資料夾位置');if(!favoriteIds.length&&!recordIds.length&&!paths.length)throw new Error('工作集至少需要一個位置或紀錄');return {...out,favoriteIds,recordIds,...(paths.length?{paths:[...new Set(paths)]}:{})};}
   if(kind!=='rules')throw new Error('工具類型無效');
   const extensions=text(input.extensions||'',200,'副檔名').toLowerCase().split(/[,，\s]+/).filter(Boolean).map(value=>value.replace(/^\./,''));
