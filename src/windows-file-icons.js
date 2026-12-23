@@ -47,6 +47,11 @@ class WindowsFileIcons{
   if(expanded.includes('%'))throw Error('圖示環境變數無效');
   const resolved=api.resolve(api.dirname(source),expanded);assertLocalPath(resolved);return resolved;
  }
+ byExtension(ext){
+  if(!/^[a-z0-9]{1,12}$/.test(ext))return Promise.resolve('');
+  return this.worker.request({path:'file.'+ext,byType:true});
+ }
+ copyArchives(files){return this.worker.request({copyArchives:files});}
  async get(filepath,options){
   if(this.platform!=='win32')return this.getFileIcon(filepath,options);
   assertLocalPath(filepath);

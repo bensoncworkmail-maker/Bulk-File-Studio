@@ -244,3 +244,19 @@ test('creating ZIP can switch just its named output location and remembers it wi
  const reopened=await openCreate(start().invoke);
  assert.equal(reopened('zip-create-target-path').textContent,source);
 });
+
+test('batch subfolders are previewed without writes and created only on publish', async t => {
+  const { config, target, start } = fixture(t);
+  const copied = [], { invoke } = start({ copyArchives: list => copied.push(...list) });
+  const value = { ...config, batchSubfolder: 'HR API' };
+  await invoke('create-preview', value);
+  assert.deepEqual(fs.readdirSync(target), []);
+  const result = await invoke('create-run', value);
+  assert.equal(path.dirname(result.path), path.join(target, 'HR API'));
+  await invoke('create-copy', [result.path]);
+  assert.deepEqual(copied, [result.path]);
+  await assert.rejects(invoke('create-copy', [config.source]));
+  for (const batchSubfolder of ['..', 'x/y', 'CON', 'x\\y', 'x.', '/tmp']) {
+    await assert.rejects(invoke('create-run', { ...config, batchSubfolder }));
+  }
+});

@@ -83,7 +83,16 @@ const reservedNames = async target => new Set((await fsp.readdir(target)).map(zi
 async function scan(value, protectedRoot, service) {
   const config = settings(value);
   const source = folder(config.source, protectedRoot);
-  const target = folder(config.target, protectedRoot);
+  const base = folder(config.target, protectedRoot);
+  let target = base, pending = false;
+  if (value.batchSubfolder != null) {
+    const leaf = value.batchSubfolder;
+    if (entryPath(leaf) !== leaf || leaf.includes('/') || leaf.length > 120) throw Error('工作名稱不是有效的子資料夾名稱');
+    target = path.join(base, leaf);
+    assertLocalPath(target);
+    if (within(protectedRoot, target) || diskKey(target) === diskKey(source)) throw Error('輸出子資料夾與來源或應用程式資料衝突');
+    try { folder(target, protectedRoot); } catch (e) { if (e.code !== 'ENOENT') throw e; pending = true; }
+  }
   const include = rules(config.include);
   const exclude = rules(config.exclude);
   const seen = new Set();
@@ -149,13 +158,13 @@ async function scan(value, protectedRoot, service) {
   await walk(source);
   const missingRules = include.filter(rule => !seen.has(rule)).map(rule => ({ rule: rule.line, required: rule.literal }));
   const basename = outputBase(config, service.now());
-  return { target, files, excluded, excludedCount, missingRules, totalSize, basename };
+  return { target, pending, files, excluded, excludedCount, missingRules, totalSize, basename };
 }
 
 async function preview(value, protectedRoot, service) {
   const plan = await scan(value, protectedRoot, service);
   service.check();
-  const filename = reserveName(await reservedNames(plan.target), plan.basename, false);
+  const filename = reserveName(plan.pending ? new Set() : await reservedNames(plan.target), plan.basename, false);
   return { files: plan.files.map(({ name, size }) => ({ name, size })), excluded: plan.excluded,
     excludedCount: plan.excludedCount, missing: plan.missingRules, totalSize: plan.totalSize,
     filename, renamed: filename !== plan.basename };
@@ -256,6 +265,11 @@ async function create(value, protectedRoot, service) {
   if (required.length) throw Error('找不到指定的來源：' + required.map(row => row.rule).join('、'));
   if (!plan.files.length) throw Error('沒有符合規則的檔案可打包');
   service.check();
+  if (plan.pending) {
+    folder(path.dirname(plan.target), protectedRoot);
+    await fsp.mkdir(plan.target);
+  }
+  folder(plan.target, protectedRoot);
   const work = await fsp.mkdtemp(path.join(plan.target, '.bfs-create-zip-'));
   const temp = path.join(work, 'archive.tmp');
   try {

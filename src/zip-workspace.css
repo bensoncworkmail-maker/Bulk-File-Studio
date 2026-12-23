@@ -239,3 +239,44 @@
 #zip-update-page[data-zj-mode=compare] .zj-main #zip-update-comparison.zs-initial .zs-empty{flex:1;min-height:280px}
 #zip-update-page[data-zj-mode=compare] .zj-main:has(.zs-initial):not(:has(#zip-update-setup[open])) .zip-update-footer:not(:has(.error)):has(#zip-update-cancel[hidden]):not(:has(#zip-update-status[role=alert])){display:none}
 .zs-center .zs-recent button{max-width:180px}
+/* ZIP 1.210.3 */
+.zj-main{position:relative}
+.zt-glyph{width:16px;height:16px;object-fit:contain;vertical-align:middle;margin-right:6px;flex:none}
+.zj-tools .ico+.ico,.zj-main .ico+.ico{margin-left:-4px}
+.zt-divider{border-left:1px solid var(--line);height:20px;margin:0 4px}
+#zip-update-page .zt-replaced,#zip-update-page .zt-one button,#zip-update-page .zt-loading[hidden],#zip-update-page .zip-update-location-row [hidden]{display:none!important}
+#zip-update-page :is(#zip-update-target-panel,#zip-update-source-panel){border-top:1px solid var(--line);padding:16px}
+#zip-update-page .zip-update-sources{gap:16px}
+#zip-update-page .zip-update-location-row{align-items:center;gap:8px}
+#zip-update-page .zip-update-location-row>:is(button,input){margin:10px 0 0}
+#zip-update-page #zip-update-target-folder-path{display:none}
+#zip-update-page #zip-update-structure-warning:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 12px;padding:10px 12px;line-height:1.5;font-size:13px;border-radius:8px;border-left:3px solid #b78124;background:color-mix(in srgb,#e6ae48 9%,var(--panel))}
+#zip-update-structure-warning strong{color:var(--warning,#b78124)}
+#zip-update-structure-warning span{flex:1 1 240px}
+#zip-update-page .zs-strip:not(:has(strong)){background:transparent;color:var(--muted);padding:4px 14px}
+.zs-strip button{height:30px}
+.zj-main.zt-busy #zip-update-comparison,.zj-main.zt-busy .zip-update-scroll,.zj-main.zt-busy #zip-update-target-only-panel{visibility:hidden}
+.zt-loading{position:absolute;inset:110px 16px 58px;background:var(--panel);border-radius:10px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;padding:24px;overflow-wrap:anywhere;z-index:6}
+.zt-loading progress{width:min(360px,90%);accent-color:var(--accent)}
+#zip-update-page .zt-busy .zj-btn:disabled{opacity:.8}
+#zip-update-page:not([data-zj-mode=compare]) #zip-update-target-only-panel,#zip-update-target-only-panel:not([open]),#zip-update-target-only-panel summary{display:none!important}
+#zip-update-page #zip-update-target-only-panel[open]{position:absolute;inset:105px 0 52px auto;width:min(100%,var(--extra-width));padding:16px;margin:0;border-radius:10px 0 0 10px;background:var(--panel);z-index:5;box-shadow:-5px 0 16px #14162a12;overflow:auto}
+#zip-update-target-only-panel .zip-browser-scroll{height:calc(100% - 236px);max-height:none;min-height:135px;overflow:auto}
+#zip-update-target-only-panel :is(td,th):last-child{width:112px}
+#zip-update-target-only-panel :is(td,th):nth-child(2){width:74px}
+#zip-update-target-only-panel :is(td,th):first-child{width:auto}
+#zip-update-target-only-panel td button.btn{padding:4px;height:30px}
+.zt-caption,.zt-filters{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.zt-filters input{flex:1;min-width:0}
+.zt-filters select,.zt-out select{width:auto}
+.zt-grip{position:absolute;inset:0 auto 0 0;width:7px;cursor:ew-resize;touch-action:none}
+.zt-grip:hover{background:var(--zj-soft)}
+@container (min-width:1250px){#zip-update-page[data-zj-mode=compare] .zt-side>.zip-update-scroll{margin-right:var(--extra-width)}}
+#zip-update-page .zt-link{display:block;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%;background:none;border:0;color:var(--accent);padding:0;height:24px;cursor:pointer}
+#zip-update-page .zt-path{color:var(--muted);font-size:12px}
+#zip-update-page .zt-link:hover{text-decoration:underline}
+.zt-out span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46vw}
+.zs-panel table{min-width:850px}
+.zs-panel th:last-child{width:120px}
+.zs-panel .zs-line{gap:6px}
+.zs-panel .zs-line .zj-btn{height:32px}

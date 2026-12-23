@@ -4,7 +4,7 @@ const {randomUUID}=require('node:crypto'),zipCreate=require('./zip-create');
 function existing(filepath){
  try{return fs.lstatSync(filepath);}catch(error){if(error.code!=='ENOENT')throw error;return null;}
 }
-function register({handle,root,downloads,dialog,parent,fileOperation,progress,openPath,locate,pickMenu,trash,onTrashed,tracking,textCompare}){
+function register({handle,icon,copyArchives,root,downloads,dialog,parent,fileOperation,progress,openPath,locate,pickMenu,trash,onTrashed,tracking,textCompare}){
  const service=new ZipUpdate(path.join(root,'zip-updates'),{progress,protectedRoot:root}),{FolderBrowser}=require('./zip-update-browser'),browsers={source:new FolderBrowser('source'),target:new FolderBrowser('target',{forbiddenRoot:root})};
  let batchBrowser=new FolderBrowser('source',{forbiddenRoot:root});
  let lockedZip,batchTarget='',lastBatchTarget='';
@@ -146,6 +146,7 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
  }
 
  handle('zip-update',async(_,action,value)=>{
+  if(action==='type-icon')return typeof value==='string'&&/^[a-z0-9]{1,12}$/.test(value)?icon?.(value):'';
   if(action==='state')return state();
   if(action==='cancel')return service.cancel();
   if(service.busy)throw Error('ZIP 操作仍在執行，請稍候或取消');
@@ -254,11 +255,17 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
    if(recentOutputs.size>500)recentOutputs.delete(recentOutputs.values().next().value);
    return result;
   }));
-  if(action==='create-locate'){
+  if(action==='create-copy'){
+   if(!Array.isArray(value)||!value.length||value.length>500)throw Error('請選擇已建立的 ZIP');
+   for(const f of value)if(!recentOutputs.has(f)||!fs.lstatSync(assertLocalPath(f)).isFile())throw Error('ZIP 已移動，請重新建立');
+   await copyArchives(value);return {copied:value.length};
+  }
+  if(action==='create-locate'||action==='create-open'){
    const file=value||lastCreatedZip;
    if(!recentOutputs.has(file))throw Error('請先建立 ZIP');
    assertLocalPath(file);
    if(!fs.lstatSync(file).isFile())throw Error('已建立的 ZIP 不在原位置');
+   if(action==='create-open'){assertSafeOpen(file);return open(file);}
    locate(file);
    return {opened:true};
   }
@@ -401,7 +408,17 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
    throw Error('項目已變更或不可直接開啟');
   }
   if(action==='preview')return service.preview(value);
-  if(action==='target-only')return service.targetOnly(value?.token,value?.page,value?.refresh===true);
+  if(action==='target-only')return service.targetOnly(value?.token,value?.page,value?.refresh===true,value||{});
+  if(action==='extra-file'){
+   const plan=service.plan;
+   if(!plan?.targetOnly||plan.token!==value?.token||plan.target!==service.selected.target||
+      !plan.targetOnly.rows.some(item=>item.relative===value.relative))throw Error('請重新讀取目標');
+   await service.targetOnly(plan.token);
+   const file=service.destination(value.relative);
+   if(!fs.lstatSync(file).isFile())throw Error('檔案已變更');
+   if(value.locate){locate(file);return {opened:true};}
+   assertSafeOpen(file);return open(file);
+  }
   if(action==='apply')return fileOperation(async()=>{
    const {plan,rows}=service.getPlan(value?.token,value?.ids);
    const revision=plan.revision;

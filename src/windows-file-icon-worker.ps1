@@ -22,15 +22,15 @@ public static class StudioFileIcon {
  [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icon);
  [DllImport("ole32.dll")] static extern int CoInitializeEx(IntPtr reserved, uint mode);
  [DllImport("ole32.dll")] static extern void CoUninitialize();
- public static string Read(string path, bool resource, int index) {
+ public static string Read(string path, bool resource, int index, bool byType) {
   IntPtr small=IntPtr.Zero, large=IntPtr.Zero;
   int initialized=CoInitializeEx(IntPtr.Zero, 2);
   try {
    if(resource) Extract(path,index,out large,out small,1);
    if(small==IntPtr.Zero && !resource) {
     var info=new Info();
-    // ICON | SMALLICON; use the real local path, not extension-only attributes.
-    GetInfo(path,0,ref info,(uint)Marshal.SizeOf(typeof(Info)),0x101);
+    // Archive entries use SHGFI_USEFILEATTRIBUTES. Local files keep per-file icons.
+    GetInfo(path,byType ? 0x80u : 0u,ref info,(uint)Marshal.SizeOf(typeof(Info)),byType ? 0x111u : 0x101u);
     small=info.icon;
    }
    if(small==IntPtr.Zero) return "";
@@ -52,7 +52,15 @@ public static class StudioFileIcon {
 while ($null -ne ($line = [Console]::ReadLine())) {
  try {
   $request = $line | ConvertFrom-Json
-  $value = [StudioFileIcon]::Read([string]$request.path, [bool]$request.resource, [int]$request.index)
+  if ($request.copyArchives) {
+   Add-Type -AssemblyName System.Windows.Forms
+   $files = New-Object System.Collections.Specialized.StringCollection
+   $files.AddRange([string[]]$request.copyArchives)
+   [System.Windows.Forms.Clipboard]::SetFileDropList($files)
+   $value = 'copied'
+  } else {
+   $value = [StudioFileIcon]::Read([string]$request.path, [bool]$request.resource, [int]$request.index, [bool]$request.byType)
+  }
   [Console]::WriteLine((@{id=$request.id;ok=$true;value=$value} | ConvertTo-Json -Compress))
  } catch {
   [Console]::WriteLine((@{id=$request.id;ok=$false;error='Unable to read file icon'} | ConvertTo-Json -Compress))

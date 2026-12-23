@@ -146,7 +146,7 @@
           });
           sourceChecks.set(rule, { check, label });
           label.className = 'check-row';
-          const name = node('span', item.name);
+          const name = node('span', item.name);window.zipGlyph?.(name,item.name,item.directory);
           name.className = 'zip-create-source-name';
           const kind = node('span', item.directory ? '資料夾' : '檔案');
           kind.className = 'zip-create-source-kind';
@@ -183,7 +183,7 @@
         const tr = node('tr');
         const state = node('td', outcomes[outcome]);
         state.setAttribute('data-zip-outcome', outcome);
-        tr.append(node('td', path), state, node('td', detail));
+        tr.append(node('td', path), state, node('td', detail));window.zipGlyph?.(tr.querySelector('td'),path,path.endsWith('/'));
         return tr;
       });
       if (!tableRows.length) {

@@ -330,12 +330,14 @@ class ZipUpdate{
   for(const row of selected){this.check();const relative=sourceRoot?row.name.slice(sourceRoot.length+1):row.name;let before=null,destination='',error='';try{destination=this.destination(relative);before=await fingerprint(destination,()=>this.check(),this.limits.file);}catch(e){if(e.code==='CANCELED')throw e;error=e.message;}
    rows.push({...row,relative,destination,before,status:error?'blocked':before===null?'added':same(before,row)?'same':'changed',error});this.emit('compare',rows.length,selected.length,relative);
   }
-  const structureWarning=await this.compareStructure(rows);this.check();if(directoryIdentity(this.selected.target)!==targetIdentity)throw Error('目標資料夾已變更，請重新比較');
+  const structureWarning=await this.compareStructure(rows);
+  const checkTarget=rows.length>0&&rows.every(r=>r.status==='added')&&(await fsp.readdir(this.selected.target)).length>0;
+  this.check();if(directoryIdentity(this.selected.target)!==targetIdentity)throw Error('目標資料夾已變更，請重新比較');
   this.plan={archiveStamp:this.archiveStamp,token:crypto.randomUUID(),revision:0,at:this.now(),sourceRoot,target:this.selected.target,targetIdentity,zipPath:this.selected.zipPath,structureWarning,rows};
   const {targetIdentity:_identity,archiveStamp:_stamp,...summary}=this.plan;
-  return {...summary,rows:rows.map(({stage,hash,before,...r})=>({...r,targetSize:before?.size??null}))};
+  return {...summary,checkTarget,rows:rows.map(({stage,hash,before,...r})=>({...r,targetSize:before?.size??null}))};
  });}
- async targetOnly(token,page=0,refresh=false){return this.guard(async()=>{
+ async targetOnly(token,page=0,refresh=false,options={}){return this.guard(async()=>{
   const plan=this.plan;if(!plan||plan.token!==token||this.now()-plan.at>30*60*1000)throw Error('預覽已失效，請重新比較');
   if(directoryIdentity(plan.target)!==plan.targetIdentity)throw Error('目標資料夾已變更，請重新比較');
   if(!plan.targetOnly||refresh){
@@ -345,8 +347,12 @@ class ZipUpdate{
    const extras=scanned.complete?[...scanned.entries.entries()].filter(([key,item])=>item.kind==='file'&&!known.has(key)).map(([,item])=>({relative:item.relative,size:item.size})):[];
    extras.sort((a,b)=>a.relative.localeCompare(b.relative,'zh-Hant',{numeric:true}));plan.targetOnly={complete:scanned.complete,errors:scanned.errors,rows:extras};
   }
-  const value=plan.targetOnly,last=Math.max(0,Math.ceil(value.rows.length/100)-1),index=Math.min(last,Math.max(0,Number.isInteger(page)?page:0));
-  return {complete:value.complete,errors:value.errors,total:value.rows.length,page:index,last,rows:value.rows.slice(index*100,index*100+100)};
+  const value=plan.targetOnly,q=String(options.query||'').trim().toLowerCase();
+  const rows=value.rows.filter(item=>item.relative.toLowerCase().includes(q));
+  if(options.sort==='size')rows.sort((a,b)=>b.size-a.size);
+  if(options.reverse)rows.reverse();
+  const last=Math.max(0,Math.ceil(rows.length/100)-1),index=Math.min(last,Math.max(0,Number.isInteger(page)?page:0));
+  return {complete:value.complete,errors:value.errors,total:value.rows.length,page:index,last,rows:rows.slice(index*100,index*100+100)};
  });}
  getPlan(token,ids,{allowKept=false}={}){const plan=this.plan;if(!plan||plan.token!==token||this.now()-plan.at>30*60*1000)throw Error('預覽已失效，請重新比較');if(!Array.isArray(ids)||!ids.length||ids.length>this.limits.entries||new Set(ids).size!==ids.length)throw Error('請選擇要套用的檔案');const rows=ids.map(id=>plan.rows.find(r=>r.id===id));if(rows.some(r=>!r||!['added','changed'].includes(r.status)||!allowKept&&r.review?.kind==='current'))throw Error('選取項目無效或不可套用');return {plan,rows};}
  async readTextSource(token,id,side){

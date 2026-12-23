@@ -6,6 +6,18 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
  main.append(board);board.hidden=resume.hidden=true;tools.append(resume);
  pref.drafts??={};pref.groups??=[];pref.packHistory??=[];
  let selected=new Set(),anchor,rows=[],running=false,stop=false,activeRow,revision=0;
+ let output={mode:0,path:''},failedOnly=false;
+ const modeNames=['各工作原有位置','統一資料夾','統一位置／依工作分資料夾'];
+ function configure(policy){
+  output={...policy};failedOnly=false;++revision;
+  for(const row of rows){
+   const config={...row.original};
+   if(output.mode)config.target=output.path;
+   if(output.mode===2)config.batchSubfolder=row.name;
+   Object.assign(row,{config,path:'',percent:0,state:'待執行',note:'',count:null});
+  }
+ }
+ const invoke=(key,arg)=>command(key,arg).catch(err=>status(err.message,true));
  const fields=['source','target','include','exclude','filename','timestamp'];
  const find=id=>pref.jobs.find(j=>j.mode==='create'&&j.id===id);
  const effective=j=>({...j,...pref.drafts[j.id]});
@@ -34,13 +46,13 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
   showCreate();board.hidden=false;resume.hidden=true;main.classList.add('zs-active');
   selected=new Set(rows.map(r=>r.id));paint();draw();
  }
- function select(ids){
+ function select(ids,policy={mode:0,path:''}){
   if(running){show();status('已有批次執行中');return false;}
   const items=[...new Set(ids)].map(find).filter(Boolean);
   if(!items.length){hide();status('請先展開「建立 ZIP」並選取工作');return false;}
   ++revision;
-  rows=items.map(j=>({id:j.id,name:j.name,config:effective(j),state:'待執行',draft:!!pref.drafts[j.id],percent:0}));
-  show();return true;
+  rows=items.map(j=>({id:j.id,name:j.name,original:effective(j),state:'待執行',draft:!!pref.drafts[j.id],percent:0}));
+  configure(policy);show();return true;
  }
  function click(e,j,load){
   if(j.mode!=='create'||!(e.ctrlKey||e.shiftKey||e.metaKey)){
@@ -50,31 +62,32 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
   if(!selected.size&&ordered.includes(anchor))selected.add(anchor);
   selected=window.zipJobs.select(ordered,selected,anchor,j.id,e);
   if(!e.shiftKey||!anchor)anchor=j.id;
-  select(selected);
+  select(selected,board.hidden?undefined:output);
  }
  function group(ids,existing){
   const d=dialog('儲存批次群組'),field=make('input');field.placeholder='群組名稱';field.value=existing?.name||'';field.maxLength=80;
   d.body.append(field,make('p','',ids.map(id=>find(id)?.name).filter(Boolean).join(' · ')));
   d.foot.append(button('儲存','save',()=>{
    const name=field.value.trim();if(!name||pref.groups.some(g=>g!==existing&&g.name===name)){d.error.textContent='請輸入不重複的群組名稱';return;}
-   if(existing)existing.name=name;else pref.groups.push({name,ids:[...ids]});
+   if(existing)existing.name=name;else pref.groups.push({name,ids:[...ids],output:board.hidden?undefined:{...output}});
    d.close();paint();
   },'primary'));field.focus();
  }
  function renderGroup(g){
-  const el=make('div','zj-item'),manage=e=>menu(e,[op('批次建立 ZIP',()=>{if(select(g.ids))run();}),op('重新命名',()=>group(g.ids,g)),op('移除群組',()=>{pref.groups=pref.groups.filter(x=>x!==g);paint();})]);
-  el.append(button(g.name,'grid',()=>select(g.ids)),ico('管理群組','more',manage));el.oncontextmenu=manage;list.append(el);
+  const el=make('div','zj-item'),manage=e=>menu(e,[op('批次建立 ZIP',()=>{if(select(g.ids,g.output))run();}),op('重新命名',()=>group(g.ids,g)),op('移除群組',()=>{pref.groups=pref.groups.filter(x=>x!==g);paint();})]);
+  el.append(button(g.name,'grid',()=>select(g.ids,g.output)),ico('管理群組','more',manage));el.oncontextmenu=manage;list.append(el);
  }
  function context(e,j,single){
   if(j.mode!=='create')return menu(e,single);
   if(running)return menu(e,[op('查看批次進度',show),...single]);
   if(!selected.has(j.id)){
    selected=new Set([j.id]);anchor=j.id;
-   if(!board.hidden)select(selected);
+   if(!board.hidden)select(selected,output);
    else for(const el of list.querySelectorAll('[data-pack]'))el.classList.toggle('on',el.dataset.pack===j.id);
   }
   const ids=[...selected],n=ids.length;
-  menu(e,[op('批次建立 ZIP（'+n+'）',()=>{if(select(ids))run();}),op('預覽所選工作',()=>{if(select(ids))preview();}),op('另存批次群組…',()=>group(ids)),
+  const policy=board.hidden?undefined:output;
+  menu(e,[op('批次建立 ZIP（'+n+'）',()=>{if(select(ids,policy))run();}),op('預覽所選工作',()=>{if(select(ids,policy))preview();}),op('另存批次群組…',()=>group(ids)),
    op('釘選所選工作',()=>{jobs().forEach(j=>j.pin=true);paint();}),
    {label:'複製所選',children:[op('工作名稱',()=>copy(jobs().map(j=>j.name).join('\n'))),op('輸出位置',()=>copy(jobs().map(j=>effective(j).target).join('\n')))]},
    ...(n===1?single:[]),op('取消選取',hide)]);
@@ -89,7 +102,7 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
   e.preventDefault();e.stopPropagation();
  }
  document.addEventListener('keydown',keys,true);
- const pathFor=(r,n)=>r.config.target.replace(/[\\/]+$/,'')+(r.config.target.includes('\\')?'\\':'/')+n;
+ const pathFor=(r,n)=>r.config.target.replace(/[\\/]+$/,'')+[...(r.config.batchSubfolder?[r.config.batchSubfolder]:[]),n].map(part=>(r.config.target.includes('\\')?'\\':'/')+part).join('');
  async function preview(){
   const epoch=++revision;
   for(const r of rows){
@@ -111,7 +124,8 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
  async function run(items=rows){
   if(running||!items.length)return;
   const outputs=new Set(rows.filter(x=>x.state==='成功').map(x=>x.path));
-  ++revision;running=true;stop=false;resume.querySelector('span').textContent='批次執行中';
+  pref.previousPack={ids:rows.map(r=>r.id),output:{...output}};
+  failedOnly=false;++revision;running=true;stop=false;resume.querySelector('span').textContent='批次執行中';
   for(const r of items)Object.assign(r,{state:'待執行',percent:0,note:'',count:null,size:null,path:''});
   try{
    for(const r of items){
@@ -146,16 +160,46 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
   actions.append(make('strong','',running?'正在依序打包':rows.some(r=>r.percent||r.note)?'執行結果':'工作預覽'),make('span','',summary()),make('i'),button('複製結果','copy',()=>copy(report())),button('匯出 TSV','download',()=>{
    const a=make('a');a.download='ZIP-batch.tsv';a.href=URL.createObjectURL(new Blob(['\ufeff'+report()],{type:'text/tab-separated-values'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
   }));
+  const location=make('div','zs-line zt-out'),policy=make('select');
+  policy.setAttribute('aria-label','批次輸出方式');
+  modeNames.forEach((label,i)=>policy.add(new Option(label,String(i))));
+  policy.selectedIndex=output.mode;policy.disabled=running;
+  const choose=async mode=>{
+   const path=mode?await invoke('job-folder'):'';
+   if(mode&&!path){policy.selectedIndex=output.mode;return;}
+   configure({mode,path});draw();
+  };
+  policy.onchange=()=>choose(policy.selectedIndex);
+  location.append(make('strong','','輸出位置'),policy,make('span','',output.path||'沿用各工作設定'),make('i'));
+  if(!running){
+   if(output.mode)location.append(button('更換位置','folder',()=>choose(output.mode)));
+   location.append(button('預覽打包','search',()=>preview()));
+   if(pref.previousPack)location.append(button('載入上次批次','clock',()=>select(pref.previousPack.ids,pref.previousPack.output)));
+  }
+  const files=rows.filter(r=>r.state==='成功').map(r=>r.path);
+  const parent=file=>file.slice(0,Math.max(file.lastIndexOf('/'),file.lastIndexOf('\\'))+1);
+  const dirs=[...new Set(files.map(parent))];
+  if(dirs.length)actions.append(button(dirs.length===1?'開啟輸出位置':'輸出位置 ▾','folder',e=>dirs.length===1?invoke('job-open',dirs[0]):menu(e,dirs.map(v=>op(v,()=>invoke('job-open',v))))),
+   ico('複製全部 ZIP 路徑','copy',()=>copy(files.join('\n'))),button('複製 ZIP','copy',()=>invoke('create-copy',files)));
+  if(!running&&rows.some(r=>r.state==='失敗'))actions.append(button(failedOnly?'顯示全部':'只看失敗','filter',()=>{failedOnly=!failedOnly;draw();}));
   const wrap=make('div','zs-scroll'),table=make('table'),head=table.createTHead().insertRow();
   for(const h of ['工作','進度','輸出路徑','檔案','操作'])head.append(make('th','',h));
   const body=table.createTBody();
   for(const r of rows){
+   if(failedOnly&&r.state!=='失敗')continue;
    const tr=body.insertRow(),name=tr.insertCell(),prog=tr.insertCell(),dest=tr.insertCell(),count=tr.insertCell(),act=tr.insertCell();
    name.append(make('b','',r.name),make('small','',r.config.source));name.title=r.config.source;
    r.bar=make('progress');r.bar.max=100;r.bar.value=r.percent;
    prog.append(make('span',r.state==='失敗'?'zs-bad':'zs-count',r.state),r.bar);
    dest.title=r.path||pathFor(r,r.config.filename.replace(/\.zip$/i,'')+(r.config.timestamp?'_日期時間':'')+'.zip');
    dest.append(make('div','',dest.title),make('small','zs-bad',[r.draft?'使用草稿':'',r.note].filter(Boolean).join(' · ')));
+   if(r.state==='成功'){
+    const folder=parent(r.path),open=()=>invoke('create-open',r.path),showFile=()=>invoke('create-locate',r.path),browse=()=>invoke('job-open',folder);
+    dest.replaceChildren(button(r.path.slice(folder.length),'',open,'zt-link'),button(folder,'',browse,'zt-link zt-path'));
+    tr.oncontextmenu=e=>menu(e,[op('開啟 ZIP',open),op('在資料夾顯示',showFile),op('開啟輸出位置',browse),op('複製路徑',()=>copy(r.path))]);
+    if(r.note)dest.append(make('small','',r.note));
+   }
+   window.zipGlyph?.(dest.firstChild,r.path||r.config.filename);
    if(r.note)dest.title+='\n'+r.note;
    if(r.count!=null)count.append(r.count+' 個',make('small','',r.size<1048576?(r.size/1024).toFixed(1)+' KB':(r.size/1048576).toFixed(2)+' MB'));else count.append('—');
    act.append(ico('複製路徑','copy',()=>copy(r.path||r.config.target)));
@@ -171,7 +215,7 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
    foot.append(button('批次建立 ZIP（'+rows.length+'）','play',()=>run(),'primary'));
   }
   const scroll=board.querySelector('.zs-scroll')?.scrollTop||0;
-  board.replaceChildren(bar,panel,foot);wrap.scrollTop=scroll;
+  board.replaceChildren(bar,location,panel,foot);wrap.scrollTop=scroll;
  }
  async function migrate(){
   const profiles=await command('create-profiles'),d=dialog('匯入舊打包設定');
@@ -193,6 +237,6 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
     if(ids.length)pref.imported=ids;d.close();refresh();status('已匯入 '+ids.length+' 個工作');
    },'primary'));
  }
- return {draft,draftButtons,saveDraft,click,context,renderGroup,hide,progress,migrate,history,effective,
+ return {resume,draft,draftButtons,saveDraft,click,context,renderGroup,hide,progress,migrate,history,effective,
   selectAll:()=>select(visible()),has:id=>selected.has(id),size:()=>selected.size,isOpen:()=>!board.hidden};
 };

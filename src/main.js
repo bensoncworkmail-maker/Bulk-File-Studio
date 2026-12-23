@@ -458,7 +458,13 @@ app.whenReady().then(() => {
   if(fs.existsSync(path.join(app.getPath('userData'),'profile-transaction.json')))require('./profile-service').recoverProfile(app.getPath('userData'),notesStore());
   desktop=new DesktopState(path.join(app.getPath('userData'),'desktop-state.json'));
   const textCompare=require('./text-compare-ipc').register({handle,dialog,clipboard,parent:()=>win,root:app.getPath('userData'),fileOperation});
-  const zipUpdate=require('./zip-update-ipc').register({handle,textCompare,root:app.getPath('userData'),downloads:app.getPath('downloads'),dialog,parent:()=>win,fileOperation,
+  const zipUpdate=require('./zip-update-ipc').register({handle,textCompare,
+    icon:async ext=>{
+      if(process.platform!=='win32'||!nativeFileIcons)return '';
+      return nativeFileIcons.byExtension(ext);
+    },
+    copyArchives:files=>process.platform==='win32'?nativeFileIcons.copyArchives(files):clipboard.writeText(files.join('\n')),
+    root:app.getPath('userData'),downloads:app.getPath('downloads'),dialog,parent:()=>win,fileOperation,
     progress:value=>send(win,'zip-update-progress',value),tracking:()=>everythingTracking,trash:filepath=>nativeShell.trashItem(filepath),
     onTrashed:paths=>{everythingTracking.removePaths(paths);notifyFavorites({trashedPaths:paths});trackingChanged();},
     openPath:filepath=>shell.openPath(filepath),locate:filepath=>shell.showItemInFolder(filepath),
