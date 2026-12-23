@@ -78,21 +78,30 @@ function Show-StudioSelection([string]$directory, [string[]]$items) {
  try {
   $shell = New-Object -ComObject Shell.Application
   $root = [IO.Path]::GetFullPath($directory).TrimEnd('\')
-  for ($attempt=0; $attempt -lt 12; $attempt++) {
+  for ($attempt=0; $attempt -lt 20; $attempt++) {
    foreach ($window in $shell.Windows()) {
     try {
      if ([IO.Path]::GetFileName($window.FullName) -ine 'explorer.exe') { continue }
      $view = $window.Document
      if ($view.Folder.Self.Path.TrimEnd('\') -ine $root) { continue }
      $chosen = $view.SelectedItems()
-     if ($chosen.Count -ne $items.Length -or $items -notcontains $chosen.Item(0).Path) { continue }
+     if ($chosen.Count -ne $items.Length -or !($items -contains $chosen.Item(0).Path)) { continue }
+     $matched = $true
+     for ($i=0; $i -lt $chosen.Count; $i++) {
+      if ($items -notcontains $chosen.Item($i).Path) { $matched = $false; break }
+     }
+     if (!$matched) { continue }
      $handle = [IntPtr]([long]$window.HWND)
      if ($handle -eq [IntPtr]::Zero) { continue }
      if ([StudioFileIcon]::IsIconic($handle)) {
       [void][StudioFileIcon]::ShowWindowAsync($handle,9)
       Start-Sleep -Milliseconds 75
      }
-     if ([StudioFileIcon]::GetForegroundWindow() -eq $handle -or [StudioFileIcon]::SetForegroundWindow($handle)) { return 'selected' }
+     if ([StudioFileIcon]::GetForegroundWindow() -ne $handle) {
+      [void][StudioFileIcon]::SetForegroundWindow($handle)
+     }
+     Start-Sleep -Milliseconds 160
+     if ([StudioFileIcon]::GetForegroundWindow() -eq $handle) { return 'selected' }
      return 'background'
     } catch { continue }
    }

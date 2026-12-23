@@ -54,15 +54,32 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
   save();draftButtons();paint();
  };
  const draft=make('div','zs-draft');
- function draftButtons(){
-  const j=current();draft.hidden=!j||j.mode!=='create';draft.replaceChildren();
-  if(draft.hidden)return;
-  if(pref.drafts[j.id])draft.append(make('small','','草稿'),ico('儲存工作','save',()=>{
-   if(!creator.capture().filename.trim()||!creator.capture().include.trim())return status('請檢查檔名與包含規則',true);
-   Object.assign(j,effective(j));delete pref.drafts[j.id];refresh();status('已儲存工作');
-  }),ico('還原已儲存版本','reset',async()=>{delete pref.drafts[j.id];await creator.loadJob(j);refresh();}));
-  draft.append(ico('另存工作','copy',()=>edit(effective(j),true)));
+ function commitJob(){
+  const j=current();
+  if(!j||j.mode!=='create'||running)return;
+  const data=creator.capture();
+  if(!data.filename.trim()||!data.include.trim())return status('請檢查檔名與包含規則',true);
+  const before={...j},changes=Object.fromEntries(fields.map(k=>[k,data[k]]));
+  Object.assign(j,changes);delete pref.drafts[j.id];
+  if(save()===false){Object.assign(j,before);pref.drafts[j.id]=changes;draftButtons();return;}
+  refresh();status('✓ 已儲存工作 · '+j.name);
  }
+ const label=make('small','','草稿'),commit=button('儲存工作','save',commitJob);
+ commit.title='儲存工作（Ctrl + S）';
+ const revert=ico('放棄修改並還原已儲存版本','reset',async()=>{
+  const j=current();if(!j||!confirm('放棄目前修改並還原已儲存版本？'))return;
+  await creator.loadJob(j);delete pref.drafts[j.id];refresh();
+ });
+ draft.append(label,commit,revert,ico('另存工作','copy',()=>edit(effective(current()),true)));
+ function draftButtons(){
+  const j=current();draft.hidden=!j||j.mode!=='create';
+  label.hidden=commit.hidden=revert.hidden=!j||!pref.drafts[j.id];
+ }
+ document.addEventListener('keydown',e=>{
+  if(e.defaultPrevented||e.isComposing||!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=='s'||
+    !root.getClientRects().length||document.querySelector('dialog[open]')||!board.hidden||draft.hidden||commit.hidden)return;
+  e.preventDefault();if(!e.repeat)commitJob();
+ });
  function hide(){board.hidden=true;main.classList.remove('zs-active');resume.hidden=!rows.length;selected.clear();paint();}
  function show(){
   if(!rows.length)return;
@@ -172,7 +189,7 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
   }finally{
    elapsed=performance.now()-started;completed=new Date().toLocaleString();
    activeRow=null;running=false;resume.querySelector('span').textContent='批次結果';
-   window.zipHistory?.record('批次建立',items.map(r=>({relative:r.path||r.job?.name||r.config?.filename||'ZIP',state:r.state,error:r.note,size:r.size})),output.path);
+   window.zipHistory?.record('批次建立',items.map(r=>({relative:r.path||r.job?.name||r.config?.filename||'ZIP',jobId:r.id,jobName:r.name,count:r.count,state:r.state,error:r.note,size:r.size})),output.path);
    pref.packHistory.unshift({time:new Date().toLocaleString(),report:report()});pref.packHistory.length=Math.min(15,pref.packHistory.length);
    save();draw();status('批次完成 · '+summary());
    const dirs=directories(rules.summary(items).files);

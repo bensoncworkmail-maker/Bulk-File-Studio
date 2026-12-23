@@ -588,6 +588,13 @@
    if(mode==='create')return creator.useTarget(path);
    await compareSelection(await api.command('job-target',path));
   },
+  async temporary(job){
+   const value=await api.command('job-temporary');
+   invalidate();sync(value);omit=[];
+   if(job?.target||job?.source)sync(await api.command('job-temporary',{source:job.source,target:job.target}));
+   if(job?.zipPath)await compareSelection(await api.command('drop-zip',job.zipPath));
+   $('root').value=job?.root||'';$('setup').open=true;
+  },
   async loadOnly(job){
    const value=await api.command('job-load',{source:job.type.startsWith('Everything')?'':job.source,target:job.target});
    showMode('compare');invalidate();sync(value);$('filter').value=desk.filter(job);$('setup').open=true;omit=[];

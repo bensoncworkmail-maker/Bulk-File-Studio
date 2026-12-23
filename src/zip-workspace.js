@@ -23,7 +23,7 @@
   if(!pref.options.rememberColumns)pref.widths={};
   if(!pref.options.rememberSidebar){pref.width=248;pref.extraWidth=440;}
   root.classList.toggle('zu-reduce',pref.options.motion==='reduce');
-  const save=()=>{try{localStorage.setItem(storage,JSON.stringify(pref));}catch{status('無法儲存工作，請檢查本機儲存空間。',true);}};
+  const save=()=>{try{localStorage.setItem(storage,JSON.stringify(pref));return true;}catch{status('無法儲存工作，請檢查本機儲存空間。',true);return false;}};
   const main=make('div','zj-main'),rail=make('aside','zj-rail'),top=make('div','zj-bar'),list=make('div','zj-list'),search=make('input'),head=make('div','zj-head');
   main.append(...root.childNodes);root.append(rail,main);
   const header=main.querySelector('.zip-update-heading');
@@ -49,7 +49,7 @@
   const edge=make('div','zj-edge');edge.tabIndex=0;edge.setAttribute('role','separator');edge.setAttribute('aria-label','調整工作側欄寬度');
   edge.onpointerdown=e=>{edge.setPointerCapture(e.pointerId);e.preventDefault();};
   edge.onpointermove=e=>{if(edge.hasPointerCapture(e.pointerId))width(e.clientX-rail.getBoundingClientRect().left);};
-  edge.onlostpointercapture=save;
+  edge.onlostpointercapture=save;edge.ondblclick=()=>{width(248);save();};
   edge.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){width(pref.width+(e.key==='ArrowLeft'?-10:10));save();}};
   head.append(make('strong','','ZIP 工作'),ico('工作排序','sort',e=>menu(e,['手動排序','名稱排序','釘選優先'].map((t,i)=>op((pref.sort===i?'✓ ':'')+t,()=>{pref.sort=i;paint();})))),ico('新增工作','plus',()=>edit()),ico('收合工作側欄','collapse',toggle));
   search.type='search';search.placeholder='搜尋工作名稱或路徑…';search.oninput=paint;
@@ -80,6 +80,7 @@
   }
   function paint(){
    const scroll=list.scrollTop;list.replaceChildren();
+   list.append(button('臨時工作','plus',()=>temporary('resume'),!current()&&!runner.size()?'on':''));
    const find=s=>s.toLowerCase().includes(search.value.trim().toLowerCase());
    const jobs=pref.jobs.filter(j=>find([j.name,j.source,j.target,j.group,j.mask].join(' ')));
    const sets=[jobs,jobs.filter(j=>j.pin),pref.recent.map(id=>jobs.find(j=>j.id===id)).filter(Boolean)];
@@ -92,8 +93,8 @@
     const wrap=make('div','zj-item '+((runner.size()?runner.has(j.id):loadingJob?loadingJob.id===j.id:current()===j)?'on':'')),b=button(j.name,'',e=>runner.click(e,j,()=>open(j)));
     if(j.mode==='compare')b.dataset.compareJob=j.id;
     if(j.mode==='create')wrap.dataset.pack=j.id;
-    if(pref.drafts[j.id])b.append(make('small','zs-bad','●'));
-    b.title=[j.name,j.source,j.target].join('\n');b.prepend(make('i',j.mode));if(j.pin)b.append(window.workspace206.icon('pin'));
+    if(pref.drafts[j.id])b.append(make('small','zs-bad','草稿'));
+    b.title=[j.name,j.source,j.target].join('\n');if(j.pin)b.append(window.workspace206.icon('pin'));
     wrap.oncontextmenu=e=>jobMenu(e,j);
     b.onkeydown=e=>{if(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10'){e.preventDefault();jobMenu(e,j);return;}if(e.key==='F2'){e.preventDefault();e.stopPropagation();rename(j,'name');}};
     wrap.append(b,ico('管理 '+j.name,'more',e=>jobMenu(e,j)));list.append(wrap);
@@ -207,7 +208,14 @@
      if(j.mode==='create'&&!j.filename.trim()||j.mode==='compare'&&((j.type===types[3]&&!j.track)||(j.type===types[4]&&!j.cmd.trim())||[types[1],types[2]].includes(j.type)&&!j.mask.trim())){d.error.textContent='請檢查檔名或搜尋規則';return;}
      if(j.mode==='compare')j.auto=j.opening==='自動比較最新 ZIP';
      if(duplicate)delete j.legacy;
-     if(original&&!duplicate){delete pref.drafts[j.id];if(current()===original)active[getMode()]=null;Object.assign(original,j);}else pref.jobs.push(j);
+     const rollback=original&&!duplicate?{job:{...original},draft:pref.drafts[j.id]}:null;
+     if(rollback){delete pref.drafts[j.id];Object.assign(original,j);}else pref.jobs.push(j);
+     if(!save()){
+      if(rollback){for(const k of Object.keys(original))delete original[k];Object.assign(original,rollback.job);if(rollback.draft)pref.drafts[j.id]=rollback.draft;}
+      else pref.jobs.pop();
+      d.error.textContent='無法儲存，請確認本機儲存空間';return;
+     }
+     if(rollback&&current()===original)active[getMode()]=null;
      scope=0;search.value='';pref.closed=[];d.close();refresh();status('工作已儲存。點選側欄工作即可載入。');
     },'primary'));
    }
@@ -274,7 +282,31 @@
    d.foot.append(button('取消','',()=>d.close()),button('手動選擇','folder',()=>{d.close();open(j,'choose');}),button('重試','sync',()=>{d.close();open(j,'quick');}),submit);
   }
   let warning='',missing=null;
+  const temporaryJobs = new Map();
+  function rememberTemporary(mode){
+   if(active[mode]||getMode()!==mode)return;
+   const job=capture(mode);
+   if(mode==='compare')job.zipPath=getData().selected.zipPath;
+   temporaryJobs.set(mode,job);
+  }
+  function temporary(action){
+   const mode=getMode();
+   if(busy||mode==='compare'&&!allow())return;
+   return runTask(async()=>{
+    const job=action==='copy'?capture(mode):action==='blank'?undefined:temporaryJobs.get(mode);
+    if(!current()&&action==='resume'){runner.hide();return;}
+    runner.hide();
+    if(mode==='create'){
+     active.create=null;
+     await creator.loadJob(job||{});
+    }else if(mode==='normal')await batch.loadJob(job||{paths:[],target:'',method:'direct'});
+    else if(action!=='copy')await ctx.temporary(job);
+    active[mode]=null;waiting=null;missing=null;matched=null;warning='';
+    rememberTemporary(mode);refresh();status('已切換至臨時工作');
+   });
+  }
   async function launch(j,how='',picked,drop){
+   rememberTemporary(j.mode);
    if(j.mode!=='compare'){
     waiting=null;
     runner.hide();
@@ -417,7 +449,9 @@
   });
   choices.setAttribute('aria-haspopup','menu');
   const add=button('新增工作','plus',()=>edit(),'primary'),title=make('strong'),hint=make('span','zj-hint'),go=button('比較最新 ZIP','play',quick);split.append(go,choices);
-  top.append(ico('切換工作側欄','collapse',toggle),title,ico('編輯工作','edit',()=>edit(current())),hint,names);
+  top.append(ico('切換工作側欄','collapse',toggle),title,ico('切換臨時工作','down',e=>menu(e,[
+   op('切換至臨時工作',()=>temporary('resume')),op('複製目前設定至臨時工作',()=>temporary('copy')),
+   op('新增空白臨時工作',()=>temporary('blank')),op('另存為新工作',()=>edit())])),ico('編輯工作','edit',()=>edit(current())),hint,names);
   const setup=by('setup');
   const modePicker=document.getElementById('zip-workspace-mode');
   if(modePicker)modePicker.hidden=true;

@@ -7,7 +7,7 @@ function existing(filepath){
 function register({handle,icon,reveal,copyArchives,root,downloads,dialog,parent,fileOperation,progress,openPath,locate,pickMenu,trash,onTrashed,tracking,textCompare}){
  const service=new ZipUpdate(path.join(root,'zip-updates'),{progress,protectedRoot:root}),{FolderBrowser}=require('./zip-update-browser'),browsers={source:new FolderBrowser('source'),target:new FolderBrowser('target',{forbiddenRoot:root})};
  let batchBrowser=new FolderBrowser('source',{forbiddenRoot:root});
- let lockedZip,batchTarget='',lastBatchTarget='';
+ let lockedZip,batchTarget='',lastBatchTarget='',temporaryEmpty=false;
  let lastCreatedZip='';
  const recentOutputs=new Set();
  const createProfiles=()=>Array.isArray(service.history.createProfiles)?service.history.createProfiles:[];
@@ -21,7 +21,7 @@ function register({handle,icon,reveal,copyArchives,root,downloads,dialog,parent,
  const sourceSets=()=> (Array.isArray(service.history.batchSourceSets)?service.history.batchSourceSets:[]).filter(item=>item&&typeof item.name==='string'&&item.name.length<=80).slice(0,50).map(item=>({name:item.name,paths:rememberedPaths(item.paths)}));
  const targetState=()=>({savedTargets:[...service.history.savedTargets],targetDetails:service.history.targetDetails.map(item=>({...item})),createTarget:service.history.createTarget||''});
  const batchTargetState=()=>{
-  if(!batchTarget){
+  if(!batchTarget&&!temporaryEmpty){
    const remembered=service.history.batchTarget;
    if(remembered)try{validateBatchTarget(remembered);batchTarget=remembered;}catch{}
   }
@@ -47,7 +47,7 @@ function register({handle,icon,reveal,copyArchives,root,downloads,dialog,parent,
   return path.resolve(folder);
  }
  function setBatchTarget(folder){
-  batchTarget=validateBatchTarget(folder);
+  batchTarget=validateBatchTarget(folder);temporaryEmpty=false;
   service.history.batchTarget=batchTarget;service.save();
   return batchTargetState();
  }
@@ -160,6 +160,14 @@ function register({handle,icon,reveal,copyArchives,root,downloads,dialog,parent,
    if(within(root,value)||!fs.statSync(value).isDirectory())throw Error('目標位置無效或受保護');
    await fs.promises.access(value,fs.constants.R_OK);return true;
   }
+  if(action==='job-temporary'){
+   if(service.busy)throw Error('請等待目前操作完成');
+   lockedZip=null;service.selected.zipPath='';service.selected.target='';service.files=[];service.roots=[];service.plan=null;
+   browsers.source=value?.source?await readLocation('source',value.source):new FolderBrowser('source');
+   browsers.target=new FolderBrowser('target',{forbiddenRoot:root});
+   if(value?.target)await target(value.target);
+   return state();
+  }
   if(action==='job-load'){
    if(service.busy)throw Error('請等待目前操作完成');
    const source=value.source?await readLocation('source',value.source):null;
@@ -169,7 +177,10 @@ function register({handle,icon,reveal,copyArchives,root,downloads,dialog,parent,
    return state();
   }
   if(action==='job-target')return target(value);
-  if(action==='job-extract-target')return setBatchTarget(value);
+  if(action==='job-extract-target'){
+   if(value===''){batchTarget='';temporaryEmpty=true;return batchTargetState();}
+   return setBatchTarget(value);
+  }
   if(action==='job-open'){
    assertLocalPath(value);
    if(!fs.statSync(value).isDirectory())throw Error('請選擇資料夾');

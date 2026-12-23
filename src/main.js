@@ -463,7 +463,17 @@ app.whenReady().then(() => {
       if(process.platform!=='win32'||!nativeFileIcons)return '';
       return nativeFileIcons.byExtension(ext);
     },
-    reveal:process.platform==='win32'?(folder,items)=>nativeFileIcons.reveal(folder,items):null,
+    reveal:process.platform==='win32'?async(folder,items)=>{
+     const owner=win;
+     if(!owner||owner.isDestroyed())return nativeFileIcons.reveal(folder,items);
+     // A pinned window must not cover Explorer. Resume the pin when the user returns.
+     if(owner.isAlwaysOnTop()){
+      owner.setAlwaysOnTop(false);
+      owner.once('focus',()=>{if(!owner.isDestroyed())owner.setAlwaysOnTop(true);});
+     }
+     if(owner.isFocused())owner.blur();
+     return nativeFileIcons.reveal(folder,items);
+    }:null,
     copyArchives:files=>process.platform==='win32'?nativeFileIcons.copyArchives(files):clipboard.writeText(files.join('\n')),
     root:app.getPath('userData'),downloads:app.getPath('downloads'),dialog,parent:()=>win,fileOperation,
     progress:value=>send(win,'zip-update-progress',value),tracking:()=>everythingTracking,trash:filepath=>nativeShell.trashItem(filepath),
@@ -744,7 +754,7 @@ app.whenReady().then(() => {
         if(!floating||floating.isDestroyed()||!floating.isVisible())showFloating();
         return openQuickToolMenu(config,event?.sender===floating.webContents?anchor:undefined,pasteTarget);
       }
-      if(action.display==='overlay')return toolOverlay.open(config);
+      if(action.display==='overlay')return kind==='snippets'?openSnippetSelection():toolOverlay.open(config);
       focusMain();
       const target=win;
       if(target.webContents.isLoadingMainFrame?.())target.webContents.once('did-finish-load',()=>send(target,'tool-view-open',config));
@@ -1292,7 +1302,14 @@ app.whenReady().then(() => {
     error:error=>diagnostics.record('main','tool-overlay',error)
   });
   const toolKinds = Object.keys(require('./floating-tool-layout').TOOLS);
+  function openSnippetSelection(){
+    closeSnippetPicker();
+    createSnippetPicker(error=>diagnostics.record('floating','snippet-picker-open',error));
+    const rows=[...snippetMenuGroups()].flatMap(([key,items])=>items.map(item=>snippetPickerRow(item,key)));
+    return snippetPicker.open(rows,undefined,id=>productivity.copySnippet(id,''),{parameters:snippetPickerParameters()});
+  }
   const openToolOverlay = kind => {
+    if(kind==='snippets')return openSnippetSelection();
     if (!toolKinds.includes(kind)) throw Error('工具類型無效');
     if (desktop.settings.floatingToolLayout[kind]?.placement === 'main') return openMainTool(kind);
     return toolOverlay.open(['drafts','files','clipboard'].includes(kind) ? { kind } : require('./tool-views-model').configuration({ kind }));
@@ -1452,7 +1469,7 @@ app.whenReady().then(() => {
   }));
   ipcMain.handle('tool-overlay-control',(event,action,value)=>overlayAction(event,entry=>toolOverlay.control(entry,action,value)));
   ipcMain.handle('tool-overlay-close',event=>overlayAction(event,({window})=>window.close()));
-  handle('tool-view-open',(_,input)=>toolOverlay.open(require('./tool-views-model').configuration(input)));
+  handle('tool-view-open',(_,input)=>input?.kind==='snippets'?openSnippetSelection():toolOverlay.open(require('./tool-views-model').configuration(input)));
   function openInMainWindow(channel,payload){
     focusMain();
     const target=win,open=()=>send(target,channel,payload);

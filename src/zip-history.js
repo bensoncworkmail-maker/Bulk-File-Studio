@@ -15,7 +15,9 @@
   window.zipHistory.record=(type,rows,target)=>{
    if(!rows.length||rows.every(r=>r.state==='模擬完成'))return;
    const ok=rows.filter(r=>label(r.state)==='成功').length;
-   add({id:crypto.randomUUID(),type,date:new Date().toISOString(),name:current()?.name||type,target,count:rows.length,
+   add({id:crypto.randomUUID(),type,date:new Date().toISOString(),name:type==='批次建立'?'批次建立 ZIP':current()?.name||type,
+    group:type==='批次建立'?pref.groups?.find(g=>g.ids.length===rows.length&&rows.every(r=>g.ids.includes(r.jobId)))?.name:undefined,
+    jobId:type==='批次建立'?undefined:current()?.id,target,count:rows.length,
     status:ok===rows.length?'completed':ok?'partial':'failed',rows:rows.slice(0,500)});
   };
   const tab=by('mode-create').cloneNode(false),page=make('section','zv-page'),bar=make('div','zv-line'),body=make('div','zv-body');
@@ -40,25 +42,45 @@
    filter=choose('狀態',['全部狀態','成功','需處理','已還原'],draw),days=choose('期間',['全部日期','今天','最近 7 日','最近 30 日'],draw),
    order=choose('排序',['最新優先','最早優先','名稱'],draw),density=choose('密度',['精簡','標準','詳細'],()=>{pref.historyDensity=density.selectedIndex;save();draw();});
   query.oninput=draw;density.selectedIndex=pref.historyDensity??1;
-  bar.append(button('返回','back',hide),query,type,filter,days,order,density,button('欄位','more',e=>menu(e,['位置','項目數'].map((title,i)=>op((pref.historyColumns?.[i]===false?'':'✓ ')+title,()=>{
+  const scope=choose('範圍',['全部歷史紀錄'],draw);
+  const filters=make('div','zv-line'),toggle=button('篩選','filter',()=>{
+   filters.hidden=!filters.hidden;toggle.setAttribute('aria-expanded',String(!filters.hidden));
+  });
+  filters.hidden=true;filters.append(type,filter,days,density,button('欄位','more',e=>menu(e,['位置','項目數'].map((title,i)=>op((pref.historyColumns?.[i]===false?'':'✓ ')+title,()=>{
    pref.historyColumns??=[true,true];pref.historyColumns[i]=!pref.historyColumns[i];save();draw();
-  })))),note);
+  })))));
+  bar.append(button('返回','back',hide),query,scope,toggle,order,note);
+  function scopes(){
+   scope.replaceChildren(new Option('全部歷史紀錄',''));
+   if(current())scope.add(new Option('目前工作 · '+current().name,'j:'+current().id));
+   for(const job of pref.jobs)if(job!==current())scope.add(new Option('工作 · '+job.name,'j:'+job.id));
+   for(const group of pref.groups||[])scope.add(new Option('批次 · '+group.name,'g:'+group.name));
+   scope.selectedIndex=0;
+  }
   const grip=make('div','zv-grip');
+  grip.tabIndex=0;grip.setAttribute('role','separator');grip.setAttribute('aria-label','歷史明細寬度');
+  grip.ondblclick=()=>{width(470);save();};
+  grip.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();width(pref.historyWidth+(e.key==='ArrowLeft'?10:-10));save();}};
   const width=n=>{pref.historyWidth=Math.max(320,Math.min(n,850));pane.style.width=pref.historyWidth+'px';};
   width(pref.historyWidth||470);grip.onpointerdown=e=>grip.setPointerCapture(e.pointerId);
   grip.onpointermove=e=>{if(grip.hasPointerCapture(e.pointerId))width(body.getBoundingClientRect().right-e.clientX);};
   grip.onpointerup=save;
-  body.append(list,grip,pane);page.append(bar,body);
+  body.append(list,grip,pane);page.append(bar,filters,body);
   const flash=err=>{note.textContent=err.message||String(err);note.className='zv-bad';};
   const call=(action,arg)=>command(action,arg).catch(flash);
   const badge=s=>make('span','zv-status zv-'+tone(s),s);
-  const all=()=>[...ctx.getData().runs.map(r=>({...r,type:'比較更新',name:extra.find(x=>x.id===r.id)?.name||base(r.zipPath),update:true})),...extra.filter(x=>x.rows)].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));
+  const all=()=>[...ctx.getData().runs.map(r=>({...r,type:'比較更新',name:extra.find(x=>x.id===r.id)?.name||base(r.zipPath),update:true})),...extra.filter(x=>x.rows).map(x=>x.type==='批次建立'?{...x,
+    name:(x.group||'批次建立 ZIP')+'（'+x.count+' 項）',jobs:x.rows.map(item=>item.jobName||base(item.relative)).join('、')}:x)].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));
   function draw(){
    list.replaceChildren();list.dataset.density=density.selectedIndex;
    const from=new Date();from.setHours(0,0,0,0);from.setDate(from.getDate()-[0,0,6,29][days.selectedIndex]);
-   const rows=all().filter(r=>(!type.selectedIndex||type.value===r.type)&&(!days.selectedIndex||new Date(r.date)>=from)&&
+   const applied=[type,filter,days].filter(x=>x.selectedIndex).map(x=>x.value);
+   toggle.querySelector('span:last-child').textContent=applied.join(' · ')||'篩選';
+   const rows=all().filter(r=>!scope.value||(scope.value.startsWith('g:')?r.group===scope.value.slice(2):
+    r.jobId===scope.value.slice(2)||r.rows?.some(x=>x.jobId===scope.value.slice(2))||
+    (!r.jobId&&r.type!=='批次建立'&&pref.jobs.find(x=>x.id===scope.value.slice(2))?.name===r.name))).filter(r=>(!type.selectedIndex||type.value===r.type)&&(!days.selectedIndex||new Date(r.date)>=from)&&
     (!filter.selectedIndex||(filter.selectedIndex===2?!['completed','restored'].includes(r.status):filter.value===label(r.status)))&&
-    [r.target,r.zipPath,r.name,...(r.rows||[]).map(x=>x.relative)].join(' ').toLowerCase().includes(query.value.toLowerCase()));
+    [r.target,r.zipPath,r.name,r.jobs,...(r.rows||[]).map(x=>x.relative)].join(' ').toLowerCase().includes(query.value.toLowerCase()));
    if(order.selectedIndex===1)rows.reverse();
    if(order.selectedIndex===2)rows.sort((a,b)=>a.name.localeCompare(b.name));
    note.className='';note.textContent=rows.length+' 筆 · 成功 '+rows.filter(r=>r.status==='completed').length;
@@ -67,6 +89,7 @@
     row.type='button';row.dataset.id=r.id;
     row.append(name,badge(label(r.status)),make('small','',r.type+' · '+new Date(r.date).toLocaleString()+(pref.historyColumns?.[1]===false?'':' · '+r.count+' 項')));
     if(pref.historyColumns?.[0]!==false)row.append(make('span','zv-path',r.target||r.rows?.[0]?.relative));
+    if(r.jobs)row.append(make('small','zv-path',r.jobs));
     row.title=[r.zipPath,r.target].filter(Boolean).join('\n');
     row.onclick=()=>detail(r);
     row.oncontextmenu=e=>{detail(r);menu(e,[op('複製位置',()=>copy(r.target||r.zipPath||'')),...(r.update?[op('開啟目標',()=>call('open-target',r.id)),op('還原預覽',()=>detail(r,true))]:[])]);};
@@ -79,7 +102,7 @@
    if(ctx.busy())return;
    if(page.hidden)previous=tab.parentElement.querySelector('[aria-pressed=true]');
    previous?.setAttribute('aria-pressed','false');tab.setAttribute('aria-pressed','true');
-   page.hidden=false;main.classList.add('zv-active');
+   scopes();page.hidden=false;main.classList.add('zv-active');
    if(id){active=id;query.value='';type.selectedIndex=filter.selectedIndex=days.selectedIndex=0;}
    draw();
   }
@@ -102,6 +125,17 @@
    for(const row of rows)row.text=row.error&&row.state==='applied'?'保留衝突':row.state==='applied'&&row.overwrite?'已覆寫':label(row.state);
    const states=[...new Set(rows.map(x=>x.text))];
    summary.textContent=states.map(s=>s+' '+rows.filter(x=>x.text===s).length).join('　')+(r.count>rows.length?' · 僅保留前 '+rows.length+' 項':'');
+   if(r.type==='批次建立'){
+    const success=rows.filter(x=>x.text==='成功');
+    const files=success.map(x=>x.relative);
+    if(success.length&&success.every(x=>Number.isFinite(x.count)&&Number.isFinite(x.size))){
+     const total=success.reduce((a,x)=>a+x.size,0);
+     summary.textContent+=' · '+success.reduce((a,x)=>a+x.count,0)+' 個檔案 · '+(total/1048576).toFixed(2)+' MB';
+    }
+    if(r.target)actions.append(button('開啟輸出位置','folder',()=>call('job-open',r.target)));
+    if(files.length)actions.append(button('複製 ZIP','copy',()=>call('create-copy',files)));
+   }
+
    if(r.update){
     actions.append(button('開啟目標','folder',()=>call('open-target',r.id)),button('備份／記錄','folder',()=>call('open-backup',r.id)));
     if(preview){
@@ -131,7 +165,8 @@
     const seen=new Map();
     for(const x of filtered.slice(index,index+80)){
      const row=make('div','zv-file'),path=make('span','zv-path');
-     window.zipGlyph(path,x.relative);path.append(layout.selectedIndex?base(x.relative):x.relative);path.title=x.relative;
+     window.zipGlyph(path,x.relative);const sameRoot=r.target&&x.relative.slice(0,-base(x.relative).length).replace(/[\/]+$/,'')===r.target.replace(/[\/]+$/,'');
+     path.append(layout.selectedIndex||sameRoot?base(x.relative):x.relative);path.title=x.relative;
      row.append(badge(x.text),path,ico('複製路徑','copy',()=>copy(x.relative)));
      if(!preview&&r.update){
       const act=async mode=>{

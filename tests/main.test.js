@@ -711,33 +711,24 @@ test('closing or quitting during an in-flight OS recycle operation is deferred u
  assert.equal(h.handlers.get('favorites-list')().items.length,0);
 });
 
-test('floating calendar and snippets keep independent windows and sizes with restricted IPC',async t=>{
+test('BF18–20 legacy floating snippets open the restricted external picker and leave calendar independent',async t=>{
  const h=harness(t);
  h.handlers.get('productivity-save')(null,'snippets',{name:'回覆',body:'您好 {{customer}}',category:'工作'});
  const id=h.handlers.get('productivity-snippet-list')()[0].id;
  h.handlers.get('tool-view-open')(null,{kind:'snippets'});
- const overlay=h.windows.at(-1);
- const event={sender:overlay.webContents,senderFrame:overlay.webContents.mainFrame};
- assert.equal(h.rawHandlers.get('tool-overlay-data')(event,'snippets',{}).rows[0].title,'回覆');
- assert.throws(()=>h.rawHandlers.get('tool-overlay-data')({...event,sender:h.windows[0].webContents},'snippets',{}),/不受信任/);
- assert.throws(()=>h.rawHandlers.get('tool-overlay-action')(event,'snippets','visit',id),/只可複製/);
- h.rawHandlers.get('tool-overlay-action')(event,'snippets','copy',id,'陳先生');
- assert.equal(h.getCopied(),'您好 陳先生');
- h.rawHandlers.get('tool-overlay-switch')(event,'planning');
- assert.equal(h.rawHandlers.get('tool-overlay-get')(event).config.kind,'snippets');
- const calendar=h.windows.at(-1);assert.notEqual(calendar,overlay);assert.match(calendar.url,/tool-overlay.html$/);
- await h.rawHandlers.get('tool-overlay-action')(event,'snippets','copy',id);
- assert.throws(()=>h.rawHandlers.get('tool-overlay-switch')(event,'logs'),/沒有該分頁/);
- h.handlers.get('tool-view-open')(null,{kind:'snippets'});
- assert.equal(overlay.isVisible(),true);
- h.handlers.get('tool-view-open')(null,{kind:'logs'});
- const logs=h.windows.at(-1);
- assert.notEqual(logs,overlay);
- assert.notEqual(logs.options.x,overlay.options.x);
- overlay.setBounds({...overlay.getNormalBounds(),width:675,height:590});overlay.emit('resized');
- assert.deepEqual(h.handlers.get('desktop-settings-get')().toolWindowSizes.snippets,{width:675,height:590});
- overlay.destroy();
- h.handlers.get('tool-view-open')(null,{kind:'snippets'});
+ const picker=h.windows.at(-1);
+ const event={sender:picker.webContents,senderFrame:picker.webContents.mainFrame};
+ const data=h.rawHandlers.get('snippet-picker-get')(event);
+ assert.equal(data.rows[0].id,id);
+ assert.equal(data.copyOnly,true);
+ assert.throws(()=>h.rawHandlers.get('tool-overlay-data')(event,'snippets',{}),/不受信任/);
+ assert.throws(()=>h.rawHandlers.get('tool-overlay-action')(event,'snippets','visit',id),/不受信任/);
+ h.handlers.get('tool-view-open')(null,{kind:'planning'});
+ const calendar=h.windows.at(-1);assert.notEqual(calendar,picker);assert.match(calendar.url,/tool-overlay.html$/);
+ calendar.setBounds({...calendar.getNormalBounds(),width:675,height:590});calendar.emit('resized');
+ assert.deepEqual(h.handlers.get('desktop-settings-get')().toolWindowSizes.planning,{width:675,height:590});
+ calendar.destroy();
+ h.handlers.get('tool-view-open')(null,{kind:'planning'});
  assert.equal(h.windows.at(-1).options.width,675);
 });
 
@@ -973,7 +964,7 @@ test('new panel and per-action global shortcuts stay disabled by default and reg
  const h=harness(t);const defaults=h.handlers.get('desktop-settings-get')();assert.equal(defaults.snippetsShortcut,'');assert.equal(defaults.calendarShortcut,'');
  h.handlers.get('desktop-settings-set')(null,{snippetsShortcut:'Ctrl+Alt+J',calendarShortcut:'Ctrl+Alt+K'});
  await h.registered.get('CommandOrControl+Alt+J')();let owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:owner.webContents.mainFrame};
- assert.equal(h.rawHandlers.get('tool-overlay-get')(event).config.kind,'snippets');
+ assert.equal(h.rawHandlers.get('snippet-picker-get')(event).copyOnly,true);
  await h.registered.get('CommandOrControl+Alt+K')();owner=h.windows.at(-1);event={sender:owner.webContents,senderFrame:owner.webContents.mainFrame};
  assert.equal(h.rawHandlers.get('tool-overlay-get')(event).config.kind,'planning');
  const action={id:require('node:crypto').randomUUID(),label:'返回首頁',type:'open-page',page:'home',shortcut:'Ctrl+Alt+H',buttonDisplay:'icon',icon:'⌕'};
@@ -1588,13 +1579,13 @@ test('legacy enabled automations remain readable but never execute on record wri
 test('showing the floating tool clears stale menu suppression and explicitly repairs topmost state',t=>{const h=harness(t);h.handlers.get('floating-show')();const floating=h.windows.at(-1),calls=[];floating.setAlwaysOnTop=(value,level)=>{calls.push([value,level]);floating.onTop=value;};floating.moveTop=()=>calls.push(['moveTop']);floating.nativeMenuOpen=true;h.handlers.get('floating-show')();assert.equal(floating.nativeMenuOpen,false);assert.deepEqual(calls.slice(-2),[[true,process.platform==='win32'?'pop-up-menu':'floating'],['moveTop']]);assert.equal(h.windows.length,2);});
 test('operation-center list and queue IPCs are gone while ordinary file cancellation remains',t=>{const h=harness(t);for(const name of ['workflow-operation-list','workflow-operation-undo','workflow-queue-add','workflow-queue-remove','workflow-queue-run','workflow-folder'])assert.equal(h.rawHandlers.has(name),false,name);assert.equal(h.rawHandlers.has('workflow-operation-cancel'),true);});
 
-test('all five tool panes reuse canonical records, drafts and favorites with owned IPC and independent topmost',async t=>{
+test('four retained tool panes reuse canonical records, drafts and favorites with owned IPC and independent topmost',async t=>{
  const h=harness(t),source=path.join(h.dir,'reference.txt');fs.writeFileSync(source,'keep');h.handlers.get('favorites-add')(null,[source],[]);h.handlers.get('productivity-save')(null,'snippets',{name:'Reply',body:'Existing reply',category:'Work'});
  await h.handlers.get('floating-tool-action')(null,'drafts','new');assert.equal(h.handlers.get('floating-tool-data')(null,'drafts').rows.length,1);assert.equal(h.handlers.get('floating-tool-data')(null,'files').rows[0].path,source);assert.equal(h.handlers.get('floating-tool-data')(null,'snippets',{}).rows[0].title,'Reply');assert.throws(()=>h.handlers.get('floating-tool-data')(null,'contexts'),/類型無效/);
- const owned=new Map();for(const kind of ['snippets','planning','files','drafts','clipboard']){await h.handlers.get('floating-open-tool')(null,kind);const owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:owner.webContents.mainFrame};owned.set(kind,{owner,event});assert.equal(h.rawHandlers.get('tool-overlay-get')(event).config.kind,kind);}
- const count=h.windows.length,{owner,event}=owned.get('snippets');await h.handlers.get('floating-open-tool')(null,'snippets');assert.equal(h.windows.length,count);h.rawHandlers.get('tool-overlay-control')(event,'topmost',false);assert.equal(owner.onTop,false);h.rawHandlers.get('tool-overlay-control')(event,'pin',true);assert.equal(h.rawHandlers.get('tool-overlay-get')(event).pinnedWindow,true);const calendar=owned.get('planning').owner,before={...calendar.getNormalBounds()};h.handlers.get('desktop-settings-set')(null,{floatingCollapsedWidth:610});assert.deepEqual(calendar.getNormalBounds(),before);assert.equal(calendar.destroyed,false);
+ const owned=new Map();for(const kind of ['planning','files','drafts','clipboard']){await h.handlers.get('floating-open-tool')(null,kind);const owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:owner.webContents.mainFrame};owned.set(kind,{owner,event});assert.equal(h.rawHandlers.get('tool-overlay-get')(event).config.kind,kind);}
+ const count=h.windows.length,{owner,event}=owned.get('files');await h.handlers.get('floating-open-tool')(null,'files');assert.equal(h.windows.length,count);h.rawHandlers.get('tool-overlay-control')(event,'topmost',false);assert.equal(owner.onTop,false);h.rawHandlers.get('tool-overlay-control')(event,'pin',true);assert.equal(h.rawHandlers.get('tool-overlay-get')(event).pinnedWindow,true);const calendar=owned.get('planning').owner,before={...calendar.getNormalBounds()};h.handlers.get('desktop-settings-set')(null,{floatingCollapsedWidth:610});assert.deepEqual(calendar.getNormalBounds(),before);assert.equal(calendar.destroyed,false);
  assert.throws(()=>h.rawHandlers.get('floating-tool-data')(owned.get('clipboard').event,'files'),/來源不符/);assert.throws(()=>h.rawHandlers.get('floating-tool-data')({sender:{},senderFrame:owner.webContents.mainFrame},'files'),/不受信任/);
- h.rawHandlers.get('tool-overlay-control')(event,'close');assert.equal(owner.isDestroyed(),true);await h.handlers.get('floating-open-tool')(null,'snippets');assert.equal(h.windows.length,count+1);assert.equal(h.windows.at(-1).isVisible(),true);
+ h.rawHandlers.get('tool-overlay-control')(event,'close');assert.equal(owner.isDestroyed(),true);await h.handlers.get('floating-open-tool')(null,'files');assert.equal(h.windows.length,count+1);assert.equal(h.windows.at(-1).isVisible(),true);
 });
 test('paste waits for the clipboard write, separates copy/paste failures and rejects rapid duplicate requests',async t=>{
  const main=path.resolve(__dirname,'../src/productivity-ipc.js'),actual=createRequire(main),module={exports:{}},pasteCalls=[];let failPaste=false;
@@ -2403,7 +2394,9 @@ test('legacy inline shortcut choices launch standalone windows and retain their 
  for(const [index,action] of actions.entries()){
   assert.equal(h.rawHandlers.get('floating-quick-action')(event,action.id).popup,true);
   const overlay=h.windows.at(-1);
-  assert.equal(h.rawHandlers.get('tool-overlay-get')({sender:overlay.webContents,senderFrame:overlay.webContents.mainFrame}).config.kind,['snippets','planning'][index]);
+  const owner={sender:overlay.webContents,senderFrame:overlay.webContents.mainFrame};
+  if(index===0)assert.equal(h.rawHandlers.get('snippet-picker-get')(owner).copyOnly,true);
+  else assert.equal(h.rawHandlers.get('tool-overlay-get')(owner).config.kind,'planning');
   assert.equal(strip.bounds.height,40);
  }
  assert.deepEqual(Array.from(H.get('desktop-settings-get')().floatingQuickActions,item=>item.label),actions.map(item=>item.label));

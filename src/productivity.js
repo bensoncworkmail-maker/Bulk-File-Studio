@@ -726,7 +726,7 @@
    msg.textContent=list.length?'插入至游標位置':'找不到片段';choose(list.includes(selected)?selected:list[0]);
   }
   use.disabled=true;query.oninput=group.onchange=filter;
-  footer.append(msg,button('開啟浮動片段',()=>window.desktopAPI.openFloatingTool('snippets').catch(e=>msg.textContent=e.message)),use);
+  footer.append(msg,button('開啟外部選擇窗',()=>window.desktopAPI.openFloatingTool('snippets').catch(e=>msg.textContent=e.message)),use);
   dialog.append(heading,filters,items,params,preview,footer);
   document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();query.focus();
   api.get().then(result=>{
@@ -758,7 +758,7 @@
     void api.recordSnippetUse?.(id).catch(()=>{});
    }catch(error){feedback.textContent=error.message;}finally{insert.disabled=!list.value;}
   });
-  const copy=button('開啟浮動片段',()=>window.desktopAPI.openFloatingTool('snippets').catch(error=>feedback.textContent=error.message));
+  const copy=button('開啟外部選擇窗',()=>window.desktopAPI.openFloatingTool('snippets').catch(error=>feedback.textContent=error.message));
   insert.disabled=true;
   details.append(list,insert,copy,feedback);
   list.addEventListener('change',()=>insert.disabled=!list.value);

@@ -351,3 +351,10 @@
  .zv-notice .zv-message{flex-basis:calc(100% - 96px)}
  .zv-notice .zv-message+button{margin-left:auto}
 }
+
+.zv-page>[hidden],.zs-draft>[hidden]{display:none!important}
+.zs-draft small,.zj-item small.zs-bad{color:var(--warning,#a65b10);background:color-mix(in srgb,currentColor 9%,transparent);padding:2px 6px;border-radius:5px;white-space:nowrap}
+.zv-page .zv-line select{max-width:200px}
+.zv-page .zv-file>.zv-path{min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.zv-row small.zv-path{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zj-rail .zj-edge{right:-5px}

@@ -8,6 +8,12 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-24|v1.211.2|snippets|DS01～DS300|快捷鍵、取消編輯、遮蔽與外部選擇窗。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.2|zip-update-mode-create|DS01～DS300|打包容量、工作儲存、定位及批次歷史。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.2|zip-update-mode-normal|DS01～DS300|臨時解壓與歷史。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.2|zip-update-mode-compare|DS01～DS300|臨時比較與歷史。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.2|favorites|DS01～DS300|側欄分隔線。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.2|tracking|DS01～DS300|側欄分隔線。|PR #201 · Windows 原生互動待驗|
 |2026-12-23|v1.211.1|snippets|DS01～DS300|共用面板寬度、編輯位置、長文字、F11 及 Markdown 預覽。|PR #201 · Linux Electron 抽驗，Windows 待驗|
 |2026-12-23|v1.211.1|zip-update-mode-compare|DS01～DS300|更新成功訊息間距與重比引導。|PR #201 · Linux Electron 抽驗，Windows 待驗|
 |2026-12-23|v1.211.1|zip-update-mode-create|DS01～DS300|批次定位、背景提示與狀態欄。|PR #201 · Linux Electron 抽驗，Windows 待驗|

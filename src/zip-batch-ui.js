@@ -507,12 +507,12 @@
    capture:()=>({paths:sourcePaths(),target,method:$('extract-mode').value}),
    useTarget:async folder=>syncTarget(await api.command('job-extract-target',folder)),
    async loadJob(job){
-    const next=await api.command('batch-add-paths',job.paths);
+    const next=job.paths.length?await api.command('batch-add-paths',job.paths):{errors:[]};
     if(next.errors.length)throw Error(next.errors.join('；'));
-    syncTarget(await api.command('job-extract-target',job.target));
+    syncTarget(await api.command('job-extract-target',job.target||''));
     clearPasswords();sources.clear();invalidate();
     $('extract-mode').value=job.method;describeMode();
-    await addSources(next,{remember:false});
+    if(job.paths.length)await addSources(next,{remember:false});else {renderSources();$('target-path').textContent=target||'尚未選擇目標資料夾';controls(false);}
    },
    resetMode:()=>{
     const value=settings().zipDefaultExtractMode||'direct';

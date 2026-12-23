@@ -1,0 +1,11 @@
+/* Preserve panel widths. The hit area is independent of the painted divider. */
+:is(#favorites-page,#notes-page,#zip-update-page,.everything-tracking-layout) :is(#tag-panel-resizer,#notes-panel-resizer,.split-handle,.zj-edge,.zv-grip),
+#workspace-favorite-tag-resizer {
+ width:10px!important; cursor:col-resize; touch-action:none; opacity:1!important;
+ border:0!important; background:linear-gradient(var(--line),var(--line)) center/1px 100% no-repeat!important;
+}
+:is(#tag-panel-resizer,#notes-panel-resizer,#workspace-favorite-tag-resizer,.everything-tracking-layout>.split-handle,#zip-update-page .zj-edge,#zip-update-page .zv-grip):is(:hover,:focus-visible,:active) {
+ background:linear-gradient(var(--accent),var(--accent)) center/2px 100% no-repeat!important;
+}
+:is(#tag-panel-resizer,#notes-panel-resizer,#workspace-favorite-tag-resizer,.everything-tracking-layout>.split-handle,#zip-update-page .zj-edge,#zip-update-page .zv-grip):active { background-size:3px 100%!important }
+#favorites-page #tag-panel-resizer::after,#notes-panel-resizer::after{display:none!important}

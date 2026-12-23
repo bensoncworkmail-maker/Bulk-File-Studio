@@ -174,7 +174,9 @@ contextBridge.exposeInMainWorld('fileCompareAPI',Object.freeze({
 }));
 
 contextBridge.exposeInMainWorld('zipUpdateAPI',Object.freeze({
- command:(action,value)=>invoke('zip-update',action,value),
+ command:(action,value)=>invoke('zip-update',action,value).catch(error=>{
+  throw new Error(error.message.replace(/^Error invoking remote method 'zip-update': (?:Error: )?/,''));
+ }),
  drop:file=>invoke('zip-update','drop-zip',webUtils.getPathForFile(file)),
  addDropped:files=>invoke('zip-update','batch-add-paths',files.map(file=>webUtils.getPathForFile(file))),
  onProgress:callback=>{const listener=(_,value)=>callback(value);ipcRenderer.on('zip-update-progress',listener);return ()=>ipcRenderer.removeListener('zip-update-progress',listener);}

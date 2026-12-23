@@ -519,7 +519,7 @@
   tabs.setAttribute('aria-label','切換浮動工具');
   const notice=node('span');notice.setAttribute('role','status');
   const tabButtons={};
-  for(const kind of ['planning','snippets']){
+  for(const kind of ['planning']){
    tabButtons[kind]=button(kind==='planning'?'日曆／看板':titles[kind],()=>{
     api.switchTab(kind).catch(error=>notice.textContent=error.message);
    });

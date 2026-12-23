@@ -13,6 +13,7 @@
   const end=()=>{if(!drag)return;drag=null;persist();};
   handle.addEventListener('pointerup',end);handle.addEventListener('lostpointercapture',end);
   handle.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();set(event.key==='Home'?min:event.key==='End'?max:current+(event.key==='ArrowRight'?10:-10));persist();});
+  handle.addEventListener('dblclick',()=>{set(250);persist();});
   set(width);return {set,handle};
  }
  window.resizableSplit=Object.freeze({attach});

@@ -285,3 +285,10 @@ kbd{white-space:nowrap;flex:none}
  .tools .search{flex-basis:100%}
  .selectbar{padding-inline:8px}
 }
+
+.search kbd[data-find]{cursor:pointer}
+.search:focus-within kbd[data-find],.search:has(input:not(:placeholder-shown)) kbd[data-find]{display:none}
+.grip[data-grip]{width:10px;right:-5px;background:transparent}
+.grip[data-grip=right]{right:auto;left:-5px}
+.grip[data-grip]:is(:hover,:focus-visible,:active){background:linear-gradient(var(--a),var(--a)) center/2px 100% no-repeat}
+.grip[data-grip]:active{background-size:3px 100%}
