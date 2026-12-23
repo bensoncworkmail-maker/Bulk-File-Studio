@@ -319,6 +319,9 @@
 
     return {
       controls,
+      capture:config,
+      loadJob:job=>select({...job,id:''}),
+      async useTarget(folder){target=(await api.command('create-remember-target',folder)).folder;clearPreview();renderPaths();},
       async activate() {
         const state=await api.command('target-state');
         if(state)locations=state;

@@ -8,6 +8,10 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-23|v1.210.0|tracking|DS151～DS165|側欄捲動區延伸至容器右側，保留項目內距。|PR #201 · Windows DPI 待驗|
+|2026-12-23|v1.210.0|zip-update-mode-compare|DS01～DS175|工作側欄、快速比較、樹狀清單、差異審查及套用前檢查。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.0|zip-update-mode-normal|DS01～DS175|儲存工作及 ZIP 清單，來源、追蹤、密碼、停止及批次解壓。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.0|zip-update-mode-create|DS01～DS175|工作與打包設定、來源規則及輸出位置分開處理。|PR #201 · Linux Electron 抽驗，Windows 待驗|
 |2026-12-23|v1.209.2|tracking|DS101～DS150|搜尋框伸展、側欄對齊、右鍵子選單獨立展開。|PR #201 · Linux Electron 抽驗，Windows 待驗|
 |2026-12-23|v1.209.2|favorites|DS101～DS150|側欄標題和搜尋框對齊，分類常用操作。|PR #201 · Linux Electron 抽驗，Windows 待驗|
 |2026-12-23|v1.209.2|notes|DS101～DS150|核准調整搜尋列、側欄及選單樣式。EX03 保留原生及對話框操作。|PR #201 · Linux Electron 抽驗，Windows 待驗|

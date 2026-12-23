@@ -502,6 +502,16 @@
   });
   return {
    controls,clearPasswords,
+   capture:()=>({paths:sourcePaths(),target,method:$('extract-mode').value}),
+   useTarget:async folder=>syncTarget(await api.command('job-extract-target',folder)),
+   async loadJob(job){
+    const next=await api.command('batch-add-paths',job.paths);
+    if(next.errors.length)throw Error(next.errors.join('；'));
+    syncTarget(await api.command('job-extract-target',job.target));
+    clearPasswords();sources.clear();invalidate();
+    $('extract-mode').value=job.method;describeMode();
+    await addSources(next,{remember:false});
+   },
    resetMode:()=>{
     const value=settings().zipDefaultExtractMode||'direct';
     if($('extract-mode').value!==value){$('extract-mode').value=value;invalidate();}

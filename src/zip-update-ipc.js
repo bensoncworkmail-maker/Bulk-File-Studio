@@ -148,6 +148,43 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
   if(action==='state')return state();
   if(action==='cancel')return service.cancel();
   if(service.busy)throw Error('ZIP 操作仍在執行，請稍候或取消');
+  if(action==='job-folder'||action==='job-file'){
+   const folder=action==='job-folder';
+   const r=await choose(folder?{properties:['openDirectory']}:{properties:['openFile'],filters:[{name:'ZIP',extensions:['zip']}]});
+   return r.canceled?'':assertLocalPath(r.filePaths[0]);
+  }
+  if(action==='job-check-target'){
+   assertLocalPath(value);
+   if(within(root,value)||!fs.statSync(value).isDirectory())throw Error('目標位置無效或受保護');
+   await fs.promises.access(value,fs.constants.R_OK);return true;
+  }
+  if(action==='job-target')return target(value);
+  if(action==='job-extract-target')return setBatchTarget(value);
+  if(action==='job-open'){
+   assertLocalPath(value);
+   if(!fs.statSync(value).isDirectory())throw Error('請選擇資料夾');
+   return open(value);
+  }
+  if(action==='job-list'){
+   const {source,paths}=value;
+   let list=paths;
+   if(!list){
+    const scan=await readLocation('source',source),snapshot=scan.snapshot();
+    if(snapshot.truncated)throw Error('來源過多，請手動指定 ZIP');
+    list=snapshot.rows.filter(x=>x.kind==='zip').map(x=>scan.resolve(x.id,'zip'));
+   }
+   if(!Array.isArray(list)||list.length>10000)throw Error('結果過多，請縮小搜尋範圍');
+   const rows=[];
+   for(const file of new Set(list)){
+    if(typeof file!=='string'||!(/\.zip$/i.test(file)))continue;
+    try{
+     assertLocalPath(file);
+     const st=await fs.promises.lstat(file);
+     if(st.isFile())rows.push({path:file,name:path.basename(file),size:st.size,modified:st.mtimeMs,created:st.birthtimeMs});
+    }catch(error){if(error.code!=='ENOENT')throw error;}
+   }
+   return require('./zip-jobs').candidates(rows,value);
+  }
   if(action==='text-compare'){
    const token=value?.token,id=value?.id;
    const {plan,rows:[row]}=service.getPlan(token,[id],{allowKept:true});

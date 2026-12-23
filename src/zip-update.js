@@ -163,7 +163,7 @@ class ZipUpdate{
     this.emit('extract',files.length,fileCount,name);
    }
    check();
-   return {dir,files,directories,roots:[...roots].sort()};
+   return {dir,files,directories,identity,roots:[...roots].sort()};
   }catch(error){
    await fsp.rm(dir,{recursive:true,force:true});
    throw error;
@@ -174,7 +174,7 @@ class ZipUpdate{
   try{
    if(!staged.files.length)throw Error('ZIP 內沒有檔案');this.remember('sourceFolders',path.dirname(filename));
    if(this.sessionDir)await fsp.rm(this.sessionDir,{recursive:true,force:true}).catch(()=>{});
-   this.plan=null;this.sessionDir=staged.dir;this.files=staged.files;this.roots=staged.roots;this.selected.zipPath=filename;return this.state();
+   this.archiveStamp=staged.identity;this.plan=null;this.sessionDir=staged.dir;this.files=staged.files;this.roots=staged.roots;this.selected.zipPath=filename;return this.state();
   }catch(error){await fsp.rm(staged.dir,{recursive:true,force:true});throw error;}
  });}
  async previewBatch(paths,target,mode){return this.guard(async()=>{
@@ -331,8 +331,9 @@ class ZipUpdate{
    rows.push({...row,relative,destination,before,status:error?'blocked':before===null?'added':same(before,row)?'same':'changed',error});this.emit('compare',rows.length,selected.length,relative);
   }
   const structureWarning=await this.compareStructure(rows);this.check();if(directoryIdentity(this.selected.target)!==targetIdentity)throw Error('目標資料夾已變更，請重新比較');
-  this.plan={token:crypto.randomUUID(),revision:0,at:this.now(),sourceRoot,target:this.selected.target,targetIdentity,zipPath:this.selected.zipPath,structureWarning,rows};
-  const {targetIdentity:_identity,...summary}=this.plan;return {...summary,rows:rows.map(({stage,hash,before,...r})=>r)};
+  this.plan={archiveStamp:this.archiveStamp,token:crypto.randomUUID(),revision:0,at:this.now(),sourceRoot,target:this.selected.target,targetIdentity,zipPath:this.selected.zipPath,structureWarning,rows};
+  const {targetIdentity:_identity,archiveStamp:_stamp,...summary}=this.plan;
+  return {...summary,rows:rows.map(({stage,hash,before,...r})=>({...r,targetSize:before?.size??null}))};
  });}
  async targetOnly(token,page=0,refresh=false){return this.guard(async()=>{
   const plan=this.plan;if(!plan||plan.token!==token||this.now()-plan.at>30*60*1000)throw Error('預覽已失效，請重新比較');
@@ -385,6 +386,13 @@ class ZipUpdate{
    await removeReviewFile(previous?.stage);
    return {id,review:null,revision:++plan.revision};
   }
+  if(request.fileChoice==='incoming'||request.fileChoice==='current'){
+   const kind=request.fileChoice,bytes=kind==='incoming'?row:row.before;
+   if(!bytes)throw Error('目標已變更，請重新比較');
+   row.review={kind,choices:[],whole:kind,manual:false,size:bytes.size,hash:bytes.hash};
+   await removeReviewFile(previous?.stage);
+   return {id,review:{kind,size:bytes.size,manual:false},revision:++plan.revision};
+  }
   const {maxBytes,compareInWorker}=require('./text-compare-ipc');
   const {decode,encode}=require('./text-compare-engine');
   const [incoming,current]=await Promise.all([this.readTextSource(token,id,0),this.readTextSource(token,id,1)]);
@@ -419,6 +427,7 @@ class ZipUpdate{
  });}
  async apply(token,ids,revision){return this.guard(async()=>{
   const {plan,rows}=this.getPlan(token,ids);
+  if(plan.archiveStamp&&archiveIdentity(plan.zipPath)!==plan.archiveStamp)throw Error('來源 ZIP 已變更，請重新開啟 ZIP 並比較');
   if(revision!==undefined&&revision!==plan.revision)throw Error('審查結果已變更，請重新確認套用。');
   this.plan=null;const id=crypto.randomUUID(),dir=path.join(this.root,'runs',id),manifestPath=path.join(dir,'manifest.json');await fsp.mkdir(dir,{recursive:true});
   const output=row=>row.review?.kind==='merged'?row.review:row;

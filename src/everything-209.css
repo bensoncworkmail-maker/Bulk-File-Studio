@@ -169,3 +169,6 @@ article{border-left:1px solid var(--l);max-width:94vw}article .grab{left:-4px;ri
  .everything-editor-results th:last-child{width:76px}
  .everything-editor-results td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:6px}
 }
+
+/* DS151–153: the scrollport extends to the panel edge. */
+#tracking-page.et209 .et-side>.scroll.grow{margin-inline-end:-12px;padding-inline-end:6px;scrollbar-gutter:stable;scrollbar-width:thin}
