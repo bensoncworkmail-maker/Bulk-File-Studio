@@ -172,6 +172,7 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
   }finally{
    elapsed=performance.now()-started;completed=new Date().toLocaleString();
    activeRow=null;running=false;resume.querySelector('span').textContent='批次結果';
+   window.zipHistory?.record('批次建立',items.map(r=>({relative:r.path||r.job?.name||r.config?.filename||'ZIP',state:r.state,error:r.note,size:r.size})),output.path);
    pref.packHistory.unshift({time:new Date().toLocaleString(),report:report()});pref.packHistory.length=Math.min(15,pref.packHistory.length);
    save();draw();status('批次完成 · '+summary());
    const dirs=directories(rules.summary(items).files);
@@ -222,14 +223,20 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
    if(pref.previousPack)location.append(button('載入上次批次','clock',()=>select(pref.previousPack.ids,pref.previousPack.output)));
   }
   if(files.length){
-   const locations=[...(base?[op('開啟共同輸出位置',()=>invoke('job-open',base))]:[]),
-    ...dirs.map(path=>op(path,()=>invoke('job-open',path))),
+   const show=async(path,group)=>{
+    if(!pref.options.selectOutputs)return invoke('job-open',path);
+    const result=await invoke('create-reveal',{root:path,files:group});
+    if(result&&(result.missing||!result.selected))status((result.selected?'已選取 '+result.selected+' 項':'已開啟資料夾，未能選取')+' · 找不到 '+result.missing+' 個 ZIP',true);
+   };
+   const revealDir=path=>show(path,files.filter(f=>parent(f)===path));
+   const locations=[...(base?[op('僅開啟資料夾',()=>invoke('job-open',base))]:[]),...(base?[op('開啟共同輸出位置',()=>show(base,files))]:[]),
+    ...dirs.map(path=>op(path,()=>revealDir(path))),
     op('複製所有輸出位置',()=>copy(dirs.join('\n'))),op('開啟所有輸出資料夾',async()=>{
      if(dirs.length>5&&!confirm('開啟 '+dirs.length+' 個資料夾？'))return;
-     for(const path of dirs)await invoke('job-open',path);
+     for(const path of dirs)await revealDir(path);
     })];
    const copyFiles=()=>invoke('create-copy',files);
-   actions.append(split('開啟輸出位置','folder',e=>base?invoke('job-open',base):menu(e,locations),locations),
+   actions.append(split('開啟輸出位置','folder',e=>base?show(base,files):menu(e,locations),locations),
     split('複製 ZIP','copy',copyFiles,[op('複製 ZIP 檔案',copyFiles),op('複製完整路徑',()=>copy(files.join('\n'))),
      op('複製檔案名稱',()=>copy(files.map(f=>f.slice(parent(f).length)).join('\n'))),op('複製結果摘要',()=>copy(detail.textContent))]));
   }

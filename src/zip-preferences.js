@@ -2,7 +2,7 @@
 (()=>{
  const filters=['changes','all','added','changed','same','blocked','checked','unreviewed'];
  const modes=['各工作原有位置','統一資料夾','統一位置／依工作分資料夾'];
- const defaults={filter:'changes',strategy:'fixed',retain:true,remember:true,autoOpen:false,delay:true,
+ const defaults={filter:'changes',strategy:'fixed',retain:true,remember:true,selectOutputs:true,autoOpen:false,delay:true,
   cache:true,limit:5,position:true,auto:true,collapse:true,icons:true,motion:'system',rememberLayout:true,
   rememberSort:true,rememberColumns:true,rememberSidebar:true,rememberSetup:true};
  function policy(pref,override){
@@ -15,7 +15,7 @@
   const candidate=existing&&o.retain?existing:o.strategy==='job'&&id?pref.filters?.[id]:o.strategy==='last'?pref.lastFilter:null;
   return [candidate,o.filter,'changes'].find(x=>filters.includes(x));
  }
- function stage(ms){return ms<150?0:ms<500?1:ms<2000?2:ms<5000?3:4;}
+ function stage(ms){return ms<300?0:ms<800?1:ms<2000?2:ms<5000?3:4;}
  // No token, content, password, selection or review can enter a display snapshot.
  function snapshots(){
   const map=new Map();
@@ -26,7 +26,7 @@
    put(j,plan,limit){
     const k=key(j);map.delete(k);
     if(!limit)return;
-    map.set(k,{zip:plan.zipPath,total:plan.rows.length,rows:plan.rows.slice(0,100).map(({relative,status,size})=>({relative,status,size}))});
+    map.set(k,{zip:plan.zipPath,total:plan.rows.length,rows:plan.rows.slice(0,100).map(({relative,status,size,targetSize})=>({relative,status,size,...(targetSize!=null?{targetSize}:{})}))});
     while(map.size>Math.max(1,Math.min(10,Number(limit)||5)))map.delete(map.keys().next().value);
    }
   };
@@ -56,7 +56,7 @@
   field('retain','重新比較保留目前篩選');field('position','保留工作閱讀位置');
   field('auto','新工作自動比較最新 ZIP');field('collapse','新工作比較後收合位置');field('rememberSetup','記住位置面板展開狀態');
   group('批次建立 ZIP');
-  field('remember','記住輸出方式及位置');field('autoOpen','完成後開啟共同位置');
+  field('remember','記住輸出方式及位置');field('selectOutputs','開啟輸出位置時選取本次成果');field('autoOpen','完成後開啟共同位置');
   o.outputMode=out.mode;
   const mode=field('outputMode','預設輸出方式',modes),pick=button('選擇資料夾','folder',async()=>{
    try{const v=await command('job-folder');if(v){out.path=v;update();}}catch(e){d.error.textContent=e.message;}
@@ -82,6 +82,17 @@
    pref.options=o;onSave();d.close();
   },'primary'));
  }
- const api={filters,modes,defaults,filter,stage,settings,snapshots,policy,summary};
+ function risk(rows,target,job=''){
+  const kinds=new Set();
+  for(const {relative} of rows){
+   if(/\.(dart|arb)$|(^|\/)pubspec\.yaml$/i.test(relative))kinds.add('Flutter');
+   if(/\.(cs|csproj)$/i.test(relative))kinds.add('API');
+   if(/\.(sql|pks|pkb)$/i.test(relative))kinds.add('DB');
+  }
+  const identify=s=>/(^|[\\/\s_-])(db|database|sql)([\\/\s_-]|$)/i.test(s)?'DB':/front[_ -]?end|flutter/i.test(s)?'Flutter':/api([\\/\s_-]|$)/i.test(s)?'API':'';
+  const expected=identify(target)||identify(job);
+  return expected&&kinds.size===1&&!kinds.has(expected)?'ZIP 內容屬於 '+[...kinds][0]+'，與 '+expected+' 目標可能不符。':'';
+ }
+ const api={risk,filters,modes,defaults,filter,stage,settings,snapshots,policy,summary};
  if(typeof module!=='undefined')module.exports=api;else window.zipPreferences=api;
 })();

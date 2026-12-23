@@ -8,6 +8,9 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-23|v1.210.5|zip-update-mode-compare|DS01～DS300|歷史明細、還原預覽及表格重驗。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.5|zip-update-mode-normal|DS01～DS300|解壓結果紀錄。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.5|zip-update-mode-create|DS01～DS300|定位本次 ZIP 及分組目錄。|PR #201 · Linux Electron 抽驗，Windows 待驗|
 |2026-12-23|v1.210.4|zip-update-mode-compare|DS01～DS300|預設篩選、延遲進度及唯讀快取。|PR #201 · Linux Electron 抽驗，Windows 待驗|
 |2026-12-23|v1.210.4|zip-update-mode-normal|DS01～DS300|共用 ZIP 設定與圖示。|PR #201 · Linux Electron 抽驗，Windows 待驗|
 |2026-12-23|v1.210.4|zip-update-mode-create|DS01～DS300|記住輸出、結果統計及分割按鈕。|PR #201 · Linux Electron 抽驗，Windows 待驗|

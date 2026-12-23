@@ -484,6 +484,7 @@
    const passwords=Object.fromEntries([...passwordFields.keys()].map(id=>[id,passwordFor(id)]).filter(([,password])=>password));
    clearPasswords();
    const next=await api.command('batch-run',{token,passwords});
+   window.zipHistory?.record('解壓',next.rows.map(r=>({relative:r.archive,state:r.status,error:r.error})),next.target||target||'');
    result=next;recycled=new Map();invalidate();
    for(const row of result.rows)if(row.status==='completed')sources.delete(key(row.archive));
    renderSources();renderResult();

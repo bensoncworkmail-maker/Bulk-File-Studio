@@ -21,7 +21,7 @@ test('ZU21–40 fixed, last, per-job and repeat filters persist with safe fallba
  p.options.filter='bad';assert.equal(rules.filter(p,'c'),'changes');
 });
 test('ZU41–60 loading thresholds avoid flashing',()=>{
- assert.deepEqual([0,149,150,499,500,1999,2000,4999,5000].map(rules.stage),[0,0,1,1,2,2,3,3,4]);
+ assert.deepEqual([0,299,300,799,800,1999,2000,4999,5000].map(rules.stage),[0,0,1,1,2,2,3,3,4]);
 });
 test('ZU81–100 and ZU221–240 display cache bounded, job specific and free of review state',()=>{
  const cache=rules.snapshots(),a={id:'a',target:'A'},b={id:'b'},plan={zipPath:'test.zip',token:'x',rows:Array.from({length:120},()=>({id:1,status:'changed',relative:'test',review:{merged:'secret'},password:'password',size:3}))};
@@ -37,4 +37,11 @@ test('ZU81–100 and ZU221–240 display cache bounded, job specific and free of
 test('ZU161–180 aggregates include successful archives only',()=>{
  const rows=['成功','失敗','預覽','模擬完成','已停止'].map((state,i)=>({state,path:String(i),count:2,size:5,raw:10}));
  assert.deepEqual(rules.summary(rows),{count:2,size:5,raw:10,files:['0']});
+});
+test('project mismatch only escalates identifiable sources',()=>{
+ const risk=require('../src/zip-preferences').risk;
+ assert.match(risk([{relative:'lib/main.dart'}],'C:\\DB_Source\\New'),/Flutter/);
+ assert.match(risk([{relative:'a.sql'}],'C:\\HrAPI'),/DB/);
+ assert.equal(risk([{relative:'a.cs'}],'C:\\HrAPI'),'');
+ assert.equal(risk([{relative:'a.md'}],'C:\\DB'),'');
 });

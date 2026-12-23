@@ -463,6 +463,7 @@ app.whenReady().then(() => {
       if(process.platform!=='win32'||!nativeFileIcons)return '';
       return nativeFileIcons.byExtension(ext);
     },
+    reveal:process.platform==='win32'?(folder,items)=>nativeFileIcons.reveal(folder,items):null,
     copyArchives:files=>process.platform==='win32'?nativeFileIcons.copyArchives(files):clipboard.writeText(files.join('\n')),
     root:app.getPath('userData'),downloads:app.getPath('downloads'),dialog,parent:()=>win,fileOperation,
     progress:value=>send(win,'zip-update-progress',value),tracking:()=>everythingTracking,trash:filepath=>nativeShell.trashItem(filepath),

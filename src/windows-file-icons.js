@@ -51,6 +51,7 @@ class WindowsFileIcons{
   if(!/^[a-z0-9]{1,12}$/.test(ext))return Promise.resolve('');
   return this.worker.request({path:'file.'+ext,byType:true});
  }
+ reveal(folder,items){return this.worker.request({reveal:folder,items});}
  copyArchives(files){return this.worker.request({copyArchives:files});}
  async get(filepath,options){
   if(this.platform!=='win32')return this.getFileIcon(filepath,options);

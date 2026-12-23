@@ -9,6 +9,26 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
 public static class StudioFileIcon {
+ [DllImport("shell32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)] static extern IntPtr ILCreateFromPathW(string path);
+ [DllImport("shell32.dll",ExactSpelling=true)] static extern IntPtr ILFindLastID(IntPtr pidl);
+ [DllImport("shell32.dll",ExactSpelling=true)] static extern void ILFree(IntPtr pidl);
+ [DllImport("shell32.dll",ExactSpelling=true)] static extern int SHOpenFolderAndSelectItems(IntPtr folder,uint count,IntPtr[] children,uint flags);
+ public static void Reveal(string path,string[] items) {
+  IntPtr[] absolute=new IntPtr[items.Length],children=new IntPtr[items.Length];
+  IntPtr folder=ILCreateFromPathW(path);
+  if(folder==IntPtr.Zero) throw new DirectoryNotFoundException();
+  try {
+   for(int i=0;i<items.Length;i++) {
+    absolute[i]=ILCreateFromPathW(items[i]);
+    if(absolute[i]==IntPtr.Zero) throw new FileNotFoundException();
+    children[i]=ILFindLastID(absolute[i]);
+   }
+   Marshal.ThrowExceptionForHR(SHOpenFolderAndSelectItems(folder,(uint)items.Length,children,0));
+  } finally {
+   foreach(IntPtr p in absolute) if(p!=IntPtr.Zero) ILFree(p);
+   ILFree(folder);
+  }
+ }
  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
  struct Info {
   public IntPtr icon; public int index; public uint attributes;
@@ -52,7 +72,10 @@ public static class StudioFileIcon {
 while ($null -ne ($line = [Console]::ReadLine())) {
  try {
   $request = $line | ConvertFrom-Json
-  if ($request.copyArchives) {
+  if ($request.reveal) {
+   [StudioFileIcon]::Reveal([string]$request.reveal,[string[]]$request.items)
+   $value = 'selected'
+  } elseif ($request.copyArchives) {
    Add-Type -AssemblyName System.Windows.Forms
    $files = New-Object System.Collections.Specialized.StringCollection
    $files.AddRange([string[]]$request.copyArchives)

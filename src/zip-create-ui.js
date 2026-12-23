@@ -305,6 +305,7 @@
     on('run', async () => {
       clearPreview();
       result = await api.command('create-run', config());
+      if(!result.previewOnly)window.zipHistory?.record('建立 ZIP',[{relative:result.path,state:'成功',size:result.size}],result.path);
       $('result').hidden = false;
       $('result-path').textContent = result.path;
       $('result-summary').textContent = result.count + ' 個檔案 · ' + formatSize(result.size) +

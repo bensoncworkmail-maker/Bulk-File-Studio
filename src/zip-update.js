@@ -470,10 +470,46 @@ class ZipUpdate{
   return checked?'完整':'無需備份';
  }
  readRun(id){if(typeof id!=='string'||!ID.test(id)||!this.history.runs.some(r=>r.id===id))throw Error('更新記錄不存在');const dir=path.join(this.root,'runs',id),file=path.join(dir,'manifest.json'),run=readJSON(file,null);if(!run||run.id!==id||!Array.isArray(run.items)||run.items.length>this.limits.entries)throw Error('更新記錄損壞');assertLocalPath(run.target);const events=path.join(dir,'events.jsonl');if(fs.existsSync(events)){assertLocalPath(events);if(fs.statSync(events).size>32*1024*1024)throw Error('更新記錄過大');const rows=new Map(run.items.map(r=>[r.id,r])),lines=fs.readFileSync(events,'utf8').split('\n');for(let i=0;i<lines.length;i++){if(!lines[i])continue;let event;try{event=JSON.parse(lines[i]);}catch(e){if(i===lines.length-1)break;throw Error('更新記錄損壞');}const row=rows.get(event.id);if(row&&['backed-up','writing','applied','failed','restored'].includes(event.state)){row.state=event.state;row.error=String(event.error||'').slice(0,2000);}}}return {dir,file,run};}
+ historyDestination(run,item){
+  if(run.targetIdentity&&directoryIdentity(run.target)!==run.targetIdentity)throw Error('還原目標資料夾身分已變更');const relative=entryPath(item.relative),dest=path.resolve(run.target,...relative.split('/'));if(!within(run.target,dest)||within(this.protectedRoot,dest)||!ID.test(item.id))throw Error('還原路徑無效');assertLocalPath(dest);return dest;
+ }
+ async historyDiff(dir,item,dest){
+  return this.guard(async()=>{
+   const backup=path.join(dir,item.id+'.bak');
+   if(!item.before||!item.after||Math.max(item.before.size,item.after.size)>262144)throw Error('僅供比較 256 KB 以內的文字檔');
+   const read=async(file,expected)=>{
+    if(!same(await fingerprint(file,()=>this.check(),262144),expected))throw Error('檔案已變更，無法比對原始版本');
+    const bytes=await fsp.readFile(file);
+    if(bytes.includes(0)||crypto.createHash('sha256').update(bytes).digest('hex')!==expected.hash)throw Error('無法讀取文字版本');
+    return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+   };
+   return [await read(backup,item.before),await read(dest,item.after)];
+  });
+ }
+ async undoPreview(id){
+  return this.guard(async()=>{
+   const {dir,run}=this.readRun(id),rows=[];
+   for(const item of run.items){
+    this.check();
+    const row={relative:item.relative,state:'skipped'};rows.push(row);
+    if(!['applied','writing'].includes(item.state))continue;
+    try{
+     const dest=this.historyDestination(run,item);
+     const actual=await fingerprint(dest,()=>this.check(),this.limits.file);
+     if(run.kind==='local'&&actual&&(fs.lstatSync(dest).nlink>1||(actual.mode&0o222)===0))throw Error('硬連結或唯讀檔案');
+     if(same(actual,item.before))continue;
+     if(!same(actual,item.after))throw Error('更新後已變更或不存在');
+     if(item.before&&!same(await fingerprint(path.join(dir,item.id+'.bak'),()=>this.check(),this.limits.file),item.before))throw Error('備份遺失或已變更');
+     row.state=item.before?'recover':'remove';
+    }catch(e){this.check();row.state='conflict';row.error=e.message;}
+   }
+   return rows;
+  });
+ }
  async undo(id){return this.guard(async()=>{
   const {dir,file,run}=this.readRun(id);
   for(let i=run.items.length-1;i>=0;i--){if(this.canceled)break;const item=run.items[i];if(!['applied','writing'].includes(item.state))continue;let temp;
-   try{if(run.targetIdentity&&directoryIdentity(run.target)!==run.targetIdentity)throw Error('還原目標資料夾身分已變更');const relative=entryPath(item.relative),dest=path.resolve(run.target,...relative.split('/'));if(!within(run.target,dest)||within(this.protectedRoot,dest)||!ID.test(item.id))throw Error('還原路徑無效');assertLocalPath(dest);const actual=await fingerprint(dest,()=>this.check(),this.limits.file);if(run.kind==='local'&&actual&&(fs.lstatSync(dest).nlink>1||(actual.mode&0o222)===0))throw Error('還原目標為硬連結或唯讀檔案');if(same(actual,item.before)){item.state='restored';item.error='';continue;}if(!same(actual,item.after))throw Error('檔案在更新後已變更或不存在，已保留目前版本');
+   try{const dest=this.historyDestination(run,item);const actual=await fingerprint(dest,()=>this.check(),this.limits.file);if(run.kind==='local'&&actual&&(fs.lstatSync(dest).nlink>1||(actual.mode&0o222)===0))throw Error('還原目標為硬連結或唯讀檔案');if(same(actual,item.before)){item.state='restored';item.error='';continue;}if(!same(actual,item.after))throw Error('檔案在更新後已變更或不存在，已保留目前版本');
     if(item.before){const backup=path.join(dir,item.id+'.bak');if(!same(await fingerprint(backup,()=>this.check(),this.limits.file),item.before))throw Error('備份遺失或已變更');temp=path.join(path.dirname(dest),'.bfs-undo-'+crypto.randomUUID()+'.tmp');await fsp.copyFile(backup,temp,fs.constants.COPYFILE_EXCL);await fsp.chmod(temp,item.before.mode&0o777);if(!same(await fingerprint(temp,()=>this.check(),this.limits.file),item.before))throw Error('還原校驗不一致');}
     this.check();if(!same(await fingerprint(dest,()=>this.check(),this.limits.file),item.after))throw Error('檔案在還原期間變更');assertLocalPath(dest);if(temp){await fsp.rename(temp,dest);temp=null;}else await fsp.unlink(dest);item.state='restored';item.error='';
    }catch(e){if(e.code==='CANCELED')this.canceled=true;item.error=e.message;}finally{if(temp)await fsp.rm(temp,{force:true});logItem(dir,item);}this.emit('undo',run.items.length-i,run.items.length,item.relative);

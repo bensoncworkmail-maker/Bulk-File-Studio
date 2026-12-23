@@ -354,7 +354,7 @@
   }
   update();$('pagination').textContent=p.total?`第 ${page+1}／${p.last+1} 頁 · ${currentRows().length} 個檔案`:'';
  }
- function renderHistory(){$('history').replaceChildren();for(const run of data.runs){const row=node('article');window.zipGlyph(row,run.zipPath);row.append(node('strong',(labels[run.status]||run.status)+' · '+new Date(run.date).toLocaleString()),node('p',run.zipPath+'\n→ '+run.target,'zip-update-path'));for(const [text,action]of [['查看結果','details'],['開啟目標','open-target'],['備份／記錄','open-backup'],['還原這次更新','undo']]){const button=node('button',text,'btn btn-ghost');button.type='button';button.addEventListener('click',()=>runTask(async()=>{const value=await api.command(action,run.id);if(['undo','details'].includes(action)&&!value.canceled){lastResult=value;await refresh();report(value);$('history-panel').open=true;jump('history-panel');}}));if(action==='undo'&&run.status==='restored')button.hidden=true;row.append(button);}$('history').append(row);}if(lastResult){const failures=lastResult.rows.filter(r=>r.error),rows=failures.length?failures:lastResult.rows,block=node('section'),list=node('ul');block.append(node('p',(failures.length?'未完成／衝突 ':'更新結果 ')+rows.length+' 個'+(rows.length>100?'（先顯示 100 個，完整記錄可從「備份／記錄」開啟）':'')));for(const row of rows.slice(0,100))list.append(node('li',({applied:'已套用',restored:'已還原',failed:'失敗',pending:'未執行',writing:'需核對','backed-up':'已備份'}[row.state]||row.state)+' · '+row.relative+(row.resolution?'（'+reviewLabels[row.resolution]+'）':'')+(row.error?'：'+row.error:'')));block.append(list);$('history').prepend(block);}}
+ function renderHistory(){if(desk?.history)return;$('history').replaceChildren();for(const run of data.runs){const row=node('article');window.zipGlyph(row,run.zipPath);row.append(node('strong',(labels[run.status]||run.status)+' · '+new Date(run.date).toLocaleString()),node('p',run.zipPath+'\n→ '+run.target,'zip-update-path'));for(const [text,action]of [['查看結果','details'],['開啟目標','open-target'],['備份／記錄','open-backup'],['還原這次更新','undo']]){const button=node('button',text,'btn btn-ghost');button.type='button';button.addEventListener('click',()=>runTask(async()=>{const value=await api.command(action,run.id);if(['undo','details'].includes(action)&&!value.canceled){lastResult=value;await refresh();report(value);$('history-panel').open=true;jump('history-panel');}}));if(action==='undo'&&run.status==='restored')button.hidden=true;row.append(button);}$('history').append(row);}if(lastResult){const failures=lastResult.rows.filter(r=>r.error),rows=failures.length?failures:lastResult.rows,block=node('section'),list=node('ul');block.append(node('p',(failures.length?'未完成／衝突 ':'更新結果 ')+rows.length+' 個'+(rows.length>100?'（先顯示 100 個，完整記錄可從「備份／記錄」開啟）':'')));for(const row of rows.slice(0,100))list.append(node('li',({applied:'已套用',restored:'已還原',failed:'失敗',pending:'未執行',writing:'需核對','backed-up':'已備份'}[row.state]||row.state)+' · '+row.relative+(row.resolution?'（'+reviewLabels[row.resolution]+'）':'')+(row.error?'：'+row.error:'')));block.append(list);$('history').prepend(block);}}
  function renderComparison(){
   const target=plan?.target||data.selected.target,sourceRoot=plan?.sourceRoot??$('root').value;
   $('compare-target').textContent=target||'尚未選擇目標';
@@ -367,6 +367,7 @@
   if(!warning.hidden&&desk){
    const text=node('span',warning.textContent+(plan.checkTarget?' 已取消預設勾選。':''));
    warning.replaceChildren(node('strong','⚠'),text);
+   desk.riskActions(warning);
    for(const [title,id] of [['核對目標','targets'],['調整 ZIP 根目錄','root']]){
     const btn=node('button',title,'btn btn-ghost');btn.onclick=()=>{desk.showSetup();$(id).focus();};warning.append(btn);
    }
@@ -387,6 +388,11 @@
   plan=await api.command('preview',$('root').value);
   if(plan.checkTarget&&!plan.structureWarning)plan.structureWarning='沒有相同的相對路徑，套用將全數新增。請核對目標及 ZIP 根目錄。';
   if(omit.length)plan.rows=plan.rows.filter(r=>!window.zipJobs.excluded(r,omit));
+  const risk=window.zipPreferences?.risk(plan.rows,data.selected.target,desk?.jobName());
+  if(risk||desk?.mismatch()){
+   plan.checkTarget=true;
+   plan.structureWarning=[risk||'ZIP 與前端目標可能不符。',plan.structureWarning].filter(Boolean).join(' ');
+  }
   selected=new Set(plan.checkTarget?[]:plan.rows.filter(eligible).map(row=>row.id));
   if(!desk?.isLoading())render();
   if(reveal){desk?.collapse();jump('comparison');}
@@ -501,7 +507,7 @@
  on('apply',async()=>{
   if(!plan||!selected.size)return;
   if((plan.structureWarning||desk?.mismatch())&&!confirm((plan.structureWarning||'來源與目標可能屬於不同專案。')+'\n'+data.selected.zipPath+'\n→ '+data.selected.target+'\n仍要進入套用確認？'))return;
-  const value=await api.command('apply',{token:plan.token,ids:[...selected],revision:plan.revision});if(!value.canceled){desk?.applied(value);invalidate();lastResult=value;if(data.selected.target)sync(await api.command('refresh-browser','target'));else await refresh();report(value);if(value.rows.some(r=>r.error)){$('history-panel').open=true;jump('history-panel');}else jump('comparison');}});
+  const value=await api.command('apply',{token:plan.token,ids:[...selected],revision:plan.revision});if(!value.canceled){desk?.applied(value);invalidate();lastResult=value;if(data.selected.target)sync(await api.command('refresh-browser','target'));else await refresh();report(value);if(desk?.history)desk.history.notice(value);else if(value.rows.some(r=>r.error)){$('history-panel').open=true;jump('history-panel');}else jump('comparison');}});
  on('open-target',()=>api.command('open-target'));on('select-all',()=>{for(const row of currentRows())if(eligible(row))selected.add(row.id);});on('select-none',()=>{selected.clear();compareAnchor=null;});
  for(const kind of ['source','target']){on(kind+'-up',async()=>{if(kind==='target'&&desk&&!desk.allow())return;const value=await api.command(kind+'-up');if(kind==='target')await compareSelection(value,{reveal:false});else{sync(value);status('已返回來源上層。');}});$(kind+'-browser-query').addEventListener('input',()=>{browserPages[kind]=0;renderBrowser(kind);controls();});for(const [suffix,delta]of [['prev',-1],['next',1]])$(kind+'-'+suffix).addEventListener('click',()=>{browserPages[kind]+=delta;renderBrowser(kind);controls();});}
  on('refresh',async()=>{await refreshLocations();status('位置清單已重新整理。');});
@@ -534,6 +540,19 @@
  if(window.zipWorkspace)document.addEventListener('DOMContentLoaded',()=>{desk=window.zipWorkspace.mount({reload:refresh,
   root,api,batch,creator,runTask,status,
   busy:()=>busy,
+  restored:async value=>{invalidate();await refresh();report(value);render();},
+  snapshot(cache,filter){
+   // Only project display values during synchronous rendering. No preview token leaves the service.
+   const saved=[plan,page,tree,treeKey,expanded,highlight,anchor,selectionKey,selected,$('query').value,$('filter').value];
+   try{
+    plan={rows:cache.rows.map((r,i)=>({...r,id:'cached-'+i,name:r.relative})),zipPath:cache.zip};
+    page=0;treeKey='';expanded=new Set();highlight=new Set();selected=new Set();
+    $('query').value='';$('filter').value=filter;
+    renderResults();
+   }finally{
+    [plan,page,tree,treeKey,expanded,highlight,anchor,selectionKey,selected,$('query').value,$('filter').value]=saved;
+   }
+  },
   reading:()=>({zip:plan?.zipPath,page,filter:$('filter').value,expanded:[...expanded].slice(0,500)}),
   restore(pos){
    if(pos.filter!==$('filter').value)return;

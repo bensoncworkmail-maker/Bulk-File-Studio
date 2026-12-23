@@ -4,7 +4,7 @@ const {randomUUID}=require('node:crypto'),zipCreate=require('./zip-create');
 function existing(filepath){
  try{return fs.lstatSync(filepath);}catch(error){if(error.code!=='ENOENT')throw error;return null;}
 }
-function register({handle,icon,copyArchives,root,downloads,dialog,parent,fileOperation,progress,openPath,locate,pickMenu,trash,onTrashed,tracking,textCompare}){
+function register({handle,icon,reveal,copyArchives,root,downloads,dialog,parent,fileOperation,progress,openPath,locate,pickMenu,trash,onTrashed,tracking,textCompare}){
  const service=new ZipUpdate(path.join(root,'zip-updates'),{progress,protectedRoot:root}),{FolderBrowser}=require('./zip-update-browser'),browsers={source:new FolderBrowser('source'),target:new FolderBrowser('target',{forbiddenRoot:root})};
  let batchBrowser=new FolderBrowser('source',{forbiddenRoot:root});
  let lockedZip,batchTarget='',lastBatchTarget='';
@@ -260,6 +260,23 @@ function register({handle,icon,copyArchives,root,downloads,dialog,parent,fileOpe
    for(const f of value)if(!recentOutputs.has(f)||!fs.lstatSync(assertLocalPath(f)).isFile())throw Error('ZIP 已移動，請重新建立');
    await copyArchives(value);return {copied:value.length};
   }
+  if(action==='create-reveal'){
+   const files=value?.files;
+   if(!Array.isArray(files)||!files.length||files.length>500||files.some(f=>!recentOutputs.has(f)))throw Error('請選擇本次建立的 ZIP');
+   const folder=path.resolve(value.root||path.dirname(files[0])),items=new Set();
+   let missing=0;
+   for(const file of files){
+    const parent=path.dirname(file),child=path.relative(folder,parent)?parent:file;
+    if(path.relative(folder,path.dirname(child)))throw Error('輸出位置不一致');
+    try{if(!fs.lstatSync(assertLocalPath(file)).isFile())throw Error();items.add(child);}catch{missing++;}
+   }
+   if(!items.size)throw Error('ZIP 已移動或不存在');
+   assertLocalPath(folder);
+   if(reveal){
+    try{await reveal(folder,[...items]);return {selected:items.size,missing};}catch{/* Open the verified directory below. */}
+   }else if(items.size===1){locate([...items][0]);return {selected:1,missing};}
+   await open(folder);return {selected:0,missing};
+  }
   if(action==='create-locate'||action==='create-open'){
    const file=value||lastCreatedZip;
    if(!recentOutputs.has(file))throw Error('請先建立 ZIP');
@@ -441,6 +458,20 @@ function register({handle,icon,copyArchives,root,downloads,dialog,parent,fileOpe
   });
   if(action==='undo')return fileOperation(async()=>{const {run}=service.readRun(value),choice=await dialog.showMessageBox(parent(),{type:'warning',title:'還原 ZIP 更新',message:'還原這次更新？',detail:run.target+'\n覆寫檔案會還原備份；這次新增的檔案會移除。更新後再次修改的檔案會保留並列為衝突。',buttons:['確認還原','取消'],defaultId:1,cancelId:1,noLink:true});return choice.response===0?service.undo(value):{canceled:true};});
   if(action==='open-target'){const folder=value?service.readRun(value).run.target:service.selected.target;assertLocalPath(folder);const error=await openPath(folder);if(error)throw Error(error);return {opened:true};}
+  if(action==='undo-preview')return service.undoPreview(value);
+  if(action==='history-details'){
+   const {run}=service.readRun(value);
+   return run.items.map(({id,relative,state,error,before,after})=>({id,relative,state,error,overwrite:!!before,oldSize:before?.size,size:after?.size}));
+  }
+  if(action==='history-file'){
+   const {run,dir}=service.readRun(value.id),item=run.items.find(x=>x.id===value.item);
+   if(!item)throw Error('找不到更新項目');
+   const dest=service.historyDestination(run,item);
+   if(!fs.lstatSync(dest).isFile())throw Error('檔案已移動');
+   if(value.mode==='compare')return service.historyDiff(dir,item,dest);
+   if(value.mode==='open'){assertSafeOpen(dest);return open(dest);}
+   locate(dest);return {opened:true};
+  }
   if(action==='details'){const {dir,run}=service.readRun(value);return service.result(run,dir);}
   if(action==='open-backup'){const {dir}=service.readRun(value);assertLocalPath(dir);const error=await openPath(dir);if(error)throw Error(error);return {opened:true};}
   throw Error('ZIP 更新操作無效');

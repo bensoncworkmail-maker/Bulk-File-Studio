@@ -341,29 +341,20 @@
    const setPath=(btn,label,path)=>{btn.title=path;btn.querySelector('span').textContent=label+'　'+path;};
    setPath(src,'ZIP 來源',cached?base(cached.zip):j.mask||j.source);setPath(to,'目標',j.target);
    message.textContent='尋找 ZIP · '+j.name;meter.removeAttribute('value');
-   cacheView.replaceChildren();
-   if(cached){
-    cacheView.append(make('strong','','正在重新確認 · 上次比較 '+cached.total+' 項 · 僅供閱讀'));
-    const labels={changed:'內容不同',blocked:'無法處理',same:'相同',added:'新增'};
-    for(const row of cached.rows){
-     const line=make('div');line.append(make('span','',row.relative),make('small','',labels[row.status]||''));
-     cacheView.append(line);
-    }
-   }
-   cacheView.hidden=true;
+   history.clear();
+   comp.inert=true;
+   main.classList.toggle('zv-wait',!same&&!cached);
+   if(cached&&!same)ctx.snapshot(cached,rules.filter(pref,j.id));
+   if(same||cached)message.textContent+=' · 上次結果唯讀'+(!same&&cached.total>100?'（前 100 項）':'');
    const tick=()=>{
     const ms=performance.now()-start,stage=pref.options.delay?rules.stage(ms):Math.max(2,rules.stage(ms));
-    if(stage){
-     main.classList.add('zu-pending');
-     cacheView.hidden=!cached||!!pending;
-    }
     loader.hidden=!stage;loader.dataset.stage=stage;
     time.textContent=stage===4?Math.floor(ms/1000)+' 秒':'';
    };
    tick();const timer=setInterval(tick,50);
    return ()=>{
     clearInterval(timer);main.classList.remove('zu-pending');comp.removeAttribute('aria-busy');
-    loader.hidden=cacheView.hidden=true;cacheView.replaceChildren();loadingJob=null;loading=false;
+    loader.hidden=true;comp.inert=false;main.classList.remove('zv-wait');loadingJob=null;loading=false;
     title.textContent=oldTitle;refresh();
    };
   };
@@ -373,7 +364,7 @@
   }
   async function open(...args){
    if(loading){
-    pending=args;++serial;loadingJob=args[0];cacheView.hidden=true;cacheView.replaceChildren();
+    pending=args;++serial;loadingJob=args[0];main.classList.add('zv-wait');
     title.textContent=loadingJob.name;message.textContent='切換至 '+loadingJob.name;
     paint();busyControls();await command('cancel');return;}
    if(ctx.busy())return;
@@ -430,7 +421,7 @@
   const setup=by('setup');
   const modePicker=document.getElementById('zip-workspace-mode');
   if(modePicker)modePicker.hidden=true;
-  header.append(tools);tools.append(ico('重新整理','sync',()=>by('refresh').click()),ico('歷史紀錄與還原','clock',()=>{if(getMode()!=='compare')by('mode-compare').click();by('go-history').click();}),
+  header.append(tools);tools.append(ico('重新整理','sync',()=>by('refresh').click()),ico('歷史紀錄與還原','clock',e=>history.quick(e)),
    ico('更多操作','more',e=>menu(e,[op('檔案比較',()=>by('file-compare').click()),
     ...['folder','file','archive','text'].map((v,i)=>op(['資料夾比較','一般檔案比較','ZIP 比較','文字比較'][i],()=>{modePicker.value=v;modePicker.dispatchEvent(new Event('change'));})),op('批次紀錄',runner.history),op('ZIP 工具設定',settings),op('還原打包版面尺寸',()=>document.getElementById('zip-create-reset-layout').click())])),
    sidebarToggle,runner.resume,split,add,fold);
@@ -633,10 +624,9 @@ top.append(other);
   const countObserver=new MutationObserver(()=>{onlyLabel=summary.querySelector('.zj-only span')?.textContent||'目標獨有';});
   countObserver.observe(by('target-only-status'),{childList:true});
   loader.hidden=true;loader.setAttribute('role','status');
-  const time=make('small'),cacheView=make('section','zu-cache');
-  cacheView.hidden=true;main.append(cacheView);
+  const time=make('small');
   loader.append(message,time,meter,button('取消比較','x',()=>{pending=null;by('cancel').click();}));
-  main.append(panel,loader);
+  main.append(panel);comp.before(loader);
   const grip=make('div','zt-grip'),caption=make('div','zt-caption');
   caption.append(make('strong','','目標獨有檔案（唯讀）'),ico('關閉目標獨有檔案','x',()=>panel.open=false));
   panel.querySelector('summary').after(grip,caption);
@@ -709,9 +699,16 @@ top.append(other);
 
 
   by('mode-create').addEventListener('click',()=>{if(runner.isOpen())runner.hide();});
+  const history=window.zipHistory.mount({ctx,main,rail,header,comp,by,make,button,ico,op,menu,command,copy,pref,save,current,base,status,
+   reset:()=>{snapshots.clear();reading.clear();}});
   by('filter').value=rules.filter(pref);if(pref.flat)ctx.flat(true);refresh();
-  return {refresh,allow,mismatch,scene,isLoading:()=>loading,options:()=>pref.options,filter:(j,existing)=>rules.filter(pref,j?.id||current()?.id,existing),linked:()=>pref.linked,compact:()=>pref.compact!==false,decorate,syncSelection,cancelWait:()=>{waiting=null;},hasJob:()=>!!current(),pinned:()=>pref.pin,activeCompare:()=>current()?.mode==='compare',latest:()=>launch(current(),'quick'),
-   applied:r=>{snapshots.clear();reading.clear();if(current()&&matched&&r.status==='completed'){current().last=matched;save();}},
+  return {history,jobName:()=>loadingJob?.name||current()?.name,
+   riskActions:box=>{
+    box.append(button('另選 ZIP','folder',()=>current()?open(current(),'choose'):by('choose')?.click()));
+    if(current())box.append(button('編輯規則','edit',()=>edit(current())));
+   },
+   refresh,allow,mismatch,scene,isLoading:()=>loading,options:()=>pref.options,filter:(j,existing)=>rules.filter(pref,j?.id||current()?.id,existing),linked:()=>pref.linked,compact:()=>pref.compact!==false,decorate,syncSelection,cancelWait:()=>{waiting=null;},hasJob:()=>!!current(),pinned:()=>pref.pin,activeCompare:()=>current()?.mode==='compare',latest:()=>launch(current(),'quick'),
+   applied:r=>{history.tag(r);snapshots.clear();reading.clear();if(current()&&matched&&r.status==='completed'){current().last=matched;save();}},
    busyControls,position:j=>pref.pin||(manual??!j.collapse),showSetup(){manual=setup.open=true;syncSetup();},
    progress(v){
     runner.progress(v);

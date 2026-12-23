@@ -260,3 +260,19 @@ test('batch subfolders are previewed without writes and created only on publish'
     await assert.rejects(invoke('create-run', { ...config, batchSubfolder }));
   }
 });
+test('Explorer selects only successful output files or their direct subfolders', async t => {
+  const {config,target,start}=fixture(t);
+  const calls=[];
+  const {invoke}=start({reveal:(root,items)=>calls.push({root,items})});
+  const a=await invoke('create-run',config),b=await invoke('create-run',config);
+  const files=[a.path,b.path];
+  await invoke('create-reveal',{files});
+  assert.deepEqual(calls[0],{root:target,items:files});
+  await invoke('create-reveal',{root:path.dirname(target),files});
+  assert.deepEqual(calls[1].items,[target]);
+  await assert.rejects(invoke('create-reveal',{root:path.dirname(path.dirname(target)),files}),/不一致/);
+  await assert.rejects(invoke('create-reveal',{files:[path.join(target,'old.zip')]}),/本次/);
+  fs.unlinkSync(a.path);
+  assert.equal((await invoke('create-reveal',{files})).missing,1);
+  assert.deepEqual(calls[2].items,[b.path]);
+});

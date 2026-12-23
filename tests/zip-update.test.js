@@ -91,3 +91,18 @@ test('ZIP preview blocks a file ancestor even if Windows reports a missing child
  await assert.rejects(h.service.apply(plan.token,[plan.rows[0].id]),/不可套用/);
  assert.equal(fs.readFileSync(parent,'utf8'),'keep');
 });
+test('history preview has no side effects and undo rechecks edits after preview',async t=>{
+ const h=await fixture(t),file=path.join(h.target,'old.txt');
+ fs.writeFileSync(file,'old');await h.zip({'old.txt':'next',b:'new',c:'new'});h.service.setTarget(h.target);
+ const plan=await h.service.preview(),v=await h.service.apply(plan.token,plan.rows.map(r=>r.id));
+ const {dir,run}=h.service.readRun(v.id),item=run.items.find(x=>x.relative==='old.txt');
+ assert.deepEqual(await h.service.historyDiff(dir,item,file),['old','next']);
+ fs.writeFileSync(path.join(h.target,'c'),'changed');
+ const rows=await h.service.undoPreview(v.id);
+ assert.deepEqual(rows.map(x=>x.state).sort(),['conflict','recover','remove']);
+ assert.equal(fs.readFileSync(file,'utf8'),'next');
+ fs.writeFileSync(file,'new edit');
+ assert.equal((await h.service.undo(v.id)).restored,1);
+ assert.equal(fs.readFileSync(file,'utf8'),'new edit');
+ assert.equal(fs.readFileSync(path.join(h.target,'c'),'utf8'),'changed');
+});
