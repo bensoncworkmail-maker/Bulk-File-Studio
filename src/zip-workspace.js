@@ -85,7 +85,7 @@
    const jobs=pref.jobs.filter(j=>find([j.name,j.source,j.target,j.group,j.mask].join(' ')));
    const sets=[jobs,jobs.filter(j=>j.pin),pref.recent.map(id=>jobs.find(j=>j.id===id)).filter(Boolean)];
    ['全部工作','已釘選','最近使用'].forEach((s,i)=>{
-    const b=button(s,['grid','pin','clock'][i],()=>{scope=i;paint();},scope===i?'on':'');b.append(make('small','',sets[i].length));list.append(b);
+    const b=button(s,['grid','pin','clock'][i],()=>{scope=i;paint();},scope===i?(current()||runner.size()?'on':'zj-scope'):'');b.append(make('small','',sets[i].length));list.append(b);
    });
    const visible=sets[scope];
    if(scope!==2&&pref.sort)visible.sort((a,b)=>pref.sort===1?a.name.localeCompare(b.name,'zh-Hant'):Number(b.pin)-Number(a.pin));

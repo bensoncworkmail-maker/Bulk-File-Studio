@@ -99,7 +99,8 @@
   rememberSelection();
  }
  function visible(){return active&&!$('tracking-page').classList.contains('hidden')&&!document.hidden;}
- function schedule(){clearInterval(timer);if(active&&data.refreshSeconds)timer=setInterval(()=>{if(visible()&&!busy&&!loading&&!renaming&&!selected.size&&!document.querySelector('dialog[open]')&&current()?.enabled&&ready())void refresh();},data.refreshSeconds*1000);}
+ const retry=new Map();
+ function schedule(){clearInterval(timer);if(active&&data.refreshSeconds)timer=setInterval(()=>{if(visible()&&!busy&&!loading&&!renaming&&!selected.size&&!document.querySelector('dialog[open]')&&current()?.enabled&&ready()&&Date.now()>=(retry.get(currentId)?.after||0))void refresh();},data.refreshSeconds*1000);}
  async function load(update=false){
   if(renaming?.mode==='inline'||tagEditing&&busy){pendingLoad=true;return;}
   pendingLoad=false;
@@ -116,10 +117,16 @@
  }
  async function refresh(){
   const query=current();if(!query||busy||renaming?.mode==='inline'||!ready()||!query.enabled)return;
-  const id=++refreshRequest;let failure='';busy=true;render();$('everything-tracking-status').textContent='正在查詢 Everything…';
-  try{const value=await api.trackingRefresh(query.id);if(id===refreshRequest&&currentId===query.id){request++;loading=false;data=value;restoreSelection();render();}}
+  const id=++refreshRequest;let failure='';busy=true;query.querying=true;render();$('everything-tracking-status').textContent='正在查詢 Everything…';
+  try{const value=await api.trackingRefresh(query.id);if(id===refreshRequest&&currentId===query.id){request++;loading=false;data=value;
+    const problem=current()?.snapshot?.error;
+    if(problem){
+     const n=Math.min(4,(retry.get(query.id)?.n||0)+1);
+     retry.set(query.id,{n,after:Date.now()+data.refreshSeconds*1000*2**n});
+    }else retry.delete(query.id);
+    restoreSelection();render();}}
   catch(error){failure=String(error.message||error);}
-  finally{busy=false;render();if(failure&&id===refreshRequest)$('everything-tracking-status').textContent=failure;
+  finally{delete query.querying;busy=false;render();if(failure&&id===refreshRequest)$('everything-tracking-status').textContent=failure;
    // Re-entry may have loaded the snapshot before this invalidated request finished.
    if(active&&id!==refreshRequest)void load(currentId!==query.id);
    else if(active&&currentId!==query.id)void refresh();

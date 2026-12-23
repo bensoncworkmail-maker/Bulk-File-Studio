@@ -467,12 +467,19 @@ app.whenReady().then(() => {
      const owner=win;
      if(!owner||owner.isDestroyed())return nativeFileIcons.reveal(folder,items);
      // A pinned window must not cover Explorer. Resume the pin when the user returns.
-     if(owner.isAlwaysOnTop()){
-      owner.setAlwaysOnTop(false);
-      owner.once('focus',()=>{if(!owner.isDestroyed())owner.setAlwaysOnTop(true);});
+     const pinned=owner.isAlwaysOnTop(),started=Date.now();
+     const restore=()=>{if(pinned&&!owner.isDestroyed())owner.setAlwaysOnTop(true);};
+     if(pinned)owner.setAlwaysOnTop(false);
+     try{
+      const handle=owner.getNativeWindowHandle().readUInt32LE(0);
+      const state=await nativeFileIcons.reveal(folder,items,handle);
+      if(state==='background')diagnostics.record('main','zip-reveal',new Error('Explorer background after '+(Date.now()-started)+' ms'));
+      return state;
+     }finally{
+      if(pinned&&!owner.isDestroyed()){
+       if(owner.isFocused())restore();else owner.once('focus',restore);
+      }
      }
-     if(owner.isFocused())owner.blur();
-     return nativeFileIcons.reveal(folder,items);
     }:null,
     copyArchives:files=>process.platform==='win32'?nativeFileIcons.copyArchives(files):clipboard.writeText(files.join('\n')),
     root:app.getPath('userData'),downloads:app.getPath('downloads'),dialog,parent:()=>win,fileOperation,
@@ -984,7 +991,7 @@ app.whenReady().then(() => {
     );
     return {rows,truncated,skipped,skippedReasons};
   });
-  handle('everything-cancel',()=>everything.cancel());
+  handle('everything-cancel',(_,id)=>id===undefined?everything.cancel():everythingTracking.cancelRefresh(id));
   handle('everything-favorite',(_,token,indices,tags)=>{const paths=everything.selection(token,indices);return require('./intranet-path').withIntranetPaths(paths,()=>{const result=favorites.addPaths(paths,tags);notifyFavorites();return result;});});
   handle('everything-to-rename',(_,token,indices)=>{const paths=everything.selection(token,indices);for(const file of paths)if(inspectPath(file).type!=='file')throw new Error('加入改名只接受一般檔案，資料夾可先加入收藏');return listPaths(paths,false);});
   favorites = new FavoritesStore(path.join(app.getPath('userData'), 'favorites.json'));

@@ -292,3 +292,11 @@ kbd{white-space:nowrap;flex:none}
 .grip[data-grip=right]{right:auto;left:-5px}
 .grip[data-grip]:is(:hover,:focus-visible,:active){background:linear-gradient(var(--a),var(--a)) center/2px 100% no-repeat}
 .grip[data-grip]:active{background-size:3px 100%}
+#shell .top h1{font-size:var(--studio-page,20px)!important;line-height:28px;font-weight:var(--studio-weight,600)!important}
+#shell .sideTitle h3{font-size:var(--studio-side,14px)!important;font-weight:var(--studio-weight,600)!important;line-height:20px}
+#shell .sideTitle{gap:4px;min-height:32px}
+#shell .sideTitle button{min-width:32px;min-height:32px}
+#shell .sideTitle svg{height:16px;width:16px}
+#shell .search:has(#sq){background:var(--h);height:36px;border-radius:8px}
+#shell .trail b{font-size:14px;font-weight:500}
+#shell .ell.sub[hidden],#shell .search:focus-within kbd{display:none}

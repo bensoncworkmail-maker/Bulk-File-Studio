@@ -101,7 +101,7 @@ function validateTree(n){
     const r=queries[i];if(!r)return;
     b.rule=r;b.className='side flat'+(query===r?' on':'');b.title=[r.name,...r.tags].join(' · ');
     const dot=el('span','dot');dot.style.background=r.snapshot?.error?'var(--o)':r.enabled?'var(--g)':'var(--m)';
-    b.replaceChildren(dot,el('span','cut',r.name),el('small','',String(r.snapshot?.rows?.length??'—')));
+    b.replaceChildren(dot,el('span','cut',r.name),el('small','',String(r.snapshot?.error&&!r.snapshot.checkedAt?'—':r.snapshot?.rows?.length??'—')));
     b.onclick=()=>{drawer=false;fit();};
    });filterSide();
   }
@@ -323,13 +323,30 @@ function validateTree(n){
    badge.textContent=!ready?'尚未設定':!q?'尚無追蹤':locked?'處理中':!q.enabled?'已暫停':s?.error?'更新失敗':!data.refreshSeconds?'手動更新':selected.size?'選取中 · 暫停':'追蹤中';
    count.textContent='顯示 '+(rows.length?((currentPage-1)*limit+1)+'–'+Math.min(rows.length,currentPage*limit):0)+'／'+rows.length+' 項';
    const unsupported=s?.rows?.length&&c.shownColumns().some(k=>cols.COLUMNS[k].date&&k!=='modified'&&s.rows.every(f=>f[k+'Ms']==null));
-   notice.hidden=!(s?.error||s?.truncated||s?.skipped||s?.pruned||unsupported||(!ready&&q));
+   const problem=!locked&&ready&&q?.enabled&&s?.error;
+   const issueTitle=problem&&(/逾時/.test(problem)?'搜尋時間過長':/找不到 Everything/.test(problem)?'找不到 Everything':/IPC/.test(problem)?'Everything 連線失敗':/取消/.test(problem)?'已取消查詢':'搜尋未完成');
+   const message=status.textContent;
+   const retryActions=()=>[label('重新搜尋',invoke('refresh'),'primary'),label('編輯條件',invoke('edit'),'link'),label('查看診斷',e=>{
+    const note=el('p','sub',problem+' · '+(s.checkedAt?'上次更新 '+new Date(s.checkedAt).toLocaleString():'尚無成功紀錄'));
+    e.currentTarget.replaceWith(note);
+   },'link')];
+   notice.hidden=locked||!!(problem&&!rows.length)||!(problem||s?.truncated||s?.skipped||s?.pruned||unsupported||(!ready&&q));
    notice.replaceChildren(status.textContent+(unsupported?' · 部分日期中繼資料未提供，顯示為 —':''),!ready?label('前往設定',()=>window.settingsUI.openCategory('system'),'link'):s?.truncated?label('修改條件',invoke('edit'),'link'):label('重新整理',invoke('refresh'),'link'));
+   if(problem){
+    status.textContent=s.checkedAt?'保留上次結果 · '+new Date(s.checkedAt).toLocaleString():'尚無成功紀錄';
+    if(rows.length)notice.replaceChildren(issueTitle+' · '+status.textContent,...retryActions());
+    else{count.textContent='尚未取得結果';document.querySelector('#tracking-page .et-total')?.replaceChildren('—');}
+   }
+   if(q?.querying){
+    notice.hidden=false;
+    notice.replaceChildren('正在更新搜尋結果…',label('取消查詢',()=>window.everythingAPI.cancelTracking(q.id),'link'));
+   }
    table.hidden=!rows.length;empty.hidden=!table.hidden;empty.replaceChildren();
    if(table.hidden){
     const filtered=!!(filter.value||kinds.get(q?.id)?.length);
     if(locked)empty.append(...Array.from({length:6},()=>div('skeleton')));
-    else empty.append(icon('search'),el('h2','',!ready?'尚未設定 Everything':!q?'尚無追蹤搜尋':filtered?'沒有符合篩選的項目':s?.error?'無法連線至 Everything':'目前沒有搜尋結果'),
+    else if(problem)empty.append(icon('search'),el('h2','',issueTitle),el('p','sub',/逾時/.test(problem)?'請縮小搜尋範圍或重試。搜尋 ZIP 可用 ext:zip dm:7days。':message),div('row gap',...retryActions()));
+    else empty.append(icon('search'),el('h2','',!ready?'尚未設定 Everything':!q?'尚無追蹤搜尋':filtered?'沒有符合篩選的項目':'目前沒有搜尋結果'),
      el('p','sub',status.textContent),!ready?label('前往設定',()=>window.settingsUI.openCategory('system'),'primary'):!q?label('新增追蹤',invoke('new'),'primary'):filtered?label('清除篩選',()=>{kinds.delete(q.id);if(filter.value)invoke('filter-clear')();else{c.restoreSelection();c.render();}},'primary'):q.enabled?label('立即更新',invoke('refresh'),'primary'):label('恢復追蹤',invoke('pause'),'primary'));
    }
    paintDetail(follow);

@@ -201,3 +201,26 @@ test('repeated ES pages cannot spin indefinitely or publish duplicate identities
  await h.tracking.refresh(q.id);
  assert.equal(calls,2);assert.match(h.tracking.list().queries[0].snapshot.error,/重複分頁/);
 });
+test('UX36-53 slow refresh, retry budget, cancellation and snapshot identity',async t=>{
+ const h=fixture(t),q=h.save();
+ const before=(await h.tracking.refresh(q.id)).queries[0].snapshot;
+ h.fail('Everything 查詢逾時');
+ const stale=(await h.tracking.refresh(q.id)).queries[0].snapshot;
+ assert.deepEqual(stale.rows,before.rows);
+ assert.equal(stale.checkedAt,before.checkedAt);
+ let finish,cancelled;
+ h.pending(new Promise(resolve=>{finish=resolve;}));
+ h.bridge.cancelTracking=id=>{cancelled=id;};
+ const task=h.tracking.refresh(q.id);
+ assert.equal(h.calls.at(-1).options.extended,true);
+ assert.equal(h.calls.at(-1).options.trackingId,q.id);
+ await assert.rejects(h.tracking.refresh(q.id),/執行中/);
+ h.tracking.cancelRefresh('different');
+ assert.equal(cancelled,undefined);
+ h.tracking.cancelRefresh(q.id);
+ assert.equal(cancelled,q.id);
+ finish({rows:[],skipped:0});
+ assert.deepEqual((await task).queries[0].snapshot,stale);
+ h.pending(null);h.fail('');
+ assert.equal((await h.tracking.refresh(q.id)).queries[0].snapshot.error,'');
+});

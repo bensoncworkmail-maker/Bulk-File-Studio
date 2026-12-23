@@ -8,6 +8,7 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
  let selected=new Set(),anchor,rows=[],running=false,stop=false,activeRow,revision=0;
  let output={mode:0,path:''},failedOnly=false;
  const rules=window.zipPreferences,modeNames=rules.modes;
+ let batchQuery='';
  let locationError='',elapsed=0,completed='',started=0;
  const parent=file=>file.slice(0,Math.max(file.lastIndexOf('/'),file.lastIndexOf('\\'))+1);
  const directories=files=>[...new Set(files.map(parent))];
@@ -90,7 +91,7 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
   if(running){show();status('已有批次執行中');return false;}
   const items=[...new Set(ids)].map(find).filter(Boolean);
   if(!items.length){hide();status('請先展開「建立 ZIP」並選取工作');return false;}
-  ++revision;
+  ++revision;batchQuery='';
   rows=items.map(j=>({id:j.id,name:j.name,original:effective(j),state:'待執行',draft:!!pref.drafts[j.id],percent:0}));
   configure(policy);show();return true;
  }
@@ -247,7 +248,7 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
      const notes=[result.selected?'已選取 '+result.selected+' 項':'已開啟資料夾，未能選取'];
      if(result.missing)notes.push('找不到 '+result.missing+' 個 ZIP');
      if(result.background)notes.push('請從工作列切換到檔案總管');
-     status(notes.join(' · '),true);
+     detail.textContent=notes.join(' · ');status(detail.textContent,true);
     }
    };
    const revealDir=path=>show(path,files.filter(f=>parent(f)===path));
@@ -268,6 +269,22 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
   const wrap=make('div','zs-scroll'),table=make('table'),head=table.createTHead().insertRow();
   for(const h of ['工作',running?'進度':'執行狀態','輸出路徑','檔案','操作'])head.append(make('th','',h));
   const body=table.createTBody();
+  const search=make('input','zs-query'),matches=make('small');
+  search.type='search';search.placeholder='搜尋工作或輸出';search.value=batchQuery;
+  search.setAttribute('aria-label',search.placeholder);
+  function filterBatch(){
+   batchQuery=search.value;
+   const term=batchQuery.trim().toLocaleLowerCase();
+   let count=0;
+   for(const row of body.rows){
+    row.hidden=!!term&&!(row.textContent+' '+row.cells[2].title).toLocaleLowerCase().includes(term);
+    if(!row.hidden)count++;
+   }
+   matches.textContent=term?count+' ／ '+body.rows.length+' 項':'';
+  }
+  search.oninput=filterBatch;
+  bar.insertBefore(search,bar.querySelector('i'));bar.insertBefore(matches,search.nextSibling);
+
   for(const r of rows){
    if(failedOnly&&r.state!=='失敗')continue;
    const tr=body.insertRow(),name=tr.insertCell(),prog=tr.insertCell(),dest=tr.insertCell(),count=tr.insertCell(),act=tr.insertCell();
@@ -281,7 +298,7 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
    dest.append(make('div','',dest.title),make('small','zs-bad',[r.draft?'使用草稿':'',r.note].filter(Boolean).join(' · ')));
    if(r.state==='成功'){
     const folder=parent(r.path),open=()=>invoke('create-open',r.path),showFile=()=>invoke('create-locate',r.path),browse=()=>invoke('job-open',folder);
-    dest.replaceChildren(button(r.path.slice(folder.length),'',open,'zt-link'),button(folder,'',browse,'zt-link zt-path'));
+    dest.replaceChildren(button(r.path.slice(folder.length),'',open,'zt-link'),...(output.mode&&dirs.length===1&&!locationError&&output.path.replace(/[\\/]+$/,'')===folder.slice(0,-1)?[]:[button(folder,'',browse,'zt-link zt-path')]));
     tr.oncontextmenu=e=>menu(e,[op('開啟 ZIP',open),op('在資料夾顯示',showFile),op('開啟輸出位置',browse),op('複製路徑',()=>copy(r.path))]);
     if(r.note)dest.append(make('small','',r.note));
    }
@@ -293,7 +310,7 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
    if(r.state==='失敗'&&!running)act.append(ico('重試','sync',()=>run([r])));
   }
   wrap.append(table);panel.append(actions,wrap,make('p','','Ctrl 點選可增減工作，Shift 可連選。右鍵可直接執行。每項會獨立打包，同名時自動編號。'));
-  foot.append(make('strong','',stop&&running?'完成目前工作後停止':summary()+(completed?' · '+seconds(elapsed):'')),make('i'));
+  foot.append(make('strong','',stop&&running?'完成目前工作後停止':completed?'耗時 '+seconds(elapsed):summary()),make('i'));
   if(running)foot.append(button('背景執行','down',hide),button('停止佇列','x',()=>{stop=true;draw();}));
   else{
    foot.append(button('取消選取','x',hide));
@@ -304,7 +321,7 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
    foot.append(button(caption+'（'+(partial?failures.length:rows.length)+'）',partial?'sync':'play',()=>run(partial?failures:rows),'primary'));
   }
   const scroll=board.querySelector('.zs-scroll')?.scrollTop||0;
-  board.replaceChildren(bar,location,panel,foot);wrap.scrollTop=scroll;
+  filterBatch();board.replaceChildren(bar,location,panel,foot);wrap.scrollTop=scroll;
  }
  async function migrate(){
   const profiles=await command('create-profiles'),d=dialog('匯入舊打包設定');

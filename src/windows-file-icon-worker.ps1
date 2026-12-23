@@ -73,12 +73,12 @@ public static class StudioFileIcon {
 }
 '@
 # Only activate the Explorer window displaying the requested selection.
-function Show-StudioSelection([string]$directory, [string[]]$items) {
+function Show-StudioSelection([string]$directory, [string[]]$items, [long]$owner) {
  $shell = $null
  try {
   $shell = New-Object -ComObject Shell.Application
   $root = [IO.Path]::GetFullPath($directory).TrimEnd('\')
-  for ($attempt=0; $attempt -lt 20; $attempt++) {
+  for ($attempt=0; $attempt -lt 32; $attempt++) {
    foreach ($window in $shell.Windows()) {
     try {
      if ([IO.Path]::GetFileName($window.FullName) -ine 'explorer.exe') { continue }
@@ -93,15 +93,22 @@ function Show-StudioSelection([string]$directory, [string[]]$items) {
      if (!$matched) { continue }
      $handle = [IntPtr]([long]$window.HWND)
      if ($handle -eq [IntPtr]::Zero) { continue }
+     $active = [StudioFileIcon]::GetForegroundWindow()
+     if ($active -eq $handle) { return 'selected' }
+     # Never pull focus back after the user switches to another application.
+     if (!$owner -or $active.ToInt64() -ne $owner) { return 'background' }
      if ([StudioFileIcon]::IsIconic($handle)) {
       [void][StudioFileIcon]::ShowWindowAsync($handle,9)
       Start-Sleep -Milliseconds 75
      }
-     if ([StudioFileIcon]::GetForegroundWindow() -ne $handle) {
+     foreach ($delay in @(80,160,320,480)) {
+      $active = [StudioFileIcon]::GetForegroundWindow()
+      if ($active -eq $handle) { return 'selected' }
+      if ($active.ToInt64() -ne $owner) { return 'background' }
       [void][StudioFileIcon]::SetForegroundWindow($handle)
+      Start-Sleep -Milliseconds $delay
+      if ([StudioFileIcon]::GetForegroundWindow() -eq $handle) { return 'selected' }
      }
-     Start-Sleep -Milliseconds 160
-     if ([StudioFileIcon]::GetForegroundWindow() -eq $handle) { return 'selected' }
      return 'background'
     } catch { continue }
    }
@@ -117,7 +124,7 @@ while ($null -ne ($line = [Console]::ReadLine())) {
   $request = $line | ConvertFrom-Json
   if ($request.reveal) {
    [StudioFileIcon]::Reveal([string]$request.reveal,[string[]]$request.items)
-   $value = Show-StudioSelection -directory ([string]$request.reveal) -items ([string[]]$request.items)
+   $value = Show-StudioSelection -directory ([string]$request.reveal) -items ([string[]]$request.items) -owner ([long]$request.owner)
   } elseif ($request.copyArchives) {
    Add-Type -AssemblyName System.Windows.Forms
    $files = New-Object System.Collections.Specialized.StringCollection

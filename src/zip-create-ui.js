@@ -38,9 +38,16 @@
       const ready = !needed.length;
       $('include-count').textContent = includeCount + ' 條';
       $('exclude-count').textContent = lines('exclude').length + ' 條';
-      $('readiness').textContent = busy ? '' : !ready ? '待填寫：' + needed.join('、') :
+      $('readiness').textContent = busy ? '' : !ready ? '尚需填寫 ' + needed.length + ' 項 · ' + needed.join('、') :
         requiredMissing ? '修正找不到的指定路徑後再建立。' :
         preview && !preview.files.length ? '沒有符合規則的檔案。' : '';
+      const missing=!source?'source':!includeCount?'include':!target?'target':'filename';
+      const hint=$('readiness');
+      hint.tabIndex=busy||ready?-1:0;
+      hint.onclick=busy||ready?null:()=>{const field=$(missing);field.closest?.('details')?.setAttribute('open','');field.focus();};
+      hint.onkeydown=e=>{if(hint.onclick&&['Enter',' '].includes(e.key)){e.preventDefault();hint.onclick();}};
+      $('source').textContent=source?'更換來源':'選擇來源資料夾';
+      $('target').textContent=target?'更換輸出':'選擇輸出資料夾';
       $('save').disabled = busy || !ready || !$('name').value.trim();
       $('remove').disabled = busy || !id;
       $('quick-profile').disabled = busy || !profiles?.length;
