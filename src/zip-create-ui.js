@@ -313,7 +313,7 @@
       status('已建立 ' + result.filename + (result.renamed ? '。同名 ZIP 已保留。' : '。'));
     });
     on('locate', async () => {
-      await api.command('create-locate');
+      await api.command('create-locate', result.path);
       status('已在檔案總管顯示 ' + result.filename + '。');
     });
 

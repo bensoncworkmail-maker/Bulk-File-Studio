@@ -79,3 +79,34 @@ test('ZR83 latest matching front end patch skips newer SQL package',()=>{
  const result=candidates(input,{type:'檔名萬用字元',mask:'ELS*_Frontend_Patch_*.zip',rank:'修改時間'});
  assert.deepEqual(result.map(r=>r.name),input.slice(1).map(r=>r.name));
 });
+
+test('ZS151–160 Windows selection follows visible order and preserves Ctrl+Shift',()=>{
+ const {select}=require('../src/zip-jobs'),order=['a','b','c','d'];
+ const range=(old,anchor,id,event)=>[...select(order,new Set(old),anchor,id,event)];
+ assert.deepEqual(range(['a','c'],'c','d',{}),['d']);
+ assert.deepEqual(range(['a'],'a','c',{ctrlKey:true}),['a','c']);
+ assert.deepEqual(range(['a','b'],'a','a',{ctrlKey:true}),['b']);
+ assert.deepEqual(range(['a'],'d','b',{shiftKey:true}),['b','c','d']);
+ assert.deepEqual(range(['a','hidden'],'d','c',{ctrlKey:true,shiftKey:true}),['a','c','d']);
+ assert.deepEqual(range(['b'],'hidden','c',{shiftKey:true}),['c']);
+});
+test('ZS171–200 real create jobs skip earlier outputs, number duplicates and allow only known results for locate',async t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-create-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const source=path.join(dir,'source'),target=path.join(dir,'target');
+ fs.mkdirSync(source);fs.mkdirSync(target);fs.writeFileSync(path.join(source,'readme.txt'),'abc');
+ let cmd,located;
+ register({root:path.join(dir,'settings'),handle:(_,fn)=>cmd=(a,b)=>fn({},a,b),fileOperation:fn=>fn(),progress:()=>{},locate:p=>{located=p;}});
+ const config={source,target:source,filename:'db.zip',include:'**/*',exclude:''};
+ const a=await cmd('create-run',config),b=await cmd('create-run',config);
+ assert.notEqual(a.path,b.path);assert.equal(b.renamed,true);
+ const next={...config,filename:'frontend',target,batchOutputs:[a.path,b.path]};
+ const preview=await cmd('create-preview',next);
+ assert.deepEqual(preview.files.map(r=>r.name),['readme.txt']);
+ await assert.rejects(cmd('create-run',{...next,include:'missing.txt'}));
+ const c=await cmd('create-run',next);
+ assert.equal(c.count,1);assert.equal(await (await JSZip.loadAsync(fs.readFileSync(c.path))).file('readme.txt').async('string'),'abc');
+ await cmd('create-locate',a.path);assert.equal(located,a.path);
+ await assert.rejects(cmd('create-locate',path.join(source,'readme.txt')));
+ const state=await cmd('job-load',{source,target});
+ assert.equal(state.selected.zipPath,'');assert.equal(state.selected.target,target);
+});

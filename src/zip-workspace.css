@@ -185,3 +185,57 @@
 .zj-main .zj-rules button{white-space:nowrap}
 .zj-main #zip-update-rows td.zj-empty{width:auto}
 .zj-main .zip-update-heading .zj-tools{flex-shrink:0}
+
+/* ZIP jobs, comparison prompts and batch queue */
+.zj-main .zs-blank>:is(.zip-update-table-wrap,.zip-panel-resize,.zip-update-pager),
+#zip-update-page .zj-main .zs-initial>:not(.zs-empty),
+.zj-main.zs-active>:not(.zs-board,.zip-update-heading),
+.zj-main .zs-board[hidden],.zs-empty[hidden],.zs-strip[hidden],.zs-draft[hidden]{display:none!important}
+.zj-main .zs-empty{display:flex;min-height:260px;align-items:center;justify-content:center}
+.zj-main .zs-initial .zs-empty{min-height:clamp(290px,calc(100dvh - 300px),1100px)}
+.zs-center{padding:28px 15px;text-align:center;max-width:540px;overflow-wrap:anywhere}
+.zs-center .zs-orb{display:grid;place-items:center;margin:0 auto 18px;background:var(--zj-soft);color:var(--accent);border-radius:50%;width:72px;height:72px}
+.zs-orb svg{width:42px;height:42px;fill:none;stroke:currentColor;stroke-width:1.4}
+#zip-update-page .zs-center h3{font-size:18px;margin:0}
+.zs-center p,.zs-panel p{white-space:pre-line;color:var(--muted);line-height:1.8;font-size:14px;margin:9px 0 18px}
+.zs-actions,.zs-line,.zs-strip,.zs-draft{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.zs-actions{justify-content:center}
+.zs-recent{border-top:var(--zj-edge);padding-top:13px;margin-top:21px;color:var(--muted)}
+.zs-recent button{border-color:transparent;color:var(--accent)}
+.zs-strip{padding:8px 15px;background:var(--zj-soft);color:var(--accent)}
+.zs-strip strong,.zs-line i{flex:1}
+.zj-main .zj-btn.ico:has(svg+svg){flex-direction:column;gap:0;padding:0}
+.zj-btn.ico svg+svg{margin-top:-9px}
+.zs-off{opacity:.45;pointer-events:none}
+#zip-update-page .zj-main #zip-update-rows tr.zs-picked>td,.zs-options .on{background:var(--zj-soft)}
+#zip-update-page .zj-main #zip-update-rows tr.zs-picked>td:first-child{box-shadow:inset 3px 0 var(--accent)}
+.zs-options,.zs-scroll{overflow:auto;min-height:0;flex:1}
+.zs-options{height:330px;flex:auto}
+.zs-board{display:flex;flex-direction:column;min-height:0;flex:1;padding:15px 20px 0;gap:12px;background:var(--surface);overflow:auto}
+.zs-panel,.zs-line{border:var(--zj-edge);border-radius:11px;background:var(--panel)}
+.zs-line{padding:10px 15px}.zs-line strong{font-size:15px}
+.zs-panel{display:flex;flex-direction:column;flex:1;min-height:218px;overflow:hidden}
+.zs-panel>.zs-line{border:none;border-bottom:var(--zj-edge);border-radius:0}
+.zs-panel p{border-top:var(--zj-edge);font-size:12px;padding:12px 16px;margin:0}
+.zs-panel table,.zs-options table{width:100%;table-layout:fixed;border-collapse:collapse;min-width:750px}
+.zs-options table{min-width:570px}.zs-options th:first-child{width:47%}
+.zs-options tr{cursor:pointer}
+:is(.zs-panel,.zs-options) :is(td,th){padding:7px 12px;border-bottom:var(--zj-edge);text-align:left;height:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(.zs-panel,.zs-options) th{background:var(--surface);position:sticky;top:0;z-index:1}
+.zs-options .zj-btn{border:none;background:none;padding:0}
+.zs-panel td{height:64px}.zs-panel th:nth-child(3){width:35%}.zs-panel th:nth-child(4),.zs-panel th:last-child{width:13%}
+.zs-panel small,.zs-panel td div{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.zs-panel small{margin-top:4px;color:var(--muted)}
+.zs-panel progress{display:block;width:94%;max-width:150px;accent-color:var(--accent);height:7px;margin-top:6px}
+.zs-count{background:var(--zj-soft);border-radius:9px;color:var(--accent);padding:3px 8px}
+.zs-bad,.zs-panel small.zs-bad{color:var(--danger,#b44c27)}
+.zs-report{white-space:pre-wrap;overflow-wrap:anywhere}
+.zj-rail .zj-item{user-select:none}
+.zj-main #zip-create-quick-profile[hidden]{display:none}
+
+#zip-update-page[data-zj-mode=compare] .zj-main:has(.zs-initial):not(:has(#zip-update-history-panel[open])) #zip-update-history-panel:not([open]){display:none}
+#zip-update-page[data-zj-mode=compare] .zj-main:has(.zs-initial):not(:has(#zip-update-setup[open])) .zip-update-scroll{display:flex;flex-direction:column}
+#zip-update-page[data-zj-mode=compare] .zj-main #zip-update-comparison.zs-initial{flex:1 0 auto;display:flex;flex-direction:column}
+#zip-update-page[data-zj-mode=compare] .zj-main #zip-update-comparison.zs-initial .zs-empty{flex:1;min-height:280px}
+#zip-update-page[data-zj-mode=compare] .zj-main:has(.zs-initial):not(:has(#zip-update-setup[open])) .zip-update-footer:not(:has(.error)):has(#zip-update-cancel[hidden]):not(:has(#zip-update-status[role=alert])){display:none}
+.zs-center .zs-recent button{max-width:180px}

@@ -1,0 +1,198 @@
+'use strict';
+// Batch membership is independent of the active editor and its saved job.
+window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save,paint,refresh,command,creator,copy,status,current,getMode,showCreate,edit})=>{
+ const board=make('section','zs-board'),resume=button('批次結果','list',show);
+ board.setAttribute('aria-label','批次建立 ZIP');
+ main.append(board);board.hidden=resume.hidden=true;tools.append(resume);
+ pref.drafts??={};pref.groups??=[];pref.packHistory??=[];
+ let selected=new Set(),anchor,rows=[],running=false,stop=false,activeRow,revision=0;
+ const fields=['source','target','include','exclude','filename','timestamp'];
+ const find=id=>pref.jobs.find(j=>j.mode==='create'&&j.id===id);
+ const effective=j=>({...j,...pref.drafts[j.id]});
+ const visible=()=>Array.from(list.querySelectorAll('[data-pack]'),el=>el.dataset.pack);
+ const jobs=()=>[...selected].map(find).filter(Boolean);
+ const saveDraft=()=>{
+  const j=current();if(!j||j.mode!=='create')return;
+  const data=creator.capture();
+  if(fields.every(k=>data[k]===j[k]))delete pref.drafts[j.id];
+  else pref.drafts[j.id]=Object.fromEntries(fields.map(k=>[k,data[k]]));
+  save();draftButtons();paint();
+ };
+ const draft=make('div','zs-draft');
+ function draftButtons(){
+  const j=current();draft.hidden=!j||j.mode!=='create';draft.replaceChildren();
+  if(draft.hidden)return;
+  if(pref.drafts[j.id])draft.append(make('small','','草稿'),ico('儲存工作','save',()=>{
+   if(!creator.capture().filename.trim()||!creator.capture().include.trim())return status('請檢查檔名與包含規則',true);
+   Object.assign(j,effective(j));delete pref.drafts[j.id];refresh();status('已儲存工作');
+  }),ico('還原已儲存版本','reset',async()=>{delete pref.drafts[j.id];await creator.loadJob(j);refresh();}));
+  draft.append(ico('另存工作','copy',()=>edit(effective(j),true)));
+ }
+ function hide(){board.hidden=true;main.classList.remove('zs-active');resume.hidden=!rows.length;selected.clear();paint();}
+ function show(){
+  if(!rows.length)return;
+  showCreate();board.hidden=false;resume.hidden=true;main.classList.add('zs-active');
+  selected=new Set(rows.map(r=>r.id));paint();draw();
+ }
+ function select(ids){
+  if(running){show();status('已有批次執行中');return false;}
+  const items=[...new Set(ids)].map(find).filter(Boolean);
+  if(!items.length){hide();status('請先展開「建立 ZIP」並選取工作');return false;}
+  ++revision;
+  rows=items.map(j=>({id:j.id,name:j.name,config:effective(j),state:'待執行',draft:!!pref.drafts[j.id],percent:0}));
+  show();return true;
+ }
+ function click(e,j,load){
+  if(j.mode!=='create'||!(e.ctrlKey||e.shiftKey||e.metaKey)){
+   anchor=j.mode==='create'?j.id:null;hide();load();return;
+  }
+  const ordered=visible();
+  if(!selected.size&&ordered.includes(anchor))selected.add(anchor);
+  selected=window.zipJobs.select(ordered,selected,anchor,j.id,e);
+  if(!e.shiftKey||!anchor)anchor=j.id;
+  select(selected);
+ }
+ function group(ids,existing){
+  const d=dialog('儲存批次群組'),field=make('input');field.placeholder='群組名稱';field.value=existing?.name||'';field.maxLength=80;
+  d.body.append(field,make('p','',ids.map(id=>find(id)?.name).filter(Boolean).join(' · ')));
+  d.foot.append(button('儲存','save',()=>{
+   const name=field.value.trim();if(!name||pref.groups.some(g=>g!==existing&&g.name===name)){d.error.textContent='請輸入不重複的群組名稱';return;}
+   if(existing)existing.name=name;else pref.groups.push({name,ids:[...ids]});
+   d.close();paint();
+  },'primary'));field.focus();
+ }
+ function renderGroup(g){
+  const el=make('div','zj-item'),manage=e=>menu(e,[op('批次建立 ZIP',()=>{if(select(g.ids))run();}),op('重新命名',()=>group(g.ids,g)),op('移除群組',()=>{pref.groups=pref.groups.filter(x=>x!==g);paint();})]);
+  el.append(button(g.name,'grid',()=>select(g.ids)),ico('管理群組','more',manage));el.oncontextmenu=manage;list.append(el);
+ }
+ function context(e,j,single){
+  if(j.mode!=='create')return menu(e,single);
+  if(running)return menu(e,[op('查看批次進度',show),...single]);
+  if(!selected.has(j.id)){
+   selected=new Set([j.id]);anchor=j.id;
+   if(!board.hidden)select(selected);
+   else for(const el of list.querySelectorAll('[data-pack]'))el.classList.toggle('on',el.dataset.pack===j.id);
+  }
+  const ids=[...selected],n=ids.length;
+  menu(e,[op('批次建立 ZIP（'+n+'）',()=>{if(select(ids))run();}),op('預覽所選工作',()=>{if(select(ids))preview();}),op('另存批次群組…',()=>group(ids)),
+   op('釘選所選工作',()=>{jobs().forEach(j=>j.pin=true);paint();}),
+   {label:'複製所選',children:[op('工作名稱',()=>copy(jobs().map(j=>j.name).join('\n'))),op('輸出位置',()=>copy(jobs().map(j=>effective(j).target).join('\n')))]},
+   ...(n===1?single:[]),op('取消選取',hide)]);
+ }
+ function keys(e){
+  if(root.classList.contains('hidden')||document.querySelector('dialog[open]')||e.target.closest('input,select,textarea,[contenteditable=true]'))return;
+  if(board.hidden&&!e.target.closest('[data-pack]')&&!(getMode()==='create'&&anchor))return;
+  if(e.key==='Escape'&&!document.getElementById('favorite-context-menu')?.getClientRects().length){anchor=null;hide();}
+  else if(e.ctrlKey&&e.key.toLowerCase()==='a')select(visible());
+  else if(e.ctrlKey&&e.key==='Enter'){if(!running&&(!board.hidden||select(selected.size?selected:[anchor])))run();}
+  else return;
+  e.preventDefault();e.stopPropagation();
+ }
+ document.addEventListener('keydown',keys,true);
+ const pathFor=(r,n)=>r.config.target.replace(/[\\/]+$/,'')+(r.config.target.includes('\\')?'\\':'/')+n;
+ async function preview(){
+  const epoch=++revision;
+  for(const r of rows){
+   if(epoch!==revision||running)return;
+   try{
+    const plan=await command('create-preview',r.config);
+    if(epoch!==revision)return;
+    Object.assign(r,{path:pathFor(r,plan.filename),count:plan.files.length,size:plan.totalSize,state:'預覽',note:plan.renamed?'同名將編號':''});
+    if(rows.some(x=>x!==r&&x.path?.toLowerCase()===r.path.toLowerCase()))r.note='同名將編號';
+   }catch(err){r.state='失敗';r.note=err.message;}
+   if(epoch===revision)draw();
+  }
+ }
+ function progress(v){
+  if(!activeRow||v.phase!=='create')return;
+  activeRow.percent=Math.min(99,Math.round(100*v.current/Math.max(1,v.total)));
+  const bar=activeRow.bar;if(bar)bar.value=activeRow.percent;
+ }
+ async function run(items=rows){
+  if(running||!items.length)return;
+  const outputs=new Set(rows.filter(x=>x.state==='成功').map(x=>x.path));
+  ++revision;running=true;stop=false;resume.querySelector('span').textContent='批次執行中';
+  for(const r of items)Object.assign(r,{state:'待執行',percent:0,note:'',count:null,size:null,path:''});
+  try{
+   for(const r of items){
+    if(stop){r.state='已停止';continue;}
+    r.state='執行中';activeRow=r;draw();
+    try{
+     const prior=[...outputs];
+     const result=await command('create-run',{...r.config,batchOutputs:prior});
+     if(!result.previewOnly)outputs.add(result.path);
+     Object.assign(r,{state:result.previewOnly?'模擬完成':'成功',path:result.path,size:result.size,count:result.count,percent:100,note:result.renamed?'已自動編號':''});
+    }catch(err){r.state='失敗';r.note=err.message;}
+   }
+  }finally{
+   activeRow=null;running=false;resume.querySelector('span').textContent='批次結果';
+   pref.packHistory.unshift({time:new Date().toLocaleString(),report:report()});pref.packHistory.length=Math.min(15,pref.packHistory.length);
+   save();draw();status('批次完成 · '+summary());
+  }
+ }
+ function summary(){return ['成功','失敗','已停止','模擬完成'].map(k=>[k,rows.filter(r=>r.state===k).length]).filter((a,i)=>i<2||a[1]).map(x=>x.join(' ')).join(' · ');}
+ function report(){
+  const cell=v=>String(v??'').replace(/[\r\n\t]/g,' ').replace(/^(\s*[=+@-])/,"'$1");
+  return [['工作','狀態','輸出','檔案','大小 (bytes)','備註'],...rows.map(r=>[r.name,r.state,r.path||r.config.target,r.count,r.size,r.note])].map(x=>x.map(cell).join('\t')).join('\n');
+ }
+ function history(){
+  const d=dialog('批次紀錄');
+  if(!pref.packHistory.length)d.body.append('尚無執行紀錄');
+  for(const h of pref.packHistory){const details=make('details');details.append(make('summary','',h.time),make('pre','zs-report',h.report),button('複製','copy',()=>copy(h.report)));d.body.append(details);}
+ }
+ function draw(){
+  const bar=make('div','zs-line'),panel=make('div','zs-panel'),actions=make('div','zs-line'),foot=make('div','zs-line');
+  bar.append(ico('返回單一工作','back',hide),make('strong','','批次建立 ZIP'),make('span','zs-count','已選 '+rows.length+' 項'),make('i'),button('儲存群組','save',()=>group(rows.map(r=>r.id))),button('批次紀錄','clock',history));
+  actions.append(make('strong','',running?'正在依序打包':rows.some(r=>r.percent||r.note)?'執行結果':'工作預覽'),make('span','',summary()),make('i'),button('複製結果','copy',()=>copy(report())),button('匯出 TSV','download',()=>{
+   const a=make('a');a.download='ZIP-batch.tsv';a.href=URL.createObjectURL(new Blob(['\ufeff'+report()],{type:'text/tab-separated-values'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  }));
+  const wrap=make('div','zs-scroll'),table=make('table'),head=table.createTHead().insertRow();
+  for(const h of ['工作','進度','輸出路徑','檔案','操作'])head.append(make('th','',h));
+  const body=table.createTBody();
+  for(const r of rows){
+   const tr=body.insertRow(),name=tr.insertCell(),prog=tr.insertCell(),dest=tr.insertCell(),count=tr.insertCell(),act=tr.insertCell();
+   name.append(make('b','',r.name),make('small','',r.config.source));name.title=r.config.source;
+   r.bar=make('progress');r.bar.max=100;r.bar.value=r.percent;
+   prog.append(make('span',r.state==='失敗'?'zs-bad':'zs-count',r.state),r.bar);
+   dest.title=r.path||pathFor(r,r.config.filename.replace(/\.zip$/i,'')+(r.config.timestamp?'_日期時間':'')+'.zip');
+   dest.append(make('div','',dest.title),make('small','zs-bad',[r.draft?'使用草稿':'',r.note].filter(Boolean).join(' · ')));
+   if(r.note)dest.title+='\n'+r.note;
+   if(r.count!=null)count.append(r.count+' 個',make('small','',r.size<1048576?(r.size/1024).toFixed(1)+' KB':(r.size/1048576).toFixed(2)+' MB'));else count.append('—');
+   act.append(ico('複製路徑','copy',()=>copy(r.path||r.config.target)));
+   if(r.state==='成功')act.append(ico('在資料夾顯示','folder',()=>command('create-locate',r.path).catch(err=>status(err.message,true))));
+   if(r.state==='失敗'&&!running)act.append(ico('重試','sync',()=>run([r])));
+  }
+  wrap.append(table);panel.append(actions,wrap,make('p','','Ctrl 點選可增減工作，Shift 可連選。右鍵可直接執行。每項會獨立打包，同名時自動編號。'));
+  foot.append(make('strong','',stop&&running?'完成目前工作後停止':summary()),make('i'));
+  if(running)foot.append(button('背景執行','down',hide),button('停止佇列','x',()=>{stop=true;draw();}));
+  else{
+   foot.append(button('取消選取','x',hide));
+   if(rows.some(r=>r.state==='失敗'))foot.append(button('重試失敗項目','sync',()=>run(rows.filter(r=>r.state==='失敗'))));
+   foot.append(button('批次建立 ZIP（'+rows.length+'）','play',()=>run(),'primary'));
+  }
+  const scroll=board.querySelector('.zs-scroll')?.scrollTop||0;
+  board.replaceChildren(bar,panel,foot);wrap.scrollTop=scroll;
+ }
+ async function migrate(){
+  const profiles=await command('create-profiles'),d=dialog('匯入舊打包設定');
+  d.body.append(make('p','','保留舊打包設定及常用位置。重複名稱自動編號。'));
+  for(const p of profiles)d.body.append(make('p','',p.name+(pref.jobs.some(j=>j.legacy===p.id)?' · 已匯入':'')));
+  if(!profiles.length)d.body.append('沒有舊打包設定。');
+  d.foot.append(button('管理舊設定','gear',()=>{d.close();document.querySelector('.zip-create-profile').hidden=false;}),
+   button('撤銷上次匯入','reset',()=>{
+    const ids=pref.imported||[];
+    if(ids.length&&!confirm('撤銷後將移除上次匯入的工作及其編輯，保留原打包設定。'))return;
+    pref.jobs=pref.jobs.filter(j=>!ids.includes(j.id));pref.imported=[];d.close();refresh();
+   }),button('匯入設定','plus',()=>{
+    const ids=[];
+    for(const p of profiles){
+     if(pref.jobs.some(j=>j.legacy===p.id))continue;
+     let name=p.name,k=1;while(pref.jobs.some(j=>j.name===name))name=p.name+' ('+(++k)+')';
+     const id=crypto.randomUUID();pref.jobs.push({...p,id,name,legacy:p.id,group:'',mode:'create'});ids.push(id);
+    }
+    if(ids.length)pref.imported=ids;d.close();refresh();status('已匯入 '+ids.length+' 個工作');
+   },'primary'));
+ }
+ return {draft,draftButtons,saveDraft,click,context,renderGroup,hide,progress,migrate,history,effective,
+  selectAll:()=>select(visible()),has:id=>selected.has(id),size:()=>selected.size,isOpen:()=>!board.hidden};
+};

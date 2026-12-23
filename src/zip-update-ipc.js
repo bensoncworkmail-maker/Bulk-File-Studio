@@ -9,6 +9,7 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
  let batchBrowser=new FolderBrowser('source',{forbiddenRoot:root});
  let lockedZip,batchTarget='',lastBatchTarget='';
  let lastCreatedZip='';
+ const recentOutputs=new Set();
  const createProfiles=()=>Array.isArray(service.history.createProfiles)?service.history.createProfiles:[];
  function saveCreateProfiles(profiles){
   const previous=service.history.createProfiles;
@@ -158,6 +159,14 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
    if(within(root,value)||!fs.statSync(value).isDirectory())throw Error('目標位置無效或受保護');
    await fs.promises.access(value,fs.constants.R_OK);return true;
   }
+  if(action==='job-load'){
+   if(service.busy)throw Error('請等待目前操作完成');
+   const source=value.source?await readLocation('source',value.source):null;
+   await target(value.target);
+   if(source)browsers.source=source;
+   lockedZip=null;service.selected.zipPath='';service.files=[];service.roots=[];service.plan=null;
+   return state();
+  }
   if(action==='job-target')return target(value);
   if(action==='job-extract-target')return setBatchTarget(value);
   if(action==='job-open'){
@@ -241,12 +250,16 @@ function register({handle,root,downloads,dialog,parent,fileOperation,progress,op
   if(action==='create-run')return fileOperation(()=>service.guard(async()=>{
    const result=await zipCreate.create(value,root,service);
    lastCreatedZip=result.path;
+   recentOutputs.add(result.path);
+   if(recentOutputs.size>500)recentOutputs.delete(recentOutputs.values().next().value);
    return result;
   }));
   if(action==='create-locate'){
-   assertLocalPath(lastCreatedZip);
-   if(!fs.lstatSync(lastCreatedZip).isFile())throw Error('已建立的 ZIP 不在原位置');
-   locate(lastCreatedZip);
+   const file=value||lastCreatedZip;
+   if(!recentOutputs.has(file))throw Error('請先建立 ZIP');
+   assertLocalPath(file);
+   if(!fs.lstatSync(file).isFile())throw Error('已建立的 ZIP 不在原位置');
+   locate(file);
    return {opened:true};
   }
   if(action==='refresh-locations')return refreshLocations();

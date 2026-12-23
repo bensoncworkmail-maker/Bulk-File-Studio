@@ -21,6 +21,15 @@
  function excluded(row,patterns){
   return patterns.some(p=>match(p,row.relative)||match(p,row.relative?.split('/').at(-1)||row.name));
  }
- const api={match,candidates,excluded};
+ function select(order,old,anchor,id,event){
+  const add=event.ctrlKey||event.metaKey;
+  const set=new Set(add?[...old].filter(k=>order.includes(k)):[]);
+  const a=order.indexOf(anchor),b=order.indexOf(id);
+  if(b<0)return set;
+  if(event.shiftKey&&a>=0)for(const k of order.slice(Math.min(a,b),Math.max(a,b)+1))set.add(k);
+  else if(set.has(id))set.delete(id);else set.add(id);
+  return new Set(order.filter(k=>set.has(k)));
+ }
+ const api={match,candidates,excluded,select};
  if(typeof module!=='undefined')module.exports=api;else window.zipJobs=api;
 })();

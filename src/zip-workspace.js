@@ -51,7 +51,8 @@
   rail.append(head,box,list,button('ZIP 工具設定','gear',settings,'zj-settings'),edge);
   function settings(){const d=dialog('ZIP 工具設定');const b=make('div','zj-fields');
    b.append(button('還原側欄寬度','reset',()=>{width(248);save();}),button('展開所有分類','list',()=>{pref.closed=[];paint();}));
-   d.body.append(b,make('p','','Alt + Q 快速比較　Alt + B 切換側欄　F2 重新命名。工作資料只保留於目前的應用程式設定檔，密碼不會儲存。'));
+   const label=make('label','zj-check'),box=make('input');box.type='checkbox';box.checked=!!pref.linked;box.onchange=()=>{pref.linked=box.checked;save();};label.append(box,'點選比較列時同步勾選（預設分開）');
+   d.body.append(label,b,make('p','','Alt + Q 快速比較　Alt + B 切換側欄　F2 重新命名。工作資料只保留於目前的應用程式設定檔，密碼不會儲存。'));
    d.foot.append(button('完成','',()=>d.close(),'primary'));
   }
   function dialog(title,host=document.body){
@@ -60,11 +61,14 @@
    d.body=make('div','zj-body');d.foot=make('div','zj-foot');d.error=make('div','zj-error');d.error.setAttribute('role','alert');
    d.append(h,d.body,d.error,d.foot);host.append(d);d.onclose=()=>d.remove();d.showModal();return d;
   }
+  const runner=window.zipRunner({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save,paint,refresh,command,creator,copy,status,current,getMode,edit,
+   showCreate(){drawer=false;layout();if(getMode()!=='create')by('mode-create').click();}
+  });
   function group(title,rows,add){
    if(!rows.length)return;
    const shut=!search.value&&pref.closed.includes(title);
    const groupButton=button(title,shut?'down':'up',()=>{pref.closed=shut?pref.closed.filter(v=>v!==title):[...pref.closed,title];paint();},'zj-group');
-   groupButton.title=(shut?'展開':'收合')+title;groupButton.setAttribute('aria-expanded',String(!shut));groupButton.append(make('small','',rows.length));list.append(groupButton);
+   groupButton.title=(shut?'展開':'收合')+title;groupButton.setAttribute('aria-expanded',String(!shut));const n=rows.filter(j=>runner.has(j.id)).length;groupButton.append(make('small','',(n?n+'/':'')+rows.length));list.append(groupButton);
    if(!shut)rows.forEach(add);
   }
   function paint(){
@@ -78,10 +82,12 @@
    const visible=sets[scope];
    if(scope!==2&&pref.sort)visible.sort((a,b)=>pref.sort===1?a.name.localeCompare(b.name,'zh-Hant'):Number(b.pin)-Number(a.pin));
    function item(j){
-    const wrap=make('div','zj-item '+(current()===j?'on':'')),b=button(j.name,'',()=>open(j));
+    const wrap=make('div','zj-item '+((runner.size()?runner.has(j.id):current()===j)?'on':'')),b=button(j.name,'',e=>runner.click(e,j,()=>open(j)));
+    if(j.mode==='create')wrap.dataset.pack=j.id;
+    if(pref.drafts[j.id])b.append(make('small','zs-bad','●'));
     b.title=[j.name,j.source,j.target].join('\n');b.prepend(make('i',j.mode));if(j.pin)b.append(window.workspace206.icon('pin'));
     wrap.oncontextmenu=e=>jobMenu(e,j);
-    b.onkeydown=e=>{if(e.key==='F2'){e.preventDefault();e.stopPropagation();rename(j,'name');}};
+    b.onkeydown=e=>{if(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10'){e.preventDefault();jobMenu(e,j);return;}if(e.key==='F2'){e.preventDefault();e.stopPropagation();rename(j,'name');}};
     wrap.append(b,ico('管理 '+j.name,'more',e=>jobMenu(e,j)));list.append(wrap);
    }
    if(scope===2)group('最近開啟',visible,item);
@@ -89,8 +95,9 @@
     for(const g of new Set(rows.map(j=>j.group)))group(labels[i]+(g?' · '+g:''),rows.filter(j=>j.group===g),item);
    });
    if(!visible.length)list.append(button(search.value?'沒有相符工作':'建立第一個工作','plus',()=>edit(),'muted'));
+   if(!scope)group('批次群組',pref.groups.filter(g=>find(g.name)),runner.renderGroup);
    if(!scope)group('常用目標',saved.filter(find),path=>{
-    const choose=()=>runTask(async()=>{if(getMode()==='compare'&&!allow())return;await ctx.useTarget(path);active[getMode()]=null;drawer=false;layout();});
+    const choose=()=>runTask(async()=>{if(runner.isOpen())runner.hide();if(getMode()==='compare'&&!allow())return;await ctx.useTarget(path);if(getMode()==='create')captureDraft();else active[getMode()]=null;drawer=false;layout();});
     const show=e=>menu(e,[op('套用目標',choose),op('建立比較工作',()=>edit(null,false,path)),op('複製完整路徑',()=>copy(path)),op('移除常用位置',()=>runTask(async()=>{
      if(confirm('只移除常用位置，保留資料夾？')){await command('forget-target',{kind:'saved',index:saved.indexOf(path)});await ctx.reload();}
     }))]);
@@ -110,19 +117,19 @@
   function jobMenu(e,j){
    const move=n=>{const a=pref.jobs.filter(x=>x.mode===j.mode&&x.group===j.group),other=a[a.indexOf(j)+n];if(!other)return;
     const x=pref.jobs.indexOf(j),y=pref.jobs.indexOf(other);pref.jobs[x]=other;pref.jobs[y]=j;pref.sort=0;paint();};
-   menu(e,[op(j.mode==='compare'?'快速比較':'載入工作',()=>open(j,'quick')),...(j.mode==='compare'?[op('選擇 ZIP 比較…',()=>open(j,'choose'))]:[]),
+   runner.context(e,j,[op(j.mode==='compare'?'快速比較':'載入工作',()=>open(j,'quick')),...(j.mode==='compare'?[op('選擇 ZIP 比較…',()=>open(j,'choose'))]:[]),
     op('編輯工作…',()=>edit(j)),op('另存為新工作…',()=>edit(j,true)),op(j.pin?'取消釘選':'釘選',()=>{j.pin=!j.pin;paint();}),
     ...['開啟位置','複製'].map((s,i)=>({label:s,children:['source','target'].map((k,n)=>op(n?'目標資料夾':'來源資料夾',()=>i?copy(j[k]):runTask(()=>command('job-open',j[k]))))})),
     {label:'管理',children:[op('重新命名 · F2',()=>rename(j,'name')),op('移動分類',()=>rename(j,'group')),op('上移',()=>move(-1)),op('下移',()=>move(1))]},
-    {label:'移除工作',danger:true,separator:true,run:()=>{if(confirm('只移除工作設定，保留檔案？')){pref.jobs=pref.jobs.filter(x=>x!==j);pref.recent=pref.recent.filter(x=>x!==j.id);refresh();}}}]);
+    {label:'移除工作',danger:true,separator:true,run:()=>{if(confirm('只移除工作設定，保留檔案？')){delete pref.drafts[j.id];pref.jobs=pref.jobs.filter(x=>x!==j);runner.hide();pref.recent=pref.recent.filter(x=>x!==j.id);refresh();}}}]);
   }
   function capture(mode){
    const data=getData(),folder=data.browsers.source?.folder||data.sourceFolders[0]||'';
    const extra=mode==='normal'?batch.capture():mode==='create'?creator.capture():{};
-   return {id:crypto.randomUUID(),name:'',group:'',mode,source:folder,target:data.selected.target||'',type:types[1],rank:ranks[0],mask:'*.zip',root:by('root').value,skip:'',pin:false,collapse:true,auto:true,cmd:'ext:zip dm:7days',...extra};
+   return {name:'',group:'',mode,source:folder,target:data.selected.target||'',type:types[1],rank:ranks[0],mask:'*.zip',root:by('root').value,skip:'',pin:false,collapse:true,auto:true,cmd:'ext:zip dm:7days',...extra,id:crypto.randomUUID()};
   }
   function edit(original,duplicate=false,path){
-   let j=original?structuredClone(original):capture(path?'compare':getMode());
+   let j=original?structuredClone(runner.effective(original)):capture(path?'compare':getMode());
    if(path)j.target=path;
    if(duplicate){j.id=crypto.randomUUID();j.name+=' 副本';}
    const d=dialog(original&&!duplicate?'編輯工作 · '+j.name:'新增 ZIP 工作'),grid=make('div','zj-fields');
@@ -153,6 +160,8 @@
     }else if(j.mode==='create'){
      field('ZIP 檔名','filename');field('附加日期時間','timestamp','check');field('包含規則','include','lines');field('排除規則','exclude','lines');
     }else{
+     j.opening??=j.auto?'自動比較最新 ZIP':'先顯示候選清單';
+     field('開啟工作時','opening',['自動比較最新 ZIP','先顯示候選清單','只載入設定','每次手動選擇']);
      field('ZIP 來源方式','type',types);field('最新版本判斷','rank',ranks);
      if([types[1],types[2]].includes(j.type))field(j.type===types[2]?'固定 ZIP 檔名':'檔名條件 · 支援 * 和 ?','mask').parentElement.className='zj-wide';
      if(j.type===types[4])field('Everything 搜尋式','cmd');
@@ -172,7 +181,7 @@
      const advanced=make('details','zj-wide'),options=make('div','zj-fields');
      advanced.append(make('summary','','進階設定'),options);grid.append(advanced);
      field('ZIP 內部根目錄','root');field('排除項目 · 逗號分隔','skip');
-     field('開啟時自動比較','auto','check');field('比較後收合來源','collapse','check');
+     field('比較後收合來源','collapse','check');
      while(advanced.nextSibling)options.append(advanced.nextSibling);
      grid.append(make('small','zj-wide','自動比較不會寫入目標。套用前須確認，覆寫前會備份。僅支援本機路徑。'));
     }
@@ -188,7 +197,9 @@
      if(!j.target.trim()||(!j.source.trim()&&(j.mode==='create'||j.mode==='compare'&&types.indexOf(j.type)<3))){d.error.textContent='請填寫來源與目標位置';return;}
      if(j.mode==='normal'&&(!j.paths.length||j.paths.length>50||j.paths.some(v=>!/\.zip$/i.test(v)))){d.error.textContent='請輸入 1 至 50 個 ZIP 路徑';return;}
      if(j.mode==='create'&&!j.filename.trim()||j.mode==='compare'&&((j.type===types[3]&&!j.track)||(j.type===types[4]&&!j.cmd.trim())||[types[1],types[2]].includes(j.type)&&!j.mask.trim())){d.error.textContent='請檢查檔名或搜尋規則';return;}
-     if(original&&!duplicate){if(current()===original)active[getMode()]=null;Object.assign(original,j);}else pref.jobs.push(j);
+     if(j.mode==='compare')j.auto=j.opening==='自動比較最新 ZIP';
+     if(duplicate)delete j.legacy;
+     if(original&&!duplicate){delete pref.drafts[j.id];if(current()===original)active[getMode()]=null;Object.assign(original,j);}else pref.jobs.push(j);
      scope=0;search.value='';pref.closed=[];d.close();refresh();status('工作已儲存。點選側欄工作即可載入。');
     },'primary'));
    }
@@ -197,7 +208,7 @@
 
 
   const broad=j=>j.type===types[0]||j.type===types[1]&&/^\*+(\.zip|\.\*)?$/i.test(j.mask.trim());
-  function mismatch(){const {zipPath,target}=getData().selected;return /(?:db[_-]?sql|database)/i.test(base(zipPath||''))&&/front[_-]?end/i.test(target);}
+  function mismatch(){const {zipPath,target}=getData().selected;return /(?:db[_-]?sql|database|bulk.file.studio|odms)/i.test(base(zipPath||''))&&/front[_-]?end/i.test(target);}
   async function find(j){
    let paths;
    if(j.type===types[3]||j.type===types[4]){
@@ -222,27 +233,51 @@
    const d=dialog('選擇 ZIP 比較 · '+j.name);
    d.body.append(make('p','',message));
    const f=make('input');f.type='search';f.placeholder='篩選檔名或位置…';d.body.append(f);
-   const results=make('div','zj-options');d.body.append(results);
-   function update(){
-    results.replaceChildren();
-    for(const r of rows.filter(r=>r.path.toLowerCase().includes(f.value.toLowerCase()))){
-     const b=button(r.name,'box',()=>{d.close();open(j,'picked',r);});b.title=r.path;
-     b.append(make('small','',new Date(j.rank===ranks[1]?r.created:r.modified).toLocaleString()));results.append(b);
-    }
+   const results=make('div','zs-options'),table=make('table'),head=table.createTHead().insertRow(),body=table.createTBody();
+   results.append(table);d.body.append(results);
+   let pick=rows[0],filtered=[],sort='',direction=1;
+   const go=()=>{if(pick){d.close();open(j,'picked',pick);}};
+   const submit=button('比較所選','play',go,'primary');
+   for(const [i,key] of ['name','size','created','modified'].entries()){
+    const th=make('th');head.append(th);th.append(button(['檔名','大小 KB','建立日期','修改日期'][i],'',()=>{
+     direction=sort===key?-direction:1;sort=key;update();
+    }));
    }
-   f.oninput=update;update();
-   d.foot.append(button('取消','',()=>d.close()),button('手動選擇','folder',()=>{d.close();open(j,'choose');}),button('重試','sync',()=>{d.close();open(j,'quick');},'primary'));
+   function update(){
+    filtered=rows.filter(r=>r.path.toLowerCase().includes(f.value.toLowerCase()));
+    if(sort)filtered.sort((a,b)=>direction*(sort==='name'?a.name.localeCompare(b.name,'zh-Hant',{numeric:true}):a[sort]-b[sort]));
+    if(!filtered.includes(pick))pick=filtered[0];
+    submit.disabled=!pick;body.replaceChildren();
+    for(const r of filtered){
+     const tr=body.insertRow();tr.title=r.path;tr.classList.toggle('on',r===pick);
+     tr.onclick=()=>{pick=r;for(const row of body.rows)row.classList.toggle('on',row===tr);};
+     tr.ondblclick=go;
+     for(const v of [(r===rows[0]?'最新 · ':'')+r.name,Math.ceil(r.size/1024),new Date(r.created).toLocaleDateString(),new Date(r.modified).toLocaleDateString()])tr.insertCell().textContent=v;
+    }
+    if(!pick)body.insertRow().insertCell().textContent='沒有符合的 ZIP';
+   }
+   f.oninput=update;f.onkeydown=e=>{
+    if(e.key==='Enter')return go();
+    if(!['ArrowUp','ArrowDown'].includes(e.key))return;
+    e.preventDefault();pick=filtered[filtered.indexOf(pick)+(e.key==='ArrowDown'?1:-1)]||pick;update();body.querySelector('.on')?.scrollIntoView({block:'nearest'});
+   };
+   update();f.focus();
+   d.foot.append(button('取消','',()=>d.close()),button('手動選擇','folder',()=>{d.close();open(j,'choose');}),button('重試','sync',()=>{d.close();open(j,'quick');}),submit);
   }
+  let warning='',missing=null;
   async function launch(j,how='',picked,drop){
    if(j.mode!=='compare'){
     waiting=null;
-    if(j.mode==='normal'&&batch.capture().paths.length&&!confirm('載入工作將取代目前的解壓清單，並清除暫存密碼。繼續？'))return;
-    if(j.mode==='create'&&creator.capture().filename&&!confirm('載入打包設定將取代目前表單。繼續？'))return;
-    await ctx.switchMode(j.mode);
-    await (j.mode==='normal'?batch:creator).loadJob(j);mark(j);status('已載入 '+j.name+'，請先預覽。');return;
+    runner.hide();
+    active[j.mode]=null;await ctx.switchMode(j.mode);
+    await (j.mode==='normal'?batch:creator).loadJob(runner.effective(j));mark(j);status('已載入 '+j.name+'，請先預覽。');return;
    }
    if(!allow())return;
-   const id=++serial;waiting=null;
+   const id=++serial;waiting=null;warning='';missing=null;
+   if(!how&&j.opening==='只載入設定'){
+    await ctx.loadOnly(j);mark(j);status('已載入設定，尚未比較');return;
+   }
+   if(!how&&j.opening==='每次手動選擇')how='choose';
    let row=picked;
    if(!drop&&!row){
     if(how==='choose'||j.type===types[5]){
@@ -252,25 +287,25 @@
     }else{
      status('尋找 ZIP · '+j.name);
      let rows;
-     try{rows=await find(j);}catch(err){if(id===serial)choose(j,[],err.message);return;}
+     try{rows=await find(j);}catch(err){if(id===serial)failure(j,err.message);return;}
      if(id!==serial)return;
      row=rows[0];
-     if(!row){choose(j,[],'找不到完整的 ZIP，請核對來源、條件及下載狀態。');return;}
+     if(!row){failure(j,'找不到符合條件的 ZIP');return;}
      const last=j.last;
      const reason=last&&last.path===row.path&&last.modified===row.modified?'與上次套用的版本相同。':
       last&&last.modified>row.modified?'檔案修改時間比上次套用的版本更早。':'';
-     if(broad(j)&&rows.length>1){choose(j,rows,'條件涵蓋多個 ZIP，請確認最新檔案。'+reason);return;}
-     if(reason||(!j.auto&&how!=='quick')){choose(j,rows,reason+'共 '+rows.length+' 項 · 依'+j.rank+'排序');return;}
+     warning=reason+(broad(j)&&rows.length>1?'條件涵蓋多個 ZIP，已依'+j.rank+'選擇最新版本。請核對檔案及目標。':'');
+     if(!j.auto&&how!=='quick'){choose(j,rows,reason+'共 '+rows.length+' 項 · 依'+j.rank+'排序');return;}
      status('符合 '+rows.length+' 項 · '+row.name);
     }
    }
    if(id!==serial)return;
    await ctx.switchMode('compare');
-   if(await ctx.load(j,row?.path,drop)){
+   const message=warning;if(await ctx.load(j,row?.path,drop)){warning=message;
     matched=row;mark(j);status('已比較 '+j.name+' · 請核對差異及目標，尚未寫入。');
    }
   }
-  function open(...args){return runTask(()=>launch(...args));}
+  function open(...args){if(runner.isOpen())runner.hide();return runTask(()=>launch(...args));}
   function quick(){
    const j=current();
    if(j?.mode==='compare')return open(j,'quick');
@@ -309,13 +344,13 @@
   if(modePicker)modePicker.hidden=true;
   header.append(tools);tools.append(ico('重新整理','sync',()=>by('refresh').click()),ico('歷史紀錄與還原','clock',()=>{if(getMode()!=='compare')by('mode-compare').click();by('go-history').click();}),
    ico('更多操作','more',e=>menu(e,[op('檔案比較',()=>by('file-compare').click()),
-    ...['folder','file','archive','text'].map((v,i)=>op(['資料夾比較','一般檔案比較','ZIP 比較','文字比較'][i],()=>{modePicker.value=v;modePicker.dispatchEvent(new Event('change'));})),op('ZIP 工具設定',settings),op('還原打包版面尺寸',()=>document.getElementById('zip-create-reset-layout').click())])),
+    ...['folder','file','archive','text'].map((v,i)=>op(['資料夾比較','一般檔案比較','ZIP 比較','文字比較'][i],()=>{modePicker.value=v;modePicker.dispatchEvent(new Event('change'));})),op('批次紀錄',runner.history),op('ZIP 工具設定',settings),op('還原打包版面尺寸',()=>document.getElementById('zip-create-reset-layout').click())])),
    sidebarToggle,split,add,fold);
   by('file-compare').hidden=true;
   modes.forEach((m,i)=>by('mode-'+m).prepend(window.workspace206.icon(['branch','download','box'][i])));
   const src=button('ZIP 來源','box',()=>by('choose').click(),'zj-location'),to=button('目標','folder',()=>by('target').click(),'zj-location');
   const expand=ico('展開位置','down',()=>{setup.open=!setup.open;syncSetup();}),pin=ico('固定顯示位置','pin',()=>{pref.pin=!pref.pin;pin.classList.toggle('on',pref.pin);setup.open=pref.pin;save();});
-  pin.classList.toggle('on',!!pref.pin);
+  pin.classList.toggle('on',!!pref.pin);setup.open=!!pref.pin;
   function syncSetup(){arrow(expand,setup.open,'位置');}
   setup.addEventListener('toggle',syncSetup);syncSetup();
   names.append(src,window.workspace206.icon('next'),to,expand,pin);
@@ -329,10 +364,12 @@
   segment(controls,['樹狀','平面'],'flat',v=>ctx.flat(!!v));segment(density,['精簡','標準','詳細'],'density',layout);
   const sortBtn=button('排序','sort',e=>menu(e,['name','size','status','destination'].map((key,i)=>op(['名稱','大小','狀態','目標路徑'][i],()=>root.querySelector('[data-zip-sort="compare:'+key+'"]').click()))));
   bar.append(sortBtn);
-  const more=ico('比較結果操作','more',e=>menu(e,[...['expand-all','collapse-all','select-all','select-none','go-history'].map(id=>op(by(id).textContent,()=>by(id).click())),
+  const more=ico('比較結果操作','more',e=>menu(e,[...['select-all','select-none','go-history'].map(id=>op(by(id).textContent,()=>by(id).click())),
    op((pref.compact!==false?'✓ ':'')+'壓縮單一路徑',()=>{pref.compact=pref.compact===false;save();ctx.redraw();}),
    op('只展開差異',()=>ctx.expandMatching('diff')),op('只展開已勾選',()=>ctx.expandMatching('checked'))]));
-  bar.append(controls,density,more);
+  const expandAll=ico('全部展開','down',()=>by('expand-all').click()),collapseAll=ico('全部收合','up',()=>by('collapse-all').click());
+  for(const b of [expandAll,collapseAll])b.append(b.firstChild.cloneNode(true));
+  bar.append(controls,expandAll,collapseAll,density,more);
   function syncFilter(){
    for(const b of summary.querySelectorAll('.zj-count')){
     const on=b.classList.contains(by('filter').value);b.classList.toggle('on',on);
@@ -434,16 +471,25 @@
    new MutationObserver(update).observe(counter,{childList:true,subtree:true,characterData:true});update();
   }
   const reset=id('create-reset-layout');reset.hidden=true;
-  const profile=root.querySelector('.zip-create-profile'),summaryBtn=button('打包設定','gear',()=>{profile.hidden=!profile.hidden;summaryBtn.setAttribute('aria-expanded',String(!profile.hidden));});
-  profile.hidden=true;summaryBtn.setAttribute('aria-expanded','false');
+  const profile=root.querySelector('.zip-create-profile');
+  profile.hidden=true;
   const other=make('div','zj-names'),left=button('來源','box',()=>id(getMode()==='normal'?'batch-pick':'create-source').click(),'zj-location'),
     right=button('輸出','folder',()=>id(getMode()==='normal'?'batch-pick-target':'create-target').click(),'zj-location');
-  other.append(left,window.workspace206.icon('next'),right,summaryBtn);top.append(other);
+  const multi=button('批次選取','list',runner.selectAll),legacy=ico('舊設定遷移','clock',()=>runner.migrate().catch(e=>status(e.message,true)));
+  other.append(runner.draft,left,window.workspace206.icon('next'),right,multi,legacy);
+  id('create-quick-profile').hidden=true;
+  for(const key of ['create-profiles','create-quick-profile'])id(key).addEventListener('change',()=>{active.create=null;});
+  const captureDraft=()=>{if(getMode()==='create'&&current())runner.saveDraft();};
+  by('create').addEventListener('input',e=>{if(e.target.matches('#zip-create-include,#zip-create-exclude,#zip-create-filename,#zip-create-timestamp'))captureDraft();});
+  by('create').addEventListener('change',()=>queueMicrotask(captureDraft));
+  const observeDraft=new MutationObserver(captureDraft);
+  for(const k of ['create-source-path','create-target-path'])observeDraft.observe(id(k),{childList:true});
+top.append(other);
   function locations(){
    const mode=getMode();other.hidden=mode==='compare';names.hidden=!other.hidden;
    if(other.hidden)return;
    const normal=mode==='normal',v=(normal?batch:creator).capture();
-   summaryBtn.hidden=normal;
+   multi.hidden=legacy.hidden=normal;runner.draftButtons();
    left.title=normal?'已加入 '+v.paths.length+' 個 ZIP':'來源　'+(v.source||'選擇資料夾');
    right.title=(normal?'解壓至':'輸出')+'　'+(v.target||'選擇資料夾');
    for(const b of [left,right])b.querySelector('span').textContent=b.title;
@@ -453,17 +499,18 @@
   by('latest').hidden=by('refresh').hidden=true;
   function syncSelection(rows,selected,busy){
    locations();
+   for(const b of [expandAll,collapseAll])b.disabled=busy||b.classList.contains('zs-off');
    const count=rows.filter(r=>selected.has(r.id)).length;
    all.disabled=busy||!rows.length;all.checked=count>0&&count===rows.length;all.indeterminate=count>0&&count<rows.length;
   }
   function refresh(data=getData(),mode=getMode(),plan=getPlan(),selected,b=busy){
-   busy=b;saved=data.savedTargets||[];layout();paint();
+   busy=b;if(mode!=='create'&&runner.isOpen())runner.hide();saved=data.savedTargets||[];layout();paint();
    const j=current();title.textContent=j?.name||'臨時工作';title.title=title.textContent;hint.textContent=j?(mode==='compare'?[j.type,j.type===types[1]?j.mask:'',j.rank].filter(Boolean).join(' · '):j.target):'';
    split.hidden=mode!=='compare';syncFold();locations();
    title.title=[title.textContent,hint.textContent].filter(Boolean).join(' · ');
    by('apply').hidden=!plan;by('preview').hidden=!data.selected.zipPath;
    by('preview').textContent=plan?'重新比較':'開始比較';root.dataset.zjMode=mode;
-   tools.firstChild.hidden=mode!=='compare';
+   tools.querySelector('[aria-label=重新整理]').hidden=mode!=='compare';
    for(const [btn,val,label] of [[src,data.selected.zipPath,'ZIP 來源'],[to,data.selected.target,'目標']]){
     btn.title=val||label;btn.querySelector('span').textContent=label+'　'+(btn===src?base(val):val||'')||label;
    }
@@ -488,10 +535,65 @@
    if(e.code==='KeyB'){e.preventDefault();toggle();}
    if(e.code==='KeyQ'&&getMode()==='compare'){e.preventDefault();quick();}
   });
+
+  const empty=make('div','zs-empty'),info=make('div','zs-strip'),selection=make('div','zs-strip');
+  comp.append(empty);bar.after(info,selection);
+  function failure(j,message){
+   missing={j,message};status(message,true);
+   if(getPlan()||getMode()!=='compare')choose(j,[],message);
+   else setup.open=false;
+  }
+  function prompt(icon,heading,text,actions){
+   const orb=make('div','zs-orb'),row=make('div','zs-actions');
+   orb.append(window.workspace206.icon(icon));row.append(...actions);
+   const center=make('div','zs-center');center.append(orb,make('h3','',heading),make('p','',text),row);return center;
+  }
+  function scene(hasRows,lastPage,folders,opened,highlight,check,clear){
+   const plan=getPlan(),{zipPath:zip,target}=getData().selected;
+   const same=plan?.rows.length&&plan.rows.every(r=>r.status==='same');
+   const first=!plan&&(!zip||!target||missing);
+   const blank=first||!hasRows;
+   comp.classList.toggle('zs-blank',!!blank);
+   comp.classList.toggle('zs-initial',!!first||!!same&&!hasRows);
+   comp.querySelector('.zip-update-pager').hidden=!lastPage;
+   info.hidden=!plan||!warning;info.textContent=warning;
+   expandAll.hidden=collapseAll.hidden=!!pref.flat||!folders;
+   expandAll.classList.toggle('zs-off',opened===folders);
+   collapseAll.classList.toggle('zs-off',!opened);
+   selection.hidden=!highlight.size||blank;
+   selection.replaceChildren(make('strong','','已選取 '+highlight.size+' 列'),button('僅勾選所選','check',()=>check('only')),ico('取消選取','x',clear));
+   empty.hidden=!blank;if(!blank)return;
+   const pick=button('選擇 ZIP','folder',()=>by('choose').click(),'primary');
+   const reset=()=>{query.value='';by('filter').value='all';by('filter').dispatchEvent(new Event('change'));};
+   let content;
+   if(missing&&!plan){
+    const {j,message}=missing;
+    content=prompt('search',message,[j.source,j.mask].join(' · '),[button('重試','sync',()=>open(j,'quick'),'primary'),button('手動選擇','folder',()=>open(j,'choose')),button('調整條件','edit',()=>edit(j))]);
+   }else if(!zip){
+    const actions=[pick,button('展開位置','down',()=>{setup.open=true;syncSetup();setup.scrollIntoView({block:'nearest'});})];
+    if(target)actions.push(button('比較最新 ZIP','play',quick));
+    content=prompt('branch','選擇 ZIP 開始比較',target?'已選擇目標 '+target+'。拖放 ZIP 到此處即可預覽差異。':'拖放 ZIP 到此處，或開啟已儲存的工作。\n比較只會預覽差異，確認套用後才會寫入。',actions);
+    const jobs=[...new Set([...pref.recent.map(id=>pref.jobs.find(j=>j.id===id)),...pref.jobs])].filter(j=>j?.mode==='compare').slice(0,3);
+    if(jobs.length){const row=make('div','zs-actions zs-recent','快速開啟');row.append(...jobs.map(j=>button(j.name,'clock',()=>open(j))));content.append(row);}
+   }else if(!target)content=prompt('folder','選擇目標資料夾',base(zip),[button('選擇目標','folder',()=>by('target').click(),'primary'),pick]);
+   else if(!plan)content=prompt('box','準備比較',base(zip),[button('開始比較','play',()=>by('preview').click(),'primary')]);
+   else if(same)content=prompt('check','所有檔案內容相同','已比較 '+plan.rows.length+' 個檔案，無需更新。',[button('顯示全部檔案','list',reset),button('重新比較','sync',()=>by('preview').click())]);
+   else if(!plan.rows.length)content=prompt('search','沒有可比較的檔案','請檢查排除條件及 ZIP 根目錄。',[pick,button('調整條件','edit',()=>edit(current()))]);
+   else content=prompt('search','沒有符合條件的檔案','目前搜尋或篩選條件隱藏了所有結果。',[button('清除搜尋與篩選','reset',reset,'primary')]);
+   empty.replaceChildren(content);
+  }
+  const queueEmpty=make('div','zs-empty');
+  queueEmpty.append(prompt('download','加入要解壓的 ZIP','拖放一個或多個 ZIP，或從清單與 Everything 追蹤加入。',[button('加入 ZIP','plus',()=>addZip.click(),'primary')]));
+  id('batch-source-table').before(queueEmpty);
+  function syncQueue(){queueEmpty.hidden=!!batch.capture().paths.length;queueSearch.hidden=!queueEmpty.hidden;id('batch-source-table').hidden=!queueEmpty.hidden;}
+  new MutationObserver(syncQueue).observe(queueBody,{childList:true});syncQueue();
+
+
+  by('mode-create').addEventListener('click',()=>{if(runner.isOpen())runner.hide();});
   if(pref.flat)ctx.flat(true);refresh();
-  return {refresh,allow,mismatch,compact:()=>pref.compact!==false,decorate,syncSelection,cancelWait:()=>{waiting=null;},hasJob:()=>!!current(),pinned:()=>pref.pin,activeCompare:()=>current()?.mode==='compare',latest:()=>launch(current(),'quick'),
+  return {refresh,allow,mismatch,scene,linked:()=>pref.linked,compact:()=>pref.compact!==false,decorate,syncSelection,cancelWait:()=>{waiting=null;},hasJob:()=>!!current(),pinned:()=>pref.pin,activeCompare:()=>current()?.mode==='compare',latest:()=>launch(current(),'quick'),
    applied:r=>{if(current()&&matched&&r.status==='completed'){current().last=matched;save();}},
-   detach(){active.compare=null;matched=null;waiting=null;},
+   progress:runner.progress,detach(){missing=null;warning='';active.compare=null;matched=null;waiting=null;},
    drop(file){if(!waiting)return false;const job=waiting;waiting=null;open(job,'drop',null,file);return true;},
    collapse(){if(!pref.pin)setup.open=false;}
   };

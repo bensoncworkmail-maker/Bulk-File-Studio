@@ -89,6 +89,7 @@ async function scan(value, protectedRoot, service) {
   const seen = new Set();
   const files = [];
   const excluded = [];
+  const prior = new Set((value.batchOutputs || []).map(file => diskKey(path.resolve(file))));
   const outputFamily = new RegExp('^' + escapeRegex(config.filename.slice(0, -4)) +
     '(?:_\\d{8}-\\d{6})?(?: \\(\\d+\\))?\\.zip$', 'i');
   const nestedTarget = diskKey(source) !== diskKey(target) && within(source, target);
@@ -118,6 +119,7 @@ async function scan(value, protectedRoot, service) {
       const output = /^\.bfs-create-zip-/.test(name) ||
         diskKey(directory) === diskKey(target) && outputFamily.test(name);
       const reason = excludedRule ? '符合排除規則 ' + excludedRule.line :
+        prior.has(diskKey(absolute)) ? '本批次已建立的 ZIP' :
         within(protectedRoot, absolute) ? '應用程式資料' :
         nestedTarget && diskKey(absolute) === diskKey(target) ? 'ZIP 輸出資料夾' :
         output ? '此設定的 ZIP 輸出' : '';
