@@ -17,6 +17,12 @@
   const {root,api,status,runTask,getMode,getPlan,getData,batch,creator}=ctx;
   const storage='bfs.zip.workspace.1',pref={width:248,hidden:false,closed:[],jobs:[],recent:[],density:1,flat:false,sort:0};
   try{Object.assign(pref,JSON.parse(localStorage.getItem(storage)||'{}'));}catch{}
+  const rules=window.zipPreferences,snapshots=rules.snapshots(),reading=new Map();
+  pref.options={...rules.defaults,...pref.options};pref.filters??={};
+  if(!pref.options.rememberLayout){pref.flat=false;pref.density=1;}
+  if(!pref.options.rememberColumns)pref.widths={};
+  if(!pref.options.rememberSidebar){pref.width=248;pref.extraWidth=440;}
+  root.classList.toggle('zu-reduce',pref.options.motion==='reduce');
   const save=()=>{try{localStorage.setItem(storage,JSON.stringify(pref));}catch{status('無法儲存工作，請檢查本機儲存空間。',true);}};
   const main=make('div','zj-main'),rail=make('aside','zj-rail'),top=make('div','zj-bar'),list=make('div','zj-list'),search=make('input'),head=make('div','zj-head');
   main.append(...root.childNodes);root.append(rail,main);
@@ -49,11 +55,12 @@
   search.type='search';search.placeholder='搜尋工作名稱或路徑…';search.oninput=paint;
   const box=make('div','zj-search');box.append(window.workspace206.icon('search'),search);
   rail.append(head,box,list,button('ZIP 工具設定','gear',settings,'zj-settings'),edge);
-  function settings(){const d=dialog('ZIP 工具設定');const b=make('div','zj-fields');
-   b.append(button('還原側欄寬度','reset',()=>{width(248);save();}),button('展開所有分類','list',()=>{pref.closed=[];paint();}));
-   const label=make('label','zj-check'),box=make('input');box.type='checkbox';box.checked=!!pref.linked;box.onchange=()=>{pref.linked=box.checked;save();};label.append(box,'點選比較列時同步勾選（預設分開）');
-   d.body.append(label,b,make('p','','Alt + Q 快速比較　Alt + B 切換側欄　F2 重新命名。工作資料只保留於目前的應用程式設定檔，密碼不會儲存。'));
-   d.foot.append(button('完成','',()=>d.close(),'primary'));
+  function settings(){
+   rules.settings({pref,dialog,button,make,command,onSave(){
+    snapshots.clear();reading.clear();
+    root.classList.toggle('zu-reduce',pref.options.motion==='reduce');
+    save();refresh();ctx.redraw();
+   }});
   }
   function dialog(title,host=document.body){
    const d=make('dialog','zj-dialog'),h=make('div','zj-head');d.setAttribute('aria-label',title);
@@ -82,7 +89,7 @@
    const visible=sets[scope];
    if(scope!==2&&pref.sort)visible.sort((a,b)=>pref.sort===1?a.name.localeCompare(b.name,'zh-Hant'):Number(b.pin)-Number(a.pin));
    function item(j){
-    const wrap=make('div','zj-item '+((runner.size()?runner.has(j.id):current()===j)?'on':'')),b=button(j.name,'',e=>runner.click(e,j,()=>open(j)));
+    const wrap=make('div','zj-item '+((runner.size()?runner.has(j.id):loadingJob?loadingJob.id===j.id:current()===j)?'on':'')),b=button(j.name,'',e=>runner.click(e,j,()=>open(j)));
     if(j.mode==='compare')b.dataset.compareJob=j.id;
     if(j.mode==='create')wrap.dataset.pack=j.id;
     if(pref.drafts[j.id])b.append(make('small','zs-bad','●'));
@@ -127,7 +134,7 @@
   function capture(mode){
    const data=getData(),folder=data.browsers.source?.folder||data.sourceFolders[0]||'';
    const extra=mode==='normal'?batch.capture():mode==='create'?creator.capture():{};
-   return {name:'',group:'',mode,source:folder,target:data.selected.target||'',type:types[1],rank:ranks[0],mask:'*.zip',root:by('root').value,skip:'',pin:false,collapse:true,auto:true,cmd:'ext:zip dm:7days',...extra,id:crypto.randomUUID()};
+   return {name:'',group:'',mode,source:folder,target:data.selected.target||'',type:types[1],rank:ranks[0],mask:'*.zip',root:by('root').value,skip:'',pin:false,collapse:pref.options.collapse,auto:pref.options.auto,cmd:'ext:zip dm:7days',...extra,id:crypto.randomUUID()};
   }
   function edit(original,duplicate=false,path){
    let j=original?structuredClone(runner.effective(original)):capture(path?'compare':getMode());
@@ -304,24 +311,87 @@
    if(id!==serial)return;
    await ctx.switchMode('compare');
    const message=warning;if(id===serial&&await ctx.load(j,row?.path,drop,()=>id===serial)){warning=message;
-    matched=row;mark(j);status('已比較 '+j.name+' · 請核對差異及目標，尚未寫入。');
+    matched=row;mark(j);
+    if(pref.options.cache&&getPlan())snapshots.put(j,getPlan(),pref.options.limit);
+    status('已比較 '+j.name+' · 請核對差異及目標，尚未寫入。');
    }
   }
-  let pending,loading=false,manual;
+  let pending,loading=false,loadingJob,manual=pref.options.rememberSetup?pref.setupOpen:undefined;
+  const viewport=()=>comp.querySelector('.zip-update-table-wrap');
+  function captureReading(){
+   const j=current();
+   if(!j||j.mode!=='compare'||!getPlan()||!pref.options.position)return;
+   reading.delete(j.id);
+   reading.set(j.id,{...ctx.reading(),top:viewport().scrollTop,left:viewport().scrollLeft,outer:root.querySelector('.zip-update-scroll').scrollTop});
+   if(reading.size>30)reading.delete(reading.keys().next().value);
+  }
+  function rememberFilter(){
+   const value=by('filter').value,j=current();
+   if(pref.options.strategy==='last')pref.lastFilter=value;
+   if(pref.options.strategy==='job'&&j?.mode==='compare')pref.filters[j.id]=value;
+   save();
+  }
+  const startLoading=j=>{
+   const same=current()?.id===j.id&&!!getPlan();
+   const start=performance.now(),cached=pref.options.cache?snapshots.read(j):null;
+   loadingJob=j;loading=true;paint();
+   main.classList.toggle('zu-pending',!same);comp.setAttribute('aria-busy','true');
+   const oldTitle=title.textContent;
+   title.textContent=j.name;
+   const setPath=(btn,label,path)=>{btn.title=path;btn.querySelector('span').textContent=label+'　'+path;};
+   setPath(src,'ZIP 來源',cached?base(cached.zip):j.mask||j.source);setPath(to,'目標',j.target);
+   message.textContent='尋找 ZIP · '+j.name;meter.removeAttribute('value');
+   cacheView.replaceChildren();
+   if(cached){
+    cacheView.append(make('strong','','正在重新確認 · 上次比較 '+cached.total+' 項 · 僅供閱讀'));
+    const labels={changed:'內容不同',blocked:'無法處理',same:'相同',added:'新增'};
+    for(const row of cached.rows){
+     const line=make('div');line.append(make('span','',row.relative),make('small','',labels[row.status]||''));
+     cacheView.append(line);
+    }
+   }
+   cacheView.hidden=true;
+   const tick=()=>{
+    const ms=performance.now()-start,stage=pref.options.delay?rules.stage(ms):Math.max(2,rules.stage(ms));
+    if(stage){
+     main.classList.add('zu-pending');
+     cacheView.hidden=!cached||!!pending;
+    }
+    loader.hidden=!stage;loader.dataset.stage=stage;
+    time.textContent=stage===4?Math.floor(ms/1000)+' 秒':'';
+   };
+   tick();const timer=setInterval(tick,50);
+   return ()=>{
+    clearInterval(timer);main.classList.remove('zu-pending');comp.removeAttribute('aria-busy');
+    loader.hidden=cacheView.hidden=true;cacheView.replaceChildren();loadingJob=null;loading=false;
+    title.textContent=oldTitle;refresh();
+   };
+  };
   function busyControls(){
    if(!loading)return;
    for(const b of root.querySelectorAll('[data-compare-job],.zt-loading button'))b.disabled=false;
   }
   async function open(...args){
-   if(loading){pending=args;++serial;await command('cancel');return;}
+   if(loading){
+    pending=args;++serial;loadingJob=args[0];cacheView.hidden=true;cacheView.replaceChildren();
+    title.textContent=loadingJob.name;message.textContent='切換至 '+loadingJob.name;
+    paint();busyControls();await command('cancel');return;}
+   if(ctx.busy())return;
+   captureReading();
    if(runner.isOpen())runner.hide();
    if(args[0].mode!=='compare')return runTask(()=>launch(...args));
-   loading=true;loader.hidden=false;main.classList.add('zt-busy');
-   message.textContent='尋找 ZIP · '+args[0].name;meter.removeAttribute('value');
+   const finish=startLoading(args[0]);
    try{await runTask(()=>launch(...args));}
    finally{
-    loading=false;loader.hidden=true;main.classList.remove('zt-busy');
+    finish();
     if(pending){const next=pending;pending=null;await open(...next);}
+    else if(pref.options.position&&current()?.id===args[0].id&&getPlan()){
+     const pos=reading.get(args[0].id);
+     if(pos&&pos.zip===getPlan().zipPath){
+      ctx.restore(pos);viewport().scrollTop=pos.top;viewport().scrollLeft=pos.left;
+      root.querySelector('.zip-update-scroll').scrollTop=pos.outer;
+     }
+    }
    }
   }
   function quick(){
@@ -367,8 +437,8 @@
   by('file-compare').hidden=true;
   modes.forEach((m,i)=>by('mode-'+m).prepend(window.workspace206.icon(['branch','download','box'][i])));
   const src=button('ZIP 來源','box',()=>by('choose').click(),'zj-location'),to=button('目標','folder',()=>by('target').click(),'zj-location');
-  const expand=ico('展開位置','down',()=>{manual=setup.open=!setup.open;syncSetup();}),pin=ico('固定顯示位置','pin',()=>{manual=undefined;pref.pin=!pref.pin;pin.classList.toggle('on',pref.pin);setup.open=pref.pin;save();});
-  pin.classList.toggle('on',!!pref.pin);setup.open=!!pref.pin;
+  const expand=ico('展開位置','down',()=>{manual=setup.open=!setup.open;pref.setupOpen=manual;save();syncSetup();}),pin=ico('固定顯示位置','pin',()=>{manual=undefined;delete pref.setupOpen;pref.pin=!pref.pin;pin.classList.toggle('on',pref.pin);setup.open=pref.pin;save();});
+  pin.classList.toggle('on',!!pref.pin);setup.open=!!pref.pin||!!manual;
   function syncSetup(){arrow(expand,setup.open,'位置');}
   setup.addEventListener('toggle',syncSetup);syncSetup();
   names.append(src,window.workspace206.icon('next'),to,expand,pin);
@@ -394,7 +464,7 @@
     b.setAttribute('aria-pressed',String(on));
    }
   }
-  by('filter').addEventListener('change',syncFilter);
+  by('filter').addEventListener('change',()=>{syncFilter();rememberFilter();});
   const summaryText=by('summary');
   const table=by('rows').closest('table'),hr=table.tHead.rows[0];
   const [chooseCol,fileCol,stateCol,sizeCol,pathCol]=[...hr.cells];
@@ -548,7 +618,7 @@ top.append(other);
    summaryText.classList.toggle('zj-brief',Boolean(plan));
    if(selected&&mode==='compare')by('apply').title='已選 '+selected.size+' 項';
   }
-  root.addEventListener('click',e=>{if(e.target.closest('#zip-update-cancel'))serial++;},true);
+  root.addEventListener('click',e=>{if(e.target.closest('#zip-update-cancel')){pending=null;serial++;}},true);
   document.addEventListener('keydown',e=>{
    if(root.classList.contains('hidden')||document.querySelector('dialog[open]'))return;
    if(e.key==='Escape'&&drawer){drawer=false;layout();}
@@ -563,7 +633,9 @@ top.append(other);
   const countObserver=new MutationObserver(()=>{onlyLabel=summary.querySelector('.zj-only span')?.textContent||'目標獨有';});
   countObserver.observe(by('target-only-status'),{childList:true});
   loader.hidden=true;loader.setAttribute('role','status');
-  loader.append(message,meter,button('取消比較','x',()=>{pending=null;by('cancel').click();}));
+  const time=make('small'),cacheView=make('section','zu-cache');
+  cacheView.hidden=true;main.append(cacheView);
+  loader.append(message,time,meter,button('取消比較','x',()=>{pending=null;by('cancel').click();}));
   main.append(panel,loader);
   const grip=make('div','zt-grip'),caption=make('div','zt-caption');
   caption.append(make('strong','','目標獨有檔案（唯讀）'),ico('關閉目標獨有檔案','x',()=>panel.open=false));
@@ -595,7 +667,7 @@ top.append(other);
   }
   function scene(hasRows,lastPage,folders,opened,highlight,check,clear){
    const plan=getPlan(),{zipPath:zip,target}=getData().selected;
-   const same=plan?.rows.length&&plan.rows.every(r=>r.status==='same');
+   const same=plan?.rows.length&&plan.rows.every(r=>r.status==='same')&&!query.value&&by('filter').value==='changes';
    const first=!plan&&(!zip||!target||missing);
    const blank=first||!hasRows;
    comp.classList.toggle('zs-blank',!!blank);
@@ -626,7 +698,7 @@ top.append(other);
    else if(!plan)content=prompt('box','準備比較',base(zip),[button('開始比較','play',()=>by('preview').click(),'primary')]);
    else if(same)content=prompt('check','所有檔案內容相同','已比較 '+plan.rows.length+' 個檔案，無需更新。',[button('顯示全部檔案','list',reset),button('重新比較','sync',()=>by('preview').click())]);
    else if(!plan.rows.length)content=prompt('search','沒有可比較的檔案','請檢查排除條件及 ZIP 根目錄。',[pick,button('調整條件','edit',()=>edit(current()))]);
-   else content=prompt('search','沒有符合條件的檔案','目前搜尋或篩選條件隱藏了所有結果。',[button('清除搜尋與篩選','reset',reset,'primary')]);
+   else content=prompt('search','目前篩選沒有符合的檔案','共有 '+plan.rows.length+' 個檔案，請調整搜尋或篩選條件。',[button('清除搜尋與篩選','reset',reset,'primary'),button('顯示全部','list',reset)]);
    empty.replaceChildren(content);
   }
   const queueEmpty=make('div','zs-empty');
@@ -637,13 +709,13 @@ top.append(other);
 
 
   by('mode-create').addEventListener('click',()=>{if(runner.isOpen())runner.hide();});
-  if(pref.flat)ctx.flat(true);refresh();
-  return {refresh,allow,mismatch,scene,linked:()=>pref.linked,compact:()=>pref.compact!==false,decorate,syncSelection,cancelWait:()=>{waiting=null;},hasJob:()=>!!current(),pinned:()=>pref.pin,activeCompare:()=>current()?.mode==='compare',latest:()=>launch(current(),'quick'),
-   applied:r=>{if(current()&&matched&&r.status==='completed'){current().last=matched;save();}},
+  by('filter').value=rules.filter(pref);if(pref.flat)ctx.flat(true);refresh();
+  return {refresh,allow,mismatch,scene,isLoading:()=>loading,options:()=>pref.options,filter:(j,existing)=>rules.filter(pref,j?.id||current()?.id,existing),linked:()=>pref.linked,compact:()=>pref.compact!==false,decorate,syncSelection,cancelWait:()=>{waiting=null;},hasJob:()=>!!current(),pinned:()=>pref.pin,activeCompare:()=>current()?.mode==='compare',latest:()=>launch(current(),'quick'),
+   applied:r=>{snapshots.clear();reading.clear();if(current()&&matched&&r.status==='completed'){current().last=matched;save();}},
    busyControls,position:j=>pref.pin||(manual??!j.collapse),showSetup(){manual=setup.open=true;syncSetup();},
    progress(v){
     runner.progress(v);
-    if(loading){meter.max=Math.max(1,v.total||1);meter.value=v.current||0;message.textContent=(v.phase==='compare'?'比較內容':'讀取 ZIP')+' '+v.current+'／'+v.total+' · '+(v.name||'');}
+    if(loading&&!pending){meter.max=Math.max(1,v.total||1);meter.value=v.current||0;message.textContent=(v.phase==='compare'?'比較內容':'讀取 ZIP')+' '+v.current+'／'+v.total+' · '+(v.name||'');}
    },detach(){missing=null;warning='';active.compare=null;matched=null;waiting=null;},
    drop(file){if(!waiting)return false;const job=waiting;waiting=null;open(job,'drop',null,file);return true;},
    collapse(){if(!pref.pin&&!manual)setup.open=false;}

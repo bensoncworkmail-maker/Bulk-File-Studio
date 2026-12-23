@@ -280,3 +280,35 @@
 .zs-panel th:last-child{width:120px}
 .zs-panel .zs-line{gap:6px}
 .zs-panel .zs-line .zj-btn{height:32px}
+/* ZIP workspace preferences and progress */
+.zu-group{border:1px solid var(--line);border-radius:10px;margin:0 0 14px;padding:14px;min-width:0}
+.zu-group legend{color:var(--accent);font-weight:600;padding:0 6px}
+.zu-group small{overflow-wrap:anywhere;color:var(--muted);line-height:1.6}
+.zu-group .zj-fields{align-items:end;row-gap:10px}
+#zip-update-page .zu-remember{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;margin:0}
+#zip-update-page .zu-remember input{width:15px;height:15px;min-height:0;margin:0}
+.zt-out span:not(.zs-bad){min-width:80px;flex:1}
+.zt-out .zs-bad{white-space:normal}
+.zs-panel .zu-state{padding:4px 8px;background:var(--surface);border-radius:6px;font-weight:600}
+.zu-state[data-state="成功"]{color:var(--good);background:color-mix(in srgb,var(--good) 11%,var(--panel))}
+.zu-state[data-state="失敗"]{color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,var(--panel))}
+.zu-state[data-state="模擬完成"]{color:var(--text);background:color-mix(in srgb,#559dee 23%,var(--panel))}
+.zu-state[data-state="執行中"]{color:var(--accent)}
+.zs-panel .zj-split button{margin:0}
+.zs-panel .zu-summary{font-size:12px;color:var(--muted);line-height:1.5}
+#zip-update-page .zu-pending .zj-btn:disabled{opacity:.85}
+.zu-pending :is(#zip-update-rows,#zip-update-target-only-panel,.zs-empty,.zs-strip,.zip-update-warning,#zip-update-history-panel,.zj-summary>:not(strong),#zip-update-setup>div){visibility:hidden}
+.zu-pending .zip-update-scroll{pointer-events:none}
+.zj-main .zt-loading{inset:106px 12px auto;display:flex;flex-direction:row;padding:8px 14px;gap:12px;border-radius:6px;justify-content:start;border:1px solid var(--line)}
+.zt-loading strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.zt-loading button{flex:none;margin-left:auto}
+.zt-loading progress{height:6px;max-width:28%}
+.zt-loading[data-stage="1"]{height:3px;padding:0;border:0}
+.zt-loading[data-stage="1"] progress{width:100%;max-width:none}
+.zt-loading[data-stage="1"] :not(progress),.zt-loading[data-stage="2"] button{display:none}
+.zu-cache{position:absolute;inset:170px 20px 65px;overflow:auto;background:var(--panel);padding:12px 16px;z-index:4}
+.zu-cache strong{display:block;padding:8px;color:var(--accent);background:var(--zj-soft)}
+.zu-cache div{display:flex;gap:12px;padding:10px 8px;border-bottom:1px solid var(--line)}
+.zu-cache span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.zu-reduce *{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+@container(max-width:800px){.zs-board{padding:10px}.zs-board .zs-line{padding:8px}.zt-out span:not(.zs-bad){flex-basis:45%}.zu-cache{inset:190px 8px 76px}}

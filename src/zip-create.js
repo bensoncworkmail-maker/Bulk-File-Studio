@@ -275,7 +275,7 @@ async function create(value, protectedRoot, service) {
   try {
     const size = await writeArchive(temp, plan, service);
     const result = await publish(temp, plan.target, plan.basename, () => service.check());
-    return { ...result, size, count: plan.files.length };
+    return { ...result, size, count: plan.files.length, originalSize: plan.totalSize };
   } finally {
     await fsp.rm(work, { force: true, recursive: true, maxRetries: 3 });
   }
