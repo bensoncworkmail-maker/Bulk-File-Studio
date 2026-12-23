@@ -21,6 +21,7 @@
     "predist:portable": "node build/check-dependencies.js",
     "predist:setup": "node build/check-dependencies.js",
     "check:app": "node build/check-app-contracts.js",
+    "check:ui-docs": "node build/check-ui-docs.js",
     "audit:functions": "node build/check-app-contracts.js --write",
     "guide:workflows": "node build/generate-workflow-guide.js"
   },

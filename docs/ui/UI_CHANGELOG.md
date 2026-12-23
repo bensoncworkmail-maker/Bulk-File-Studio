@@ -1,0 +1,16 @@
+# UI 沿革
+
+DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncworkmail-maker/Bulk-File-Studio/pull/201)
+
+[實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
+
+按日期倒序記錄外觀、互動、影響頁面、DS 及證據。文件修訂獨立編號。發行紀錄仍由 [應用程式沿革](../../CHANGELOG.md) 管理。
+
+|日期|版本|畫面 ID|規範|決策與限制|證據|
+|---|---|---|---|---|---|
+|2026-12-23|DG 1.0|治理|DS61～DS70|導入雙基準、例外、逐項矩陣與 DV01～10，維持應用版本|PR #201 · DG01～24|
+|2026-12-22|v1.208.3|favorites|DS18、DS24、DS28、DS64|固定分頁錨點，無框固定及關閉操作，Esc 分層處理|1a6d2722 · Windows 待驗|
+|2026-12-22|v1.208.2|favorites|DS03、DS35、DS45|名稱字重、標籤溢出及清單密度|17a69c29 · FB01～80|
+|2026-12-22|v1.208.1|favorites|DS12、DS18、DS40|側欄分隔、總覽及頁尾|3eef322f · FA01～80|
+|2026-12-22|v1.208.0|favorites|DS14、DS34|導入分類與批次操作|PR #201 · FAV01～80|
+|2026-12-22|v1.207.5|notes|DS01～DS70|凍結資料工作區|bb5436645f · 工作區基準|

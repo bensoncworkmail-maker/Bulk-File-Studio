@@ -1,0 +1,26 @@
+name: UI documentation
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+  push:
+    branches: [main, codex/plan-b-studio-ui]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ui-docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check DV01 through DV10
+        run: npm run check:ui-docs
+      - name: Test enforcement and exemptions
+        run: node --test tests/ui-docs.test.js

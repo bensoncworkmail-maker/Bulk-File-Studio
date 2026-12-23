@@ -1,8 +1,18 @@
 # 跨頁差距與遷移計畫
 
-Bulk File Studio · v1.207.5 · 2026-12-22 HKT · Draft PR #201 · `bb5436645fc6c052ab2c8ad5882095849a6dad7e`
+DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncworkmail-maker/Bulk-File-Studio/pull/201)
 
-[設計規範](UI_DESIGN_SYSTEM.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [驗收清單](UI_ACCEPTANCE_CHECKLIST.md) · [差距報告](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
+原始基準 · v1.207.5 · 2026-12-22 · bb5436645f
+
+[實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
+
+## DG12 · 本輪進度
+
+以下分批表保留 v1.207.5 的原始觀察。[實作狀態](UI_IMPLEMENTATION_STATUS.md) 為最新進度。主基準維持凍結。收藏已完成 FAV、FA、FB、FC，先補齊 Windows 同資料驗收。可平行規劃追蹤頁原型，核准後才進入實作。
+
+1. 追蹤頁先分離 Everything 查詢與目前結果篩選。保留 500 項上限提示、查詢式、選取暫停定時更新、欄寬和個別排序。
+2. 對照 DG03～08。Regex、Ctrl／Shift、F2、Esc、選取後切換及重啟列入必測。保留快照和檔案身分檢查。覆蓋 ZIP 共用樣式。
+3. 未核准的欄位、詳情、頻率與版本維持提案。驗收通過才升格為共用基準。發現資料遺失、意外覆寫或主要流程阻斷，停止推廣並回退該頁變更。
 
 ## Phase 4　元件目錄使用方式
 
