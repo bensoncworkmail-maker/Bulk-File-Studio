@@ -19,7 +19,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |zip-update-mode-compare|ZIP 比較更新|1|v1.213.1|待驗收|DS16、DS46、DS58、DS59、DS101～300、DS321、DS336、DS346、DS400|共用導覽與側欄 · Prototype v2|PR #201 · Windows DPI 與讀屏待驗|
 |zip-update-mode-normal|ZIP 一般解壓|1|v1.213.1|待驗收|DS34、DS45、DS58、DS101～300、DS321、DS336、DS346、DS400|共用導覽與側欄 · Prototype v2|PR #201 · Windows DPI 與讀屏待驗|
 |zip-update-mode-create|建立 ZIP|2|v1.213.1|待驗收|DS21、DS55、DS56、DS101～300、DS321、DS336、DS346、DS400|共用導覽與側欄 · Prototype v2|PR #201 · Windows DPI 與讀屏待驗|
-|file-compare|檔案與資料夾比較|1|v1.213.1|待驗收|DS14、DS21、DS46、DS58、DS59、DS101、DS163、DS262、DS321、DS336、DS346、DS400|共用導覽與側欄 · Prototype v2|PR #201 · Windows DPI 與讀屏待驗|
+|file-compare|檔案與資料夾比較|1|v1.213.1|待驗收|DS14、DS21、DS46、DS58、DS59、DS101、DS163、DS262、DS321、DS336、DS346、DS400|共用導覽與側欄 · Prototype v2，同源與巢狀路徑檢查|PR #201 · Windows DPI 與讀屏待驗|
 |text-compare|文字比較|1|v1.213.1|待驗收|DS14、DS20、DS46、DS64、DS101、DS163、DS262、DS321、DS336、DS346、DS400|共用導覽與側欄 · Prototype v2|PR #201 · Windows DPI 與讀屏待驗|
 |planning-calendar-mode|日曆|2|—|待遷移|DS26、DS33、DS50|實測 · 舊基準|跨月與空白日切換，驗證日期與議程同步。|
 |planning-board-mode|看板|1|—|待遷移|DS26、DS42、DS43、DS44|實測 · 舊基準|長標題、多欄、拖放取消及不使用滑鼠的狀態更新。|

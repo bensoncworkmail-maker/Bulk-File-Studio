@@ -8,6 +8,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-25|v1.213.1|file-compare|DS56、DS385|FD15 · 拒絕相同及巢狀來源，同一 ZIP 可選不同根目錄。|PR #201 · S10，重試與失效檢查|
 |2026-12-25|v1.213.1|file-compare、text-compare、tracking、zip-update-mode-compare、zip-update-mode-normal、zip-update-mode-create、snippets、notes|DS01～DS400|方案 C · FD01～FD250，排除預覽、實體 ASAR、共用選單、導覽、側欄底列與單線分隔。保留 DS 方案 B。|PR #201 · S01～S50，Windows 待驗|
 |2026-12-25|v1.213.1|favorites|DS321～DS400|共用選單、導覽與側欄底列，設定入口完整顯示。|PR #201 · S46，Windows 待驗|
 |2026-12-25|v1.213.0|file-compare|DS01～DS300|方案 C · 工作、篩選、右鍵、方向與預覽。保留 DS 方案 B。|PR #201 · FC01～FC300，Windows 待驗|

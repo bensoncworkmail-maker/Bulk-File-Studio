@@ -624,3 +624,23 @@ test('FD211 recent sources are optional and disabling does not erase existing hi
  await compare.compare('*.old',[],'full',false);
  assert.deepEqual(compare.recent().map(r=>r.exclude),['*.tmp']);
 });
+test('FD15 interactive comparison and exclusion preview reject identical or nested roots, keeping distinct ZIP roots usable',async t=>{
+ const {root,left,right,write}=await fixture(t);
+ let call;
+ const service=require('../src/file-compare-ipc').register({root,handle:(_,handler)=>{call=(action,value)=>handler({},action,value);}});
+ t.after(()=>service.invalidate());
+ await call('sources',[left,left]);
+ await assert.rejects(call('compare'),/左右來源相同/);
+ await assert.rejects(call('exclude-preview',{exclude:'*.txt'}),/左右來源相同/);
+ await fsp.mkdir(path.join(left,'inside'));
+ await call('sources',[left,path.join(left,'inside')]);
+ await assert.rejects(call('compare'),/互相包含/);
+ await assert.rejects(call('exclude-preview',{exclude:'*.txt'}),/互相包含/);
+ const zip=new (require('jszip'))();zip.file('a/f.txt','old');zip.file('b/f.txt','new');
+ const file=await write(right,'both.zip',await zip.generateAsync({type:'nodebuffer'}));
+ await call('mode','archive');await call('sources',[file,file]);
+ const p=await call('compare',{archives:[{prefix:'a'},{prefix:'b'}]});
+ assert.equal(p.complete,true);
+ await assert.rejects(call('compare',{archives:[{prefix:'a'},{prefix:'a'}]}),/左右來源相同/);
+ assert.equal(service.plan,null);
+});

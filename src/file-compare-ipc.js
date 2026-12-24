@@ -37,6 +37,21 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
  }
  const state=()=>({...service.state(),locations:locations()});
  const idle=()=>service.assertIdle();
+ function checkPair(archives){
+  const [a,b]=service.sources;
+  if(!a||!b)return;
+  if(!path.relative(a.path,b.path)){
+   // Distinct roots of one archive can represent separate releases.
+   if(a.kind==='archive'&&b.kind==='archive'){
+    const {prefixes}=require('./compare-archive').mappings('archive',[0,1].map(i=>archives?.[i]?.prefix||''));
+    if(prefixes&&prefixes[0]!==prefixes[1])return;
+   }
+   throw Error('左右來源相同，請重新選擇不同來源');
+  }
+  const {within}=require('./zip-update');
+  if((a.kind==='folder'&&within(a.path,b.path))||(b.kind==='folder'&&within(b.path,a.path)))
+   throw Error('左右來源不得互相包含，請重新選擇');
+ }
  const select=async(side,mode)=>{
   idle();const properties=[mode==='folder'?'openDirectory':'openFile'];const defaultPath=service.sources[side]?.path;
   const picked=await dialog.showOpenDialog(parent(),{title:'選擇'+(side===0?'左側':'右側')+'比較來源',properties,defaultPath,...(mode==='archive'?{filters:[{name:'ZIP',extensions:['zip']}]}:{})});
@@ -140,7 +155,7 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
    case 'discard-plan':idle();service.invalidate();return state();
    case 'sources':await service.replaceSources(value);return state();
    case 'revert':return service.revert(value||{});
-   case 'exclude-preview':return service.guard(()=>require('./compare-exclusions').preview(service,value));
+   case 'exclude-preview':idle();checkPair(value?.archives);return service.guard(()=>require('./compare-exclusions').preview(service,value));
    case 'compare-actions':
    case 'compare-menu':{
     idle();
@@ -194,7 +209,10 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
     await service.verifyRoot(entry.archive);locate(entry.archive.path);return true;
    }
    case 'swap':service.swap();return state();
-   case 'compare':return service.compare(value?.exclude,value?.archives,value?.method,value?.rememberSources!==false);
+   case 'compare':
+    idle();
+    try{checkPair(value?.archives);}catch(error){service.invalidate();throw error;}
+    return service.compare(value?.exclude,value?.archives,value?.method,value?.rememberSources!==false);
    case 'list':return service.list(value||{});
    case 'decision-counts':return service.decisionRows(value||{}).counts;
    case 'decide':return service.decide(value||{});
