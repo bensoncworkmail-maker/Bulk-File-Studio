@@ -1082,3 +1082,16 @@ test('three-way UI suggests independent changes and requires resolution before p
  await $('review-preview').dispatch('click');
  assert.equal($('review-text').value,'L\ncommon\n自訂\n');
 });
+
+test('filtered comparison cannot enter an editor through Ctrl+E, line number or button',async()=>{
+ const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
+ const $=name=>document.getElementById('text-compare-'+name);
+ mount(document,{textCompareAPI:{compare:async()=>compare('x\n\nkeep','y\nkeep',false,undefined,false,50000,{blank:true})}});
+ for(const side of ['left','right'])await $('paste-mode-'+side).dispatch('click');
+ await $('run').dispatch('click');
+ assert.equal($('edit').disabled,true);
+ await $('row-0').children[0].dispatch('dblclick');
+ assert.equal($('editor').hidden,true);
+ await $('page').dispatch('keydown',{key:'e',ctrlKey:true});
+ assert.equal($('editor').hidden,true);
+});

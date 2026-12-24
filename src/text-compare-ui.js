@@ -130,13 +130,13 @@
   map.style.setProperty('--tc-map-active',activeRow===undefined?'transparent':'var(--accent)');
   map.style.setProperty('--tc-map-position',((activeRow||0)*100/Math.max(1,result?.rows.length||0))+'%');
   $('find-toggle').disabled=busy||!result?.rows.length;
-  const readOnly=result?.readOnly;
+  const readOnly=result?.readOnly||result?.filtered;
   $('codecs').hidden=Boolean(isZipReview()||reviewSession?.kind==='standalone'||!files.some((file,i)=>file&&modes[i]==='file'));
   codecs.forEach((control,i)=>control.disabled=locked||!files[i]||modes[i]!=='file'||edits[i]!==null||Boolean(reviewSession?.dirty));
   const reason=(result?.largeText?'檔案超過 8 MiB，':'')+(result?.largeLines?'行數超過 50,000，':'');
   const warning=issueRows.length?issueRows.length+' 列含無效編碼（�），已標為差異。':
    result?.encodings.includes('big5')?'請核對中文及特殊字元。':'';
-  $('warning').textContent=readOnly?reason+'唯讀 · 無法編輯或合併。'+warning:'';
+  $('warning').textContent=result?.readOnly?reason+'唯讀 · 無法編輯或合併。'+warning:'';
   $('issue').hidden=!issueRows.length;
   $('issue').disabled=locked;
   $('edit').disabled=readOnly||busy||!result||Boolean(editing);
@@ -270,7 +270,7 @@
    gutter.title='選取此差異區塊';
    gutter.classList.add('text-compare-edit-gutter');
    gutter.addEventListener('click',()=>selectDifference(byBlock()?changed-1:changedLines.indexOf(Number(row.dataset.index))));
-  }else if(number&&!reviewSession&&!result?.readOnly){
+  }else if(number&&!reviewSession&&!result?.readOnly&&!result?.filtered){
    gutter.title='雙擊行號就地編輯';
    gutter.classList.add('text-compare-edit-gutter');
    gutter.addEventListener('dblclick',()=>openEditor(Number(right),number,Number(row.dataset.index)));
@@ -643,7 +643,7 @@
   return !reviewSession?.dirty||typeof window.confirm!=='function'||window.confirm('本次合併選擇或文字尚未'+(isStagedReview()?'暫存':'輸出')+'，離開後會捨棄這些變更。要繼續嗎？');
  }
  function startStandaloneReview(threeWay=false){
-  if(result?.readOnly||busy||editing||returnToZip||reviewSession||!result||!ready()||!api.startReview)return;
+  if(result?.readOnly||result?.filtered||busy||editing||returnToZip||reviewSession||!result||!ready()||!api.startReview)return;
   return run(async()=>{
    const sources=files.map((file,index)=>{
     if(edits[index]!==null)return {text:edits[index],...(modes[index]==='file'&&file?{targetId:file.id}:{})};
@@ -944,7 +944,7 @@
   status.hidden=!error;
  }
  function openEditor(side=0,line=1,anchor=visibleRow){
-  if(result?.readOnly)return;
+  if(result?.readOnly||result?.filtered)return;
   if(reviewSession){openReviewPreview();return;}
   if(busy||!result||editing)return;
   editingRow=anchor;
@@ -1143,7 +1143,7 @@
   let timer;
   field('find',index).addEventListener('input',()=>{
    workspace?.sync(index);
-   if(workspace&&result?.rows.length>15000){clearTimeout(timer);timer=setTimeout(()=>scanFind(index),160);return;}
+   if(workspace&&result?.rows.length>15000){clearTimeout(timer);timer=setTimeout(()=>{if(searches[index].query!==field('find',index).value)scanFind(index);},160);return;}
    const selected=searches[index].hits[searches[index].active];
    scanFind(index);if(selected!==undefined)renderResults(selected);
   });
@@ -1162,6 +1162,7 @@
   if((event.ctrlKey||event.metaKey)&&!event.altKey&&event.key.toLowerCase()==='f'){
    event.preventDefault();showFind(true,event.shiftKey?1:workspace?.side()||0);return;
   }
+  if(event.key==='Escape'&&restoreDisplay!==null&&$('find').hidden){event.preventDefault();showFind(false);return;}
   if(event.key==='Escape'&&!$('find').hidden){
    event.preventDefault();showFind(false);$('find-toggle').focus();return;
   }
@@ -1250,7 +1251,7 @@
   if(!hasFiles(event))return;
   event.preventDefault();
   event.stopPropagation();
-  if(editing||reviewSession)return;
+  if(editing||reviewSession||workspace&&!workspace.protect())return;
   const dropped=Array.from(event.dataTransfer.files||[]);
   const index=targetSide(event);
   void run(async()=>{
@@ -1340,7 +1341,8 @@
   function fresh(){
    if(busy||reviewSession||returnToZip||!protect())return;
    if(editing)closeEditor(false);
-   selected=null;$('clear').click();
+   selected=null;
+   sides.forEach((_,i)=>clearSide(i));saveSources([0,1]);resetResult();showSources(true);update();
    for(let i=0;i<2;i++)field('paste-mode',i).click();
    paste(0).focus();list();
   }
@@ -1468,6 +1470,7 @@
    for(let i=0;i<2;i++){
     const parts=[];
     for(let k=start;k<end&&result.rows[k][4]===block+1&&k<start+150;k++)parts.push(result.rows[k][2*i+1]);
+    if(result.rows[start+150]?.[4]===block+1)parts.push('…（明細預覽限 150 行）');
     columns[i].textContent=parts.join('')||'無對應行';
    }
   }
@@ -1551,10 +1554,11 @@
   }
   function replaceText(){
    const search=searches[side];
+   if(search.query!==field('find',side).value)scanFind(side);
    if(!canWrite()||!search.hits.length)return setNotice('先在可編輯的來源搜尋文字。');
    const snapshot=result;
    ask('取代'+sideTitle(side)+'命中內容', '',value=>{
-    if(snapshot!==result)return;
+    if(snapshot!==result||!search.hits.length)return;
     const start=search.active<0?0:search.active;
     const change=all=>{
      const lines=result.rows.map(row=>row[side*2+1]);
@@ -1685,6 +1689,10 @@
 
   root.addEventListener('click',e=>{
    if(e.target.closest('#text-compare-clear,#text-compare-restore')&&!protect())e.stopImmediatePropagation();
+   for(let i=0;i<2;i++){
+    const card=field('source',i);
+    if(card.contains(e.target)&&e.target.closest('button')&&edits[i]!==null&&!protect())e.stopImmediatePropagation();
+   }
   },true);
   for(let i=0;i<2;i++)field('find',i).addEventListener('focus',()=>{side=i;});
   $('editor-close').addEventListener('click',e=>{
