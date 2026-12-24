@@ -18,19 +18,6 @@
 .tc-grip:is(:hover,:focus-visible){background:linear-gradient(90deg,transparent 40%,var(--accent) 40% 60%,transparent 60%)}
 .tc-mid-grip{left:calc(28px + (100% - 28px)*var(--tc-result-split,.5) - 5px);height:29px}
 .tc-hidden .tc-side,.tc-focus .tc-side,#text-compare-page.tc-focus .text-compare-heading{display:none}
-#text-compare-page .text-compare-heading{padding:0 12px;gap:6px;min-height:52px;justify-content:flex-start}
-#text-compare-page .text-compare-heading h2{font-size:20px;font-weight:600;white-space:nowrap}
-#text-compare-page .text-compare-heading .zip-update-actions{margin-left:auto;gap:4px}
-.tc-tabs .btn{height:44px;margin-top:7px;border-radius:8px 8px 0 0;padding:0 9px;border:0;border-bottom:3px solid transparent}
-.tc-tabs .tc-selected{border-bottom-color:var(--accent)}
-#text-compare-page :is(#text-compare-compare-home,#text-workspace-mode,#text-compare-settings,#text-compare-first,#text-compare-last,#text-compare-log-summary,#text-compare-ignore-eol,#text-compare-current-detail,#text-compare-comparison-title){display:none}
-#text-compare-page .text-compare-scroll{padding:14px 20px}
-#text-compare-page[data-sources=collapsed] .text-compare-scroll{padding:0}
-#text-compare-page[data-sources=collapsed] .text-compare-comparison{padding:0;flex:1;border:none;box-shadow:none;border-radius:0;background:var(--panel)}
-#text-compare-page[data-sources=collapsed] .text-compare-stage{flex:1 1 170px;min-height:132px;border-radius:0;border-inline:0}
-#text-compare-page[data-sources=collapsed] .text-compare-feedback{order:10;margin:0;padding:7px 14px;min-height:32px;flex:none}
-#text-compare-page .text-compare-toolbar{display:flex;justify-content:space-between;padding:6px 10px;min-height:44px;gap:4px;margin:0;flex:none;background:var(--panel);border-bottom:1px solid var(--line)}
-#text-compare-page .text-compare-toolbar .btn{padding-inline:7px;white-space:nowrap}
 #text-compare-page .text-compare-stage{position:relative}
 #text-compare-page .text-compare-map{width:28px}
 #text-compare-page .text-compare-bands{inset:0 4px}
@@ -57,19 +44,6 @@
 .tc-find-tools{grid-column:1/-1;flex-wrap:wrap}
 #text-compare-page :is(.tc-find-tools button,#text-compare-codecs select){height:28px;min-height:26px;font-size:12px}
 #text-compare-page #text-compare-codecs{padding:4px 12px;margin:0}
-@container(max-width:1250px){
- .tc-tabs .btn{padding-inline:6px}
- #text-compare-page :is(#text-compare-memory,#text-compare-clear){display:none}
-}
-@container(max-width:1090px){
- .tc-tabs{display:none}
- #text-compare-page #text-workspace-mode:not([hidden]){display:block;width:120px}
- #text-compare-page :is(#text-compare-three-start,#text-compare-wrap){display:none}
-}
-@container(max-width:890px){
- #text-compare-page :is(#text-compare-swap,#text-compare-restore){display:none}
- #text-compare-page .text-compare-toolbar .btn{padding-inline:5px}
-}
 @media(max-width:1119px){.tc-side{position:absolute;left:0;top:0;bottom:0;z-index:12;box-shadow:8px 0 30px #0002}}
 
 .tc-side .btn:not(:hover):not(.tc-selected){background:transparent;border-color:transparent;box-shadow:none}
@@ -84,3 +58,135 @@
 #text-compare-page .tc-tabs .tc-selected{background:var(--tc-tint);border-bottom:3px solid var(--accent);color:var(--accent)}
 #text-compare-page .text-compare-stage:has(#text-compare-map[hidden]){grid-template-columns:minmax(0,1fr)}
 #text-compare-page .text-compare-stage:has(#text-compare-map[hidden]) .text-compare-results{grid-column:1}
+#text-compare-page:not(.hidden){display:flex;position:relative;flex:1;min-width:0;min-height:0;background:var(--panel);color:var(--text);overflow:hidden}
+#text-compare-page [hidden],#text-compare-page :is(#text-compare-compare-home,#text-workspace-mode,#text-compare-settings,#text-compare-memory,#text-compare-first,#text-compare-last,#text-compare-log-summary,#text-compare-ignore-eol,#text-compare-current-detail,#text-compare-comparison-title,#text-compare-wrap,#text-compare-review-start,#text-compare-three-start),#text-compare-page:not(.tc-hidden) .tc-show{display:none!important}
+#text-compare-page svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;flex:none;pointer-events:none}
+#text-compare-page .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:32px;white-space:nowrap;font-size:14px;font-weight:500;box-shadow:none;line-height:1.2;padding:0 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:inherit}
+#text-compare-page .btn:not(:disabled):hover,#text-compare-page .btn:is([aria-pressed=true],.tc-selected){background:var(--tc-tint);color:var(--accent)}
+#text-compare-page .btn.btn-primary{background:var(--accent);color:white;font-weight:600}
+#text-compare-page .btn.btn-primary:hover{filter:brightness(.94)}
+#text-compare-page .btn:disabled{opacity:.48}
+#text-compare-page :is(.tc-categories,.tc-side) .btn:not([title="關閉"]){justify-content:flex-start}
+#text-compare-page .tc-categories .btn{border-left:3px solid transparent}
+#text-compare-page .tc-categories .tc-selected{border-left-color:var(--accent)}
+.tc-categories small{margin-left:auto}
+#text-compare-page .tc-side-heading{height:56px;font-size:16px}
+#text-compare-page .tc-query{background:var(--surface-2);font-size:14px}
+#text-compare-page .tc-side .tc-wide{height:38px}
+.tc-side .tc-job button:first-child{flex:1}
+.tc-side .tc-job button:first-child svg{display:inline-block}
+#text-compare-page :is(.tc-actions,.text-compare-heading,.text-compare-toolbar,.tc-mode,.tc-file-title){display:flex;align-items:center;gap:6px}
+#text-compare-page .text-compare-heading{flex:none;height:56px;padding:0 14px;gap:13px;border-bottom:1px solid var(--line)}
+#text-compare-page .text-compare-heading h2{font-size:20px;margin:0;white-space:nowrap;font-weight:700}
+.text-compare-heading>.tc-actions,.tc-end,.tc-file-title button,.tc-mode button:last-child{margin-left:auto}
+#text-compare-page .tc-tabs{height:100%;align-items:end}
+#text-compare-page .tc-tabs .btn{height:46px;border-radius:8px 8px 0 0;border-bottom:3px solid transparent;font-weight:600}
+#text-compare-page .tc-tabs .btn.tc-selected{border-bottom-color:var(--accent)}
+#text-compare-page .text-compare-toolbar{margin:0;min-height:46px;flex:none;padding:6px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#text-compare-page .text-compare-toolbar:has(.tc-start[hidden]):has(.text-compare-filters[hidden]){display:none}
+#text-compare-page .text-compare-filters{flex:1}
+#text-compare-page #text-compare-edit{margin-left:auto}
+#text-compare-page .text-compare-toolbar .btn{padding:0 8px}
+#text-compare-page :is(#text-compare-toggle-sources,#text-compare-run,.tc-welcome button,.tc-mode button:last-child,.tc-drop button){border-color:var(--line)}
+#text-compare-page #text-compare-toggle-sources[aria-expanded=true]{color:var(--accent);background:var(--tc-tint);border-color:transparent}
+#text-compare-page[data-ready=true] #text-compare-run{background:var(--panel);color:var(--text)}
+#text-compare-page .text-compare-scroll{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto;background:var(--bg)}
+#text-compare-page .text-compare-sources{display:grid;flex:none;background:var(--panel);border-bottom:1px solid var(--line);margin:0;align-items:stretch}
+#text-compare-page .text-compare-source{min-width:0;padding:12px 14px;background:var(--panel)}
+#text-compare-page .text-compare-source:focus-within .tc-drop{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+#text-compare-source-resize{position:relative;background:var(--line);width:1px}
+#text-compare-source-resize:before{content:'';position:absolute;inset:0 -5px;z-index:1}
+#text-compare-result-resize{height:7px;cursor:ns-resize}
+.tc-file-title h3{font-size:14px;margin:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.tc-file-title span{font-size:12px;background:color-mix(in srgb,#419bea 12%,var(--panel));color:#3682bf;border-radius:5px;padding:4px 6px;font-weight:600}
+#text-compare-source-right .tc-file-title span{color:var(--good);background:color-mix(in srgb,var(--good) 10%,var(--panel))}
+.tc-mode{margin:8px 0}
+.tc-drop,.tc-welcome{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;text-align:center}
+.tc-drop{border:1px dashed var(--line);border-radius:9px;background:var(--surface);height:clamp(110px,16vh,180px);padding:8px;gap:5px;font-size:14px}
+.tc-drop :is(p,strong){max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin:0;font-weight:400}
+.tc-drop p{font-size:12px;color:var(--muted)}
+#text-compare-page :is(.tc-drop,.tc-welcome) .btn{background:var(--panel)}
+#text-compare-page .text-compare-location{display:grid;grid-template-columns:minmax(0,1fr) auto;margin:10px 0 5px}
+#text-compare-page :is(.text-compare-location input,select){height:35px;font:inherit;color:inherit;border:1px solid var(--line);border-radius:7px;background:var(--panel);min-width:0;padding:0 8px;width:auto}
+.tc-options label,.tc-codec-dock label{font-size:0}
+#text-compare-page .tc-options select{font-size:13px;max-width:145px}
+#text-compare-page .text-compare-textarea{min-height:clamp(190px,26vh,350px);width:100%;resize:vertical;line-height:1.6;font-size:var(--tc-font)}
+#text-compare-page [id^=text-compare-paste-] label{display:none}
+#text-compare-page .text-compare-comparison{display:flex;position:relative;flex-direction:column;flex:1;min-height:0;padding:0;margin:0}
+#text-compare-page[data-sources=visible] .text-compare-comparison{flex:1 0 auto}
+.tc-welcome{flex:1;min-height:182px;padding:24px 10px;justify-content:flex-start}
+.tc-welcome p{color:var(--muted);font-size:14px;margin:0}
+#text-compare-page .tc-welcome>svg{width:30px;height:30px;color:var(--accent)}
+#text-compare-page[data-ready=false] #text-compare-empty,#text-compare-page[data-ready=false][aria-busy=false] #text-compare-status{display:none}
+#text-compare-page .text-compare-feedback{flex:none;order:20;border-top:1px solid var(--line);background:var(--panel);margin:0;padding:6px 14px;min-height:32px;font-size:12px}
+#text-compare-limits{margin-left:auto}
+#text-compare-page .text-compare-stage{background:var(--panel);border:0;border-radius:0}
+#text-compare-page[data-sources=collapsed] .text-compare-stage{flex:1 1 160px;min-height:140px}
+#text-compare-page #text-compare-codecs{display:contents}
+#text-compare-warning:empty{display:none}
+.tc-codec-dock{position:absolute;z-index:3;right:20px;top:1px}
+.tc-dock-0{right:calc(100% - (100% - 28px)*var(--tc-result-split,.5) - 20px)}
+#text-compare-page .tc-codec-dock select{height:24px;font-size:12px;max-width:100px}
+#text-compare-page .text-compare-table th:nth-child(even){padding-right:116px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#text-compare-page[data-zip-review=true] .text-compare-bands{transform:scaleX(-1)}
+#text-compare-page .tc-arrows .btn{padding:0;min-height:20px;width:15px;color:var(--accent)}
+.tc-find-tools{order:2}
+#text-compare-page .tc-actions.text-compare-review-actions{flex-wrap:wrap}
+#text-compare-page .text-compare-review .tc-actions{flex-wrap:wrap}
+#text-compare-page .text-compare-editor{overflow:auto}
+#text-compare-page .tc-fields button{border-color:var(--line)}
+@container(max-width:1100px){
+ #text-compare-page .text-compare-toolbar .btn{padding-inline:5px;font-size:13px}
+ #text-compare-page .text-compare-toolbar .tc-actions{gap:2px}
+}
+@container(max-width:850px){
+ #text-compare-page .tc-tabs{display:none}
+ #text-compare-page #text-workspace-mode:not([hidden]){display:block!important;max-width:110px}
+ #text-compare-page .text-compare-filters{flex-wrap:wrap}
+ #text-compare-page .tc-options{flex-wrap:wrap}
+}
+@container(max-width:670px){
+ #text-compare-page .text-compare-sources{grid-template-columns:1fr}
+ #text-compare-source-resize{display:none}
+ #text-compare-page .text-compare-heading{overflow-x:auto}
+}
+#text-compare-page .tc-fields .tc-section{width:100%;margin:4px 0}
+#text-compare-page .tc-fields label.tc-section{background:transparent;padding:1px 0}
+#text-compare-page .tc-section input[type=range]{width:180px;accent-color:var(--accent)}
+.tc-section input[type=checkbox]{accent-color:var(--accent)}
+.tc-fields p.tc-section{font-size:13px;color:var(--muted);line-height:1.65}
+.tc-fields .btn-primary{margin-left:auto}
+#text-compare-page .tc-dialog{width:min(640px,93vw)}
+.tc-live-row mark{background:color-mix(in srgb,var(--tc-change-mark) 42%,var(--panel));color:inherit}
+#text-compare-page .tc-live-row code{padding:5px 14px;font-size:var(--tc-font)}
+#text-compare-page .tc-live{max-height:28vh;overflow:auto}
+#text-compare-page .text-compare-editor{border:0;border-radius:0;flex:1}
+#text-compare-page .text-compare-editors{gap:1px;padding:0;background:var(--line)}
+#text-compare-page .text-compare-editors label{background:var(--surface-2);padding:7px 0 0}
+.text-compare-editors label span{padding-inline:14px}
+#text-compare-page .text-compare-editors textarea{height:36vh;border:none;background:var(--panel);border-radius:0;line-height:1.65;font-size:var(--tc-font)}
+#text-compare-page[data-edit-mode=true] :is(.text-compare-filters,.text-compare-navigation,.tc-end,.tc-start){display:none}
+#text-compare-page[data-edit-mode=true] .text-compare-toolbar{display:none}
+#text-compare-page .text-compare-review{background:var(--panel);border:none;border-bottom:1px solid var(--line);border-radius:0;margin:0;padding:5px 10px}
+#text-compare-page .text-compare-review-block{margin:3px 0 0;padding-top:3px}
+#text-compare-page .tc-local{order:-1}
+#text-compare-page .text-compare-table th{background:var(--panel);box-shadow:none;border-bottom:1px solid var(--line)}
+#text-compare-page .text-compare-table .text-compare-current{outline:0}
+#text-compare-page .text-compare-table .text-compare-current td:first-child{box-shadow:inset 3px 0 var(--accent)}
+#text-compare-page .text-compare-table .text-compare-change{background:color-mix(in srgb,#ffc12e 16%,var(--panel))}
+#text-compare-page .text-compare-table .text-compare-insert{background:color-mix(in srgb,#22b578 12%,var(--panel))}
+#text-compare-page .tc-readonly{padding:8px 14px;color:var(--accent);background:var(--tc-tint)}
+#text-compare-page .tc-dock-0{right:calc(100% - (100% - 28px)*var(--tc-result-split,.5) - 20px)}
+#text-compare-page .tc-options{margin-top:6px}
+#text-compare-page .text-compare-textarea{min-height:clamp(200px,31vh,420px)}
+#text-compare-page .text-compare-find:not([hidden]){background:var(--panel);padding:4px 12px;border-bottom:1px solid var(--line)}
+#text-compare-page .text-compare-find .btn{padding-inline:5px;font-size:13px}
+#text-compare-page .tc-tabs .btn:disabled{opacity:.75}
+@container(min-width:1150px){
+ #text-compare-page .text-compare-find:not([hidden]){grid-template-columns:1fr 1fr auto}
+ .tc-find-tools{grid-column:auto}
+}
+@media(max-height:760px){
+ #text-compare-page .text-compare-heading{height:49px}
+ #text-compare-page .text-compare-toolbar{padding-block:3px;min-height:40px}
+}

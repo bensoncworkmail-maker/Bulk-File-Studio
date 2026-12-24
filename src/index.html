@@ -137,10 +137,10 @@
         </div>
         <footer class="zip-update-footer file-compare-footer"><p id="file-compare-status" role="status" aria-live="polite">先選擇左右來源，不會自動寫入檔案。</p><div class="zip-update-actions zip-update-primary-actions"><label>輸出<select id="file-compare-output" aria-label="輸出位置"><option value="right">右側</option><option value="left">左側</option><option value="new">新資料夾（差異）</option></select></label><button id="file-compare-pick-output" type="button" class="btn btn-ghost" hidden>變更位置</button><button id="file-compare-preview" class="btn btn-secondary" type="button">預覽操作</button><button id="file-compare-apply" class="btn btn-primary" type="button" disabled>確認套用</button><button id="file-compare-cancel" class="btn btn-ghost" type="button" hidden>停止</button></div></footer>
       </section>
-      <section id="text-compare-page" class="text-compare-page zip-update-page hidden" aria-labelledby="text-compare-title">
-        <header class="zip-update-heading text-compare-heading">
+      <section id="text-compare-page" class="text-compare-page  hidden" aria-labelledby="text-compare-title">
+        <header class=" text-compare-heading">
           <h2 id="text-compare-title" tabindex="-1">檔案比較 · 文字模式</h2>
-          <div class="zip-update-actions" role="group" aria-label="比較操作">
+          <div class="tc-actions" role="group" aria-label="比較操作">
             <button id="text-compare-compare-home" class="btn btn-ghost" type="button">檔案比較</button>
             <label id="text-compare-memory" class="text-compare-memory" title="保留左右來源與上次開啟位置。取消勾選會清除記憶。"><input id="text-compare-remember" type="checkbox" checked>記住來源</label>
             <button id="text-compare-back" type="button" class="btn btn-ghost" hidden>返回 ZIP 工具</button>
@@ -151,75 +151,55 @@
             <button id="text-compare-run" type="button" class="btn btn-primary" disabled>比較</button>
           </div>
         </header>
-        <div class="zip-update-scroll text-compare-scroll">
-          <div id="text-compare-sources" class="zip-update-sources text-compare-sources">
+        <div class=" text-compare-scroll">
+          <div id="text-compare-sources" class=" text-compare-sources">
             <section id="text-compare-source-left" class="text-compare-source" aria-labelledby="text-compare-left-title" data-text-compare-side="0">
-              <div class="zip-update-section-heading">
-                <h3 id="text-compare-left-title">左側來源</h3>
-                <div class="zip-update-actions" role="group" aria-label="左側來源類型">
-                  <button id="text-compare-file-mode-left" type="button" class="btn btn-secondary" aria-controls="text-compare-file-left" aria-pressed="true">檔案</button>
-                  <button id="text-compare-paste-mode-left" type="button" class="btn btn-secondary" aria-controls="text-compare-paste-left" aria-pressed="false">貼上文字</button>
-                </div>
-                <div class="zip-update-actions" role="group" aria-label="左側快速操作">
-                  <button id="text-compare-clipboard-left" type="button" class="btn btn-ghost">貼上剪貼簿</button>
-                  <button id="text-compare-clear-left" type="button" class="btn btn-ghost" disabled>清除左側</button>
-                </div>
-              </div>
+              <header class="tc-file-title"><span>左側</span><h3 id="text-compare-left-title">尚未選擇</h3><button id="text-compare-clear-left" type="button" class="btn btn-ghost" disabled>清除左側</button></header>
+              <div class="tc-mode"><button id="text-compare-file-mode-left" type="button" class="btn btn-secondary" aria-controls="text-compare-file-left" aria-pressed="true">檔案</button><button id="text-compare-paste-mode-left" type="button" class="btn btn-secondary" aria-controls="text-compare-paste-left" aria-pressed="false">貼上文字</button><button id="text-compare-clipboard-left" type="button" class="btn btn-ghost">貼上剪貼簿</button></div>
               <div id="text-compare-file-left">
-                <form id="text-compare-location-form-left" class="text-compare-location">
-                  <label for="text-compare-location-left">檔案或資料夾路徑</label>
-                  <input id="text-compare-location-left" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="輸入或貼上本機完整路徑">
-                  <div class="zip-update-actions">
-                    <button id="text-compare-use-left" type="submit" class="btn btn-secondary" disabled>使用路徑</button>
-                    <button id="text-compare-pick-left" type="button" class="btn btn-ghost">選擇檔案</button>
-                    <select id="text-compare-common-left" aria-label="共用位置開啟資料夾選擇器"><option value="">常用位置…</option></select><button id="text-compare-pick-folder-left" type="button" class="btn btn-ghost">選擇資料夾</button>
-                  </div>
-                </form>
+                <div class="tc-drop">
+                  <strong id="text-compare-left-name">尚未選擇</strong>
+                  <p id="text-compare-left-path" dir="ltr" hidden></p>
+                  <div class="tc-actions"><button id="text-compare-pick-left" type="button" class="btn btn-ghost">選擇檔案</button><button id="text-compare-pick-folder-left" type="button" class="btn btn-ghost">資料夾</button></div>
+                </div>
                 <div id="text-compare-folder-panel-left" class="text-compare-folder" hidden>
                   <label for="text-compare-folder-file-left">資料夾內的檔案</label>
                   <p id="text-compare-folder-status-left" class="notes-hint"></p>
                   <select id="text-compare-folder-file-left"></select>
                 </div>
-                <div class="zip-update-path text-compare-selected">
-                  <strong id="text-compare-left-name">可拖放檔案至此</strong>
-                  <p id="text-compare-left-path" dir="ltr" hidden></p>
-                </div>
+                <form id="text-compare-location-form-left" class="text-compare-location">
+                  <input id="text-compare-location-left" aria-label="左側檔案或資料夾路徑" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="輸入完整路徑">
+                  <button id="text-compare-use-left" type="submit" class="btn btn-secondary" disabled>使用路徑</button>
+                </form>
                 <p id="text-compare-remembered-left" class="notes-hint text-compare-remembered" hidden>上次開啟位置 <bdi dir="ltr"></bdi></p>
+                <div class="tc-actions tc-options"><select id="text-compare-common-left" aria-label="共用位置開啟資料夾選擇器"><option value="">常用位置…</option></select></div>
               </div>
               <div id="text-compare-paste-left" hidden>
                 <label for="text-compare-text-left">左側文字</label>
                 <textarea id="text-compare-text-left" class="text-compare-textarea" rows="5" spellcheck="false" placeholder="貼上或輸入要比較的文字"></textarea>
               </div>
             </section>
-            <div id="text-compare-source-resize" class="zip-panel-resize text-compare-resize-split" role="separator" tabindex="0" aria-orientation="vertical" aria-label="調整左側來源寬度" aria-controls="text-compare-source-left"></div>
+            <div id="text-compare-source-resize" class="tc-resize text-compare-resize-split" role="separator" tabindex="0" aria-orientation="vertical" aria-label="調整左側來源寬度" aria-controls="text-compare-source-left"></div>
             <section id="text-compare-source-right" class="text-compare-source" aria-labelledby="text-compare-right-title" data-text-compare-side="1">
-              <div class="zip-update-section-heading">
-                <h3 id="text-compare-right-title">右側來源</h3>
-                <div class="zip-update-actions" role="group" aria-label="右側來源類型">
-                  <button id="text-compare-file-mode-right" type="button" class="btn btn-secondary" aria-controls="text-compare-file-right" aria-pressed="true">檔案</button>
-                  <button id="text-compare-paste-mode-right" type="button" class="btn btn-secondary" aria-controls="text-compare-paste-right" aria-pressed="false">貼上文字</button>
-                </div>
-              </div>
+              <header class="tc-file-title"><span>右側</span><h3 id="text-compare-right-title">尚未選擇</h3></header>
+              <div class="tc-mode"><button id="text-compare-file-mode-right" type="button" class="btn btn-secondary" aria-controls="text-compare-file-right" aria-pressed="true">檔案</button><button id="text-compare-paste-mode-right" type="button" class="btn btn-secondary" aria-controls="text-compare-paste-right" aria-pressed="false">貼上文字</button></div>
               <div id="text-compare-file-right">
-                <form id="text-compare-location-form-right" class="text-compare-location">
-                  <label for="text-compare-location-right">檔案或資料夾路徑</label>
-                  <input id="text-compare-location-right" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="輸入或貼上本機完整路徑">
-                  <div class="zip-update-actions">
-                    <button id="text-compare-use-right" type="submit" class="btn btn-secondary" disabled>使用路徑</button>
-                    <button id="text-compare-pick-right" type="button" class="btn btn-ghost">選擇檔案</button>
-                    <select id="text-compare-common-right" aria-label="共用位置開啟資料夾選擇器"><option value="">常用位置…</option></select><button id="text-compare-pick-folder-right" type="button" class="btn btn-ghost">選擇資料夾</button>
-                  </div>
-                </form>
+                <div class="tc-drop">
+                  <strong id="text-compare-right-name">尚未選擇</strong>
+                  <p id="text-compare-right-path" dir="ltr" hidden></p>
+                  <div class="tc-actions"><button id="text-compare-pick-right" type="button" class="btn btn-ghost">選擇檔案</button><button id="text-compare-pick-folder-right" type="button" class="btn btn-ghost">資料夾</button></div>
+                </div>
                 <div id="text-compare-folder-panel-right" class="text-compare-folder" hidden>
                   <label for="text-compare-folder-file-right">資料夾內的檔案</label>
                   <p id="text-compare-folder-status-right" class="notes-hint"></p>
                   <select id="text-compare-folder-file-right"></select>
                 </div>
-                <div class="zip-update-path text-compare-selected">
-                  <strong id="text-compare-right-name">可拖放檔案至此</strong>
-                  <p id="text-compare-right-path" dir="ltr" hidden></p>
-                </div>
+                <form id="text-compare-location-form-right" class="text-compare-location">
+                  <input id="text-compare-location-right" aria-label="右側檔案或資料夾路徑" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="輸入完整路徑">
+                  <button id="text-compare-use-right" type="submit" class="btn btn-secondary" disabled>使用路徑</button>
+                </form>
                 <p id="text-compare-remembered-right" class="notes-hint text-compare-remembered" hidden>上次開啟位置 <bdi dir="ltr"></bdi></p>
+                <div class="tc-actions tc-options"><select id="text-compare-common-right" aria-label="共用位置開啟資料夾選擇器"><option value="">常用位置…</option></select></div>
               </div>
               <div id="text-compare-paste-right" hidden>
                 <label for="text-compare-text-right">右側文字</label>
@@ -227,10 +207,10 @@
               </div>
             </section>
           </div>
-          <section id="text-compare-comparison" class="zip-update-comparison text-compare-comparison" aria-labelledby="text-compare-comparison-title">
-            <div class="zip-update-toolbar text-compare-toolbar">
+          <section id="text-compare-comparison" class=" text-compare-comparison" aria-labelledby="text-compare-comparison-title">
+            <div class=" text-compare-toolbar">
               <h3 id="text-compare-comparison-title" tabindex="-1">比較結果</h3>
-              <div id="text-compare-differences" class="zip-update-actions text-compare-navigation" role="group" aria-label="差異導覽" hidden>
+              <div id="text-compare-differences" class="tc-actions text-compare-navigation" role="group" aria-label="差異導覽" hidden>
                 <select id="text-compare-unit" aria-label="差異跳轉單位"><option value="line">逐行</option><option value="block">按區塊</option></select>
                 <button id="text-compare-first" type="button" class="btn btn-ghost" aria-label="第一個差異" title="第一個差異">首處</button>
                 <button id="text-compare-prev" type="button" class="btn btn-secondary">上一差異行</button>
@@ -239,7 +219,7 @@
                 <button id="text-compare-last" type="button" class="btn btn-ghost" aria-label="最後一個差異" title="最後一個差異">末處</button>
                 <button id="text-compare-current-detail" type="button" class="btn btn-ghost" disabled>目前差異明細</button>
               </div>
-              <div class="zip-update-actions text-compare-filters" role="group" aria-label="差異顯示">
+              <div class="tc-actions text-compare-filters" role="group" aria-label="差異顯示">
                 <select id="text-compare-display" aria-label="結果顯示範圍" disabled>
                   <option value="all">全部行</option>
                   <option value="context">差異＋上下文</option>
@@ -278,7 +258,7 @@
                   <p id="text-compare-review-source" class="notes-hint"></p>
                   <p id="text-compare-review-summary" role="status"></p>
                 </div>
-                <div class="zip-update-actions" role="group" aria-label="整份檔案">
+                <div class="tc-actions" role="group" aria-label="整份檔案">
                   <span class="review-scope">整份檔案</span>
                   <button id="text-compare-review-all-current" class="btn btn-ghost" type="button">全部保留現有</button>
                   <button id="text-compare-review-all-incoming" class="btn btn-secondary" type="button">全部採用 ZIP</button>
@@ -290,7 +270,7 @@
               </div>
               <div id="text-compare-review-block" class="text-compare-review-block">
                 <span id="text-compare-review-active" role="status"></span>
-                <div class="zip-update-actions" role="group" aria-label="目前區塊的處理方式">
+                <div class="tc-actions" role="group" aria-label="目前區塊的處理方式">
                   <span class="review-scope">目前區塊</span>
                   <button id="text-compare-review-current" class="btn btn-secondary" type="button" aria-pressed="false">保留現有</button>
                   <button id="text-compare-review-incoming" class="btn btn-secondary" type="button" aria-pressed="false">採用 ZIP</button>
@@ -305,6 +285,7 @@
               <div class="text-compare-find-side"><input id="text-compare-find-left" type="search" maxlength="256" aria-label="搜尋左側文字" placeholder="搜尋左側文字"><button id="text-compare-find-prev-left" class="btn btn-ghost" type="button" aria-label="左側上一筆搜尋結果">↑</button><button id="text-compare-find-next-left" class="btn btn-ghost" type="button" aria-label="左側下一筆搜尋結果">↓</button><span id="text-compare-find-count-left" role="status"></span></div>
               <div class="text-compare-find-side"><input id="text-compare-find-right" type="search" maxlength="256" aria-label="搜尋右側文字" placeholder="搜尋右側文字"><button id="text-compare-find-prev-right" class="btn btn-ghost" type="button" aria-label="右側上一筆搜尋結果">↑</button><button id="text-compare-find-next-right" class="btn btn-ghost" type="button" aria-label="右側下一筆搜尋結果">↓</button><span id="text-compare-find-count-right" role="status"></span></div>
             </div>
+            <section class="tc-welcome"><strong>選擇兩份內容開始比較</strong><p>可一次拖入兩份檔案，或混合使用檔案與貼上文字。</p><div class="tc-actions"><button type="button" id="text-compare-example" class="btn">載入 SQL 範例</button><button type="button" id="text-compare-quick" class="btn">快速貼上</button></div></section>
             <p id="text-compare-empty" class="text-compare-empty">比較後會在這裡顯示左右行號與差異。</p>
 <section id="text-compare-editor" class="text-compare-editor" aria-labelledby="text-compare-editor-title" hidden>
  <form id="text-compare-editor-form">
@@ -329,7 +310,7 @@
               </table>
             </div>
             </div>
-            <div id="text-compare-result-resize" class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整比較結果高度" aria-controls="text-compare-results" hidden></div>
+            <div id="text-compare-result-resize" class="tc-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整比較結果高度" aria-controls="text-compare-results" hidden></div>
           </section>
         </div>
       </section>

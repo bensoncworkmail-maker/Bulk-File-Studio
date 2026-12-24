@@ -60,7 +60,9 @@
  function replaceBlock(rows,block,to){
   return rows.map(row=>row[(row[4]===block?1-to:to)*2+1]).join('');
  }
- const api={ranges,pattern,scan,moved,replaceBlock};
+ // File/standalone use left=slot 0. ZIP slots are incoming, current.
+ function displaySlot(zip,side){return zip?1-side:side;}
+ const api={displaySlot,ranges,pattern,scan,moved,replaceBlock};
  if(typeof module!=='undefined')module.exports=api;
  else window.textWorkspace=api;
 })();

@@ -55,3 +55,22 @@ test('cancel only affects the active sender, releases the worker and permits ret
  assert.equal((await handlers['text-compare-run']({sender},input)).rows.length,1);
 });
 
+test('prototype source layout keeps both native entry points without the ZIP page wrapper',()=>{
+ const html=require('node:fs').readFileSync(require.resolve('../src/index.html'),'utf8');
+ const block=html.split('id="text-compare-page"')[1].split('id="zip-update-page"')[0];
+ assert.doesNotMatch(block,/zip-update-(page|heading|actions|sources)/);
+ assert.equal(block.match(/class="tc-drop"/g).length,2);
+ for(const key of ['example','quick','pick-left','pick-folder-left','pick-right','pick-folder-right','paste-mode-left','paste-mode-right','source-resize','result-resize']){
+  assert.equal(block.split('id="text-compare-'+key+'"').length,2,key);
+ }
+});
+test('ordinary visual sides map directly and ZIP places current before incoming',()=>{
+ const ordinary=['left','right'],zip=['incoming','current'];
+ assert.deepEqual([0,1].map(i=>ordinary[model.displaySlot(false,i)]),ordinary);
+ assert.deepEqual([0,1].map(i=>zip[model.displaySlot(true,i)]),['current','incoming']);
+});
+test('ZIP arrow direction chooses the opposite source without swapping IPC slots',()=>{
+ const decisions=['current','incoming'];
+ assert.equal(decisions[model.displaySlot(true,0)],'incoming');
+ assert.equal(decisions[model.displaySlot(true,1)],'current');
+});
