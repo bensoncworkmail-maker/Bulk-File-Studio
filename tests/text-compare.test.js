@@ -774,6 +774,12 @@ test('virtual text scrolling keeps the actual bottom after mixed-height row meas
  const rows=Array.from({length:200},(_,index)=>[index+1,'short',index+1,'short']);
  const scroll=window.textCompareScroll.create({viewport,body,createFold:()=>{throw Error('unexpected fold');},createRow:(_,index)=>{const row=document.createElement('tr');row.actualHeight=index>180?100:24;row.getBoundingClientRect=()=>({height:row.actualHeight});return row;}});
  scroll.set(rows,rows.map((_,i)=>i),{...view.normalize(),wrap:true});
+ scroll.jump(61);
+ const aligned=viewport.scrollTop;
+ scroll.jump(61,false,true);
+ assert.ok(viewport.scrollTop<aligned-20&&viewport.scrollTop>aligned-60,'context leaves lines above the target');
+ scroll.jump(0,false,true);
+ assert.equal(viewport.scrollTop,0);
  viewport.scrollTop=viewport.scrollHeight;await viewport.dispatch('scroll');
  assert.ok(viewport.scrollHeight-viewport.clientHeight-viewport.scrollTop<=2);
  assert.ok(body.children.some(row=>row.getAttribute('aria-rowindex')==='201'));

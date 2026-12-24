@@ -165,10 +165,14 @@
     configure(next,Math.max(0,position));
     if(position>=0)schedule();
    },
-   jump(index,nearest=false){
+   jump(index,nearest=false,context=false){
+    const locate=position=>{
+     const margin=context?Math.min(height()*.3,8*(4+prefs.layout.fontSize*1.5)):0;
+     render(Math.max(0,offsets[position]-margin),true,position===indices.length-1);
+    };
     if(!nearest){
      const position=indices.indexOf(index);
-     if(position>=0)render(offsets[position],true,position===indices.length-1);
+     if(position>=0)locate(position);
      return;
     }
     if(!indices.length)return;
@@ -179,7 +183,7 @@
     }
     const preceding=indices[low-1];
     const position=preceding?.end>index?low-1:Math.min(low,indices.length-1);
-    render(offsets[position],true,position===indices.length-1);
+    locate(position);
    }
   };
  }

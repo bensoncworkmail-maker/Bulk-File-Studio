@@ -315,3 +315,25 @@
 .tm-output h2{flex:1}.tm-presets{margin-right:auto}
 #text-compare-page .tm-resize:hover{background:var(--surface-2)}
 #text-compare-review-dialog .tm-code{min-height:90px}
+
+/* Text comparison · contextual navigation and review */
+#text-compare-page .tf-leave{margin-inline-start:auto;border:1px solid var(--line);color:var(--text)}
+#text-compare-page .tf-leave:not([hidden])~.btn{margin-inline-start:0}
+.tf-pending{color:color-mix(in srgb,#b57000 75%,var(--text));background:color-mix(in srgb,#ffc34d 17%,var(--panel))}
+#text-compare-page #text-compare-position{cursor:pointer}
+#text-compare-page #text-compare-position:hover{color:var(--accent)}
+#text-compare-page .tc-detail{max-height:35vh}
+#text-compare-page .tf-collapse,#text-compare-page.tc-focus .tc-detail{display:none}
+#text-compare-page .tm-code.tm-wrap textarea{white-space:pre-wrap;overflow-wrap:anywhere}
+#text-compare-page .text-compare-map{width:24px;margin-top:var(--tf-head,44px)}
+#text-compare-page .text-compare-map-window{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+#text-compare-page .tc-diff [data-index]{grid-template-columns:var(--tc-num) minmax(0,calc(var(--tc-edge) - var(--tc-num) - 22px)) 44px var(--tc-num) minmax(0,1fr)}
+#text-compare-page .tc-mid .btn{width:21px;height:23px;font-size:15px}
+#text-compare-page [data-review-choice]:not([data-review-choice=""]) .tc-mid{background:color-mix(in srgb,var(--good) 13%,var(--panel))}
+#text-compare-page .text-compare-current> :first-child{box-shadow:inset 2px 0 var(--accent);color:var(--accent)}
+.tm-rules .tc-fields label{background:transparent}
+.tm-rules .tc-fields label:hover{background:var(--surface)}
+.tm-rules .tc-fields label:has(:checked){background:color-mix(in srgb,var(--accent) 7%,var(--panel))}
+.tm-rules .tc-fields label:has(:disabled){opacity:.62}
+#text-compare-page .tm-divider{background:linear-gradient(transparent 4px,var(--line) 4px 5px,transparent 5px);border:none}
+#text-compare-page .tm-divider .tm-resize:hover{background:linear-gradient(transparent 3px,var(--accent) 3px 5px,transparent 5px)}

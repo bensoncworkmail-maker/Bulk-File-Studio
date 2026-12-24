@@ -8,6 +8,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-24|v1.212.4|text-compare|DS01～DS300|方案 A 差異定位、同步編輯、合併退出及明細調整。TF01～TF200。|PR #201 · TC01～TC200，Windows 待驗|
 |2026-12-24|v1.212.3|text-compare|DS01～DS300|方案 A 雙欄即時編輯、逐段合併、差異明細及輸出預覽。TM01～TM200。|PR #201 · TC01～TC200，Windows 待驗|
 |2026-12-24|v1.212.2|text-compare|DS01～DS300|雙欄結果、語法顏色、中央合併、差異導覽與來源分割。TR01～TR150。|PR #201 · TC01～TC200，Windows 待驗|
 |2026-12-24|v1.212.1|text-compare|DS01～DS300|雙欄來源與空白引導、預覽、設定及 ZIP 顯示方向。TA01～100、NR01～20。|PR #201 · TC01～TC200，Windows 待驗|
