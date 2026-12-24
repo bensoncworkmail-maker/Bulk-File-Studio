@@ -4,7 +4,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
 
-應用版本 v1.212.4
+應用版本 v1.212.5
 
 本表是頁面進度的唯一登記處。版本欄只記錄已導入的設計基準。規劃中的版本放在下一步。批次沿用差距報告，0 代表凍結。待遷移的項目仍有既有功能，未取得新版驗收證據。各列的版本和提交只在該頁改動時更新。
 
@@ -20,7 +20,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |zip-update-mode-normal|ZIP 一般解壓|1|v1.211.4|待驗收|DS34、DS45、DS58、DS101～300|PR #201 · UX81～150 · 側欄與搜尋|多選三個 ZIP，切換來源、取消解壓後核對清單。|
 |zip-update-mode-create|建立 ZIP|2|v1.211.4|待驗收|DS21、DS55、DS56、DS101～300|PR #201 · UX81～150 · 搜尋框、原生多選定位及獨立提示|長檔名、空來源、重名、加密及確認前返回。|
 |file-compare|檔案與資料夾比較|1|—|待遷移|DS21、DS46、DS58、DS59|實測 · 舊基準|反轉方向後重看預覽，核對新增、覆寫及刪除清單。|
-|text-compare|文字比較|1|v1.212.4|待驗收|DS14、DS20、DS46、DS64、DS101、DS163、DS262|Electron 方案 A · 原型 v2 編輯與合併|PR #201 · Windows DPI、拖放與輸出待驗|
+|text-compare|文字比較|1|v1.212.5|待驗收|DS14、DS20、DS46、DS64、DS101、DS163、DS262|Electron 方案 A · 原型 v2 編輯與合併|PR #201 · Windows DPI、拖放與輸出待驗|
 |planning-calendar-mode|日曆|2|—|待遷移|DS26、DS33、DS50|實測 · 舊基準|跨月與空白日切換，驗證日期與議程同步。|
 |planning-board-mode|看板|1|—|待遷移|DS26、DS42、DS43、DS44|實測 · 舊基準|長標題、多欄、拖放取消及不使用滑鼠的狀態更新。|
 |logs|查看紀錄|1|—|待遷移|DS15、DS20、DS45、DS65|實測 · 舊基準|換日期、開啟指定紀錄並返回，驗證自訂預設。|

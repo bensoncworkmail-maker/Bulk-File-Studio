@@ -104,3 +104,38 @@ test('standalone custom blocks remain bounded and staged reviews reject custom d
  assert.throws(()=>compose(r,[{text:'\ud800'}],null,true,true));
  assert.equal(compose(r,[{text:''}],null,true,true).text,'same');
 });
+
+test('Dart similar lines move only display gaps and preserve every merge decision',()=>{
+ const merge=require('../src/text-compare-merge');
+ const left='start\r\n\r\nWidget _keywordField() {\r\n  return shared.PrimaryTextField(\r\nend\r\n\r\n// filters\r\n  searchCriteriaController.appliedCriteria.questionType?.isNotEmpty == true';
+ const right='start\r\nshared.PrimaryTextField(\r\nend\r\nsearchCriteriaController.appliedCriteria.questionType?.isNotEmpty == true';
+ for(const pair of [[left,right],[right,left]]){
+  const base=compare(...pair),copy=structuredClone(base),aligned=model.align(base);
+  assert.deepEqual(base,copy);
+  assert.deepEqual(aligned.differences,base.differences);
+  assert.deepEqual(aligned.rows.filter(r=>r[4]&&r[0]&&r[2]).map(r=>r[pair[0]===left?0:2]),[4,8]);
+  for(const k of [0,1])assert.equal(aligned.rows.map(r=>r[2*k+1]).join(''),pair[k]);
+  for(const first of ['incoming','current','both'])for(const second of ['incoming','current','both']){
+   for(const order of [true,false])assert.deepEqual(merge.compose(aligned,[first,second],null,order),merge.compose(base,[first,second],null,order));
+  }
+  for(const flag of [{readOnly:true},{threeWay:{}},{issues:[[1],[]]}]){
+   const special={...base,...flag};assert.equal(model.align(special),special);
+  }
+ }
+});
+test('bounded display alignment preserves original line numbers and skips oversized blocks',()=>{
+ for(let n=2;n<=110;n+=3){
+  const rows=Array.from({length:n},(_,i)=>[i+1,'data '+i+'\n',i<n/2?i+1:0,i<n/2?'data '+(2*i)+'!\n':'',1]);
+  const base={rows,differences:[0]},next=model.align(base);
+  if(n>96)assert.equal(next,base);
+  for(const k of [0,2])assert.deepEqual(next.rows.filter(r=>r[k]).map(r=>r.slice(k,k+2)),rows.filter(r=>r[k]).map(r=>r.slice(k,k+2)));
+ }
+ assert.equal(model.ranges('test','text','char')[0].filter(x=>x.changed)[0].value,'s');
+});
+test('optional spacing and EOF comparisons leave authoritative text intact',()=>{
+ const a='a  b\r\n',b='a b';
+ for(const options of [{collapse:true},{finalEol:true}])assert.equal(filtered(a,b,options).differences.length,1);
+ const result=filtered(a,b,{collapse:true,finalEol:true});
+ assert.equal(result.filtered,true);assert.deepEqual(result.differences,[]);
+ assert.deepEqual(result.rows[0],[1,a,1,b,0]);
+});

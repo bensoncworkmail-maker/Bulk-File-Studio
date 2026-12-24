@@ -337,3 +337,45 @@
 .tm-rules .tc-fields label:has(:disabled){opacity:.62}
 #text-compare-page .tm-divider{background:linear-gradient(transparent 4px,var(--line) 4px 5px,transparent 5px);border:none}
 #text-compare-page .tm-divider .tm-resize:hover{background:linear-gradient(transparent 3px,var(--accent) 3px 5px,transparent 5px)}
+
+/* Context commands and review verification */
+.tg-search{position:relative;flex:none;display:flex;align-items:center;margin-bottom:12px}
+#text-compare-page .tg-search svg{position:absolute;left:10px;color:var(--muted);pointer-events:none}
+#text-compare-page .tg-search input{width:100%;padding-left:34px;margin:0;background:var(--panel)}
+#text-compare-page .tg-merge{border-radius:6px 0 0 6px;padding-right:6px}
+#text-compare-page .tg-merge-arrow{border-radius:0 6px 6px 0;border-left:1px solid var(--line);padding-inline:4px;min-width:26px;margin-left:-4px}
+#text-compare-page .tc-popup{z-index:80;max-height:min(85vh,610px)}
+#text-compare-page .tc-popup .btn{height:32px;min-height:32px}
+#text-compare-page .tg-context{width:244px}
+#text-compare-page .tc-popup .btn:focus-visible{outline-offset:-2px}
+#text-compare-page .tc-popup small{white-space:normal}
+#text-compare-page .tg-done,.tg-choice{color:var(--good);font-size:12px}
+#text-compare-page .tg-done{background:color-mix(in srgb,var(--good) 9%,var(--panel))}
+#text-compare-page .text-compare-current .tc-mid{box-shadow:none}
+#text-compare-page .text-compare-current.tg-first .tc-mid{border-top:1px solid var(--accent)}
+#text-compare-page .text-compare-current.tg-last .tc-mid{border-bottom:1px solid var(--accent)}
+#text-compare-page [data-review-choice]:not([data-review-choice=""]).tg-first> :first-child::before{content:'✓';color:var(--good);margin-right:3px}
+#text-compare-page .tc-diff [data-index]:has([data-to="0"]:hover)> :nth-child(2),#text-compare-page .tc-diff [data-index]:has([data-to="1"]:hover)> :nth-child(5){outline:1px solid var(--accent);outline-offset:-1px}
+.tg-count{display:flex;align-items:center;gap:12px;margin-top:10px}
+.tg-count input[type=number]{width:92px}
+#text-compare-page .tg-inline .tm-line{grid-template-columns:48px minmax(0,1fr)}
+#text-compare-page .tg-inline .tm-line>:nth-child(2)::before{content:'左　';color:var(--muted)}
+#text-compare-page .tg-inline .tm-line>:nth-child(4)::before{content:'右　';color:var(--muted)}
+#text-compare-page.tc-split .tc-heads{height:33px}
+#text-compare-page.tc-split .tc-heads .btn{min-height:26px;height:26px}
+#text-compare-page.tc-split .text-compare-map{margin-top:33px}
+#text-compare-page .text-compare-find:not([hidden]){grid-template-columns:minmax(0,var(--tc-result-split-pct,50%)) minmax(0,1fr) auto}
+#text-compare-page .text-compare-find-side{flex-wrap:nowrap}
+#text-compare-page .text-compare-find-side input{max-width:410px}
+#text-compare-page .tc-find-tools{flex-wrap:nowrap;grid-column:auto}
+#text-compare-page .tc-find-tools .btn{white-space:nowrap}
+@container (max-width:1200px){
+ #text-compare-page .tc-find-tools{grid-column:1/-1;justify-content:end}
+}
+@media(max-width:1360px){
+ #text-compare-page .tc-find-tools{grid-column:1/-1;justify-content:end}
+}
+#text-compare-review-dialog .tg-audit[open]{width:min(1040px,92vw);max-height:80vh;display:flex;flex-direction:column;gap:10px;background:var(--panel)}
+.tg-audit .tm-head strong{margin-right:auto}
+.tg-audit .tm-block{flex:1 1 auto;overflow:auto}
+#text-compare-review-dialog .tm-preview-tools>*{flex:none;white-space:nowrap}

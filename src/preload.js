@@ -162,7 +162,7 @@ contextBridge.exposeInMainWorld('textCompareAPI',Object.freeze({
  drop:(slots,files)=>invoke('text-compare-drop',slots,files.map(file=>webUtils.getPathForFile(file))),
  readClipboard:()=>invoke('text-compare-read-clipboard'),
  cancel:()=>invoke('text-compare-cancel'),
- compare:(sources,ignoreEol,modes,options)=>invoke('text-compare-run',sources,ignoreEol,modes,true,options),
+ compare:(sources,ignoreEol,modes,options,inspect=false)=>invoke('text-compare-run',sources,ignoreEol,modes,true,options,inspect),
  startReview:(sources,threeWay=false)=>invoke('text-compare-review-start',sources,threeWay),
  endReview:token=>invoke('text-compare-review-end',token),
  reviewOutput:(token,action,request)=>invoke('text-compare-review-output',token,action,request)

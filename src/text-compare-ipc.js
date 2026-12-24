@@ -234,7 +234,7 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
   pending.cancel?.();
   return true;
  });
- handle('text-compare-run',async(event,sources,ignoreEol=false,modes,compact=false,options=null)=>{
+ handle('text-compare-run',async(event,sources,ignoreEol=false,modes,compact=false,options=null,inspect=false)=>{
   if(modes!==undefined&&(!Array.isArray(modes)||modes.length!==2||![0,1].every(i=>['auto','big5'].includes(modes[i]))))throw Error('文字編碼選項無效。');
   if(typeof ignoreEol!=='boolean')throw Error('換行比較選項無效。');
   if(!Array.isArray(sources)||sources.length!==2)throw Error('請指定左右兩側的比較內容。');
@@ -246,7 +246,9 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
    return {source:{name:'貼上文字'},read:()=>text};
   });
   if(input.some(item=>!item))throw Error('比較來源已失效，請重新選取。');
-  review=null;
+  if(inspect===true){
+   if(!sources.every(s=>typeof s?.text==='string')||modes!==undefined||options||ignoreEol)throw Error('核對只接受兩份文字。');
+  }else review=null;
   pending={sender:event?.sender};
   busy=true;
   try{

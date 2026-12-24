@@ -102,6 +102,7 @@ function prepareLines(input,options) {
  });
 }
 function key(line,o){
+ if(o.collapse)line=line.replace(/[ \t]+/g,' ');
  if(o.tab)line=line.replaceAll('\t','    ');
  if(o.trimStart)line=line.replace(/^[ \t]+/,'');
  if(o.trimEnd)line=line.replace(/[ \t]+(?=[\r\n]*$)/,'');
@@ -118,7 +119,10 @@ function compare(leftBytes,rightBytes,ignoreEol=false,previewModes,compact=false
  if(filtered)for(const input of [left,right])prepareLines(input,options);
  const normalizeEol=line=>line.replace(/\r\n?$/,'\n');
  const [leftKeys,rightKeys]=[left,right].map(({lines,issues})=>{
-  if(filtered&&!issues?.length)return lines.map(x=>key(ignoreEol?normalizeEol(x):x,options));
+  if(filtered&&!issues?.length)return lines.map((x,i)=>{
+   if(options.finalEol&&i===lines.length-1)x=x.replace(/(?:\r\n|[\r\n])$/,'');
+   return key(ignoreEol?normalizeEol(x):x,options);
+  });
   if(!issues?.length)return ignoreEol?lines.map(normalizeEol):lines;
   const keys=ignoreEol?lines.map(normalizeEol):lines.slice();
   // Distinct malformed byte sequences can render identically.

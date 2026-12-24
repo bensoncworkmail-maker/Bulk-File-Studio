@@ -283,6 +283,9 @@ test('standalone merge copies the reviewed snapshot, saves new UTF-8 files and p
  await h.invoke('text-compare-drop',['local-1','local-2'],[left,right]);
  const start=await h.invoke('text-compare-review-start',['local-1','local-2']);
  assert.deepEqual(start.destinations,[left,right]);
+ const inspect=sources=>h.invoke('text-compare-run',sources,false,undefined,true,null,true);
+ await assert.rejects(inspect(['local-1','local-2']),/只接受兩份文字/);
+ assert.deepEqual((await inspect([{text:'first'},{text:'second'}])).differences,[0]);
  const output=(action,request={choices:['both']})=>h.invoke('text-compare-review-output',start.token,action,request);
  await assert.rejects(output('copy',{choices:[null]}),/所有差異/);
  assert.deepEqual(await output('copy'),{copied:true});
