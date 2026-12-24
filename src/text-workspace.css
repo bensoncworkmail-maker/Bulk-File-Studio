@@ -379,3 +379,33 @@
 .tg-audit .tm-head strong{margin-right:auto}
 .tg-audit .tm-block{flex:1 1 auto;overflow:auto}
 #text-compare-review-dialog .tm-preview-tools>*{flex:none;white-space:nowrap}
+
+/* Keep visual annotations outside the source text and selection. */
+#text-compare-page .tc-line[data-blank]::after{content:attr(data-blank);font:12px system-ui;color:var(--muted);padding-inline:6px;user-select:none}
+#text-compare-page [data-choice-mark].tg-first> :first-child::before{content:var(--decision);font-weight:700;margin-right:3px;color:var(--decision-color,var(--accent))}
+#text-compare-page [data-choice-mark="○"]{--decision:'○';--decision-color:#ad6b09}
+#text-compare-page [data-choice-mark="←"]{--decision:'←'}
+#text-compare-page [data-choice-mark="→"]{--decision:'→';--decision-color:var(--good)}
+#text-compare-page [data-choice-mark="↔"]{--decision:'↔';--decision-color:var(--good)}
+#text-compare-page [data-choice-mark="✎"]{--decision:'✎';--decision-color:#4385cb}
+#text-compare-page .tc-mid .btn:hover{background:color-mix(in srgb,var(--accent) 16%,var(--panel));color:var(--accent)}
+#text-compare-page .tg-merge,#text-compare-page .tg-merge-arrow{border:1px solid var(--line);background:var(--panel)}
+#text-compare-page .tg-merge-arrow{border-left:none}
+#text-compare-page :is(.tg-merge,.tg-merge-arrow):hover{background:color-mix(in srgb,var(--accent) 9%,var(--panel))}
+#text-compare-page .th-exit{width:min(492px,93vw)}
+.th-exit .tc-fields{padding:18px;gap:10px;justify-content:flex-end}
+.th-exit .tc-section{width:100%;margin:0;line-height:1.6}
+.th-exit p.tc-section{margin-bottom:12px}
+#text-compare-page .th-exit .tf-discard{order:-1;margin-right:auto;color:var(--danger,#c53350);border-color:transparent;background:transparent}
+.th-exit :is(strong,p).tc-section{order:-2}
+#text-compare-review-dialog[open]:not(.tm-wide){width:min(1600px,82vw);height:85vh;max-height:94vh;max-width:96vw;resize:both;overflow:auto;min-width:min(520px,94vw);min-height:min(340px,90vh)}
+#text-compare-review-dialog.tm-wide[open]{width:98vw!important;height:96vh!important}
+#text-compare-review-dialog .th-done{color:var(--good);background:color-mix(in srgb,var(--good) 10%,var(--panel))}
+.th-note{font-size:12px;color:var(--text);background:color-mix(in srgb,#eba324 17%,var(--panel));padding:4px 8px;border-radius:5px}
+.th-status{font-size:12px;color:var(--muted)}
+#text-compare-page.tc-split .tc-head{height:32px}
+#text-compare-page.tc-split .tc-encoding{display:none}
+#text-compare-page .tc-encoding{white-space:nowrap}
+#text-compare-page .tc-head:has(.tc-codec-dock:not([hidden])) .tc-encoding{width:auto}
+#text-compare-page .tc-detail-pair>.tm-block{flex:none}
+#text-compare-position[role=button]{cursor:pointer}

@@ -139,3 +139,41 @@ test('optional spacing and EOF comparisons leave authoritative text intact',()=>
  assert.equal(result.filtered,true);assert.deepEqual(result.differences,[]);
  assert.deepEqual(result.rows[0],[1,a,1,b,0]);
 });
+
+const rowMenu=require('../src/row-context-menu');
+test('native row menu groups commands and preserves disabled and checked states',()=>{
+ const actions=[];
+ const entries=rowMenu.template([['複製本行',false],['就地編輯',true],['自動換行',false,true]],i=>actions.push(i));
+ assert.equal(entries[1].type,'separator');
+ assert.equal(entries[2].enabled,false);
+ assert.equal(entries[4].checked,true);
+ for(const item of entries)item.click?.();
+ assert.deepEqual(actions,[0,2]);
+ assert.throws(()=>rowMenu.template([['未知動作',false]],()=>{}));
+});
+test('native menu ignores foreign senders, resolves selections once and cancels without actions',async()=>{
+ const win=Object.assign(new (require('node:events').EventEmitter)(),{isFocused:()=>true,isDestroyed:()=>false,webContents:{}});
+ let invoke,count=0;
+ rowMenu.register((_,fn)=>{invoke=fn;},{buildFromTemplate:items=>({popup({callback}){
+  if(!count++)items[0].click();
+  callback();
+ }})},()=>win);
+ const entries=[['複製本行',false]],event={sender:win.webContents};
+ assert.equal(await invoke({},entries),-1);
+ assert.equal(await invoke(event,entries),0);
+ assert.equal(await invoke(event,entries),null);
+ assert.equal(win.listenerCount('closed'),0);
+});
+test('row copy requires a native selection and consumes the bounded grant once',async()=>{
+ const win=Object.assign(new (require('node:events').EventEmitter)(),{isFocused:()=>true,isDestroyed:()=>false,webContents:{}});
+ const handlers={},writes=[],e={sender:win.webContents};
+ rowMenu.register((name,fn)=>handlers[name]=fn,{buildFromTemplate:items=>({popup({callback}){items[0].click();callback();}})},()=>win,{writeText:s=>writes.push(s)});
+ const choose=label=>handlers['row-context-menu'](e,[[label,false]]);
+ const copy=text=>handlers['row-context-copy'](e,text);
+ await assert.rejects(copy('no'));
+ await choose('跳至行號');await assert.rejects(copy('no'));
+ await choose('複製本行');await copy('一行');
+ await assert.rejects(copy('replay'));
+ await choose('複製本行');await assert.rejects(copy('a'.repeat(8388609)),/8 MiB/);
+ assert.deepEqual(writes,['一行']);
+});

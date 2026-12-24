@@ -154,6 +154,8 @@ contextBridge.exposeInMainWorld('workflowAPI',Object.freeze({
 
 
 contextBridge.exposeInMainWorld('textCompareAPI',Object.freeze({
+ rowMenu:entries=>invoke('row-context-menu',entries),
+ copyRow:text=>invoke('row-context-copy',text),
  pick:(slot,location)=>invoke('text-compare-pick',slot,location),
  folder:(side,keepId,lastFolder)=>invoke('text-compare-folder',side,keepId,lastFolder),
  restoreSources:sources=>invoke('text-compare-restore-sources',sources),

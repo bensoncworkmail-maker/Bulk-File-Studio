@@ -457,6 +457,7 @@ app.whenReady().then(() => {
   handle('desktop-copy-launch-item',(_,kind,id)=>copyLaunchItem(kind,id));
   if(fs.existsSync(path.join(app.getPath('userData'),'profile-transaction.json')))require('./profile-service').recoverProfile(app.getPath('userData'),notesStore());
   desktop=new DesktopState(path.join(app.getPath('userData'),'desktop-state.json'));
+  require('./row-context-menu').register(handle,Menu,()=>win,clipboard);
   const textCompare=require('./text-compare-ipc').register({handle,dialog,clipboard,parent:()=>win,root:app.getPath('userData'),fileOperation});
   const zipUpdate=require('./zip-update-ipc').register({handle,textCompare,
     icon:async ext=>{
