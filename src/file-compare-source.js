@@ -1,8 +1,8 @@
 'use strict';
-const fs=require('node:fs'),fsp=fs.promises,path=require('node:path');
+const fs=require('./physical-fs'),fsp=fs.promises,path=require('node:path');
 const {assertLocalPath}=require('./offline-policy');
 const {entryPath,fingerprint,within,zipNameKey}=require('./zip-update');
-const {rules}=require('./zip-create');
+const {compile:rules}=require('./compare-exclusions');
 const LIMITS=Object.freeze({entries:20000,file:512*1024*1024,total:4*1024*1024*1024,scanMs:120000});
 // The 1 GiB limit applies to local scans and local updates only.
 const LOCAL_SCAN_LIMITS=Object.freeze({...LIMITS,file:1024**3});
@@ -52,7 +52,11 @@ async function verifyDestination(root,destination,protectedRoot,check=()=>{},cac
   check();safePath(current,protectedRoot);let listing=cache?.get(current);
   if(!listing){
    try{
-    const stat=await fsp.lstat(current);if(!stat.isDirectory()||(stat.mode&0o222)===0)throw Error('輸出資料夾不可寫入');
+    const stat=await fsp.lstat(current);if(!stat.isDirectory())throw Error('輸出路徑與檔名衝突：'+part);
+    // Windows sets the directory read-only attribute for Explorer customization.
+    // Check access without writing a probe file. Apply still revalidates each file.
+    if(process.platform!=='win32'&&(stat.mode&0o222)===0)throw Error('輸出資料夾不可寫入（唯讀）');
+    await fsp.access(current,fs.constants.W_OK);
     listing=new Map();let count=0;for await(const entry of await fsp.opendir(current)){
      check();if(++count>LIMITS.entries)throw Error('輸出資料夾項目超過安全驗證上限');const key=zipNameKey(entry.name),names=listing.get(key)||[];names.push(entry.name);listing.set(key,names);
     }
@@ -71,9 +75,9 @@ async function verifyFile(entry,root,check,max){
 }
 async function scan(source,root,exclude,check=()=>{},limits=LIMITS,{metadataOnly=false,deferContent=false,concurrency=1,progress}={}){
  const entries=new Map(),errors=[],started=Date.now(),patterns=rules(exclude),directories=[];
- let count=0,total=0,excluded=0,complete=true,readBytes=0,lastProgress=0;
+ let count=0,total=0,failureCount=0,excluded=0,complete=true,readBytes=0,lastProgress=0;
  const stop=()=>{check();if(Date.now()-started>limits.scanMs)throw Error('掃描逾時');};
- const failure=(relative,error)=>{complete=false;if(errors.length<100)errors.push(relative+'：'+(error.message||error));};
+ const failure=(relative,error)=>{complete=false;failureCount++;if(errors.length<100)errors.push(relative+'：'+(error.message||error));};
  const width=!metadataOnly&&[2,4,8].includes(concurrency)?concurrency:1;
  const prepare=async(file,relative,stat)=>{
   let row={relative,kind:stat.isDirectory()?'folder':'file'};
@@ -128,7 +132,7 @@ async function scan(source,root,exclude,check=()=>{},limits=LIMITS,{metadataOnly
   for await(const item of await fsp.opendir(directory)){
    stop();if(++count>limits.entries)throw Error('掃描項目超過 '+limits.entries+' 個');
    const name=relative?relative+'/'+item.name:item.name;
-   if(patterns.some(rule=>rule.matches(name))){excluded++;continue;}
+   if(patterns.some(rule=>rule.matches(name,item.isDirectory()))){excluded++;continue;}
    const file=path.join(directory,item.name);
    try{
     const stat=await fsp.lstat(file,{bigint:true});
@@ -151,6 +155,6 @@ async function scan(source,root,exclude,check=()=>{},limits=LIMITS,{metadataOnly
   // A changed directory makes the absence/presence claims unreliable.
   for(const dir of directories){stop();const stat=await fsp.lstat(dir.file,{bigint:true});if(!stat.isDirectory()||directoryIdentity(stat)!==dir.identity||stat.mtimeNs.toString()!==dir.mtime)throw Error('掃描期間資料夾內容已變更');}
  }catch(error){if(error.code==='CANCELED')throw error;failure(source.path,error);}
- return {entries,complete,errors,excluded,count,total};
+ return {entries,complete,errors,failureCount,excluded,count,total};
 }
 module.exports={LIMITS,LOCAL_SCAN_LIMITS,identity,directoryIdentity,same,safePath,inspect,verifiedFile,verifyFile,verifyDestination,scan};

@@ -1376,6 +1376,7 @@
   narrow.addEventListener('change',()=>{overlay=false;panel();});
   function panel(){
    root.classList.toggle('tc-hidden',narrow.matches?!overlay:!!saved.closed);
+   sidebar.querySelector('.tc-side-grip')?.setAttribute('aria-valuenow',Math.min(420,Math.max(190,saved.width||224)));
    root.style.setProperty('--tc-width',Math.min(420,Math.max(190,saved.width||224))+'px');
   }
   function toggle(){if(narrow.matches){overlay=!overlay;panel();return;}saved.closed=!root.classList.contains('tc-hidden');panel();persist();}
@@ -1392,12 +1393,13 @@
   input.addEventListener('input',list);
   const categories=make(sidebar,'div','tc-categories');
   const jobList=make(sidebar,'div','tc-list');
-  button(sidebar,'管理工作',()=>{
+  const sideFoot=make(sidebar,'div','studio-side-foot');
+  button(sideFoot,'管理工作',()=>{
    menu('管理工作');
    action('儲存工作',saveJob,!ready()||!!reviewSession);
    for(const j of jobs)action(j.name,()=>manage(j));
   },'tc-wide');
-  icon(button(sidebar,'比較設定',showPreferences,'tc-wide'),'settings');
+  icon(button(sideFoot,'比較設定',showPreferences,'tc-wide'),'settings');
   const dialog=make(root,'dialog','tc-dialog');
   const dialogTitle=make(dialog,'div','tc-dialog-title'),caption=make(dialogTitle,'strong','');
   button(dialogTitle,'✕',()=>dialog.close()).title='關閉';
@@ -1505,6 +1507,14 @@
    };
   }
   grip(sidebar,'tc-side-grip',dx=>{saved.width=Math.max(190,Math.min(420,sidebar.offsetWidth+dx));panel();});
+  const sideGrip=sidebar.querySelector('.tc-side-grip');
+  sideGrip.setAttribute('aria-label','比較工作欄寬度');
+  sideGrip.setAttribute('aria-orientation','vertical');
+  sideGrip.setAttribute('aria-valuemin','190');sideGrip.setAttribute('aria-valuemax','420');
+  const resetWidth=()=>{saved.width=224;panel();persist();saveLayout();};
+  sideGrip.ondblclick=resetWidth;
+  sideGrip.addEventListener('keydown',e=>{if(e.key==='Home'){e.preventDefault();resetWidth();}});
+  panel();
   let split=prefs.layout.resultSplit;
   grip(root.querySelector('.tc-heads'),'tc-mid-grip',dx=>{
    split=Math.max(25,Math.min(75,split+100*dx/viewport.clientWidth));
@@ -2774,7 +2784,7 @@
    start.hidden=review;filters.hidden=!has;
    welcome.hidden=has||review||!!editing;
    offline.hidden=has||busy||!$('error').hidden;
-   leave.hidden=!review;leave.disabled=busy;
+   leave.hidden=!review||reviewSession?.kind==='file';leave.disabled=busy;
    leave.title=leave.textContent=returnToZip?$('back').textContent:result?.threeWay?'結束三方合併':'結束合併';
    arrowMenu.hidden=mergeMenu.hidden=review;arrowMenu.disabled=mergeMenu.disabled=$('review-start').disabled&&$('three-start').disabled;
    for(const id of ['example','quick'])$(id).disabled=busy;

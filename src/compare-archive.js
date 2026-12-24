@@ -1,8 +1,8 @@
 'use strict';
-const fs=require('node:fs/promises'),path=require('node:path');
+const fs=require('./physical-fs').promises,path=require('node:path');
 const {LIMITS,entryPath,zipNameKey,fingerprint,within}=require('./zip-update');
 const source=require('./file-compare-source');
-const {rules}=require('./zip-create');
+const {compile:rules}=require('./compare-exclusions');
 
 async function inspect(file,mode,root){
  if(mode!=='archive')return source.inspect(file,mode,root);
@@ -44,7 +44,7 @@ async function scan(service,item,options,budget,exclude,check,deferContent=false
   if(patterns.length){
    let part=relative;
    while(part!=='.'){
-    if(patterns.some(p=>p.matches(part))){excluded++;return;}
+    if(patterns.some(p=>p.matches(part,!file||part!==relative))){excluded++;return;}
     part=path.posix.dirname(part);
    }
   }

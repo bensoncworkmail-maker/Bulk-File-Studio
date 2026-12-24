@@ -25,6 +25,7 @@ function totals(p){
    const info=folders.get(parent)||{files:0,left:0,right:0,diffs:0};
    info.files++;if(r.left)info.left++;if(r.right)info.right++;
    if(change(r))info.diffs++;
+   if(['blocked','unverified','type-conflict'].includes(r.status))info.unknown=(info.unknown||0)+1;
    folders.set(parent,info);
   }
  }

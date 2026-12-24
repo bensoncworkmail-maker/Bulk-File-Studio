@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('node:fs'),fsp=fs.promises,path=require('node:path'),crypto=require('node:crypto');
+const fs=require('./physical-fs'),fsp=fs.promises,path=require('node:path'),crypto=require('node:crypto');
 const {Transform,Writable}=require('node:stream'),{pipeline}=require('node:stream/promises');
 const {crc32}=require('node:zlib');
 const JSZip=require('jszip'),{assertLocalPath}=require('./offline-policy');

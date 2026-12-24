@@ -349,6 +349,7 @@
   function fillMenu(menu,actions){
     menu.replaceChildren();
     for(const action of actions){
+      if(action.caption){menu.append(node('div','sc-caption',action.caption));continue;}
       if(action.separator&&menu.children.length)menu.append(document.createElement('hr'));
       const parts=action.label.split(/ · (?=(?:Ctrl\+|Shift\+|Esc$|F\d+$|Delete$))/);
       const sub=action.children?.length;

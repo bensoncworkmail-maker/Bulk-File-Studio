@@ -140,6 +140,8 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
    case 'discard-plan':idle();service.invalidate();return state();
    case 'sources':await service.replaceSources(value);return state();
    case 'revert':return service.revert(value||{});
+   case 'exclude-preview':return service.guard(()=>require('./compare-exclusions').preview(service,value));
+   case 'compare-actions':
    case 'compare-menu':{
     idle();
     if(!Number.isInteger(value?.revision))throw Error('缺少比較版本');
@@ -169,6 +171,17 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
      if(value.multiple||r.right?.kind==='file'||r.right?.kind==='folder')add(prefix+'保留右側','right');
      add(prefix+'跳過','skip');add(prefix+'清除決定','clear');
     }
+    if(action==='compare-actions'){
+     const counts={};
+     if(p.complete&&!p.readOnly){
+      const scope=!value.multiple&&service.rowData(r).folderInfo?{advanced:{subtree:r.relative}}:null;
+      const ids=scope?service.filtered(p,scope).map(item=>item.id):value.ids;
+      if(ids?.length)for(const choice of ['left','right','skip','clear']){
+       counts[choice]=service.decisionRows({token:p.token,revision:p.revision,ids,choice,replaceMerge:!value.multiple&&!!r.review}).counts.accepted;
+      }
+     }
+     return {items,counts};
+    }
     return new Promise(resolve=>{
      const menu=Menu.buildFromTemplate(items.map(({action,...item})=>action?{...item,click:()=>resolve(action)}:item));
      menu.popup({window:win,callback:()=>setImmediate(()=>resolve(''))});
@@ -181,7 +194,7 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
     await service.verifyRoot(entry.archive);locate(entry.archive.path);return true;
    }
    case 'swap':service.swap();return state();
-   case 'compare':return service.compare(value?.exclude,value?.archives,value?.method);
+   case 'compare':return service.compare(value?.exclude,value?.archives,value?.method,value?.rememberSources!==false);
    case 'list':return service.list(value||{});
    case 'decision-counts':return service.decisionRows(value||{}).counts;
    case 'decide':return service.decide(value||{});

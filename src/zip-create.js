@@ -1,6 +1,6 @@
 'use strict';
 
-const fs = require('node:fs');
+const fs = require('./physical-fs');
 const fsp = fs.promises;
 const path = require('node:path');
 const { Readable, Writable, Transform } = require('node:stream');

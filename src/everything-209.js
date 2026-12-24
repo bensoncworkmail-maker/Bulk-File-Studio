@@ -69,7 +69,7 @@ function validateTree(n){
   const ruleGroup=sideGroup('已儲存的搜尋','foldRules',list);
   scroll.append(quick,sideGroup('我的標籤','foldTags',tags),tags,ruleGroup,list);list.append(rules,emptySide);
   side.append(div('row gap sc-head',el('b','grow','追蹤搜尋'),order,btn('新增追蹤','plus',invoke('new'),'ic s'),btn('收合側欄','collapse',toggle,'ic s')),
-   div('row field',icon('search'),search),scroll,label('追蹤與外觀設定',()=>window.settingsUI.openCategory('favorites'),'flat lineTop','settings'));
+   div('row field',icon('search'),search),scroll,div('studio-side-foot',label('追蹤與外觀設定',()=>window.settingsUI.openCategory('favorites'),'flat','settings')));
   function filterSide(){
    const text=search.value.trim().toLowerCase(),sorted=[...rules.children];
    if(prefs.order)sorted.sort((a,b)=>a.title.localeCompare(b.title,'zh-Hant'));

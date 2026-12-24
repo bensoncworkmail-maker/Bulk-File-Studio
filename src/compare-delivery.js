@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('node:fs/promises'),path=require('node:path'),{randomUUID}=require('node:crypto');
+const fs=require('./physical-fs').promises,path=require('node:path'),{randomUUID}=require('node:crypto');
 const {LIMITS,entryPath,reserveName,zipNameKey,within,fingerprint}=require('./zip-update');
 const source=require('./file-compare-source');
 const zip=require('./zip-create');

@@ -267,7 +267,12 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
    b.classList.toggle('w-active',current);b.setAttribute('aria-pressed',String(current));
    visible ||= current&&!full;
   }
-  $('w-pages').classList.toggle('w-active',!visible);
+  const more=$('w-pages'),selected=pages().find(pressed);
+  more.classList.toggle('w-active',!visible);
+  const label=!visible&&selected?titleOf(selected):'更多';
+  const caption=more.querySelector('.w-label');
+  if(caption&&caption.textContent!==label)caption.textContent=label;
+  more.setAttribute('aria-label',visible?'更多頁面與自訂快捷導覽':label+' · 更多頁面與自訂快捷導覽');
  }
  function renderPins(){
   const rail=$('w-pins'),order=config().hideQuick?[]:pins();

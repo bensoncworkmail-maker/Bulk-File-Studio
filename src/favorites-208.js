@@ -124,8 +124,14 @@
   heading.classList.add('f-side-head');const tagBox=group(icon('search'),tagSearch);tagBox.classList.add('sc-tag-query');side.prepend(heading,tagBox);
   const tagHeader=group(node('b','','我的標籤'),btn('標籤管理','more',()=>manageTags(s),true));
   tagHeader.classList.add('f-tag-head');s.tagHeader=tagHeader;
-  if(w)side.append(btn('收藏與外觀設定','settings',settings));
-  else $('btn-fav-settings').replaceChildren(icon('settings'),'收藏與外觀設定');
+  if(w){
+   const footer=node('div','studio-side-foot');
+   footer.append(btn('收藏與外觀設定','settings',settings));side.append(footer);
+  }
+  else {
+   $('btn-fav-settings').parentElement.classList.add('studio-side-foot');
+   $('btn-fav-settings').replaceChildren(icon('settings'),'收藏與外觀設定');
+  }
   const search=get('search'),searchBox=group(icon('search'),search);
   searchBox.classList.add('f-search');search.addEventListener('input',()=>{list.scrollTop=0;});
   const type=get('type'),status=get(w?'state':'status');

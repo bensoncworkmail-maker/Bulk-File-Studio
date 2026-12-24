@@ -556,3 +556,71 @@ test('FC atomic pair replacement, preview search, undo invalidation and swap tar
  await c.setOutput('new',output);c.swap();
  assert.equal(c.state().outputFolder,'');assert.equal(c.state().plan,null);
 });
+
+test('FD66–115 shared patterns, physical paths and preview isolation',async t=>{
+ const {compile,preview}=require('../src/compare-exclusions');
+ const {compare:c,write,left,right,run,choose}=await fixture(t);
+ for(const [rule,name,expected] of [
+  ['**/bin/**','a/bin/file',true],['**/bin/**','bin/file',true],['*.js','src/file.js',false],
+  ['**/cache/?a','app/cache/xxa',false],['**/cache/?a','cache/ba',true],['**/.git/**','.gitignore',false],
+  ['**/dist/**','a/dist',false],['src/**/test*','src/temp/test1',true]
+ ])assert.equal(compile(rule)[0].matches(name),expected,rule);
+ assert.throws(()=>compile('../private'));assert.throws(()=>compile('C:/private'));
+ assert.throws(()=>compile('z'.repeat(12001)));assert.throws(()=>compile(Array.from({length:101},(_,i)=>i+'.js').join('\n')));
+ await write(left,'app/bin/a.log','AB');await write(right,'app/bin/a.log','ABC');
+ await write(left,'b.log','B');await write(right,'c.js','C');
+ const p=await run(),item=p.rows.find(r=>r.relativePath==='b.log');choose(p,[item.id],'left');
+ const before=c.summary(),proposal=await c.preview(before);
+ const exclude='**/bin/**\n**/*.log\n**/*.log';
+ const result=await c.guard(()=>preview(c,{exclude}));
+ assert.deepEqual([result.hits,result.folders,result.files,result.left,result.right],[2,1,3,3,3]);
+ assert.deepEqual(result.stats.map(x=>x.count),[1,2]);
+ assert.equal(result.rows[0].name.startsWith('/'),false);
+ assert.deepEqual(c.summary(),before);assert.equal(c.preparedPlan(proposal.token).token,proposal.token);
+ const actual=await run(exclude);
+ assert.equal(actual.files,1);assert.throws(()=>c.preparedPlan(proposal.token));
+});
+test('FD100 ZIP preview respects archive roots and cleans only its own private stage',async t=>{
+ const {compare:c,write,left,right}=await fixture(t);
+ const z=new (require('jszip'))();z.file('bundle/.git/log','private');z.file('bundle/tool.js','JS');
+ const zip=await write(left,'input.zip',await z.generateAsync({type:'nodebuffer'}));
+ await write(right,'.git/log','local');await c.setMode('archive');await c.setSource(0,zip);await c.setSource(1,right);
+ const archives=[{prefix:'bundle'},{}],exclude='**/.git/**';
+ const p=await c.compare('',archives),stage=[...c.stages];
+ const result=await c.guard(()=>require('../src/compare-exclusions').preview(c,{exclude,archives}));
+ assert.equal(result.hits,1);assert.equal(result.left+result.right,12);
+ assert.deepEqual([...c.stages],stage);assert.ok(stage.every(dir=>fs.existsSync(dir)));
+ assert.equal(c.get(p.token).revision,0);
+ const next=await c.compare(exclude,archives);assert.equal(next.files,1);
+});
+test('FD41–50 file and folder totals, selection eligibility and blocked descendants',async t=>{
+ const {compare:c,write,left,right,run}=await fixture(t);
+ for(let i=0;i<149;i++){
+  if(i<136)await write(left,'helpers/'+i,'x');
+  await write(right,'helpers/'+i,i<16?'z':'x');
+ }
+ const p=await run();assert.equal(p.files,149);assert.equal(p.total,150);assert.equal(p.rows.length,100);
+ const result=c.list({token:p.token,tree:false,advanced:{}});
+ assert.equal(result.differences,29);assert.equal(result.rows[0].folderInfo.diffs,29);
+ const ids=c.plan.rows.map(r=>r.id);
+ for(const [choice,n] of [['left',16],['right',29],['skip',29],['clear',0]])
+  assert.equal(c.decisionRows({...p,ids,choice}).counts.accepted,n);
+ const basic=await c.compare('',[],'basic');assert.equal(c.list({token:basic.token}).rows[0].folderInfo.unknown,136);
+});
+test('FD176–180 ASAR stays binary and a change after scan blocks preview',async t=>{
+ const {left,right,compare:c,write,run,choose}=await fixture(t);
+ const file=await write(left,'app.asar','left');await write(right,'app.asar','right');
+ const result=await run();assert.equal(result.rows.length,1);assert.equal(result.rows[0].canReview,false);
+ choose(result,[result.rows[0].id],'left');await fsp.writeFile(file,'changed');
+ await assert.rejects(c.preview(c.summary()),/變更|重新/);
+ assert.equal(await fsp.readFile(path.join(right,'app.asar'),'utf8'),'right');
+});
+test('FD211 recent sources are optional and disabling does not erase existing history',async t=>{
+ const {compare,left,write}=await fixture(t);
+ await write(left,'keep.txt','local');
+ await compare.compare('',[],'full',false);
+ assert.equal(compare.recent().length,0);
+ await compare.compare('*.tmp');
+ await compare.compare('*.old',[],'full',false);
+ assert.deepEqual(compare.recent().map(r=>r.exclude),['*.tmp']);
+});

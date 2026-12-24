@@ -150,7 +150,7 @@ details{border-top:1px solid var(--l)}
 ##shell{font-size:var(--fs);min-height:190px}
 .full{height:60vh}
 #pop[hidden],[hidden]{display:none!important}
-.sideBottom{padding:9px;border-top:1px solid var(--l)}
+.sideBottom{padding:8px 12px 12px;flex:none;border-top:1px solid var(--l)}
 .sideBottom button{width:100%;justify-content:start}
 .desk>aside.hide{display:none}
 .list{container-type:inline-size}

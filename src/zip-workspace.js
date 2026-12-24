@@ -54,7 +54,9 @@
   head.append(make('strong','','ZIP 工作'),ico('工作排序','sort',e=>menu(e,['手動排序','名稱排序','釘選優先'].map((t,i)=>op((pref.sort===i?'✓ ':'')+t,()=>{pref.sort=i;paint();})))),ico('新增工作','plus',()=>edit()),ico('收合工作側欄','collapse',toggle));
   search.type='search';search.placeholder='搜尋工作名稱或路徑…';search.oninput=paint;
   const box=make('div','zj-search');box.append(window.workspace206.icon('search'),search);
-  rail.append(head,box,list,button('ZIP 工具設定','gear',settings,'zj-settings'),edge);
+  const footer=make('div','studio-side-foot');
+  footer.append(button('ZIP 工具設定','gear',settings,'zj-settings'));
+  rail.append(head,box,list,footer,edge);
   function settings(){
    rules.settings({pref,dialog,button,make,command,onSave(){
     snapshots.clear();reading.clear();
