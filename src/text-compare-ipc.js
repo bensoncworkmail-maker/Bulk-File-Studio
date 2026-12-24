@@ -340,7 +340,7 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
   try{
    verifySession();
    const {choices,whole,customText}=request;
-   const draft=compose(result,choices,whole,true);
+   const draft=compose(result,choices,whole,true,true);
    const index=action==='left'?0:action==='right'?1:-1;
    const before=index>=0?inputs[index].before:null;
    if(index>=0&&(!before||!root))throw Error('此側沒有可儲存的本機來源檔案。');

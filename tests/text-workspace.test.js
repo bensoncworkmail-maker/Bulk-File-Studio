@@ -86,3 +86,21 @@ test('result headers use independent language hints and preserve input',()=>{
  assert.equal(model.describe(rows,1).lines,1);
  assert.equal(model.describe(rows,0).sample,'a\r\nb\n');
 });
+
+test('aligned edit previews do not shift common code after a deletion and insertion',()=>{
+ const a='class App {\n  final int n;\n  void run() {\n    return;\n  }\n}';
+ const b=a.replace('  final int n;\n','').replace('    return;', '    print(42);\n    return;');
+ const res=compare(a,b);
+ assert.equal(res.differences.length,2);
+ assert.ok(res.rows.some(row=>row[0]===3&&row[2]===2&&!row[4]));
+ assert.ok(res.rows.some(row=>row[0]===4&&row[2]===4&&!row[4]));
+ assert.equal(compare(a,a).differences.length,0);
+});
+test('standalone custom blocks remain bounded and staged reviews reject custom decisions',()=>{
+ const {compose}=require('../src/text-compare-merge');
+ const r=compare('one\nsame','two\nsame'),d=[{text:'three\n'}];
+ assert.throws(()=>compose(r,d,null,true));
+ assert.equal(compose(r,d,null,true,true).text,'three\nsame');
+ assert.throws(()=>compose(r,[{text:'\ud800'}],null,true,true));
+ assert.equal(compose(r,[{text:''}],null,true,true).text,'same');
+});
