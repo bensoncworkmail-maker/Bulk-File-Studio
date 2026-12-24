@@ -74,3 +74,15 @@ test('ZIP arrow direction chooses the opposite source without swapping IPC slots
  assert.equal(decisions[model.displaySlot(true,0)],'incoming');
  assert.equal(decisions[model.displaySlot(true,1)],'current');
 });
+
+test('result headers use independent language hints and preserve input',()=>{
+ assert.equal(model.detect('a.sql',''),'SQL');
+ assert.equal(model.detect('貼上文字',"import 'package:app/main.dart';"),'Dart');
+ assert.equal(model.detect('a.cs','SELECT'),'C#');
+ assert.ok(model.tokens('SELECT id FROM t','SQL').length>=2);
+ assert.deepEqual(model.tokens('<script>','純文字'),[]);
+ const rows=compare('a\r\nb\n','a\r\n').rows;
+ assert.equal(model.describe(rows,0).eol,'混合');
+ assert.equal(model.describe(rows,1).lines,1);
+ assert.equal(model.describe(rows,0).sample,'a\r\nb\n');
+});

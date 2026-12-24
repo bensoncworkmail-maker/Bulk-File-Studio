@@ -6,7 +6,7 @@
   const frame=window.requestAnimationFrame?.bind(window)||(callback=>callback());
   let rows=[],indices=[],prefs=view.normalize(),width=0,geometry='',pending=null;
   let offsets=new Float64Array(1),measured=new Map(),first=-1,last=-1;
-  const headerHeight=()=>body.previousElementSibling?.getBoundingClientRect?.().height||30;
+  const headerHeight=()=>body.previousElementSibling?.getBoundingClientRect?.().height||44;
   const height=()=>Math.max(1,(viewport.clientHeight||prefs.layout.resultHeight)-headerHeight());
   const scroll=()=>viewport.scrollTop||0;
 
@@ -29,10 +29,10 @@
   }
 
   function spacer() {
-   const row=document.createElement('tr'),cell=document.createElement('td');
+   const row=document.createElement('div'),cell=document.createElement('div');
    row.className='text-compare-spacer';
    row.setAttribute('aria-hidden','true');
-   cell.colSpan=4;
+
    row.append(cell);
    return row;
   }

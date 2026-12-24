@@ -303,11 +303,13 @@
                 <div id="text-compare-map-window" class="text-compare-map-window" aria-hidden="true"></div>
               </div>
             <div id="text-compare-results" class="text-compare-results" tabindex="0" role="region" aria-label="逐行比較結果">
-              <table id="text-compare-table" class="text-compare-table" aria-label="左右文字差異">
-                <colgroup><col class="text-compare-gutter"><col><col class="text-compare-gutter"><col></colgroup>
-                <thead><tr><th scope="col">行</th><th scope="col" id="text-compare-left-column">左側</th><th scope="col">行</th><th scope="col" id="text-compare-right-column">右側</th></tr></thead>
-                <tbody id="text-compare-rows"></tbody>
-              </table>
+              <div id="text-compare-table" class="tc-diff" role="table" aria-label="左右文字差異" aria-colcount="5">
+                <div class="tc-heads" role="row" aria-rowindex="1">
+                  <div class="tc-head" role="columnheader" aria-colspan="2"><span id="text-compare-left-column"></span></div>
+                  <div class="tc-head" role="columnheader" aria-colspan="2"><span id="text-compare-right-column"></span></div>
+                </div>
+                <div id="text-compare-rows" role="rowgroup"></div>
+              </div>
             </div>
             </div>
             <div id="text-compare-result-resize" class="tc-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整比較結果高度" aria-controls="text-compare-results" hidden></div>
