@@ -114,6 +114,72 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
    case 'location':{const entry=location(value);if(!entry||service.mode==='file')throw Error('常用位置已變更');await service.setSource(value.side,entry.path);return state();}
    case 'favorites':{if(!Array.isArray(value)||!value.length||value.length>2)throw Error('請選擇一或兩筆收藏');const store=favorites(),items=store.selection(store.read(),value);for(const item of items){safePath(item.path,root);const checked=store.state(item);if(checked.status!=='ready')throw Error('收藏位置已變更，請重新連結後使用');}await service.setPair(items.map(x=>x.path));return state();}
    case 'tracking':{if(!Array.isArray(value?.indices)||!value.indices.length||value.indices.length>2)throw Error('請選擇一或兩筆追蹤項目');await service.setPair(tracking().selection(value.id,value.token,value.indices).paths);return state();}
+   case 'profile-edit':{
+    idle();
+    const {before,name,action}=value||{},profiles=service.profiles(),item=profiles.find(p=>p.name===before);
+    if(!item||!['copy','rename'].includes(action)||typeof name!=='string'||!name.trim()||name.length>80||profiles.some(x=>x.name===name.trim()))throw Error('請選擇原工作並輸入未使用的新名稱');
+    if(action==='copy'&&profiles.length>=50)throw Error('最多儲存 50 個範本');
+    service.update.history.compareProfiles=[{...item,name:name.trim()},...profiles.filter(p=>action==='copy'||p!==item)];
+    service.update.save();return state();
+   }
+   case 'excerpt':return service.guard(async()=>{
+    if(!Number.isInteger(value?.revision))throw Error('缺少比較版本');
+    const p=service.writable(value.token,value.revision),r=p.byId.get(value.id);
+    if(!r||!p.complete||!service.rowData(r).canReview||Math.max(r.left.size,r.right.size)>1048576)throw Error('請使用完整文字比較');
+    const sides=await Promise.all(['left','right'].map(async side=>{
+     const bytes=await service.readReview(p.token,r.id,side);
+     const {encoding,lines}=require('./text-compare-engine').decode(bytes);
+     const eol=lines[0]?.endsWith('\r\n')?'CRLF':lines[0]?.endsWith('\n')?'LF':lines[0]?.endsWith('\r')?'CR':'無換行';
+     return {encoding,lines,count:lines.length,eol,bom:encoding!=='utf-8'||bytes.subarray(0,3).toString('hex')==='efbbbf'};
+    }));
+    let i=0;while(i<sides[0].count&&sides[0].lines[i]===sides[1].lines[i])i++;
+    const start=Math.max(0,i-2);
+    for(const side of sides)side.lines=side.lines.slice(start,start+14).map(line=>line.slice(0,1024));
+    return {sides,start,staged:r.review?.text.slice(0,2048)};
+   });
+   case 'discard-plan':idle();service.invalidate();return state();
+   case 'sources':await service.replaceSources(value);return state();
+   case 'revert':return service.revert(value||{});
+   case 'compare-menu':{
+    idle();
+    if(!Number.isInteger(value?.revision))throw Error('缺少比較版本');
+    const p=service.get(value.token,value.revision),r=p.byId.get(value.id);
+    if(!r)throw Error('比較項目已失效');
+    const {Menu}=require('electron'),win=parent();
+    if(!win||win.isDestroyed()||win.webContents!==_.sender)throw Error('選單視窗已失效');
+    const items=[];
+    const add=(label,action,accelerator)=>items.push({label,action,accelerator});
+    if(service.rowData(r).canReview&&p.complete)add('查看文字差異','review');
+    add('檔案明細','detail');
+    add('複製檔名','name');add('複製相對路徑','relative');
+    for(const side of ['left','right']){
+     const entry=r[side],title=side==='left'?'左側':'右側';
+     if(!entry)continue;
+     add('複製'+title+'路徑','copy-'+side);
+     if(entry.archive)add('定位'+title+' ZIP','archive-'+side);
+     else if(!p.readOnly&&entry.kind==='file'){
+      add('預覽'+title+'文件','preview-'+side);
+      add('定位'+title+'檔案','locate-'+side);
+     }
+    }
+    if(p.complete&&!p.readOnly){
+     items.push({type:'separator'});
+     const prefix=value.multiple?'所選項目 · ':'';
+     if(value.multiple||r.left?.kind==='file'||r.left?.kind==='folder')add(prefix+'保留左側','left');
+     if(value.multiple||r.right?.kind==='file'||r.right?.kind==='folder')add(prefix+'保留右側','right');
+     add(prefix+'跳過','skip');add(prefix+'清除決定','clear');
+    }
+    return new Promise(resolve=>{
+     const menu=Menu.buildFromTemplate(items.map(({action,...item})=>action?{...item,click:()=>resolve(action)}:item));
+     menu.popup({window:win,callback:()=>setImmediate(()=>resolve(''))});
+    });
+   }
+   case 'locate-archive':{
+    idle();const p=service.get(value?.token,value?.revision);
+    const entry=p.byId.get(value.id)?.[value.side];
+    if(!entry?.archive)throw Error('不是 ZIP 成員');
+    await service.verifyRoot(entry.archive);locate(entry.archive.path);return true;
+   }
    case 'swap':service.swap();return state();
    case 'compare':return service.compare(value?.exclude,value?.archives,value?.method);
    case 'list':return service.list(value||{});
@@ -124,7 +190,7 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
      const picked=await dialog.showOpenDialog(parent(),{title:'選擇差異輸出資料夾',properties:['openDirectory','createDirectory']});if(picked.canceled)return {canceled:true};await service.setOutput('new',picked.filePaths[0]);
     }else await service.setOutput(value);return state();
    }
-   case 'preview':return service.preview(value||{});case 'preview-page':return service.previewPage(value?.token,value?.page);
+   case 'preview':return service.preview(value||{});case 'preview-page':return service.previewPage(value?.token,value?.page,value?.query,value?.type);
    case 'document':{const file=await service.documentPath(value?.token,value?.id,value?.side);if(value.action==='preview'&&previewDocument)return previewDocument(file);if(value.action==='locate'&&locate){locate(file);return {opened:true};}throw Error('不支援的文件操作');}
    case 'review':{
     idle();if(!Number.isInteger(value?.revision))throw Error('缺少比較決定版本');const p=service.writable(value?.token,value?.revision),row=p.byId.get(value?.id);if(!row||row.status!=='different'||row.left?.kind!=='file'||row.right?.kind!=='file')throw Error('此項目不可進行文字審查');
@@ -134,10 +200,18 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
    case 'stage-review':return service.stageReview(value||{});
    case 'apply':{
     idle();const prepared=service.preparedPlan(value);if(!prepared.rows.length)throw Error('沒有需要寫入的檔案');
-    const confirmed=await dialog.showMessageBox(parent(),{type:'warning',title:prepared.bidirectional?'確認雙向同步':'確認檔案比較更新',message:`將 ${prepared.rows.length} 個檔案寫入以下輸出位置？`,detail:prepared.target+'\n覆寫 '+prepared.rows.filter(x=>x.before).length+' 個；新增 '+prepared.rows.filter(x=>!x.before).length+' 個。覆寫前備份，不刪除額外檔案。',buttons:['取消',prepared.bidirectional?'確認雙向同步':'確認寫入'],defaultId:0,cancelId:0,noLink:true});
+    const confirmed=await dialog.showMessageBox(parent(),{type:'warning',title:prepared.bidirectional?'確認雙向同步':'確認檔案比較更新',message:`將 ${prepared.rows.length} 個檔案寫入以下輸出位置？`,detail:prepared.target+'\n包含所有頁面及篩選外的已核准寫入。\n覆寫 '+prepared.rows.filter(x=>x.before).length+' 個；新增 '+prepared.rows.filter(x=>!x.before).length+' 個。覆寫前備份，不刪除額外檔案。',buttons:['取消',prepared.bidirectional?'確認雙向同步':'確認寫入'],defaultId:0,cancelId:0,noLink:true});
     if(confirmed.response!==1)return {canceled:true};return fileOperation(()=>service.apply(value));
    }
    case 'history':return service.result(value);
+   case 'undo-preview':idle();return service.update.undoPreview(value);
+   case 'locate-result':{
+    idle();const run=service.update.history.runs.find(x=>x.id===value);
+    if(!run||!locate)throw Error('沒有可定位的輸出');
+    const dir=safePath(run.target,root);
+    await require('./file-compare-source').inspect(dir,'folder',root);
+    locate(dir);return true;
+   }
    case 'undo':{idle();const run=service.result(value);const confirmed=await dialog.showMessageBox(parent(),{type:'warning',title:'確認還原比較更新',message:'還原本次更新的 '+run.applied+' 個檔案？',detail:'更新後曾被修改的檔案將保留；新建檔案只有在內容未變時才會移除。',buttons:['取消','還原'],defaultId:0,cancelId:0,noLink:true});return confirmed.response===1?fileOperation(()=>service.undo(value)):{canceled:true};}
    case 'profile-save':service.saveProfile(value?.name,value?.exclude,value?.prefixes);return state();case 'profile-remove':service.removeProfile(value);return state();
    case 'profile-load':await service.loadProfile(value);return state();case 'recent-load':await service.loadRecent(value);return state();

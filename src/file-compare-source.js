@@ -69,9 +69,9 @@ async function verifyFile(entry,root,check,max){
  if(actual.identity!==entry.identity||!same(actual,entry))throw Error('來源或目標在比較後變更，請重新比較：'+path.basename(entry.file));
  return actual;
 }
-async function scan(source,root,exclude,check=()=>{},limits=LIMITS,{metadataOnly=false,deferContent=false,concurrency=1}={}){
+async function scan(source,root,exclude,check=()=>{},limits=LIMITS,{metadataOnly=false,deferContent=false,concurrency=1,progress}={}){
  const entries=new Map(),errors=[],started=Date.now(),patterns=rules(exclude),directories=[];
- let count=0,total=0,excluded=0,complete=true;
+ let count=0,total=0,excluded=0,complete=true,readBytes=0,lastProgress=0;
  const stop=()=>{check();if(Date.now()-started>limits.scanMs)throw Error('掃描逾時');};
  const failure=(relative,error)=>{complete=false;if(errors.length<100)errors.push(relative+'：'+(error.message||error));};
  const width=!metadataOnly&&[2,4,8].includes(concurrency)?concurrency:1;
@@ -101,7 +101,12 @@ async function scan(source,root,exclude,check=()=>{},limits=LIMITS,{metadataOnly
   const {relative}=row,key=zipNameKey(relative);
   if(row.kind==='blocked')failure(relative,Error(row.error));
   if(entries.has(key)){const previous=entries.get(key);row={relative:previous.relative,kind:'blocked',error:'同一側有重複或大小寫衝突：'+relative};failure(relative,Error(row.error));}
-  entries.set(key,row);return row;
+  entries.set(key,row);
+  if(row.kind==='file'&&!metadataOnly&&!deferContent)readBytes+=row.size;
+  if(progress&&Date.now()-lastProgress>=120){
+   lastProgress=Date.now();progress({phase:'scan',current:entries.size,total:limits.entries,bytes:readBytes,name:relative});
+  }
+  return row;
  };
  const add=async(...args)=>commit(await prepare(...args));
  async function walk(directory,relative=''){

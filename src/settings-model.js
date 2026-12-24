@@ -18,7 +18,7 @@
         const v=input[key],profiles=Array.isArray(v?.profiles)?v.profiles:[];
         out[key]={
           ...(Number.isInteger(v?.sourceWidth)&&v.sourceWidth>=240&&v.sourceWidth<=960?{sourceWidth:v.sourceWidth}:{}),
-          ...(['name','status','left','right'].includes(v?.sort)?{sort:v.sort,direction:v.direction==='desc'?'desc':'asc'}:{}),
+          ...(['name','status','left','right','date','action'].includes(v?.sort)?{sort:v.sort,direction:v.direction==='desc'?'desc':'asc'}:{}),
           width:Number.isInteger(v?.width)&&v.width>=20&&v.width<=50?v.width:34,tree:v?.tree===true,
           profiles:profiles.filter(p=>['file','folder','archive'].includes(p?.mode)&&typeof p.name==='string'&&p.name.length<=80&&typeof p.exclude==='string'&&p.exclude.length<=12000&&Array.isArray(p.paths)&&p.paths.length===2&&p.paths.every(x=>typeof x==='string'&&x.length<=4096)).slice(0,50).map(({name,mode,paths,exclude,output,prefixes})=>({name,mode,paths:[...paths],exclude,
             ...(mode==='archive'&&Array.isArray(prefixes)&&prefixes.length===2&&prefixes.every(x=>typeof x==='string'&&x.length<=1000)?{prefixes:[...prefixes]}:{}),...(['left','right'].includes(output)?{output}:{})}))};

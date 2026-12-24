@@ -8,6 +8,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-25|v1.213.0|file-compare|DS01～DS300|方案 C · 工作、篩選、右鍵、方向與預覽。保留 DS 方案 B。|PR #201 · FC01～FC300，Windows 待驗|
 |2026-12-24|v1.212.6|text-compare|DS01～DS300|方案 C · 保留方案 A，加入原生右鍵選單、合併標記及來源定位。TH01～TH200。|PR #201 · TC01～TC200，Windows 待驗|
 |2026-12-24|v1.212.5|text-compare|DS01～DS300|方案 C · 保留方案 A，加入相似行配對、右鍵選單、合併核對及過期結果保護。TG01～TG200。|PR #201 · TC01～TC200，Windows 待驗|
 |2026-12-24|v1.212.4|text-compare|DS01～DS300|方案 A 差異定位、同步編輯、合併退出及明細調整。TF01～TF200。|PR #201 · TC01～TC200，Windows 待驗|

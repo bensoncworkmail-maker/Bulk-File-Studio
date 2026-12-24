@@ -515,3 +515,44 @@ test('phase4 duplicates reject links, changed files and cancellation without ret
  action='link';await fsp.link(a,path.join(right,'hard'));await assert.rejects(compare.duplicates(),/不完整/);
  assert.equal(compare.busy,false);
 });
+
+test('FC tree, file-only totals, explicit skip and filtered decisions are revision-bound',async t=>{
+ const {compare:c,left,right,write,run}=await fixture(t);
+ await write(left,'src/lib/2.js','AA');await write(right,'src/lib/2.js','BB');
+ await write(left,'src/lib/10.js','A');await write(right,'doc.md','rr');
+ const {token}=await run(),list=(advanced={},other={})=>c.list({token,tree:true,advanced,...other});
+ const root=list();
+ assert.equal(root.files,3);
+ assert.equal(list({compact:true}).rows[0].compactName,'src/lib');
+ assert.equal(list({compact:true,expanded:['src/lib']}).rows.length,4);
+ assert.equal(root.rows[0].folderInfo.diffs,2);
+ const all=list({expanded:['*']});
+ assert.deepEqual(all.rows.map(r=>r.relativePath),['src','src/lib','src/lib/2.js','src/lib/10.js','doc.md']);
+ const f={ext:'.js',min:'0.001',states:['different']};
+ const filtered=list(f,{tree:false});assert.equal(filtered.filtered,1);
+ const cmd={token,revision:filtered.revision,choice:'left',filter:{advanced:f},scopeKey:filtered.scopeKey};
+ assert.throws(()=>c.decide({...cmd,filter:{advanced:{}}}),/篩選/);
+ c.decide(cmd);assert.throws(()=>c.decide(cmd));
+ const hidden=list({ext:'md'});assert.equal(hidden.outside,1);assert.equal(hidden.outsideWrites,1);assert.deepEqual(hidden.writes,{left:0,right:1,new:1});
+ const mark=c.decide({token,revision:hidden.revision,choice:'skip',ids:[hidden.rows[0].id]});
+ assert.equal(mark.skips,1);assert.equal(list({},{status:'decided',tree:false}).filtered,2);
+ const undo=c.revert({token,revision:mark.revision,redo:false});assert.equal(undo.skips,0);
+ const redo=c.revert({token,revision:undo.revision,redo:true});assert.equal(redo.skips,1);
+ c.decide({token,revision:redo.revision,choice:'clear',ids:[hidden.rows[0].id]});
+ assert.equal(list().skips,0);
+});
+test('FC atomic pair replacement, preview search, undo invalidation and swap target reset',async t=>{
+ const {compare:c,left,right,write,run,choose,output}=await fixture(t);
+ await write(left,'a','1');await write(left,'b','2');await write(right,'b','3');
+ await assert.rejects(c.replaceSources([right,path.join(right,'missing')]));
+ assert.deepEqual(c.state().sources.map(s=>s.path),[left,right]);
+ const first=await run(),p=choose(first,first.rows.map(r=>r.id),'left');
+ const preview=await c.preview(p);
+ assert.equal(preview.added,1);assert.equal(preview.total,2);
+ assert.equal(c.previewPage(preview.token,0,'','覆寫').total,1);
+ assert.equal(c.previewPage(preview.token,0,'no-match').total,0);
+ c.revert({...p,redo:false});
+ await assert.rejects(c.apply(preview.token));
+ await c.setOutput('new',output);c.swap();
+ assert.equal(c.state().outputFolder,'');assert.equal(c.state().plan,null);
+});

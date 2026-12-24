@@ -172,6 +172,7 @@ contextBridge.exposeInMainWorld('textCompareAPI',Object.freeze({
 
 contextBridge.exposeInMainWorld('fileCompareAPI',Object.freeze({
  command:(action,value)=>invoke('file-compare',action,value),
+ dropPair:files=>invoke('file-compare','sources',files.map(file=>webUtils.getPathForFile(file))),
  drop:(side,file)=>invoke('file-compare','source',{side,path:webUtils.getPathForFile(file)}),
  onProgress:callback=>{const listener=(_,value)=>callback(value);ipcRenderer.on('file-compare-progress',listener);return ()=>ipcRenderer.removeListener('file-compare-progress',listener);}
 }));
