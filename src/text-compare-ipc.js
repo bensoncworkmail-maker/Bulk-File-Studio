@@ -87,7 +87,7 @@ async function writeMergedFile(filename,bytes,before,root,recheck){
  }finally{if(owned)await removeTemp(temporary);}
 }
 
-function compareInWorker(sources,transferList=[]) {
+function compareInWorker(sources,transferList=[],ticket) {
  const filename=path.join(__dirname,'text-compare-engine.js').replace(/([\\/])([^\\/]+\.asar)([\\/])/,'$1$2.unpacked$3');
  return new Promise((resolve,reject)=>{
   const worker=new Worker(filename,{workerData:sources,transferList});
@@ -95,6 +95,11 @@ function compareInWorker(sources,transferList=[]) {
    reject(Error('文字比較逾時，請縮小比較範圍。'));
    void worker.terminate();
   },6000);
+  if(ticket)ticket.cancel=()=>{
+   clearTimeout(timer);
+   reject(Error('已取消文字比較。'));
+   void worker.terminate();
+  };
   worker.once('message',({result,error})=>{
    clearTimeout(timer);
    if(error)reject(Error(error));else resolve(result);
@@ -222,7 +227,14 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
   return text;
  }
  handle('text-compare-read-clipboard',()=>checkedText(clipboard.readText()));
- handle('text-compare-run',async(_,sources,ignoreEol=false,modes,compact=false)=>{
+ let pending=null;
+ handle('text-compare-cancel',event=>{
+  if(!pending||pending.sender!==event?.sender)return false;
+  pending.aborted=true;
+  pending.cancel?.();
+  return true;
+ });
+ handle('text-compare-run',async(event,sources,ignoreEol=false,modes,compact=false,options=null)=>{
   if(modes!==undefined&&(!Array.isArray(modes)||modes.length!==2||![0,1].every(i=>['auto','big5'].includes(modes[i]))))throw Error('文字編碼選項無效。');
   if(typeof ignoreEol!=='boolean')throw Error('換行比較選項無效。');
   if(!Array.isArray(sources)||sources.length!==2)throw Error('請指定左右兩側的比較內容。');
@@ -235,6 +247,7 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
   });
   if(input.some(item=>!item))throw Error('比較來源已失效，請重新選取。');
   review=null;
+  pending={sender:event?.sender};
   busy=true;
   try{
    const content=await Promise.all(input.map(async item=>{
@@ -249,7 +262,8 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
    if(large)input.forEach((item,i)=>{
     if(local.get(item.source.id)===item&&content[i].byteLength>maxBytes)transferList.push(content[i].buffer);
    });
-   const result=await compareInWorker([...content,ignoreEol,modes,compact===true&&Boolean(modes),limits],transferList);
+   if(pending.aborted)throw Error('已取消文字比較。');
+   const result=await compareInWorker([...content,ignoreEol,modes,compact===true&&Boolean(modes),limits,options],transferList,pending);
    if(large){
     result.readOnly=true;
     result.largeText=true;
@@ -258,7 +272,7 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
     if(local.get(item.source.id)===item)item.observed=result.readOnly?null:content[index];
    });
    return result;
-  }finally{busy=false;}
+  }finally{pending=null;busy=false;}
  });
 
  handle('text-compare-review-start',async(_,sources,threeWay=false)=>{

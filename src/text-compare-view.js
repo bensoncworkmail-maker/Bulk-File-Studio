@@ -34,10 +34,10 @@
    first(['oracleCode','errorCode','code'])
   ].filter(value=>value!==undefined).map(value=>String(value).replace(/\s+/g,' ').slice(0,140)).join(' · ');
  }
- function contextRows(total,changes,expanded) {
+ function contextRows(total,changes,expanded,context=3) {
   if(!changes.length)return Array.from({length:total},(_,index)=>index);
   const rows=[];
-  const context=3;
+
   function addGap(start,end) {
    const isExpanded=expanded.has(start);
    rows.push({start,end,expanded:isExpanded});

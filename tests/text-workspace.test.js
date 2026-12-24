@@ -1,0 +1,57 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {compare}=require('../src/text-compare-engine');
+const model=require('../src/text-workspace');
+const {register}=require('../src/text-compare-ipc');
+const filtered=(l,r,opts)=>compare(l,r,false,undefined,false,50000,opts);
+for(const [option,left,right] of [
+ ['fold','Staff_Name','STAFF_NAME'],['blank','a\n\nb','a\nb'],['tab','\tSQL','    SQL'],
+ ['trimStart','   SQL','SQL'],['trimEnd','a  \nb','a\nb'],['space','x y','xy'],
+ ['comment','-- note\nabc','abc'],['exclude','DEBUG one\nabc','abc']
+])test('TC comparison condition '+option+' preserves strict comparison',()=>{
+ const r=filtered(left,right,{[option]:option==='exclude'?'^DEBUG':true});
+ assert.equal(r.filtered,true);
+ assert.deepEqual(r.differences,[]);
+ assert.ok(compare(left,right).differences.length);
+});
+test('filtered numbering and EOL remain original',()=>{
+ const result=filtered('a\n\nx\r\n','a\nX\n',{blank:true,fold:true});
+ assert.deepEqual(result.rows[1],[3,'x\r\n',2,'X\n',1]);
+});
+test('distinct same-line edits preserve the unchanged middle and Unicode',()=>{
+ const l="姓名 = 'A' AND id = 15 😀",r="姓名 = 'B' AND id = 16 😀";
+ const parts=model.ranges(l,r);
+ for(const [i,text] of [l,r].entries()){
+  assert.equal(parts[i].filter(p=>p.changed).length,2);
+  assert.equal(parts[i].map(p=>p.value).join(''),text);
+ }
+ assert.equal(model.ranges('x'.repeat(5000),'x'),null);
+});
+test('multi-hit, literal, case, whole word and changed-only searches',()=>{
+ const {rows}=compare('x.x x.X\nABC abcd','x.x x.X\nxyz');
+ const hits=(q,o={},d=false)=>model.scan(rows,0,model.pattern(q,o),d).hits;
+ assert.deepEqual(hits('x.x'),[0,0]);
+ assert.deepEqual(hits('x.X',{sensitive:true}),[0]);
+ assert.deepEqual(hits('abc',{word:true}),[1]);
+ assert.deepEqual(hits('x.x',{},true),[]);
+ assert.deepEqual(hits('a.c',{regex:true}),[1,1]);
+ assert.throws(()=>model.pattern('(ab)+',{regex:true}));
+});
+test('block direction, missing lines and last newline',()=>{
+ const {rows}=compare('A\nB\nC','A\nC');
+ assert.equal(model.replaceBlock(rows,1,1),'A\nB\nC');
+ assert.equal(model.replaceBlock(rows,1,0),'A\nC');
+});
+test('moves require an opposite side with the exact original line',()=>{
+ assert.deepEqual([...model.moved([[1,'test',0,'',1],[0,'',2,'test',2]])],[0,1]);
+});
+test('cancel only affects the active sender, releases the worker and permits retry',async()=>{
+ const handlers={};register({handle:(n,fn)=>handlers[n]=fn});
+ const sender={},input=[{text:'x'},{text:'y'}];
+ const pending=handlers['text-compare-run']({sender},input);
+ assert.equal(handlers['text-compare-cancel']({sender:{}}),false);
+ assert.equal(handlers['text-compare-cancel']({sender}),true);
+ await assert.rejects(pending,/取消/);
+ assert.equal((await handlers['text-compare-run']({sender},input)).rows.length,1);
+});
+
