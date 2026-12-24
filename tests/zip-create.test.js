@@ -283,7 +283,7 @@ test('Batch reveal routes a single file through locate and reports background Ex
  const a=await invoke('create-run',config),b=await invoke('create-run',config);
  assert.equal((await invoke('create-reveal',{files:[a.path]})).selected,1);
  assert.deepEqual(located,[a.path]);
- assert.deepEqual(await invoke('create-reveal',{files:[a.path,b.path]}),{selected:2,missing:0,background:true});
+ assert.deepEqual(await invoke('create-reveal',{files:[a.path,b.path]}),{selected:0,missing:0,background:true,reason:'unconfirmed'});
  fs.unlinkSync(a.path);
  assert.deepEqual(await invoke('create-reveal',{files:[a.path,b.path]}),{selected:1,missing:1});
  assert.deepEqual(located,[a.path,b.path]);

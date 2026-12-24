@@ -8,6 +8,13 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-24|v1.211.4|notes|DS01～DS300|標題、卡片與選取列同軸。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.4|snippets|DS01～DS300|搜尋及分隔線。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.4|zip-update-mode-create|DS01～DS300|搜尋框、原生多選定位及獨立提示。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.4|zip-update-mode-normal|DS01～DS300|側欄與搜尋。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.4|zip-update-mode-compare|DS01～DS300|側欄與搜尋。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.4|favorites|DS01～DS300|側欄、結果、搜尋。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.4|tracking|DS01～DS300|搜尋與側欄邊線。|PR #201 · Windows 原生互動待驗|
 |2026-12-24|v1.211.3|notes|DS01～DS300|只統一工作區標題與搜尋入口，保留表格及密度。|PR #201 · Windows 原生互動待驗|
 |2026-12-24|v1.211.3|snippets|DS01～DS300|標題、內容摘要與參數頁籤。|PR #201 · Windows 原生互動待驗|
 |2026-12-24|v1.211.3|zip-update-mode-create|DS01～DS300|工作狀態、缺漏定位、結果搜尋與 Explorer。|PR #201 · Windows 原生互動待驗|

@@ -1,11 +1,12 @@
-/* Preserve panel widths. The hit area is independent of the painted divider. */
-:is(#favorites-page,#notes-page,#zip-update-page,.everything-tracking-layout) :is(#tag-panel-resizer,#notes-panel-resizer,.split-handle,.zj-edge,.zv-grip),
-#workspace-favorite-tag-resizer {
- width:10px!important; cursor:col-resize; touch-action:none; opacity:1!important;
- border:0!important; background:linear-gradient(var(--line),var(--line)) center/1px 100% no-repeat!important;
+/* Draw a single stroke over the boundary, independent of its hit target. */
+:is(#favorites-page #tag-panel-resizer,#notes-page #notes-panel-resizer,#workspace-favorite-tag-resizer,#tracking-page .everything-tracking-layout>.split-handle,#zip-update-page .zj-edge,#zip-update-page .zv-grip) {
+ width:10px!important;cursor:col-resize;touch-action:none;opacity:1!important;
+ border:0!important;background:linear-gradient(var(--line),var(--line)) center/1px 100% no-repeat!important;
+ &:hover {background:linear-gradient(var(--studio-hover),var(--studio-hover)) center/2px 100% no-repeat!important}
+ &:is(:active,:focus-visible){background:linear-gradient(var(--accent),var(--accent)) center/2px 100% no-repeat!important}
+ &::after{display:none!important}
 }
-:is(#tag-panel-resizer,#notes-panel-resizer,#workspace-favorite-tag-resizer,.everything-tracking-layout>.split-handle,#zip-update-page .zj-edge,#zip-update-page .zv-grip):is(:hover,:focus-visible,:active) {
- background:linear-gradient(var(--accent),var(--accent)) center/2px 100% no-repeat!important;
-}
-:is(#tag-panel-resizer,#notes-panel-resizer,#workspace-favorite-tag-resizer,.everything-tracking-layout>.split-handle,#zip-update-page .zj-edge,#zip-update-page .zv-grip):active { background-size:3px 100%!important }
-#favorites-page #tag-panel-resizer::after,#notes-panel-resizer::after{display:none!important}
+body.w206 #notes-layout #notes-sidebar,#favorites-page .favorites-sidebar,#tracking-page.et209 aside,#zip-update-page .zj-rail{border-right-color:transparent!important}
+#favorites-page .tag-panel-resizer{left:-5px!important}
+body.w206 #notes-panel-resizer{transform:translateX(-5px)!important}
+#tracking-page .everything-tracking-layout>.split-handle{margin-left:-5px}

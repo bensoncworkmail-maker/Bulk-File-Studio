@@ -289,7 +289,8 @@ function register({handle,icon,reveal,copyArchives,root,downloads,dialog,parent,
    if(reveal){
     try{
      const state=await reveal(folder,[...items]);
-     return {selected:items.size,missing,...(state==='background'?{background:true}:{})};
+     const verified=state?.reason==='verified'&&state.foreground===true&&state.selected===items.size;
+     return {selected:verified?items.size:0,missing,...(verified?{}:{background:!state?.foreground,reason:state?.reason||'unconfirmed'})};
     }catch{/* Open the verified directory below. */}
    }else if(items.size===1){locate([...items][0]);return {selected:1,missing};}
    await open(folder);return {selected:0,missing};

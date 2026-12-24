@@ -65,7 +65,7 @@ body.w206 #notes-sidebar .count-pill{margin-left:auto;flex:none;font-size:11px;p
 body.w206 #notes-sidebar .notes-panel-summary{display:none}
 #w-shortcuts small{display:block;margin:10px 8px 0;font-size:12px;color:var(--muted)}
 #w-sidebar-bottom{margin-top:auto;padding-top:10px;border-top:1px solid var(--line)}
-body.w206 #notes-page #notes-panel-controls{padding:15px 22px 0;gap:12px;border:0;background:var(--panel);margin:0}
+body.w206 #notes-page #notes-panel-controls{padding:15px 20px 0;gap:12px;border:0;background:var(--panel);margin:0}
 body.w206 #notes-panel-header{gap:8px;padding:0;margin:0}
 body.w206 #notes-page #notes-panel-header #notes-sheet-title{font-size:21px;font-weight:650;line-height:1.52;color:var(--text)}
 body.w206 #notes-page #notes-panel-header :is(#w-more,#notes-panel-toggle,#notes-bookmark-sheet):not([hidden]){width:34px;border-color:transparent;padding:5px;color:var(--muted)}
@@ -78,14 +78,14 @@ body.w206 #notes-page #notes-panel-tools .notes-view-toggle{padding:2px;gap:1px}
 body.w206 #notes-page #notes-panel-tools .notes-view-toggle button:not([hidden]){background:transparent;padding:4px 8px;min-height:29px;border:1px solid transparent;color:var(--muted)}
 body.w206 #notes-page #notes-panel-tools .notes-view-toggle button[aria-pressed=true]:not([hidden]){background:var(--panel);color:var(--accent);border-color:var(--line);box-shadow:0 1px 4px #162b4612}
 body.w206 #notes-view-cards{order:-1}
-body.w206 #notes-page #notes-panel-tools #notes-selection-slot{margin:0 -22px;min-width:calc(100% + 44px);padding:10px 22px;min-height:53px;background:var(--surface);border-top:1px solid var(--line)}
+body.w206 #notes-page #notes-panel-tools #notes-selection-slot{margin:0 -20px;min-width:calc(100% + 40px);padding:10px 20px;min-height:53px;background:var(--surface);border-top:1px solid var(--line)}
 body.w206 #notes-layout-label,body.w206 #notes-page .notes-current-chip{display:none}
 body.w206 #w-layout{order:3;margin-left:auto;flex-wrap:wrap}
 .w-seg{padding:2px;border-radius:9px;gap:1px;background:var(--panel);border:1px solid var(--line)}
 .w-seg .w-btn{padding:3px 8px;min-height:25px;font-size:12px;border-radius:6px}
 body.w206 #w-layout>.w-btn{padding:5px 8px;min-height:30px}
-body.w206 #notes-master-context[data-selected=true],body.w206 #notes-detail-tabs:not([hidden]){margin:6px 22px 0}
-body.w206 #notes-page #notes-table[data-view=cards]{border:0;border-radius:0;background:var(--surface);padding:4px 22px 24px;scrollbar-width:thin;box-shadow:none}
+body.w206 #notes-master-context[data-selected=true],body.w206 #notes-detail-tabs:not([hidden]){margin:6px 20px 0}
+body.w206 #notes-page #notes-table[data-view=cards]{border:0;border-radius:0;background:var(--surface);padding:4px 20px 24px;scrollbar-width:thin;box-shadow:none}
 body.w206 #notes-page #notes-table .notes-card-grid{--pad:12px;--gap:10px;--title:15px;--body:14px;--lines:2;margin:0;padding:0;gap:var(--gap)}
 body.w206 #notes-page #notes-table .notes-card-grid[data-density="0"]{--pad:10px;--gap:8px;--title:14px;--body:13px;--lines:1}
 body.w206 #notes-page #notes-table .notes-card-grid[data-density="2"]{--pad:16px;--gap:14px;--title:16px;--body:14px;--lines:4}
@@ -193,7 +193,7 @@ body.w206 #notes-detail-body .w-section>dl{display:grid;grid-template-columns:mi
 body.w206 #notes-page #notes-count{font-weight:400;font-size:12px}
 /* Reserve the right gutter for a vertical scrollbar, without changing the column tracks. */
 body.w206 #notes-page #notes-table[data-view=cards]{padding-right:0}
-body.w206 #notes-page #notes-table[data-view=cards] .notes-card-grid{width:min(100%,calc(100cqw - 44px))}
+body.w206 #notes-page #notes-table[data-view=cards] .notes-card-grid{width:min(100%,calc(100cqw - 40px))}
 @container workspace (max-width:835px){
  body.w206 #notes-page #notes-table[data-view=cards] .notes-card-grid{width:min(100%,calc(100cqw - 24px))}
 }
@@ -202,7 +202,7 @@ body.w206 #notes-page #notes-table .notes-card-grid>.notes-card{min-width:0}
 body.w206 #notes-page #notes-detail-body .w-section>.w-row{justify-content:space-between;flex-wrap:wrap;margin-top:10px;border-bottom:1px solid var(--line);padding-bottom:8px}
 body.w206 #notes-page #notes-detail-body .w-section>.w-row button{color:var(--accent)}
 body.w206 #notes-page #notes-table .notes-card-grid[data-width-mode=title]>.notes-card{inline-size:min(100%,var(--w-title-width));min-inline-size:0;align-self:stretch}
-body.w206 #notes-page #notes-table[data-view=list]:has(.notes-card-grid){padding:4px 22px 24px;border:0;background:var(--surface);border-radius:0}
+body.w206 #notes-page #notes-table[data-view=list]:has(.notes-card-grid){padding:4px 20px 24px;border:0;background:var(--surface);border-radius:0}
 body.w206 #notes-page #notes-table .notes-card-grid[data-width-mode=list]{display:grid;grid-template-columns:minmax(0,1fr)}
 body.w206 #notes-page #notes-table .notes-card-grid[data-width-mode=list]>.notes-card{display:grid;grid-template-columns:minmax(150px,1.2fr) 1fr minmax(185px,auto);align-items:center;padding:10px 12px;height:auto}
 body.w206 #notes-page #notes-table .notes-card-grid[data-width-mode=list] .notes-card-footer{grid-column:3;margin:0}
@@ -215,8 +215,8 @@ body.w206 #notes-page #notes-table .notes-card-grid[data-width-mode=list] .notes
  body.w206 #notes-page #notes-table .notes-card-grid[data-width-mode=list]>.notes-card{display:flex;align-items:stretch}
 }
 body.w206 #notes-page #notes-table[data-view=list]:has(.notes-card-grid){padding-right:0}
-body.w206 #notes-page #notes-table[data-view=list] .notes-card-grid{width:min(100%,calc(100cqw - 44px))}
-body.w206 #notes-page #notes-table[data-view=grid]{border:0;padding:4px 22px 16px;background:var(--surface)}
+body.w206 #notes-page #notes-table[data-view=list] .notes-card-grid{width:min(100%,calc(100cqw - 40px))}
+body.w206 #notes-page #notes-table[data-view=grid]{border:0;padding:4px 20px 16px;background:var(--surface)}
 body.w206 #notes-page #notes-table[data-view=grid] table{background:var(--panel);border:1px solid var(--line)}
 body.w206 #notes-page #notes-table[data-view=grid] td:nth-child(2) .w-btn{white-space:normal;text-align:left;color:var(--accent);overflow-wrap:anywhere;padding:2px}
 body.w206 #notes-page #notes-table[data-view=grid] td:last-child{white-space:nowrap}

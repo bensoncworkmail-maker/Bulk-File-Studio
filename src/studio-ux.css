@@ -45,3 +45,26 @@ body :is(#zip-update-page .zip-mode-switch button[aria-pressed=true],#favorites-
 body #tracking-page.et209 .top:has(>.bar){padding-block-start:0}
 body #tracking-page.et209 .bar strong{font-size:14px;font-weight:500}
 body #zip-update-page #zip-create-readiness[tabindex="0"]{max-width:none!important}
+:root{
+ --studio-sidebar:color-mix(in srgb,var(--panel) 93%,var(--muted));
+ --studio-border:var(--line);--studio-hover:color-mix(in srgb,var(--accent) 50%,var(--panel));
+}
+:root[data-theme=light]{--studio-sidebar:#f6f7f9;--studio-border:#e1e5ea;--studio-hover:#b5a6e8}
+body :is(#favorites-page .f-tag-search,#tracking-page.et209 aside>.field,#zip-update-page .zj-search,#notes-page #notes-nav-search){
+ background:var(--studio-sidebar)!important;border:1px solid var(--studio-border)!important;
+ border-radius:8px!important;box-sizing:border-box;height:36px!important;font-size:14px!important
+}
+body :is(#favorites-page .f-search input,#notes-page #notes-search,#tracking-page.et209 .filters .field,#zip-update-page .zs-find){
+ background-color:var(--panel)!important;height:36px;border-radius:8px;font-size:14px
+}
+body :is(#tracking-page.et209 aside>.field,#tracking-page.et209 .filters .field,#zip-update-page .zj-search,#zip-update-page .zs-find)>input{
+ background:transparent!important;box-shadow:none!important;border:0!important;outline:0!important;
+ height:32px!important;min-height:0!important;font-size:14px!important;color:var(--text);min-width:0
+}
+body :is(#tracking-page.et209 .field,#zip-update-page .zj-search,#zip-update-page .zs-find,#favorites-page .f-tag-search,#notes-page #notes-nav-search):focus-within{
+ outline:2px solid var(--accent)!important;outline-offset:1px
+}
+#zip-update-page .zs-find{display:flex;align-items:center;border:1px solid var(--studio-border);padding:0 8px;gap:6px;min-width:0}
+#zip-update-page .zs-find svg{fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;width:16px;height:16px;flex:none;color:var(--muted)}
+#zip-update-page .zs-notice:not([hidden]){padding:9px 16px;background:color-mix(in srgb,#e9a636 14%,var(--panel));color:var(--text);font-size:13px}
+#zip-update-page .zs-scroll .zu-state{padding-block:4px}

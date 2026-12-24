@@ -240,16 +240,26 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
    location.append(button('預覽打包','search',()=>preview()));
    if(pref.previousPack)location.append(button('載入上次批次','clock',()=>select(pref.previousPack.ids,pref.previousPack.output)));
   }
+  const notice=make('div','zs-notice');
+  notice.hidden=true;notice.setAttribute('role','status');
   if(files.length){
+   let opening=false;
    const show=async(path,group)=>{
-    if(!pref.options.selectOutputs)return invoke('job-open',path);
-    const result=await invoke('create-reveal',{root:path,files:group});
-    if(result&&(result.background||result.missing||!result.selected)){
-     const notes=[result.selected?'已選取 '+result.selected+' 項':'已開啟資料夾，未能選取'];
-     if(result.missing)notes.push('找不到 '+result.missing+' 個 ZIP');
-     if(result.background)notes.push('請從工作列切換到檔案總管');
-     detail.textContent=notes.join(' · ');status(detail.textContent,true);
-    }
+    if(opening)return;
+    opening=true;notice.hidden=true;
+    try{
+     if(!pref.options.selectOutputs)return await invoke('job-open',path);
+     const result=await invoke('create-reveal',{root:path,files:group});
+     if(result&&(result.background||result.missing||!result.selected)){
+      const notes=[];
+      if(result.missing)notes.push('找不到 '+result.missing+' 個 ZIP');
+      if(!result.selected)notes.push('未能確認完整選取');
+      if(result.background)notes.push('請查看工作列中的檔案總管');
+      notice.textContent=notes.join(' · ');notice.hidden=false;
+      notice.title=result.reason||'';
+     }
+    }catch(error){notice.textContent=error.message;notice.hidden=false;}
+    finally{opening=false;}
    };
    const revealDir=path=>show(path,files.filter(f=>parent(f)===path));
    const locations=[...(base?[op('僅開啟資料夾',()=>invoke('job-open',base))]:[]),...(base?[op('開啟共同輸出位置',()=>show(base,files))]:[]),
@@ -283,7 +293,9 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
    matches.textContent=term?count+' ／ '+body.rows.length+' 項':'';
   }
   search.oninput=filterBatch;
-  bar.insertBefore(search,bar.querySelector('i'));bar.insertBefore(matches,search.nextSibling);
+  const box=make('div','zs-find');
+  box.append(window.workspace206.icon('search'),search);
+  bar.insertBefore(box,bar.querySelector('i'));bar.insertBefore(matches,box.nextSibling);
 
   for(const r of rows){
    if(failedOnly&&r.state!=='失敗')continue;
@@ -309,7 +321,7 @@ window.zipRunner=({main,list,tools,root,pref,make,button,ico,dialog,menu,op,save
    if(r.state==='成功')act.append(ico('在資料夾顯示','folder',()=>command('create-locate',r.path).catch(err=>status(err.message,true))));
    if(r.state==='失敗'&&!running)act.append(ico('重試','sync',()=>run([r])));
   }
-  wrap.append(table);panel.append(actions,wrap,make('p','','Ctrl 點選可增減工作，Shift 可連選。右鍵可直接執行。每項會獨立打包，同名時自動編號。'));
+  wrap.append(table);panel.append(actions,notice,wrap,make('p','','Ctrl 點選可增減工作，Shift 可連選。右鍵可直接執行。每項會獨立打包，同名時自動編號。'));
   foot.append(make('strong','',stop&&running?'完成目前工作後停止':completed?'耗時 '+seconds(elapsed):summary()),make('i'));
   if(running)foot.append(button('背景執行','down',hide),button('停止佇列','x',()=>{stop=true;draw();}));
   else{

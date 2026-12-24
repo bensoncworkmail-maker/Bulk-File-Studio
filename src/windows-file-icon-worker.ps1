@@ -9,30 +9,10 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
 public static class StudioFileIcon {
- [DllImport("shell32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)] static extern IntPtr ILCreateFromPathW(string path);
- [DllImport("shell32.dll",ExactSpelling=true)] static extern IntPtr ILFindLastID(IntPtr pidl);
- [DllImport("shell32.dll",ExactSpelling=true)] static extern void ILFree(IntPtr pidl);
- [DllImport("shell32.dll",ExactSpelling=true)] static extern int SHOpenFolderAndSelectItems(IntPtr folder,uint count,IntPtr[] children,uint flags);
  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
  [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hwnd,int cmd);
  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
- public static void Reveal(string path,string[] items) {
-  IntPtr[] absolute=new IntPtr[items.Length],children=new IntPtr[items.Length];
-  IntPtr folder=ILCreateFromPathW(path);
-  if(folder==IntPtr.Zero) throw new DirectoryNotFoundException();
-  try {
-   for(int i=0;i<items.Length;i++) {
-    absolute[i]=ILCreateFromPathW(items[i]);
-    if(absolute[i]==IntPtr.Zero) throw new FileNotFoundException();
-    children[i]=ILFindLastID(absolute[i]);
-   }
-   Marshal.ThrowExceptionForHR(SHOpenFolderAndSelectItems(folder,(uint)items.Length,children,0));
-  } finally {
-   foreach(IntPtr p in absolute) if(p!=IntPtr.Zero) ILFree(p);
-   ILFree(folder);
-  }
- }
  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
  struct Info {
   public IntPtr icon; public int index; public uint attributes;
@@ -72,58 +52,74 @@ public static class StudioFileIcon {
  }
 }
 '@
-# Only activate the Explorer window displaying the requested selection.
+# Only extend the selection in the view containing Electron's anchor.
 function Show-StudioSelection([string]$directory, [string[]]$items, [long]$owner) {
  $shell = $null
+ $result = @{selected=0; foreground=$false; reason='window-not-found'; attempts=0}
  try {
   $shell = New-Object -ComObject Shell.Application
   $root = [IO.Path]::GetFullPath($directory).TrimEnd('\')
-  for ($attempt=0; $attempt -lt 32; $attempt++) {
+  $expected = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+  foreach ($path in $items) { [void]$expected.Add($path) }
+  $extended = $false
+  for ($attempt=1; $attempt -le 40; $attempt++) {
+   $result.attempts=$attempt
    foreach ($window in $shell.Windows()) {
     try {
      if ([IO.Path]::GetFileName($window.FullName) -ine 'explorer.exe') { continue }
      $view = $window.Document
      if ($view.Folder.Self.Path.TrimEnd('\') -ine $root) { continue }
-     $chosen = $view.SelectedItems()
-     if ($chosen.Count -ne $items.Length -or !($items -contains $chosen.Item(0).Path)) { continue }
-     $matched = $true
-     for ($i=0; $i -lt $chosen.Count; $i++) {
-      if ($items -notcontains $chosen.Item($i).Path) { $matched = $false; break }
-     }
-     if (!$matched) { continue }
      $handle = [IntPtr]([long]$window.HWND)
      if ($handle -eq [IntPtr]::Zero) { continue }
+     $chosen = $view.SelectedItems()
+     $actual = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+     for ($i=0; $i -lt $chosen.Count; $i++) { [void]$actual.Add($chosen.Item($i).Path) }
+     if (!$actual.Contains($items[0])) { $result.reason='anchor-not-found'; continue }
      $active = [StudioFileIcon]::GetForegroundWindow()
-     if ($active -eq $handle) { return 'selected' }
-     # Never pull focus back after the user switches to another application.
-     if (!$owner -or $active.ToInt64() -ne $owner) { return 'background' }
-     if ([StudioFileIcon]::IsIconic($handle)) {
-      [void][StudioFileIcon]::ShowWindowAsync($handle,9)
-      Start-Sleep -Milliseconds 75
+     $result.foreground = $active -eq $handle
+     if (!$result.foreground) {
+      if ($active.ToInt64() -ne $owner) { $result.reason='focus-changed'; continue }
+      $result.reason='background'
+      if ($attempt -eq 4) {
+       if ([StudioFileIcon]::IsIconic($handle)) { [void][StudioFileIcon]::ShowWindowAsync($handle,9) }
+       if ([StudioFileIcon]::GetForegroundWindow().ToInt64() -eq $owner) {
+        [void][StudioFileIcon]::SetForegroundWindow($handle)
+       }
+      }
+      continue
      }
-     foreach ($delay in @(80,160,320,480)) {
-      $active = [StudioFileIcon]::GetForegroundWindow()
-      if ($active -eq $handle) { return 'selected' }
-      if ($active.ToInt64() -ne $owner) { return 'background' }
-      [void][StudioFileIcon]::SetForegroundWindow($handle)
-      Start-Sleep -Milliseconds $delay
-      if ([StudioFileIcon]::GetForegroundWindow() -eq $handle) { return 'selected' }
+     if ($actual.SetEquals($expected)) {
+      $result.selected=$actual.Count
+      $result.reason='verified'
+      return $result
      }
-     return 'background'
-    } catch { continue }
+     $result.reason='selection-mismatch'
+     if ($extended -or !$actual.IsSubsetOf($expected)) { continue }
+     $extended=$true
+     foreach ($file in $items) {
+      if ($actual.Contains($file)) { continue }
+      if ([StudioFileIcon]::GetForegroundWindow() -ne $handle) {
+       $result.foreground=$false
+       $result.reason='focus-changed'
+       return $result
+      }
+      $entry=$view.Folder.ParseName([IO.Path]::GetFileName($file))
+      if ($null -eq $entry -or $entry.Path -ine $file) { $result.reason='item-missing'; return $result }
+      [void]$view.SelectItem($entry,1)
+     }
+    } catch { $result.reason='view-error' }
    }
    Start-Sleep -Milliseconds 75
   }
- } catch { return 'background' }
+ } catch { $result.reason='shell-error' }
  finally { if ($null -ne $shell) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell) } }
- return 'background'
+ return $result
 }
 [Console]::WriteLine('{"ready":true}')
 while ($null -ne ($line = [Console]::ReadLine())) {
  try {
   $request = $line | ConvertFrom-Json
   if ($request.reveal) {
-   [StudioFileIcon]::Reveal([string]$request.reveal,[string[]]$request.items)
    $value = Show-StudioSelection -directory ([string]$request.reveal) -items ([string[]]$request.items) -owner ([long]$request.owner)
   } elseif ($request.copyArchives) {
    Add-Type -AssemblyName System.Windows.Forms
