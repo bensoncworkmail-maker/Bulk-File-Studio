@@ -3,13 +3,14 @@
  const key='bfs.smart.preview.1',areas=['notes','favorites','tracking','compare'];
  const modes=['內建唯讀','系統預設','智慧開啟'],destinations=['內建唯讀','系統預設','信任的編輯器','每次詢問'];
  const editors=['Visual Studio Code','Notepad++','Windows 記事本','未設定'];
+ const fontSizes=Array.from({length:14},(_,i)=>11+i);
  const defaults={mode:2,editor:0,after:true,fallback:0,over:[0,0,0,0],rules:{md:2,json:0},max:6,size:13,auto:true,wrap:true,sync:true,syntax:true,spaces:false,panWrap:true,num:true,scale:100};
  function settings(){
   let v;try{v=JSON.parse(localStorage.getItem(key));}catch{}
   const cfg=structuredClone(defaults);
   if(!v)return cfg;
   for(const k of Object.keys(cfg))if(typeof v[k]==='boolean'&&typeof cfg[k]==='boolean')cfg[k]=v[k];
-  for(const [k,allowed] of Object.entries({mode:[0,1,2],editor:[0,1,2,3],fallback:[0,1],max:[4,6,8,12,999],size:Array.from({length:14},(_,i)=>i+11)}))if(allowed.includes(v[k]))cfg[k]=v[k];
+  for(const [k,allowed] of Object.entries({mode:[0,1,2],editor:[0,1,2,3],fallback:[0,1],max:[4,6,8,12,999],size:fontSizes}))if(allowed.includes(v[k]))cfg[k]=v[k];
   cfg.over=areas.map((_,i)=>[1,2,3].includes(v.over?.[i])?v.over[i]:0);
   if(v.rules)cfg.rules=Object.fromEntries(Object.entries(v.rules).filter(([x,n])=>/^[a-z0-9]{1,20}$/.test(x)&&[0,1,2,3].includes(n)).slice(0,100));
   if(Number.isFinite(v.scale))cfg.scale=Math.min(300,Math.max(50,v.scale));
@@ -42,7 +43,7 @@
  function preferences(page=0){
   const cfg=settings(),m=modal('智慧預覽與文字比較','sp-prefs'),nav=el(m.body,'nav','sp-bar'),box=el(m.body,'div');
   const view=window.settingsUI?.get()?.textCompareView;
-  if(view?.layout?.fontSize)cfg.size=view.layout.fontSize;
+  if(fontSizes.includes(view?.layout?.fontSize))cfg.size=view.layout.fontSize;
   if(typeof view?.wrap==='boolean')cfg.wrap=view.wrap;
   let editing,currentPage;
   const pages=['預覽方式','工作區','副檔名','編輯器','文字比較'];
@@ -79,13 +80,13 @@
     }
    }
    if(i===3){
-    select(row('信任的文字編輯器','只以純文字交給編輯器，不變更系統關聯。'),'指定編輯器',editors,cfg.editor,x=>cfg.editor=x);
+    select(row('信任的文字編輯器','只傳送文字檔。VS Code 先檢查系統安裝，再驗證目前使用者的 Microsoft 簽署版本。'),'指定編輯器',editors,cfg.editor,x=>cfg.editor=x);
     el(box,'p','sp-note','.js　.cmd　.bat　.ps1　.vbs\n禁止使用系統關聯直接啟動。未指定編輯器時改用唯讀預覽。');
    }
    if(i===4){
     const limits=[4,6,8,12,999];
     select(row('長行顯示上限','以目前欄寬計算換行數。'),'顯示行數',['4 行','6 行','8 行','12 行','不限'],limits.indexOf(cfg.max),j=>cfg.max=limits[j]);
-    select(row('程式碼字級','左右欄與下方面板共用。'),'字級',Array.from({length:14},(_,i)=>(i+11)+' px'),cfg.size-11,j=>cfg.size=j+12);
+    select(row('程式碼字級','左右欄與下方面板共用。'),'字級',fontSizes.map(n=>n+' px'),fontSizes.indexOf(cfg.size),j=>cfg.size=fontSizes[j]);
     const grid=el(box,'div','sp-grid');
     for(const [k,t] of Object.entries({auto:'自動展開目前差異',wrap:'自動換行',sync:'同步水平捲動',syntax:'語法色彩',spaces:'顯示空白符號',panWrap:'明細自動換行'}))check(grid,t,cfg[k],x=>cfg[k]=x);
    }
@@ -182,8 +183,9 @@
     catch(e){if(/來源已變更|比較已失效/.test(e.message))onReturn(false);return cfg.fallback?route('inline'):failure(e,app,t);}
     if(cfg.after&&ref.area==='compare'){
      const checkSource=async()=>{try{await call('verify');onReturn(true);}catch{onReturn(false);}};
-     if(document.hasFocus())await checkSource();
+     // Listen before awaiting verification. An editor can return focus during a large read.
      window.addEventListener('focus',checkSource,{once:true});
+     if(document.hasFocus())await checkSource();
     }
    },'primary');
   }
@@ -199,24 +201,29 @@
    else area.style.fontSize=13*scale/100+'px';
    save({...settings(),scale});
   }
-  btn(tools,'−',()=>zoom(-10)).title='縮小';const reset=btn(tools,scale+'%',()=>zoom(0));btn(tools,'＋',()=>zoom(10)).title='放大';
+  btn(tools,'−',()=>zoom(-10)).setAttribute('aria-label','縮小');const reset=btn(tools,scale+'%',()=>zoom(0));btn(tools,'＋',()=>zoom(10)).setAttribute('aria-label','放大');
   if(data.type==='image'){
    area.classList.add('sp-photo');image=el(area,'img','fit');image.alt=data.name;
    image.onload=()=>{description.textContent=image.naturalWidth+' × '+image.naturalHeight+' px　·　'+data.name.split('.').pop().toUpperCase();};
    image.onerror=()=>{description.textContent='圖片資料無法解析，請檢查檔案。';};
-   image.src=data.data;btn(tools,'符合視窗',()=>{image.style.removeProperty('width');image.classList.add('fit');reset.textContent='符合視窗';});return;
+   image.src=data.data;
+   const fit=btn(tools,'符合視窗',()=>{image.style.removeProperty('width');image.classList.add('fit');fit.setAttribute('aria-pressed','true');});
+   fit.setAttribute('aria-pressed','true');
+   reset.textContent='100%';scale=100;
+   for(const b of tools.querySelectorAll('button'))if(b!==fit)b.addEventListener('click',()=>fit.setAttribute('aria-pressed','false'));
+   return;
   }
   area.tabIndex=0;
   const nums=btn(tools,'行號',()=>{num=!num;paint();save({...settings(),num});});
   const wrapBtn=btn(tools,'自動換行',()=>{wrap=!wrap;paint();});
   function paint(){area.classList.toggle('no-num',!num);area.classList.toggle('unwrapped',!wrap);nums.setAttribute('aria-pressed',num);wrapBtn.setAttribute('aria-pressed',wrap);}
   paint();area.style.fontSize=13*scale/100+'px';
-  const q=el(tools,'input','sp-grow');q.type='search';q.placeholder='搜尋文字　Ctrl+F';
+  const q=el(tools,'input','sp-grow');q.type='search';q.setAttribute('aria-label','搜尋預覽文字');q.placeholder='搜尋文字　Ctrl+F';
   const count=el(tools,'small'),lines=data.text.split(/\r\n|\n|\r/),limit=400,rows=Math.ceil(lines.length/limit);
   let page=0,pos=0,matches=[],timer;
   const lang=cfg.syntax?window.textWorkspace?.detect(data.name||'',data.text.slice(0,2048)):'純文字';
   const prev=btn(tools,'↑',()=>jump(-1)),next=btn(tools,'↓',()=>jump(1));
-  prev.title='上一筆';next.title='下一筆';
+  prev.title='上一筆';next.title='下一筆';prev.setAttribute('aria-label',prev.title);next.setAttribute('aria-label',next.title);count.setAttribute('role','status');
   const back=btn(tools,'上一頁',()=>{page--;draw();}),more=btn(tools,'下一頁',()=>{page++;draw();});
   if(data.partial)tools.before(el(m.body,'div','sp-note','部分內容 · 僅顯示前 '+lines.length+' 行（最多 128 KiB），不進入合併。'));
   function draw(){

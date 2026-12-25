@@ -28,12 +28,43 @@ function route(info,mode,rule,editor){
  if(method==='editor'&&(!info.editor||!Number.isInteger(editor)||!editors[editor]))method='inline';
  return method;
 }
-async function openEditor(file,index){
+function editorLocations(index,env=process.env){
+ const programs=env.ProgramW6432||env.ProgramFiles;
+ const candidate=(base,...parts)=>base&&/^[a-z]:\\/i.test(base)?path.win32.join(base,...parts):null;
+ const system=index===2?candidate(env.SystemRoot,'System32','notepad.exe'):
+  index===1?candidate(programs,'Notepad++','notepad++.exe'):
+  index===0?candidate(programs,'Microsoft VS Code','Code.exe'):null;
+ const user=index===0?candidate(env.LOCALAPPDATA,'Programs','Microsoft VS Code','Code.exe'):null;
+ return [system,user].filter(Boolean).map(file=>({file,user:file===user}));
+}
+// A user-writable installation must have a valid Microsoft signature. There is no
+// renderer-supplied program, command line, PowerShell expression or search path.
+async function signedCode(exe){
+ const powershell=path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe');
+ const command="$s=Get-AuthenticodeSignature -LiteralPath $env:BFS_CODE_PATH; if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') {exit 1}; exit 0";
+ const {promisify}=require('node:util');
+ await promisify(require('node:child_process').execFile)(powershell,['-NoProfile','-NonInteractive','-Command',command],
+  {windowsHide:true,timeout:15000,env:{...process.env,BFS_CODE_PATH:exe}});
+}
+async function verifiedEditor(index){
+ for(const {file,user} of editorLocations(index)){
+  let stat;
+  try{stat=await fs.promises.lstat(file,{bigint:true});}catch(e){if(e.code==='ENOENT')continue;throw e;}
+  if(!stat.isFile()||stat.isSymbolicLink()||(await fs.promises.realpath(file)).toLowerCase()!==file.toLowerCase())throw Error('無法驗證編輯器位置。');
+  if(user){
+   try{await signedCode(file);}catch{throw Error('無法驗證 VS Code 的 Microsoft 簽章，請改用內建唯讀預覽。');}
+   const now=await fs.promises.lstat(file,{bigint:true});
+   if(now.ino!==stat.ino||now.dev!==stat.dev||now.ctimeNs!==stat.ctimeNs||!now.isFile())throw Error('編輯器已變更。');
+  }
+  return file;
+ }
+ throw Error('找不到指定的編輯器。請檢查安裝位置或改用內建檢視。');
+}
+async function openEditor(file,index,recheck){
  if(process.platform!=='win32'||!Number.isInteger(index)||!editors[index])throw Error('此環境未提供指定的 Windows 文字編輯器。');
- const program=process.env.ProgramW6432||process.env.ProgramFiles;
- const exe=index===2?path.join(process.env.SystemRoot,'System32','notepad.exe'):
-  path.join(program,index===1?'Notepad++':'Microsoft VS Code',index===1?'notepad++.exe':'Code.exe');
- if(!path.isAbsolute(exe)||!path.isAbsolute(file)||(await fs.promises.lstat(exe)).isSymbolicLink())throw Error('無法驗證編輯器。');
+ const exe=await verifiedEditor(index);
+ if(!path.isAbsolute(exe)||!path.isAbsolute(file))throw Error('無法驗證編輯器。');
+ if(recheck)await recheck();
  await new Promise((resolve,reject)=>{
   const child=require('node:child_process').spawn(exe,[file],{shell:false,stdio:'ignore',cwd:path.dirname(exe)});
   child.once('error',reject);child.once('spawn',()=>{child.unref();resolve();});
@@ -65,12 +96,13 @@ async function request(value,resolve,adapters){
   const edit=value.method==='editor';
   if(edit?!info.editor||!Number.isInteger(value.editor)||!editors[value.editor]:value.method!=='system'||!info.system)throw Error('此檔案不允許以該方式開啟。');
   if(!edit)await require('./notes-location-links').safeLocationOpen(file);
-  if((await resolve()).file!==file)throw Error('來源已變更');
-  const error=edit?await adapters.edit(file,value.editor):await adapters.open(file);
+  const recheck=async()=>{if((await resolve()).file!==file)throw Error('來源已變更');};
+  await recheck();
+  const error=edit?await adapters.edit(file,value.editor,recheck):await adapters.open(file);
   if(error)throw Error(String(error));
   return {opened:true};
  }
  default:throw Error('不支援的預覽動作');
  }
 }
-module.exports={classify,route,openEditor,request,readInline};
+module.exports={editorLocations,verifiedEditor,classify,route,openEditor,request,readInline};

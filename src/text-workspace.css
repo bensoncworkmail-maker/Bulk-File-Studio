@@ -455,3 +455,11 @@
 #text-compare-page .tc-detail .tc-detail-grip:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
 #text-compare-page [data-changed=true] .text-compare-gap{background:repeating-linear-gradient(135deg,var(--surface-2),var(--surface-2) 5px,var(--line) 6px,var(--surface-2) 7px)}
 @media(forced-colors:active){#text-compare-page [aria-current=true],#text-compare-page .tc-selected{border-left:3px solid Highlight}#text-compare-page mark,.sp-modal .on{outline:1px solid Highlight}}
+
+#text-compare-page :is(.tc-detail-head,.tc-result-bar) :is(button,input,select):focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+[data-theme=dark] #text-compare-page .tc-line .tc-panel-match{background:#275173;color:#f5fbff}
+@media(forced-colors:active){
+ #text-compare-page .tc-line .tc-current-word{outline:2px solid Highlight;text-decoration:underline}
+ #text-compare-page .tc-detail .tc-detail-grip:focus-visible{outline:3px double Highlight}
+ #text-compare-page [aria-pressed=true]{text-decoration:underline}
+}

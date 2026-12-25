@@ -62,3 +62,30 @@ dialog.sp-modal .sp-rule{min-width:0;box-sizing:border-box}
 [data-theme=dark] .sp-code .sp-keyword{color:#c9adff}
 [data-theme=dark] .sp-code .sp-string{color:#7ae1c9}
 [data-theme=dark] .sp-code .sp-number{color:#ffb1ae}
+
+/* DS416–420, DS447–449. Keep the actions in view at large device scales. */
+.sp-modal :is(button,input,select,.sp-canvas):focus-visible{
+ outline:2px solid var(--accent);outline-offset:-2px
+}
+.sp-modal .sp-bar .sp-side{flex:none}
+.sp-modal .sp-body .sp-tools{flex-wrap:wrap}
+.sp-modal .sp-body .sp-tools input{min-width:9em}
+.sp-modal .sp-body .sp-canvas{min-height:min(9em,24vh)}
+.sp-modal .sp-mode:focus-visible{box-shadow:inset 0 0 0 1px var(--panel)}
+[data-theme=dark] .sp-modal .sp-code mark{background:#20476b;color:#ecf6ff}
+[data-theme=dark] .sp-modal .sp-code .sp-current{background:#95d2ff;color:#102339}
+@media(max-width:740px),(max-height:540px){
+ .sp-modal .sp-body,.sp-modal header,.sp-modal footer{padding:8px 12px;gap:6px}
+ .sp-modal .sp-body .sp-bar{flex-wrap:wrap}
+ .sp-modal .sp-body .sp-grow{flex-basis:10em}
+ .sp-modal .sp-body nav{flex-wrap:nowrap;min-height:40px}
+ .sp-modal .sp-body nav button{flex:none}
+ .sp-modal .sp-rule small{white-space:normal;overflow-wrap:anywhere}
+}
+@media(forced-colors:active){
+ .sp-modal .sp-mode.on,.sp-modal .btn[aria-pressed=true]{border:2px solid Highlight;text-decoration:underline}
+ .sp-modal .sp-code mark{outline:1px solid CanvasText}
+ .sp-modal .sp-code .sp-current{outline:2px solid Highlight;text-decoration:underline}
+ .sp-modal :focus-visible{outline:3px double Highlight!important}
+}
+

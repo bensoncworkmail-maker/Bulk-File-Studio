@@ -1,6 +1,6 @@
 # 應用程式功能與模組盤點
 
-版本：v1.213.3。以 `npm run audit:functions` 重新產生。
+版本：v1.213.4。以 `npm run audit:functions` 重新產生。
 
 讀取 src 全部 326 個 JS／HTML／CSS 檔案；核對 17 個頁面、7 個工具入口、31 項功能導覽與 252 個介面／桌面偏好。
 
@@ -135,7 +135,7 @@
 | [scheduled-backup.js](../src/scheduled-backup.js) | `tick` |
 | [smart-preview-ui.js](../src/smart-preview-ui.js) | `btn`、`call`、`check`、`choose`、`draw`、`el`、`failure`、`find`、`jump`、`locate`、`modal`、`move`、`notice`、`open`、`paint`、`preferences`、`reader`、`route`、`row`、`save`、`select`、`settings`、`shell`、`shortcut`、`zoom` |
 | [smart-preview.css](../src/smart-preview.css) | 版面、主題與互動狀態樣式 |
-| [smart-preview.js](../src/smart-preview.js) | `classify`、`openEditor`、`readInline`、`request`、`route` |
+| [smart-preview.js](../src/smart-preview.js) | `candidate`、`classify`、`editorLocations`、`openEditor`、`readInline`、`request`、`route`、`signedCode`、`verifiedEditor` |
 | [sticker-settings.js](../src/sticker-settings.js) | `$`、`choices`、`enabled`、`init`、`pin`、`pinTag`、`refresh`、`renderCounts`、`renderHeader`、`status`、`sync` |
 | [studio-find.js](../src/studio-find.js) | `focus`、`schedule`、`target`、`update`、`visible` |
 | [studio-layout.css](../src/studio-layout.css) | 版面、主題與互動狀態樣式 |

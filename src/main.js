@@ -480,7 +480,7 @@ app.whenReady().then(() => {
     })});
   require('./file-compare-ipc').register({handle,textCompare,zipUpdate,root:app.getPath('userData'),dialog,parent:()=>win,fileOperation,progress:value=>send(win,'file-compare-progress',value),previewDocument:filepath=>productivity.previewFile(filepath,'window'),
    smart:{showPDF:data=>productivity.showPDF(data),open:file=>shell.openPath(file),
-    edit:(file,index)=>launchWithShell(()=>require('./smart-preview').openEditor(file,index)),notes:()=>notesStore().get().document},
+    edit:(file,index,recheck)=>launchWithShell(()=>require('./smart-preview').openEditor(file,index,recheck)),notes:()=>notesStore().get().document},
    locate:filepath=>shell.showItemInFolder(filepath),favorites:()=>favorites,tracking:()=>everythingTracking});
   promptBuilder=require('./prompt-builder').register({
    handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipboard,settings:()=>desktop.settings,desktop,mainWindow:()=>win,

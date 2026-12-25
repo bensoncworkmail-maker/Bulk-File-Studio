@@ -155,7 +155,7 @@ class FileCompare{
  }
  // A plan's membership and statuses are immutable until the next comparison.
  scopeKey(p,f,count){return view.key(p,f,count);}
- list({token,jump,query='',status='all',sort='name',direction='asc',page=0,scope='',tree=false,advanced}){
+ list({token,jump,restorePath,query='',status='all',sort='name',direction='asc',page=0,scope='',tree=false,advanced}){
   const p=this.get(token);if(!['name','status','left','right','date','action'].includes(sort)||!['asc','desc'].includes(direction))throw Error('比較清單選項無效');
   const filter={query,status,scope,tree,advanced};
   let rows=this.filtered(p,filter);
@@ -166,6 +166,12 @@ class FileCompare{
   this.measure?.('sort',performance.now()-sortStart);
   const last=Math.max(0,Math.ceil(rows.length/100)-1);
   let index=Math.min(last,Math.max(0,Number.isInteger(page)?page:0)),differenceId='';
+  // A path is only a lookup key in this immutable projection, never an OS path.
+  if(restorePath!==undefined){
+   if(typeof restorePath!=='string'||!restorePath||jump!==undefined)throw Error('重新定位條件無效');
+   const offset=rows.findIndex(row=>row.relative===restorePath);
+   if(offset!==-1)index=Math.floor(offset/100);
+  }
   // Search the current filtered order once, without rendering intermediate pages.
   if(jump!==undefined){
    if(![1,-1].includes(jump?.delta)||typeof jump.id!=='string')throw Error('差異導覽參數無效');

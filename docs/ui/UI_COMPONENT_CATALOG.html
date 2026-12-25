@@ -114,3 +114,9 @@ m.onkeydown=e=>{if(e.key==='Escape')close();if(['ArrowUp','ArrowDown'].includes(
 <button id="demo-open-33">智慧開啟</button><button id="demo-read-33">唯讀預覽</button>
 <output id="demo-answer-33" aria-live="polite"></output>
 <script>(()=>{const q=id=>document.getElementById('demo-'+id+'-33');for(const k of ['open','read'])q(k).onclick=()=>{const n=q('file').selectedIndex;q('answer').textContent=n===2?'僅顯示資訊及定位':n===3?'ZIP 成員唯讀':k==='read'?'內建唯讀':n?'確認使用預設 PDF 閱讀器':'確認使用信任的文字編輯器';};})();</script></details>
+
+<details id="preview-2134"><summary>v1.213.4 · DS435、DS447～449 · 文字字級</summary>
+<label>程式碼字級 <input id="preview-size34" type="range" min="11" max="24" value="15"></label>
+<output for="preview-size34" id="preview-value34">15 px</output>
+<pre id="preview-line34" style="font-size:15px">const message = '目前的文字字級';</pre>
+<script>(()=>{const el=document.getElementById('preview-size34');el.oninput=()=>{document.getElementById('preview-line34').style.fontSize=el.value+'px';document.getElementById('preview-value34').textContent=el.value+' px';};})();</script></details>

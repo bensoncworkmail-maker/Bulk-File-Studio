@@ -68,14 +68,25 @@
    open:()=>window.smartPreview.open({area:'compare',token,revision,id:row.id,side},method,valid=>{
     if(plan?.token!==token)return;
     if(valid){status('外部檢視結束，來源未變更。');return;}
-    const pageBefore=page,relative=row.relativePath;
+    const restore={relative:row.relativePath,page,scope,expanded:[...expanded]};
     reset();status('來源已變更，先前決定已失效。請重新比較。',true);
     const bar=box('bar sp-note',node('span','來源已變更，先前決定已鎖定。'),act('重新比較','refresh',()=>void task(async()=>{
-     await compare(true);
-     if(!plan?.complete)return;
-     if(pageBefore&&listing.last>=pageBefore){page=pageBefore;await refresh();}
-     const found=listing.rows.find(r=>r.relativePath===relative);
-     if(found){selection.selected.add(found.id);selection.paint();focusDifference(found);}
+     await compare(true,restore);
+     if(!plan?.complete||!currentList())return;
+     const found=listing.rows.find(r=>r.relativePath===restore.relative);
+     if(!found){
+      status('原項目已移除或不符合目前篩選。請調整篩選或返回根目錄。');
+      return;
+     }
+     selection.selected.add(found.id);selection.paint();
+     if(found.status!=='same')focusDifference(found);
+     else{
+      currentId=found.id;
+      if(!details.hidden)showDetail(found);
+      const target=[...$('rows').children].find(t=>t.dataset.compareRow===found.id);
+      target?.focus();target?.scrollIntoView({block:'nearest'});
+      status('已定位原項目，兩側相同。');
+     }
     })));
     tools.after(bar);
    })
@@ -403,13 +414,13 @@
   }));
   $('page-status').textContent=listing?`${listing.files} 個檔案 · ${listing.total-listing.files} 個資料夾 · ${listing.filtered} 列 · ${listing.page+1}／${listing.last+1} 頁`:'沒有比較結果';$('scope').textContent=tree?(scope||'根目錄'):'';for(const header of root.querySelectorAll('[data-file-compare-sort]')){const key=header.getAttribute('data-file-compare-sort'),active=key===sort;header.textContent=({name:'名稱 / 相對路徑',left:'左側大小',right:'右側大小',status:'狀態'})[key]+(active?(direction==='asc'?' ▲':' ▼'):'');header.parentElement.setAttribute('aria-sort',active?(direction==='asc'?'ascending':'descending'):'none');}selection.paint();
  }
- async function refresh(jump){
+ async function refresh(jump,restorePath){
   if(!plan)return;
   const current=displayedSequence===listSequence,sequence=++listSequence,token=plan.token;
   const filter={query:$('query').value,status:$('status-filter').value,scope,tree:tree&&model.mode!=='file',advanced:{...advanced,compact:!!layoutState.compact,expanded:[...expanded]}};
   control();
   let next;
-  try{next=await api.command('list',{token,...filter,page,sort,direction,jump});}
+  try{next=await api.command('list',{token,...filter,page,sort,direction,jump,restorePath});}
   catch(error){
    if(sequence!==listSequence||plan?.token!==token)return;
    listing=null;renderRows();throw error;
@@ -457,7 +468,7 @@
   }
   status('已定位差異：'+row.relativePath);
  }
- async function compare(approved=false){
+ async function compare(approved=false,restore){
   root.querySelector('.sp-note')?.remove();
   if(approved!==true&&!guardChange())return;
   const rulesText=$('exclude').value;
@@ -473,7 +484,10 @@
   for(const side of sides)$('secret-'+side).value='';
   plan=await api.command('compare',{rememberSources:layoutState.rememberSources!==false,method:model.mode==='archive'?'full':$('method').value||'full',exclude:$('exclude').value,archives});
   if(model.mode==='archive')$('source-summary').textContent=sides.map((side,i)=>model.sources[i].path+(model.sources[i].kind==='archive'?' → /'+archives[i].prefix:'')).join(' ↔ ');
-  await refresh();$('sources').open=false;status(plan.complete?plan.readOnly?'比較完成，整批唯讀。':'內容比較完成，預設不選擇寫入。':'掃描不完整，請修正來源後重新比較。',!plan.complete);const next=await api.command('state');model.recent=next.recent;$('recent').replaceChildren(option('選擇最近比較',''),...(model.recent||[]).map((x,i)=>option(x.paths.map((p,i)=>p+(x.prefixes?.[i]?' → /'+x.prefixes[i]:'')).join(' ↔ '),String(i))));}
+  if(restore&&plan.complete){
+   page=restore.page;scope=restore.scope;expanded=new Set(restore.expanded);
+  }
+  await refresh(undefined,restore?.relative);$('sources').open=false;status(plan.complete?plan.readOnly?'比較完成，整批唯讀。':'內容比較完成，預設不選擇寫入。':'掃描不完整，請修正來源後重新比較。',!plan.complete);const next=await api.command('state');model.recent=next.recent;$('recent').replaceChildren(option('選擇最近比較',''),...(model.recent||[]).map((x,i)=>option(x.paths.map((p,i)=>p+(x.prefixes?.[i]?' → /'+x.prefixes[i]:'')).join(' ↔ '),String(i))));}
  function jumpDifference(delta,anchor=activeDifference){
   if(!listing)return;
   if(displayedSequence===listSequence){
