@@ -2,7 +2,7 @@
 // Native adapter. The scenario gallery swaps out the entire state and never calls the write queue.
 const api=window.draftAPI,versions=new Map(),pendingSelection=[],pendingStickers=new Set();
 const emptyPicture='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 32"><path fill="#e6e7ef" d="M0 0H48V32H0Z"/><path fill="#a5aec6" d="m7 26 10-13 8 10 6-8 9 11Z"/></svg>');
-const localKeys=[...Object.keys(pref42),'splitOCR','theme','density','font','rw','left','right','manual','inline','sort','wrap','mono','thumb','md'];
+const localKeys=['new43','bar43','image43','quick43','fmt43','pin43',...Object.keys(pref42),'splitOCR','theme','density','font','rw','left','right','manual','inline','sort','wrap','mono','thumb','md'];
 const prefKeys={lw:'draftListWidth',height:'draftBodyHeight',im:'draftImageHeight',limit:'draftBodyLimit',shortcuts:'draftLocalShortcuts',rem:'draftReminders',remember:'draftRememberWindow',ww:'draftWindowWidth',wh:'draftWindowHeight',after:'draftAfterTransfer',drop:'draftDropMode',preview:'draftPreviewMode',hot:'draftShortcut'};
 let pins=[],nativeBusy=false,closing=false,writeQueue=Promise.resolve(),lastPrefs={},initializing=true,externalSettings=null;
 const safeMessage=e=>String(e?.message||e).replace(/^Error invoking remote method .*?: Error: /,'');
@@ -36,10 +36,10 @@ function panelPrefs(settings,initial=false){
   try{
    const pref=JSON.parse(localStorage.getItem('draft-view-214')||'{}');
    for(const k of localKeys)if(typeof pref[k]===typeof defaults[k])out[k]=pref[k];
-   const choices={face:Object.keys(fontList),weight:[400,500,600,700],alignText:['left','right','center'],
+   const choices={new43:Object.keys(modes43),bar43:Object.keys(bars43),fmt43:Object.keys(fmt43),image43:['open','select'],face:Object.keys(fontList),weight:[400,500,600,700],alignText:['left','right','center'],
     codeFace:['Consolas','Cascadia Code','Courier New','monospace'],tabSize:[2,4,8],thumbCols:['auto','1','2','3'],fitThumb:['cover','contain'],contentW:[0,760,920,1080,1320]};
    for(const [k,options] of Object.entries(choices))if(!options.includes(out[k]))out[k]=defaults[k];
-   for(const [k,min,max] of [['size',12,32],['heightText',1.2,2.4],['spaceText',0,3],['para',4,32],['codeSize',11,28],['splitOCR',35,65]])out[k]=clamp(out[k],min,max);
+   for(const [k,min,max] of [['quick43',1,10080],['size',12,32],['heightText',1.2,2.4],['spaceText',0,3],['para',4,32],['codeSize',11,28],['splitOCR',35,65]])out[k]=clamp(out[k],min,max);
    if(pref.ask&&out.preview==='inline')out.preview='ask';
    if(!Object.hasOwn(themes,out.theme))out.theme='light';
    if(!Object.hasOwn(densities,out.density))out.density='normal';
@@ -79,7 +79,7 @@ function fromStore(data){
  for(const r of [...(view.refs||[])].reverse())if(isImg(files[r.index]))body=body.slice(0,r.offset)+marker(files[r.index].id)+body.slice(r.offset);
  const updated=Date.parse(data.updatedAt)||Date.now();
  versions.set(data.id,{version:data.version,rev:1});
- return blank({id:data.id,updated,views,code:!!view.code,lang:view.lang||'auto',
+ return blank({id:data.id,updated,views,rich:!!view.rich,marks:restoreStyles(view.marks),tagRefs:view.tagRefs||[],code:!!view.code,lang:view.lang||'auto',
   beforeFold:Object.keys(restored).length?restored:null,picMode:view.picMode||'auto',packing:view.packing||'auto',gap:view.gap??14,
   backupOf:view.backupOf||'',originTitle:view.originTitle||'',created:Date.parse(data.createdAt)||updated,title:data.title,body,tags:view.tags||[],md:!!view.md,files,type:data.type,pin:pins.includes(data.id),
   items:data.items.map(item=>rowItem(item.label,item.status||(item.done?'done':'pending'),item.date||''))});
@@ -91,7 +91,7 @@ function toStore(d){
   const {w:width,align,x,group,even,solo,fold}=d.views?.[rid]||{};
   refs.push({index:d.files.findIndex(f=>f.id===key),offset:at-removed,width,align,x,group,even,solo,fold,priorFold:d.beforeFold?.[rid]});
   removed+=token.length;return '';});
- return {title:d.title,body,type:d.type,keys:d.files.map(f=>f.id),layout:{refs,code:d.code,lang:d.lang,picMode:d.picMode,packing:d.packing,gap:d.gap,
+ return {title:d.title,body,type:d.type,keys:d.files.map(f=>f.id),layout:{refs,rich:!!d.rich,marks:storeStyles(d.marks),tagRefs:d.tagRefs||[],code:d.code,lang:d.lang,picMode:d.picMode,packing:d.packing,gap:d.gap,
    boards:d.files.flatMap((f,index)=>f.board?[{index,board:f.board}]:[]),...(d.backupOf?{backupOf:d.backupOf,originTitle:d.originTitle}:{}),names:d.files.map(f=>f.name===leaf(f.path)?'':f.name),tags:d.tags,md:d.md},
   items:d.items.filter(r=>r.name.trim()).map(r=>({label:r.name,done:r.status==='done',status:r.status,date:r.date}))};
 }
@@ -101,6 +101,7 @@ function persist(){
  const token=++epoch;saveStatus='busy';status();
  async function write(){
   if(scene||conflict||!db)return false;
+  await writeTagLinks43();
   for(const d of docs().filter(dirty)){
    const rev=d.rev;
    try{
@@ -116,6 +117,7 @@ function persist(){
    }
   }
   if(JSON.stringify(lastPrefs)!==JSON.stringify(p))await storePrefs({...p});
+  if(!scene)persistLocal43();
   return true;
  }
  writeQueue=writeQueue.then(write).catch(e=>{nativeFailure(e);return false;}).then(ok=>{
@@ -215,7 +217,7 @@ async function applyCanvas(){
 async function newNative(){
  if(!room())return;
  await runNative(async()=>{
-  const d=fromStore(await api.newDraft());d.md=p.md;if(d.md)d.rev++;
+  const d=fromStore(await api.newDraft());d.md=p.md||p.new43==='markdown';d.rich=!d.md&&p.new43==='rich';d.code=!d.md&&p.new43==='code';if(d.md||d.rich||d.code)d.rev++;
   addDoc(d);
   q('#body .text')?.focus();
  });
@@ -387,7 +389,7 @@ async function nativeSend(){
  const s=sendData;if(!s?.record||s.docId!==doc?.id||s.revision!==doc.rev||s.source!==sourceSignature(doc)||s.version!==versionOf(doc))return toast('內容已變更，請重新預覽。','CircleAlert');
  return runNative(async()=>{
   if(s!==sendData||s.version!==versionOf(doc)||s.revision!==doc.rev)throw Error('草稿已變更，請重新核對');
-  const saved=await api.send(doc.id,versionOf(doc),s.key,s.master,s.remind,{title:s.title,body:s.body,items:s.items,extraField:s.extra,extraValue:s.value},s.attachments,s.after,
+  const saved=await api.send(doc.id,versionOf(doc),s.key,s.master,s.remind,{title:s.title,body:s.body,items:s.items,extraField:s.extra,extraValue:s.value,extra:s.extra43||[],carryTags:!!s.carry},s.attachments,s.after,
    {title:s.record.title,notes:s.record.body,revision:workspaceRevision});
   if(saved.record){
    s.record.title=saved.record.title;s.record.body=saved.record.notes;
@@ -395,7 +397,7 @@ async function nativeSend(){
   }
   state.records.unshift({...s.record,id:saved.id});sendData=null;closeDialog();
   if(saved.draftDeleted)deleteDoc(doc);
-  toast(saved.draftWarning||'已建立「'+saved.sheet+'」紀錄。','CircleCheck',B('record:'+saved.id,'Table2','檢視','on sm'));
+  toast(saved.draftWarning||'已建立「'+saved.sheet+'」紀錄。','CircleCheck',B('visit43:'+saved.id,'Table2','開啟紀錄','on sm'));
  });
 }
 function dispatchNative(k,d,f,v){
@@ -492,6 +494,7 @@ async function start(){
   if(!drafts.length)drafts.push(fromStore(await api.newDraft()));
   state={docs:drafts,p:panelPrefs(data.preferences,true),rem:[],records:[],id:drafts[0].id};
   readSchedule(await api.schedule());
+  await prepareNative43(data);
   live();lastPrefs={...p};cursor=doc.body.length;db=true;saveStatus='ok';
   split('sl','lw');split('sr','rw');render();window.addEventListener('resize',layout);
   initializing=false;loadThumbs(doc);processEvents();
@@ -500,4 +503,4 @@ async function start(){
   dialog('草稿無法載入',hint(E(safeMessage(e)),'warn'),primary('retryLoad','重新載入'),460,'CircleAlert');
  }
 }
-start();
+if(api.gallery)openGallery43();else start();

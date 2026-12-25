@@ -39,15 +39,15 @@ function codePreview(f,restricted=false,how='inline'){
 function md(s){return Ink.markdown(s)}
 const mdOptions=[['h1','Heading1','一級標題'],['h','Heading2','二級標題'],['h3','Heading3','三級標題'],['bold','Bold','粗體'],['i','Italic','斜體'],['strike','Strikethrough','刪除線'],['list','List','項目清單'],['number','ListOrdered','編號清單'],['check','ListChecks','待辦清單'],['quote','TextQuote','引用'],['code','Code','行內程式碼'],['block','Braces','程式碼區塊'],['link','Link','加入連結'],['table','Table2','加入表格'],['hr','Minus','分隔線'],['clear','RemoveFormatting','清除格式']]
 function mdButtons(items){return items.map(([id,ic,t])=>B('mdFormat:'+id,ic,'','sm',t)).join('')}
-function mdTools(){
- let m=$('mdTools');if(!m)return
+function prev_mdTools(){
+ let m=$('mdTools');if(!m)return;m.innerHTML=''
  m.className=doc.code?'codeBar':''
  hide('mdTools',!doc.code&&(!doc.md||isMDPreview))
  if(doc.code){
  let lang=autoLang();m.innerHTML=B('codeLang','Braces','<span id="autoName">'+langs[lang]+'</span>'+(doc.lang&&doc.lang!=='auto'?'':'<small>自動</small>')+I('ChevronDown',12),'sm muted','切換程式語言')+sep+B('formatNow','WandSparkles','格式化','sm accent',fmtLang(lang)?'先預覽差異，再套用':'此語言僅支援閱讀及編輯','id="formatNow" '+(fmtLang(lang)?'':'disabled'))+B('codeFile','FolderOpen','','sm','讀入程式碼副本')+B('samplesCode','FileCode','','sm','開啟程式碼範例')+'<small id="lineInfo" class="grow ellipsis"></small>'+B('codeOptions','Settings2','','sm','程式碼顯示、縮排與摺疊')
  }else if(doc.md)m.innerHTML=mdButtons(mdOptions)+'<span class="grow"></span>'+B('mdHelp','CircleHelp','語法','sm muted')
 }
-function showFloat(t){
+function prev_showFloat(t){
  requestAnimationFrame(()=>{
  if(!t.isConnected||t!==document.activeElement||!$('veil').hidden)return
  floatM?.remove();if(t.selectionEnd===t.selectionStart)return

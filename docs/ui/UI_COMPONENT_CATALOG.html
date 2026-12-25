@@ -4,6 +4,10 @@ header,.row,.line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{
 #dg{padding:12px;border:1px solid #8795ab60;border-radius:10px;margin-bottom:12px}#dg button{white-space:nowrap}#dg summary{cursor:pointer}#sample{display:flex;position:relative;isolation:isolate;overflow:hidden;margin:14px 0;min-height:245px;border:1px solid #8795ab60;border-radius:9px}#sample [hidden]{display:none}#rail{flex:0 0 140px;border-right:1px solid #8795ab60;padding:12px}#center{min-width:0;flex:1;padding:10px}#heading,#bulk,#bar,.dgfile{display:flex;align-items:center;gap:8px}#heading{gap:13px;flex-wrap:wrap}#heading>div{display:flex;overflow:auto}#bulk{height:46px;overflow:auto;white-space:nowrap}#bar{height:44px;padding:0 16px;gap:4px;border-bottom:1px solid #8795ab60}#bar b{margin-right:auto;font-size:13px}#bar button{width:30px;height:30px;min-height:30px;min-width:30px;border:0;padding:0;border-radius:6px;background:none;font-size:16px}#peek{flex:none;max-width:94%;background:Canvas;color:CanvasText;border-left:1px solid #8795ab90}#peek p{padding:12px;overflow-wrap:anywhere}#peek.over{position:absolute;inset:0 0 0 auto;box-shadow:-5px 0 20px #12234522}#sample button:is(:hover,[aria-pressed=true]){background:#8962e62b;color:inherit}#sample button:focus-visible{outline:2px solid #388ae5}.dgfile{border-top:1px solid #8795ab60}.dgfile button{background:none;border:none;min-width:0;text-overflow:ellipsis;overflow:hidden;font-weight:500}.dgfile input{width:16px}#dg input[type=range]{width:105px}#dg select{width:auto}#dg .row{flex-wrap:wrap;margin-top:10px}
 </style><header><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.7"><path d="M2 7 12 2 22 7 12 12Z M2 12 12 17 22 12 M2 17 12 22 22 17"/></svg><strong>Bulk File <em>Studio</em></strong><span class=sub>DG 1.0　／</span><b>元件目錄</b><span class="push tag">方案 B</span><button id=theme>深色</button></header><div class=page><aside><input type=search id=find placeholder="搜尋名稱或 DS 編號" aria-label="搜尋"><div id=filter class=row></div><small id=count aria-live=polite></small><nav></nav></aside><main><details id="dg"><summary>清單次基準 · 我的收藏 v1.208.3　／　互動試用</summary>
 <div class="row"><button id="left">側欄</button><select aria-label="密度" id="density"><option>精簡</option><option selected>標準</option><option>詳細</option></select><label>總覽寬度 <input id="wide" type="range" min="320" max="640" value="380" step="1"></label><output id="px">380px</output><button id="inspect">總覽</button></div>
+<details><summary>DS 方案 B · 草稿筆記頁與獨立視窗</summary>
+<div class="row"><button id="dnPin" aria-pressed="true">固定草稿筆記</button><button id="dnPage">草稿筆記</button><button id="dnMore">更多</button><button id="dnDetach">在獨立視窗開啟</button></div>
+<label>編輯位置 <input id="dnValue" value="海岸散策"></label> <output id="dnLocation">主程式</output>
+<p>試改文字，再切換入口。取消固定後可從更多返回原稿。窄視窗會收合次要操作，保留目前草稿與編輯位置。</p></details>
 <div id="sample"><div id="rail">標籤分類<br><br>☆　全部收藏<br><br>●　開發</div>
 <div id="center"><div id="heading"><b>我的收藏</b><div><button aria-pressed="true">檔案與資料夾</button><button aria-pressed="false">工作區收藏</button></div></div>
 <div id="bulk"></div><div id="files"></div></div>
@@ -44,6 +48,14 @@ const original=themeChange;$('#theme').addEventListener('click',badge)
 if(/^#DS\d{2,3}$/.test(location.hash))idx=Math.min(rules.length-1,Math.max(0,+location.hash.slice(3)-1))
 
 show(idx)
+document.getElementById('dnPin').onclick=function(){
+ const pinned=this.getAttribute('aria-pressed')!=='true';this.setAttribute('aria-pressed',String(pinned));
+ document.getElementById('dnPage').hidden=!pinned;document.getElementById('dnMore').textContent=pinned?'更多':'更多 · 草稿筆記';
+};
+document.getElementById('dnDetach').onclick=document.getElementById('dnMore').onclick=document.getElementById('dnPage').onclick=function(){
+ const place=document.getElementById('dnLocation');const detached=this.id==='dnDetach'&&place.textContent!=='獨立視窗';
+ place.textContent=detached?'獨立視窗':'主程式';document.getElementById('dnDetach').textContent=detached?'返回主程式':'在獨立視窗開啟';document.getElementById('dnValue').focus();
+};
 </script><script>
 (()=>{
  const by=id=>document.getElementById(id),pane=by('peek'),files=by('files'),pin=by('pin'),wide=by('wide'),rail=by('rail')

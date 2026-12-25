@@ -405,7 +405,9 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
  function attachment(row,{record,index,link,filepath,sheet,action,change}){
   const name=row.querySelector('.notes-file-name'),location=row.querySelector('.notes-file-location');
   const actions=row.querySelector('.notes-tools'),folder=link.type==='folder';
-  const base=window.favoritesModel.basename(filepath),full=name.textContent||base;
+  const base=window.favoritesModel.basename(filepath),raw=name.textContent||base;
+  const full=raw.replace(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}[-_]0*(\d+)\.(png|jpg|jpeg|webp)$/i,'貼上的圖片 $1.$2');
+  row.dataset.media=(!folder&&/\.(png|jpg|jpeg|webp|gif|bmp)$/i.test(base))?'image':'other';
   const state=window.notesTableState;
   name.title=full+'\n'+filepath;name.dataset.fullName=full;fileName(name,full,42);
   name.setAttribute('aria-label','開啟'+full);
@@ -586,6 +588,7 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
    const section=el('div','w-section');section.append(...group);body.append(section);return section;
   });
   const select=index=>{
+   if(gallery)(index===2?media:summary).append(gallery);
    tab=index;body.scrollTop=0;
    for(const [i,row] of files.entries()){
     if(tab===0&&i<3)preview.append(row);else panels[2].append(row);
@@ -628,7 +631,26 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
    const read=heading.querySelector('.ad-read-button');if(read)group.firstChild.append(read);
    heading.replaceWith(group);
   }
-  if(files.length)panels[0].append(disclosure('foldFiles','相關檔案',files.length,[preview],()=>select(2)));
+  const gallery=panels[0].querySelector('.notes-record-images'),summary=el('div','w-media-summary'),media=el('div','w-media-grid');
+  if(files.length){
+   const tabs=el('div','w-media-tabs'),images=files.filter(r=>r.dataset.media==='image');
+   const filter=type=>{
+    media.hidden=type===2;
+    for(const row of files)row.hidden=type!==0&&(type===1)!==images.includes(row);
+    Array.from(tabs.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===type)));
+   };
+   ['全部','圖片 '+images.length,'檔案與資料夾 '+(files.length-images.length)].forEach((name,n)=>tabs.append(button(null,name,()=>filter(n))));
+   filter(0);panels[2].prepend(tabs,media);
+   if(gallery){
+    const recognize=button('view','文字辨識',b=>{
+     const active=Array.from(gallery.querySelectorAll('[data-file-index]')).filter(x=>!x.hidden);
+     if(active.length===1)return gallery.openPhoto(+active[0].dataset.fileIndex,true);
+     if(active.length)menu(b,active.map(x=>item('view',x.title,()=>gallery.openPhoto(+x.dataset.fileIndex,true))));
+    });
+    summary.append(recognize);
+   }
+   panels[0].append(disclosure('foldFiles','附件',files.length,[summary,preview],()=>select(2)));
+  }
   if(related.length)panels[0].append(disclosure('foldRelated','相關資料',related.length,related.slice(0,3).map(r=>{const b=button('branch',r.title,()=>open(r.id));context.relatedBadge(b,r);return b;}),()=>select(1)));
   const link=panels[1].querySelector('.notes-overview-details');
   const shortcuts=el('div','w-row');
@@ -694,7 +716,13 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
   $('notes-form-notes').querySelector(':scope > small').hidden=true;
   $('ad-zoom').before($('notes-record-snippet'));
   chips=[...record.tags];
-  suggestions=window.notesTableState.recordTags(records.filter(r=>!r.deletedAt).flatMap(r=>r.tags||[]));
+  const names=records.filter(r=>!r.deletedAt).flatMap(r=>r.tags||[]);
+  try{
+   for(const tag of JSON.parse(localStorage.getItem('bfs-tag-library')||'[]')){
+    if(['global','workspace'].includes(tag.scope)&&typeof tag.name==='string')names.push(tag.name);
+   }
+  }catch{}
+  suggestions=window.notesTableState.recordTags(names);
   input.value='';input.placeholder='輸入後按 Enter 或逗號';
   renderTags();
   $('w-add').hidden=$('w-tags').hidden=$('w-suggestions').hidden=$('w-help').hidden=$('w-drop').hidden=false;

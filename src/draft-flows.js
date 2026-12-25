@@ -85,7 +85,7 @@ function sendOpen(key='',prop={}){
  if(!doc.title.trim()&&!raw()&&!doc.files.length)return problem('尚無可送出的內容','先輸入標題或正文、新增清單項目或附件，再建立工作區紀錄。')
  sheetSetup(key,prop);if(!scene&&!Object.keys(tables).length)sendData.offline=true;sendEdit()
 }
-function sendEdit(){
+function prev_sendEdit(){
  let s=sendData,t=s.offline?null:tables[s.key],fields=t?.fields||{},texts=Object.fromEntries(Object.entries(fields).filter(([k])=>scene?['topic','summary','owner'].includes(k):['text','longtext'].includes(t.spec[k].type))),other=Object.fromEntries(Object.entries(fields).filter(([k])=>scene?!types[k]:!types[t.spec[k].type]||t.spec[k].type==='text'))
  let m=Object.keys(fields).length
  dialog('送往資料工作區','<div class="stack"><div class="box stack tight"><div class="flex">'+I(typeIc[doc.type])+'<strong class="ellipsis">'+E(title(doc))+'</strong></div><small>'+types[doc.type]+' · '+fmt(bodyPlain(doc).length)+' 字 · '+doc.files.length+' 個附件</small></div>'+
@@ -102,7 +102,7 @@ function sendEdit(){
  if(m){$('extra').onchange=()=>{s.value='';showExtra()};showExtra()}
  $('table').onchange=()=>{sheetSetup(val('table'),{after:val('after'),attachments:val('sendMode')||'link',remind:checked('follow')});sendEdit();if(!scene)loadParents(sendData.key);$('table').focus()}
 }
-function readSend(){
+function prev_readSend(){
  Object.assign(sendData,{master:val('master'),title:val('mapTitle'),body:val('mapBody'),items:val('mapItems'),extra:val('extra'),value:val('extraVal'),attachments:val('sendMode')||'link',after:val('after'),remind:checked('follow'),expanded:$('map')?.open})
 }
 function reviewSend(){
@@ -119,10 +119,13 @@ function reviewSend(){
  let values=Object.create(null);if(s.title)values[t.fields[s.title]]=title(doc);if(s.body)values[t.fields[s.body]]=bodyPlain(doc);if(s.items)values[t.fields[s.items]]=structured(doc);if(s.extra&&s.value!=='')values[t.fields[s.extra]]=s.value
  let body=[!s.body&&bodyPlain(doc),!s.items&&structured(doc)].filter(Boolean).join('\n\n')
  s.revision=doc.rev;if(!scene)s.version=versionOf(doc);s.source=sourceSignature(doc)
- s.record={id:uid(),table:t.name,title:title(doc),body,values,master:t.parent?.[s.master]||'',files:doc.files.map(f=>({name:photoName(f),path:s.attachments==='copy'?t.name+'／附件／'+f.name:f.path})),when:Date.now(),mode:s.attachments}
+ if(s.carry&&(doc.tags.length>20||doc.tags.some(tag=>tag.length>32)))return bad('工作區最多 20 個標籤，每個標籤限 32 字。');
+ if(qa('#moreFields43 input').some(e=>!e.checkValidity()))return bad('請檢查另填欄位的值。');
+ for(let [k,v] of s.extra43||[]){if(!k)return bad('請先選擇另填欄位或移除此列。');if(!t.fields[k]||a.includes(k))return bad('另填欄位重複，請檢查。');a.push(k);if(v!=='')values[t.fields[k]]=v}
+ s.record={id:uid(),sheet:s.key,tags:s.carry?[...doc.tags]:[],media:copy(doc.files),table:t.name,title:title(doc),body,values,master:t.parent?.[s.master]||'',files:doc.files.map(f=>({name:photoName(f),path:s.attachments==='copy'?t.name+'／附件／'+f.name:f.path})),when:Date.now(),mode:s.attachments}
  dialog('確認建立紀錄','<div class="stack">'+recordView(s.record)+hint((s.after==='ask'?'成功後會詢問是否保留原草稿':'成功後將'+after[s.after])+(s.remind?'，並開啟紀錄提醒設定。':'。')+(scene?'此操作只影響原型資料。':'請核對目標表格與附件後再建立。'),s.after==='delete'?'warn':'ok')+'</div>',cancel('sendBack','返回修改')+primary('commit','建立紀錄','Check'),560,'Table2','',sendEdit)
 }
-function recordView(r){return '<div class="stack">'+meta([['表格',E(r.table)],...(r.master?[['主紀錄',E(r.master)]]:[]),['標題',E(r.title)],...Object.entries(r.values).map(([k,v])=>[E(k),'<pre class="diff"><span>'+E(v||'—')+'</span></pre>'])])+(r.body?'<pre class="diff"><span>'+E(r.body)+'</span></pre>':'')+(r.files.length?'<strong>'+r.files.length+' 個附件 · '+(r.mode==='link'?'保留路徑，不複製':'複製至目標表格')+'</strong>'+r.files.map(f=>'<div class="stack tight recpath"><strong>'+E(f.name)+'</strong><small>'+E(f.path)+'</small></div>').join(''):'')+'</div>'}
+function recordView(r){return '<div class="stack">'+(r.tags?.length?'<div class="row">'+r.tags.map(t=>tag(t)).join('')+'</div>':'')+meta([['表格',E(r.table)],...(r.master?[['主紀錄',E(r.master)]]:[]),['標題',E(r.title)],...Object.entries(r.values).map(([k,v])=>[E(k),'<pre class="diff"><span>'+E(v||'—')+'</span></pre>'])])+(r.body?'<pre class="diff"><span>'+E(r.body)+'</span></pre>':'')+(r.files.length?'<strong>'+r.files.length+' 個附件 · '+(r.mode==='link'?'保留路徑，不複製':'複製至目標表格')+'</strong>'+r.files.map(f=>'<div class="stack tight recpath"><strong>'+E(f.name)+'</strong><small>'+E(f.path)+'</small></div>').join(''):'')+'</div>'}
 function commitSend(){
  if(!scene)return nativeSend()
  let s=sendData;if(!s||s.docId!==doc?.id||!s.record)return problem("草稿已切換","原預覽已失效，請重新選擇草稿。")
@@ -134,7 +137,7 @@ function commitSend(){
 }
 function finishSend(remove){const s=sendData;if(!s)return;sendData=null;closeDialog()
  if(remove&&doc.id===s.docId)deleteDoc(doc)
- toast('原型紀錄已建立，原草稿已'+(remove?'刪除':'保留')+'。','CircleCheck',B('record:'+s.record.id,'','查看紀錄','on sm'),5600)
+ toast('原型紀錄已建立，原草稿已'+(remove?'刪除':'保留')+'。','CircleCheck',B('visit43:'+s.record.id,'','開啟紀錄','on sm'),5600)
  if(s.remind)reminder(null,s.record)
 }
 function recordList(){dialog('工作區紀錄','<div class="stack">'+hint('只顯示本次開啟草稿視窗後建立的紀錄快照。')+(state.records.map(r=>option('record:'+r.id,'Table2',E(r.title),E(r.table)+' · '+dt(r.when))).join('')||empty('Table2','還沒有建立紀錄'))+'</div>',cancel('close','關閉'),540,'Table2')}

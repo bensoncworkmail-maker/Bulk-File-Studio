@@ -6,7 +6,7 @@ const pref42={splitOCR:54,face:'ui',size:16,weight:400,heightText:1.75,spaceText
 Object.assign(defaults,pref42)
 const samples42={sql:"select region, count(*) as total, sum(visitors) as visits from coast_stops where active = 1 and region in ('鼻頭角', '南雅') group by region order by visits desc;",plsql:"DECLARE\n  v_name VARCHAR2(40) := '東北角';\nBEGIN\n  select /*+ FIRST_ROWS(1) */ name into v_name from coast_stops where id = 12;\n  DBMS_OUTPUT.PUT_LINE('目的地：' || v_name);\nEND;\n/",js:"const routes = [{stop:'鼻頭角',minutes:40},{stop:'南雅',minutes:20}];\nfunction duration(stops){return stops.reduce((sum,item)=>sum+item.minutes,0)}\nconst total=duration(routes);",ts:"type Stop={id:number;name:string};const stations:Stop[]=[{id:1,name:'瑞芳'}];function label(s:Stop):string{return s.name}",html:'<section class="trip"><header><h1>週末散策</h1></header><ul><li>鼻頭角</li><li>南雅</li></ul></section>',css:'.coast{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;color:#165c73}.coast img{width:100%;height:auto}',json:'{"trip":"海岸線","stops":["瑞芳","鼻頭角","南雅"],"time":{"depart":"08:40","return":"17:15"}}',py:"def collect(stops):\n    for name, visit in stops.items():\n        if visit:\n            print(name)\n\ncollect({'瑞芳': True, '南雅': False})",dart:"class Stop {\n  final String name;\n  const Stop(this.name);\n}\n\nvoid main() {\n  const coast = Stop('南雅');\n  print(coast.name);\n}"}
 const newCodeFile=(lang='plsql')=>({...sample('code'),name:'查詢景點.'+lang,text:samples42[lang],size:new Blob([samples42[lang]]).size,path:'D:\\旅行企劃\\查詢景點.'+lang})
-let masterArt;function seed(){
+let masterArt;function prev_seed(){
  let model=baseScenarios()
  if(scene&&originalIDs.has(scene.id))return model
  let [d,b,c,t,z,m]=model.docs
@@ -38,13 +38,13 @@ function listMeta(d){
  let w=($('left').clientWidth||p.lw)-108,j=0;while(j<first.length&&j<150&&g.measureText(first.slice(0,j+1)+'…').width<Math.max(w,48))j++
  if(g.measureText(first).width>w&&j<first.length)return E(first.slice(j,j+90))
  }
- return first?(d.md?'Markdown':'純文字')+' · '+fmt(docText(d).length)+' 字':'尚無內容'
+ return first?(d.rich?'格式化文字':d.md?'Markdown':'純文字')+' · '+fmt(docText(d).length)+' 字':'尚無內容'
 }
 let modeGuard=false,batchSet=null,ghostDown=null,splitWatch,codeViews=[],floatM,docPop
 function resetGuard(){modeGuard=false}
-function about(){
+function prev_about(){
  aboutDrafts()
- q('#dc .stack').insertAdjacentHTML('beforeend','<p>'+'以方案 C+ 編排段落與圖片，或在自由畫布中拼貼標註。按 F1 可開啟 '+guides.length+' 個獨立情境，包含原有 130 項、DN01～DN60 及第 16 項分隔線。</p>')
+ q('#dc .stack').insertAdjacentHTML('beforeend','<p>'+'方案 C+ 延伸設計。格式化文字、表格、圖片編排、畫布與跨模組預覽。按 F1 可開啟 '+guides.length+' 個獨立情境，包含原有 230 項、DN01～DN60 及第 16 項分隔線。</p>')
  q('#dc .stack').insertAdjacentHTML('beforeend','<p>程式碼以 CodeMirror 編輯，Prettier 與 SQL Formatter 提供排版建議，Markdown-it 產生靜態預覽。未執行程式或連線資料庫。請檢閱排版差異，SQL 僅作基本語法檢查。畫布可重新編輯，匯出圖片時按圖層順序合成。實際內容仍由使用者校對。</p>'+B('licenses','BookOpen','第三方授權','sm accent'))
 }
 function vTools(){
@@ -57,7 +57,7 @@ function typography(){
  sh.style.maxWidth=p.contentW<1?'none':p.contentW+'px'
  for(let [k,v] of Object.entries({family:fontCSS[p.mono?'mono':p.face],size:p.size+'px',weight:p.weight,line:p.heightText,letter:p.spaceText+'px',para:p.para+'px',align:p.alignText,cface:'"'+p.codeFace+'",Consolas,monospace',csize:p.codeSize+'px'}))sty.setProperty('--'+k,v)
 }
-function bodyView(){
+function prev_bodyView(){
  for(let v of codeViews)v.destroy();codeViews=[]
  floatM?.remove()
  if(!$('body')||!doc)return
@@ -75,7 +75,7 @@ function bodyView(){
 function tasks(){renderTaskList();qa('.itemtext').forEach(x=>x.spellcheck=!!p.spell)}
 function autoHeight(){if(!$('body'))return;reflow();measureTextBlocks()}
 function inputText(t){syncTextBlock(t);if(!t.cm&&t.isConnected)reflow()}
-function locate(n,len=0){
+function prev_locate(n,len=0){
  let t=qa('#body .text').reverse().find(z=>+z.dataset.off<=n)
  if(t?.cm){let v=t.cm;let start=clamp(n-Number(t.dataset.off),0,v.state.doc.length);v.focus();v.dispatch({selection:{anchor:start,head:Math.min(start+len,v.state.doc.length)},scrollIntoView:true});cursor=n;return}
  if(t?.classList.contains('blankGap')){t.classList.remove('blankGap');t.dataset.editing=1;t.addEventListener('blur',()=>{delete t.dataset.editing;reflow()},{once:true});reflow()}
@@ -86,7 +86,7 @@ function rangeCtrl(id,k,min,max,v,step=1,unit=''){
 }
 function updateRanges(root=$('dc')){qa('.rangeField input',root).forEach(x=>{q('output',x.parentNode).textContent=x.value+(x.dataset.unit||'')})}
 let readingPrefs
-function reading(reset=false){
+function prev_reading(reset=false){
  readingPrefs=reset?{...pref42}:{...p};let z=readingPrefs
  dialog('字型與閱讀版面','<div class="stack"><div id="typeExample"><b>東北角海岸散策</b><div>沿著步道往燈塔走，海風帶著淡淡的鹹味。</div><code>SELECT name FROM coast_stops;</code></div><div class="readgrid">'+F('正文字型',S('rface',fontList,z.mono?'mono':z.face))+F('字重',S('rweight',{400:'一般 · 400',500:'中等 · 500',600:'半粗體 · 600',700:'粗體 · 700'},z.weight))+rangeCtrl('rsize','字級',12,32,z.size,1,' px')+rangeCtrl('rheightText','行高',1.2,2.4,z.heightText,.05)+rangeCtrl('rspaceText','字距',0,3,z.spaceText,.1,' px')+rangeCtrl('rpara','段落與圖片間距',4,32,z.para,1,' px')+F('正文寬度',S('rcontentW',{760:'窄版 · 760 px',920:'舒適 · 920 px',1080:'標準 · 1080 px',1320:'寬版 · 1320 px',0:'填滿視窗'},z.contentW))+F('文字對齊',S('ralignText',{left:'靠左',center:'置中',right:'靠右'},z.alignText))+F('程式碼字型',S('rcodeFace',{'Consolas':'Consolas','Cascadia Code':'Cascadia Code','Courier New':'Courier New','monospace':'等寬字體'},z.codeFace))+rangeCtrl('rcodeSize','程式碼字級',11,28,z.codeSize,1,' px')+'</div><div class="row">'+C('rspell','拼字檢查',z.spell)+C('rselectionBar','選取時顯示 Markdown 工具',z.selectionBar)+'</div><small>套用到所有草稿的顯示偏好，匯出文字與附件保持原樣。</small></div>',B('resetRead','RotateCcw','還原預設','muted')+'<span class="grow"></span>'+cancel()+primary('applyRead','套用','Check'),590,'CaseSensitive')
  let sync=()=>{updateRanges();for(let x of qa('#dc [id^="r"]'))if(x.matches('input,select')){let k=x.id.slice(1);z[k]=x.type==='checkbox'?x.checked:typeof pref42[k]==='number'?+x.value:x.value}
@@ -115,8 +115,8 @@ function v3Action(k,v,i,a,f){
  case 'reading':reading();break
  case 'resetRead':reading(true);modeGuard=true;break
  case 'applyRead':Object.assign(p,readingPrefs);closeDialog();render(true);save();toast('已套用閱讀偏好');break
- case 'format':menu(a,'編輯格式',[['plain',!doc.md&&!doc.code?'Check':'Type','純文字'],['markdown',doc.md?'Check':'FileCode','Markdown'],['codeMode',doc.code?'Check':'CodeXml','程式碼'],doc.md&&['mdView','Eye',isMDPreview?'切換至編輯':'預覽 Markdown'],'-',['reading','CaseSensitive','字型與閱讀版面'],['wrap',p.wrap?'Check':'WrapText','自動換行'],['mono',p.mono?'Check':'Code','等寬字體'],['spell',p.spell?'Check':'SpellCheck','拼字檢查'],['manual',p.manual?'Check':'Rows2','手動調整正文高度'],['focus','Focus','切換專注模式','F9']]);break
- case 'markdown':case 'plain':case 'codeMode':isMDPreview=false;edit(d=>{d.md=k==='markdown';d.code=k==='codeMode'});break
+ case 'format':menu(a,'編輯格式',[['rich43',doc.rich?'Check':'NotebookPen','格式化文字'],['plain',!doc.rich&&!doc.md&&!doc.code?'Check':'Type','純文字'],['markdown',doc.md?'Check':'FileCode','Markdown'],['codeMode',doc.code?'Check':'CodeXml','程式碼'],doc.md&&['mdView','Eye',isMDPreview?'切換至編輯':'預覽 Markdown'],'-',['tool43','SlidersHorizontal','工具列與新草稿'],['reading','CaseSensitive','字型與閱讀版面'],['wrap',p.wrap?'Check':'WrapText','自動換行'],['mono',p.mono?'Check':'Code','等寬字體'],['spell',p.spell?'Check':'SpellCheck','拼字檢查'],['manual',p.manual?'Check':'Rows2','手動調整正文高度'],['focus','Focus','切換專注模式','F9']]);break
+ case 'markdown':case 'plain':case 'codeMode':isMDPreview=false;edit(d=>{d.rich=false;d.md=k==='markdown';d.code=k==='codeMode'});break
  case 'spell':p.spell=!p.spell;qa('.text,.itemtext').forEach(t=>t.spellcheck=p.spell&&!doc.code);save();toast('拼字檢查已'+(p.spell?'啟用':'停用'));break
  default:return picAction(k,v,a,f)||artAction(k,v,a,f)||textAction(k,v,a,f)||fileAction(k,v,a,f)
  }

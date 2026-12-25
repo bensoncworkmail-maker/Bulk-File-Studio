@@ -9,14 +9,14 @@ function fixture(){
   addEventListener:(name,handler)=>events.set(name,handler)};
  const draft={id:crypto.randomUUID(),version:1,title:'Note',body:'Text',type:'text',items:[],attachments:[]};
  let settings,stickerUpdate;
- const api={data:async()=>({drafts:[draft],sheets:[],preferences:{draftDropMode:'link'}}),schedule:async()=>[],
+ const api={onSurface(){},tagSnapshot:async()=>({records:[],others:[]}),data:async()=>({drafts:[draft],sheets:[],preferences:{draftDropMode:'link'}}),schedule:async()=>[],
   panelRead:async()=>structuredClone(draft),pathForFile:file=>file.path,onClose(){},onSelect(){},onStickerPins(){},
   onSettings:fn=>settings=fn,onStickerBodySaved:fn=>stickerUpdate=fn,inspect:async()=>({size:30}),
   attach:async(...args)=>{calls.push(args);draft.version++;draft.attachments=[{key:'a',path:'/managed/a.txt',type:'file',managed:true,originalPath:args[2][0]}];return structuredClone(draft);}};
  const window={draftContent:require('../src/draft-content'),draftAPI:api,addEventListener(){}};
- const context=vm.createContext({structuredClone,window,document,ResizeObserver:class{observe(){}},pics:{},icons:{File:''},setTimeout,clearTimeout,console});
+ const context=vm.createContext({localStorage:{getItem(){},setItem(){}},structuredClone,window,document,ResizeObserver:class{observe(){}},pics:{},icons:{File:''},setTimeout,clearTimeout,console});
  const run=script=>vm.runInContext(script,context);
- for(const f of ['ui-base','editor','attachments','flows','scenarios','actions','smart','ocr','extra','reading','layout','canvas','code','proof','tours'])run(fs.readFileSync(require.resolve('../src/draft-'+f+'.js'),'utf8'));
+ for(const f of ['ui-base','editor','attachments','flows','scenarios','actions','smart','ocr','extra','reading','layout','canvas','code','proof','tours','advanced','rich','grid','selection','controls','modules','examples','native-pages'])run(fs.readFileSync(require.resolve('../src/draft-'+f+'.js'),'utf8'));
  context.drawCoast=context.scheduleArt=()=>'';context.raster=async()=>'';
  run('loadImage=async()=>({})');
  context.warn=(...m)=>warnings.push(m);

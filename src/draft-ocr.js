@@ -167,7 +167,7 @@ async function readSelection(o){
   if(useWindows(o,lang)){
    scanMessage('正在使用本機 Windows OCR 辨識選取範圍…')
    try{
-    const result=await api.inspect(o.doc.id,versionOf(o.doc),o.doc.files.indexOf(o.f),'ocr',{lang,data:c.toDataURL('image/png')})
+    const result=api.gallery?await api.recognize(lang,c.toDataURL('image/png')):await api.inspect(o.doc.id,versionOf(o.doc),o.doc.files.indexOf(o.f),'ocr',{lang,data:c.toDataURL('image/png')})
     if(!alive())return
     html('engineLabel','Windows · '+E(result.language||ocrLanguages[lang]))
     return finish(result.text,result.text.trim()?'本機辨識完成。請核對專有名詞和數字。':'找不到文字，請調整選取範圍。',result.text.trim()?'':'warn')

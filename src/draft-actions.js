@@ -3,11 +3,6 @@
 function renameNote(d){dialog('重新命名草稿',F('標題（選填）',T('newName',d.title,title(d),'maxlength="200"')),cancel()+primary('saveTitle:'+d.id,'儲存'),420,'Pencil');$('newName').select()}
 function noteMenu(d,a){if(!d)return;menu(a,title(d),[['open:'+d.id,'FileText','開啟草稿'],['renameDoc:'+d.id,'Pencil','重新命名'],['clone:'+d.id,'CopyPlus','複製草稿'],['tags:'+d.id,'Tags','管理標籤'],'-',(p.stickers||d.pin)&&['pin:'+d.id,d.pin?'PinOff':'Pin',d.pin?'檢視或取消桌面便條':'釘選為桌面便條'],p.rem&&['remind:'+d.id,'Bell','設定提醒'],['export:'+d.id,'FileDown','另存與匯出'],['send:'+d.id,'Send','送往資料工作區'],'-',['delete:'+d.id,'Trash2','刪除草稿','Del','danger']])}
 function menuFor(a,dic,cur,key,h){menu(a,h,Object.entries(dic).map(([k,t])=>[key+':'+k,cur===k?'Check':'',t,'',cur===k?'accent':'']))}
-function tagEditor(){
- let candidates=[...new Set(docs().flatMap(d=>d.tags))]
- dialog('管理標籤','<div class="stack">'+F('標籤',T('tagInput',doc.tags.join('，'),'旅行，攝影','maxlength="240"'),'使用逗號分隔多個標籤。')+'<div class="quick">'+candidates.map((s,i)=>B('pickTag:'+i,'',E(s),doc.tags.includes(s)?'on':'')).join('')+'</div></div>',cancel()+primary('saveTags','完成'),460,'Tags')
- $('tagInput').focus()
-}
 function tagInput(){return [...new Set(val('tagInput').split(/[,，、\n]/).map(t=>t.trim().replace(/^#/,'')).filter(Boolean))]}
 function tokenRemove(f,also=false){
  let n=doc.body.split(marker(f.id)).length-1
@@ -20,7 +15,7 @@ function closeApp(){if(!scene)return closeNative();if(forceError||saveStatus==='
 function act(code,a){
  const [k,...rest]=code.split(':'),v=rest.join(':'),i=Number(v),d=docs().find(o=>o.id===v)||doc,f=att(v)
  if(['tags','pin','remind','export','send'].includes(k)&&v&&d!==doc){if(conflict)return showConflict();switchDraft(d.id)}
- if(v3Action(k,v,i,a,f))return
+ if(v4Action(k,v,i,a,f)||v3Action(k,v,i,a,f))return
  if(v2Action(k,v,i,a,f))return
  if(!scene&&dispatchNative(k,d,f,v))return
  switch(k){
@@ -237,7 +232,7 @@ document.addEventListener('keydown',e=>{
  if(k==='f1')return handle('guide')
  if(k==='f9')return handle('focus')
  if(cmd&&k==='s'&&!e.shiftKey)return handle('save')
- if(t.matches('.itemtext')&&k==='enter'){e.preventDefault();addItem(+t.closest('.task').dataset.item+1);return}
+ if(t.matches('.itemtext')&&k==='enter'&&!e.shiftKey){e.preventDefault();addItem(+t.closest('.task').dataset.item+1);return}
  if(k==='enter'&&t.id==='needle')return handle(e.shiftKey?'prevHit':'nextHit')
  if(k==='enter'&&t.id==='title'){e.preventDefault();locate(0);return}
  if(k==='contextmenu'||k==='f10'&&e.shiftKey){if(context(t,t))e.preventDefault();return}

@@ -159,7 +159,7 @@ function handlers(get,{configure,reminders,notify,reveal}){
  async function choose(id,version,folder,method,index){
   const app=service(),d=current(id,version),relink=index!==undefined;
   if(relink&&(!Number.isInteger(index)||!d.attachments[index]))throw Error('附件已移除');
-  const r=await app.dialog.showOpenDialog(app.window,{title:relink?'重新連結來源':'加入附件',properties:[folder?'openDirectory':'openFile',...relink?[]:['multiSelections']]});
+  const r=await app.dialog.showOpenDialog(app.window?.host||app.window,{title:relink?'重新連結來源':'加入附件',properties:[folder?'openDirectory':'openFile',...relink?[]:['multiSelections']]});
   if(r.canceled||!r.filePaths.length)return {canceled:true};
   if(!relink)return app.attach(id,version,r.filePaths,method);
   const source=locationPath(r.filePaths[0]);
@@ -202,7 +202,7 @@ function handlers(get,{configure,reminders,notify,reveal}){
    return {data:image.getSize().width>920?image.resize({width:920}).toDataURL():image.toDataURL(),size:r.size};
   }
   if(!['inline','window','system'].includes(action))throw Error('附件操作無效');
-  return app.onPreview(src,action,app.window);
+  return app.onPreview(src,action,app.window?.host||app.window);
  }
  async function output(id,version,{kind,name,index,suffix,recovery,selection,canvas}){
   const app=service(),original=current(id,version);
@@ -234,7 +234,7 @@ function handlers(get,{configure,reminders,notify,reveal}){
   if(!rendered&&kind==='pic'&&(!Number.isInteger(index)||!picture(file?.path||'')))throw Error('請選擇圖片');
   if(!['zip','pic'].includes(kind)&&!d.body.trim()&&!d.items.length)throw Error('沒有可匯出的文字，請選圖片或 ZIP');
   const extension=rendered?'png':kind==='pic'?path.extname(file.path).slice(1):kind==='zip'?'zip':ext.extension(suffix);
-  const r=await app.dialog.showSaveDialog(app.window,{defaultPath:clean(name)+'.'+extension,filters:['pic','zip'].includes(kind)?[{name:extension.toUpperCase(),extensions:[extension]}]:ext.filters(extension)});
+  const r=await app.dialog.showSaveDialog(app.window?.host||app.window,{defaultPath:clean(name)+'.'+extension,filters:['pic','zip'].includes(kind)?[{name:extension.toUpperCase(),extensions:[extension]}]:ext.filters(extension)});
   if(r.canceled||!r.filePath)return {canceled:true};
   const dest=assertLocalPath(r.filePath);
   if(inside(path.dirname(app.imageDir),dest)||[...original.attachments,...d.attachments].some(f=>f.path.toLowerCase()===dest.toLowerCase()))throw Error('請選擇程式資料目錄和原始附件以外的位置');

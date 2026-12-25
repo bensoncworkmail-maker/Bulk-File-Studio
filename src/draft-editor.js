@@ -37,7 +37,7 @@ function syncButtons(){
 }
 function updateMetaTime(){if($('when'))$('when').textContent='更新於 '+dt(doc.updated)}
 function metaTags(){
- html('meta',doc.tags.map((t,i)=>B('tags','',E(t),'tag tone'+i%4,'管理標籤')).join('')+B('tags','Plus',doc.tags.length?'':'新增標籤','tag addtag','編輯標籤')+'<span class="date">'+I('Clock3',14)+'<span id="when"></span></span><span class="grow"></span>'+vTools()+B('format','', (doc.code?'程式碼':doc.md?'Markdown':'純文字')+I('ChevronDown',13),'sm muted','編輯格式與顯示')+(doc.md?B('mdView',isMDPreview?'SquarePen':'Eye',isMDPreview?'編輯':'預覽','sm on','切換 Markdown 編輯與預覽'):''))
+ html('meta',doc.tags.map((t,i)=>B('tags','',E(t),'tag tone'+(tagFor(t,'draft',doc)?.color??i%4),'管理標籤')).join('')+B('tags','Plus',doc.tags.length?'':'新增標籤','tag addtag','編輯標籤')+'<span class="date">'+I('Clock3',14)+'<span id="when"></span></span><span class="grow"></span>'+vTools()+B('format','', (doc.rich?'格式化文字':doc.code?'程式碼':doc.md?'Markdown':'純文字')+I('ChevronDown',13),'sm muted','編輯格式與顯示')+(doc.md?B('mdView',isMDPreview?'SquarePen':'Eye',isMDPreview?'編輯':'預覽','sm on','切換 Markdown 編輯與預覽'):''))
  updateMetaTime();mdTools()
 }
 function renderBodyBlocks(){
@@ -67,7 +67,7 @@ function renderTaskList(){
  let area=$('tasks');if(!area)return;area.hidden=doc.type==='text'
  if(area.hidden)return
  const d=doc,done=d.items.filter(r=>r.status==='done').length
- area.innerHTML='<div class="between"><h3>'+types[d.type]+'</h3><span id="taskInfo" class="inline">'+(d.type==='timeline'?'<small>輸出時依日期排序</small>':'<span class="progress"><i ></i></span>')+'<small>'+progress(d)+'</small></span><span class="grow"></span>'+B('addItem','Plus','新增項目','sm accent','新增項目，最多 30 項',d.items.length>=30?'disabled':'')+'</div>'+d.items.map((r,i)=>'<div class="task '+(r.status==='done'&&d.type==='checklist'?'done':'')+'" data-item="'+i+'"><span class="dragitem" draggable="true" title="拖曳排序">'+I('GripVertical',14)+'</span>'+(d.type==='checklist'?'<input aria-label="完成項目 '+(i+1)+'" type="checkbox" '+(r.status==='done'?'checked':'')+'>':d.type==='workflow'?S('step'+i,states,r.status,'aria-label="狀態" class="tone'+({active:2,pending:3,done:1})[r.status]+'"'):'<input aria-label="事件日期" type="date" value="'+E(r.date)+'">')+T('item'+i,r.name,'項目名稱','class="itemtext" aria-label="項目 '+(i+1)+'" maxlength="180"')+B('itemmenu:'+i,'Ellipsis','','btn sm','項目操作')+'</div>').join('')+(d.items.length?'':empty(typeIc[d.type],'還沒有項目','每份草稿可加入 30 個項目。',B('addItem','Plus','新增第一項','on')))
+ area.innerHTML='<div class="between"><h3>'+types[d.type]+'</h3><span id="taskInfo" class="inline">'+(d.type==='timeline'?'<small>輸出時依日期排序</small>':'<span class="progress"><i ></i></span>')+'<small>'+progress(d)+'</small></span><span class="grow"></span>'+B('addItem','Plus','新增項目','sm accent','新增項目，最多 30 項',d.items.length>=30?'disabled':'')+'</div>'+d.items.map((r,i)=>'<div class="task '+(r.status==='done'&&d.type==='checklist'?'done':'')+'" data-item="'+i+'"><span class="dragitem" draggable="true" title="拖曳排序">'+I('GripVertical',14)+'</span>'+(d.type==='checklist'?'<input aria-label="完成項目 '+(i+1)+'" type="checkbox" '+(r.status==='done'?'checked':'')+'>':d.type==='workflow'?S('step'+i,states,r.status,'aria-label="狀態" class="tone'+({active:2,pending:3,done:1})[r.status]+'"'):'<input aria-label="事件日期" type="date" value="'+E(r.date)+'">')+taskField43('item'+i,r.name,'項目名稱','class="itemtext" aria-label="項目 '+(i+1)+'" maxlength="180"')+B('itemmenu:'+i,'Ellipsis','','btn sm','項目操作')+'</div>').join('')+(d.items.length?'':empty(typeIc[d.type],'還沒有項目','每份草稿可加入 30 個項目。',B('addItem','Plus','新增第一項','on')))
  const meter=q('.progress i',area);if(meter)meter.style.width=(done/Math.max(1,d.items.length)*100)+'%'
 }
 function reorder(from,to){if(from===to||to<0||to>=doc.items.length)return;edit(d=>d.items.splice(to,0,d.items.splice(from,1)[0]),false);tasks();$('item'+to)?.focus()}
@@ -78,7 +78,7 @@ function paper(){
  $('title').oninput=()=>edit(d=>d.title=val('title'),false,'title')
  metaTags();bodyView();tasks()
 }
-function render(keep=false){
+function render(keep=false){if(surface==='ws'&&$('veil').hidden)wsFiles=null;
  let top=keep?$('paper').scrollTop:0,side=$('list')?.scrollTop||0,atch=keep?$('attachments')?.scrollTop:0
  let root=document.documentElement;root.dataset.theme=p.theme;root.dataset.density=p.density;root.style.setProperty('--fs',p.font+'px');root.style.setProperty('--im',p.im+'px')
  topbar();rail();toolbar();paper();rightPane();status();layout();$('paper').scrollTop=top;$('list').scrollTop=side;if($('attachments'))$('attachments').scrollTop=atch||0
@@ -89,14 +89,14 @@ function updateNotice(){
  hide('notice',!conflict&&!failed);if(conflict)html('notice','<div class="row">'+I('TriangleAlert')+'桌面便條也有修改。原文已保留，請選擇要採用的版本。'+B('conflict','GitCompare','比較版本','sm outline')+'</div>')
  else if(failed)html('notice','<div class="row">'+I('TriangleAlert')+'無法儲存，編輯內容仍在畫面中。'+B('save','RefreshCw','重試','outline sm')+B('export','Download','匯出備份','sm')+'</div>')
 }
-function switchDraft(id,clean=false){
+function prev_switchDraft(id,clean=false){
  if(conflict&&id!==doc.id)return showConflict();if(doc?.id!==id)sendData=null
  batchSet=null;let prev=doc;state.id=id;live();if(prev!==doc){cursor=doc?.body.length||0;folded=new Set();mode='';attFilter='all';hide('find');isMDPreview=false;typing=''}
  if(!scene&&doc)loadThumbs(doc);if(clean){query='';filter='all'}
  overlay='';render();save();q('.note.active')?.scrollIntoView({block:'nearest'})
 }
 function room(){if(docs().length<50)return true;dialog('已達草稿上限','最多可保留 50 份草稿。請先備份並刪除不需要的草稿，或送往工作區。',cancel('close','返回清單')+primary('export','匯出目前草稿'),435,'CircleAlert');return false}
-function addDoc(d=blank({md:p.md})){if(conflict)return showConflict();if(!room())return;state.docs.unshift(d);switchDraft(d.id,true);q('.text')?.focus()}
+function prev_addDoc(d=blank({md:p.md})){if(conflict)return showConflict();if(!room())return;state.docs.unshift(d);switchDraft(d.id,true);q('.text')?.focus()}
 function cloneNote(d,label='副本'){return {...copy(d),backupOf:'',originTitle:'',title:(title(d).slice(0,181)+' · '+label),id:uid(),updated:Date.now(),created:Date.now(),pin:false,rev:1}}
 function deleteDoc(d){state.docs=docs().filter(o=>o!==d);undoMap.delete(d.id);if(d===doc){conflict=null;switchDraft(docs()[0]?.id)}else{render(true);save()}}
 function askDelete(d){ask('刪除草稿？','<p>將刪除「'+E(title(d))+'」。此操作無法復原。</p>'+hint('已建立的獨立提醒與來源檔案會保留。'+(d.pin?'桌面便條會一併取消釘選。':''),'warn'),'刪除草稿',()=>{if(!scene)return deleteNative(d);deleteDoc(d);toast('已刪除草稿')},true)}
@@ -113,7 +113,7 @@ function findOpen(){if(!doc)return;overlay='';layout();if(isMDPreview){isMDPrevi
 let hits=[],hit=-1
 function scan(dir=0,replace=0){
  let s=val('needle'),l=s.length;if(!l)return html('matches','')
- if(!dir&&!replace){hits=[];hit=-1;for(let t of qa('#body .text')){let i=0;while((i=t.value.indexOf(s,i))!==-1){hits.push(i+Number(t.dataset.off));i+=l}}}
+ if(!dir&&!replace){hits=[];hit=-1;for(let t of (doc.rich||visualGrid()?[{value:doc.body.replace(refsFor(doc),x=>' '.repeat(x.length)),dataset:{off:0}}]:qa('#body .text'))){let i=0;while((i=t.value.indexOf(s,i))!==-1){hits.push(i+Number(t.dataset.off));i+=l}}}
  else if(replace){let n=replace===2?hits:[hits[Math.max(hit,0)]];let str=doc.body;for(let i of [...n].reverse())if(str.slice(i,i+l)===s)str=str.slice(0,i)+val('repl')+str.slice(i+l);if(lim(str))return toast('取代後超過字數上限。','CircleAlert');if(str!==doc.body)edit(d=>d.body=str);return scan()}
  else if(hits.length){hit=hit<0?(dir===1?0:hits.length-1):(hit+dir+hits.length)%hits.length;locate(hits[hit],l)}
  html('matches',hits.length?(hit<0?hits.length+' 處':(hit+1)+' / '+hits.length):'找不到')

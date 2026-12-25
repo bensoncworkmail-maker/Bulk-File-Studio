@@ -3,7 +3,7 @@
 originalIDs.clear();for(let s of guides)originalIDs.add(s.id)
 Object.assign(groups,{media42:'圖文編排與定位',art:'自由畫布',reading42:'閱讀與輸入',syntax42:'程式碼與格式化',compare42:'OCR 校對與附件',protection42:'可靠性與視窗'})
 const v3dn=(n,t,d,run,setup,idx=0)=>sceneDef('core','DN'+n,t,d,idx,run,setup)
-function priority(s){
+function priority(s){if(s.rank)return s.rank;
  if(!s.id.startsWith('DN')||originalIDs.has(s.id))return basePriority(s)
  const n=Number(s.id.slice(2));return [57,58].includes(n)?'P2':n===31||n>=42&&n<=56?'P1':'P0'
 }

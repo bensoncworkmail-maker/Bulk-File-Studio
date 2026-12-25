@@ -280,7 +280,9 @@ function captureController(){
  if(!capture)capture=new FloatingCapture({BrowserWindow,screen,secureWindow,size:()=>desktop.settings.toolWindowSizes.capture,remember:window=>rememberAuxSize('capture',window),parent:()=>{if(!floating||floating.isDestroyed())showFloating();return floating;},settings:()=>desktop.settings,notesStore,favorites,notesChanged,notifyFavorites,choosePaths:async(kind,parent)=>{const value=await dialog.showOpenDialog(parent,{title:kind==='folder'?'連結資料夾':'連結檔案',properties:[kind==='folder'?'openDirectory':'openFile','multiSelections']});return value.canceled?[]:value.filePaths;}});return capture;
 }
 function draftNotes(){
- return drafts??=new DraftNotes({BrowserWindow,screen,nativeImage,dialog,secureWindow,desktop,store:notesStore,settings:()=>desktop.settings,
+ return drafts??=new DraftNotes({
+  surface:typeof require('electron').WebContentsView!=='function'?null:(options,page)=>new(require('./draft-surface').DraftSurface)({BrowserWindow,WebContentsView:require('electron').WebContentsView,main:()=>win,secure:secureWindow,options,page}),
+  BrowserWindow,screen,nativeImage,dialog,secureWindow,desktop,store:notesStore,settings:()=>desktop.settings,
   onMoved:syncFavoriteMoves,profile:app.getPath('userData'),imageDir:path.join(app.getPath('userData'),'draft-images'),onError:error=>diagnostics.record('main','draft-notes',error),
   onPreview:(filepath,mode,parent)=>productivity.previewFile(filepath,mode,parent),onStandaloneReminder:input=>{const value=recordReminders.save(input);send(win,'record-reminders-changed',value);return value;},onSent:notesChanged,onRemind:recordId=>{
    focusMain();
@@ -289,10 +291,10 @@ function draftNotes(){
    else show();
  },quit:()=>app.quit()});
 }
-function openDrafts(){
+function openDrafts(page=false){
  if(fs.existsSync(path.join(app.getPath('userData'),'profile-transaction.json')))throw new Error('上次更新未能完成，請重新啟動程式以復原原有資料');
  closeFloatingMenu();
- return draftNotes().open();
+ return draftNotes().open(page===true);
 }
 let promptBuilder,workspaceImageService;
 function workspaceImages(){
@@ -371,9 +373,9 @@ function secureWindow(window){
   window.webContents.on('will-attach-webview',event=>event.preventDefault());
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   window.webContents.on('context-menu',(_,params)=>{
-    if(params.pageURL?.endsWith('/snippet-capture.html'))return;
+    if(params.pageURL?.endsWith('/snippet-capture.html')||params.pageURL?.endsWith('/draft-notes.html')&&params.isEditable)return;
     const template=snippetCapture?snippetContextMenu(params,body=>snippetCapture.open(body)):[];
-    if(template.length)Menu.buildFromTemplate(template).popup({window,x:params.x,y:params.y,callback:recoverFloatingPins});
+    if(template.length)Menu.buildFromTemplate(template).popup({window:window.host||window,x:params.x,y:params.y,callback:recoverFloatingPins});
   });
   window.on('closed',()=>{if(window!==win)recoverFloatingPins();});
 }
@@ -511,13 +513,31 @@ app.whenReady().then(() => {
     shortcutRecording=true;closeSnippetPicker();globalShortcut.unregisterAll();return {capturing:true};
   });
   handle('draft-open',openDrafts);
+  handle('draft-page',()=>openDrafts(true));
+  function draftNavigate(where,id){
+   if(!['win','draft','ws','fav','track','snips'].includes(where)||typeof id!=='string'||id.length>128)throw Error('無效的頁面');
+   if(where==='win')return drafts.window.mount(false);
+   focusMain();
+   if(where==='draft')return drafts.window.mount(true);
+   drafts.window.leave();
+   if(where==='ws'&&id)navigateWorkspace(id);
+   else if(where==='fav')send(win,'studio-search-target',{kind:'favorite',id});
+   else if(where==='track')send(win,'open-app-page',{everything:id});
+   else send(win,'open-app-page',where==='snips'?'snippets':'notes');
+  }
   const draftPanel=require('./draft-workspace').handlers(draftNotes,{
    configure:patch=>configureDesktop(patch),reminders:()=>recordReminders,
    notify:value=>send(win,'record-reminders-changed',value),reveal:filename=>shell.showItemInFolder(filename)
   });
+  require('./workspace-gallery').register({handle,ipcMain,WebContentsView:require('electron').WebContentsView,
+   main:()=>win,secure:secureWindow,settings:()=>desktop.settings,assets:draftPanel.scanAssets});
   const draftHandlers={
+   tagSnapshot:()=>require('./draft-tags').snapshot(notesStore(),favorites),
+   linkTags:changes=>require('./draft-tags').relink(changes,{store:notesStore(),favorites,tracking:everythingTracking,notesChanged,notifyFavorites}),
+   navigate:draftNavigate,
+   captureSnippet:body=>{if(typeof body!=='string'||!body.trim()||body.length>100000)throw Error('文字片段無效');snippetCapture.open(body);},
    ...draftPanel,choose:(...args)=>fileOperation(()=>draftPanel.choose(...args)),output:(...args)=>fileOperation(()=>draftPanel.output(...args)),
-   data:()=>({...drafts.data(),stickerIds:stickerService.draftPins()}),read:id=>notesStore().draft(id),new:()=>notesStore().createDraft(),
+   data:()=>({...drafts.data(),inMain:!!drafts.window.inMain,stickerIds:stickerService.draftPins()}),read:id=>notesStore().draft(id),new:()=>notesStore().createDraft(),
    'sticker-pin':(id,version,pinned)=>{stickerService.changeDraft(id,version,pinned);return stickerService.draftPins();},
    save:(...args)=>drafts.save(...args),configure:patch=>drafts.configure(patch),export:(...args)=>drafts.export(...args),preview:(...args)=>drafts.preview(...args),remind:(...args)=>drafts.remind(...args),
    attach:(...args)=>fileOperation(()=>drafts.attach(...args)),paste:(...args)=>drafts.paste(...args),image:(...args)=>drafts.image(...args),

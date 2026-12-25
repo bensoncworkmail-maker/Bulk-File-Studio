@@ -17,17 +17,21 @@ let started=false;
 const steps=[];
 const test=(condition,name)=>{assert.ok(condition,name);steps.push(name);};
 
-let panel;
+let panel,gallery;
 const errors=[];
-app.on('browser-window-created',(_,win)=>{
- win.webContents.on('console-message',(msg)=>{
-  if(win.webContents.getURL().endsWith('draft-notes.html')&&msg.level==='error'&&!/frame-ancestors/.test(msg.message)){
+app.on('web-contents-created',(_,contents)=>{
+ contents.on('console-message',(msg)=>{
+  if(contents.getURL().endsWith('draft-notes.html')&&msg.level==='error'&&!/frame-ancestors/.test(msg.message)){
    errors.push(msg.message);console.error(msg.message,msg.lineNumber);
   }
  });
- win.webContents.once('did-finish-load',()=>{
-  const url=win.webContents.getURL();
-  if(url.endsWith('draft-notes.html'))panel=win;
+ contents.once('did-finish-load',()=>{
+  const url=contents.getURL(),win=BrowserWindow.fromWebContents(contents);
+  if(url.endsWith('draft-notes.html')&&panel)gallery=contents;
+  else if(url.endsWith('draft-notes.html')){
+   const owner=BrowserWindow.getAllWindows().find(w=>w.getTitle().startsWith('草稿筆記'));
+   panel={webContents:contents,close:()=>owner.close(),isDestroyed:()=>contents.isDestroyed(),setContentSize:(w,h)=>owner.setContentSize(w,h)};
+  }
   if(started||!url.endsWith('index.html'))return;
   started=true;
   run(win).then(()=>app.exit(0)).catch(async e=>{
@@ -56,7 +60,7 @@ async function run(win){
  const scale=await js('devicePixelRatio');
  const capture=async id=>fs.writeFileSync(dest+'-'+id+'.png',(await panel.webContents.capturePage()).toPNG());
  test((await js("typeof require==='undefined' && !!window.draftAPI")),'sandboxed draft window');
- test(await js("originalIDs.size===130&&originalIDs.has('UI16')&&guides.length===230&&new Set(guides.map(x=>x.id)).size===230"),'230 unique scenarios');
+ test(await js("prior43.size===230&&originalIDs.size===130&&originalIDs.has('UI16')&&guides.length===330&&new Set(guides.map(x=>x.id)).size===330"),'330 unique scenarios');
  const first=await js('doc.id');
  await js("edit(d=>{d.title='草稿資料測試';d.body='確認本機儲存';d.tags=['測試'];d.md=true;})");
  await wait(()=>js("saveStatus==='ok'"));
@@ -160,7 +164,7 @@ async function run(win){
     await delay(40);await capture(width+'-'+id);
    }
   }
-  test(true,'230 scenarios at '+width);
+  test(true,'330 scenarios at '+width);
  }
  await js('go(null)');
  test(before===await js("JSON.stringify(state.docs.map(d=>[d.id,d.body,versionOf(d)]))"),'guide restores active drafts');
@@ -219,6 +223,50 @@ async function run(win){
  await js("go(guides.find(s=>s.id==='DN54'))");
  test(await js("act('toggleRaw');ocrSession.showRaw&&$('ocrText').readOnly"),'DN54 raw OCR review is read-only');
  await js("go(null)");
+
+ // Native operations run on a temporary SQLite profile, outside any scene.
+ await js("p.new43='rich';p.md=false;p.bar43='pin';newNative()");
+ test(await js("doc.rich&&!!q('.rt43')&&!!$('size43')"),'NV08/09 new formatted draft and pinned controls');
+ await js("edit(d=>{d.body='海岸相片';d.tags=['拍攝']});locate(0,2);rememberRange();richCommand('size43','22');flush()");
+ test(await js("q('.rt43 span')?.style.fontSize==='22px'"),'RT02 local font size');
+ const richId=await js('doc.id');
+ const nativeState=await js("JSON.stringify([doc.id,doc.body,historyOf().back.length,cursor])");
+ await js("api.navigate('draft','')");
+ await wait(()=>js("inMain43&&!!q('[data-a=\"nav43:win\"]')"));
+ test(nativeState===await js("JSON.stringify([doc.id,doc.body,historyOf().back.length,cursor])"),'NV01/02 same renderer, undo stack and caret when docking');
+ await js("api.navigate('ws','')");
+ await win.webContents.executeJavaScript("workspaceAPI.draftPage()");
+ await wait(()=>js("inMain43"));
+ test(await js("doc.id")==richId,'NV03 exact draft after main workspace navigation');
+ await js("api.navigate('win','')");
+ await wait(()=>js("!inMain43"));
+ await js("cursor=doc.body.length;addGrid([['拍攝','時間'],['瑞芳','08:40']]);flush()");
+ test(await js("qa('.grid43 [data-rc]').length===4&&q('.grid43 th')===document.activeElement"),'TB01/02 four editable cells at caret');
+ await js("q('.grid43 td').textContent='海岸';q('.grid43 td').dispatchEvent(new Event('input'));flush()");
+ test(await js("doc.body.includes('海岸 | 08:40')"),'TB03 synchronized pipe notation');
+ await js("setSelect(true,[0,1]);bulk43('del');flush()");
+ test(await js("!doc.body.includes('海岸')"),'MS07 batch removal');
+ await js("undo(false);flush()");
+ test(await js("doc.body.includes('海岸相片')&&!!q('.grid43')"),'MS08 one-step undo');
+ await js("tagEditor();$('tagInput').value='攝影，構圖';act('saveTags');flush()");
+ test(await js("(async()=>{let d=await api.read(doc.id);return d.layout.rich&&d.layout.tagRefs.length===2&&d.layout.marks[0].spans[0].style.fontSize==='22px'})()"),'RT/TG02 typed formatting and scoped tags persisted');
+ const previousPanel=panel;previousPanel.close();await wait(()=>previousPanel.isDestroyed());await open();
+ await js("switchDraft("+JSON.stringify(richId)+");flush()");
+ test(await js("q('.rt43 span')?.style.fontSize==='22px'&&q('.grid43 td')?.textContent==='海岸'&&p.new43==='rich'"),'RT/TB round trip after native close and reopen');
+ const input=await js("pics.time");
+ await win.webContents.executeJavaScript('workspaceAPI.gallery('+JSON.stringify([{name:'海岸時刻.png',source:input},{name:'圖二.png',source:input}])+',0,false)');
+ await wait(()=>gallery&&gallery.executeJavaScript("!!document.getElementById('pic')?.naturalWidth"));
+ const read=expr=>gallery.executeJavaScript(expr,true);
+ test(await read("!api.savePanel&&!api.send&&!api.newDraft&&imgs().length===2"),'WV04 isolated read-only image gallery');
+ await read("act('nextPic');act('full')");
+ test(await read("currentPic.name==='圖二.png'&&$('dialog').classList.contains('full')"),'WV05/06 next image and full screen');
+ await read("act('full');act('ocr:'+currentPic.id)");
+ await wait(()=>read("!!$('ocrText')&&!ocrSession.busy"));
+ test(await read("!q('[data-a=ocrInsert]')&&$('ocrText').value.includes('08:40')"),'WV09 read-only local OCR, no draft insertion');
+ await read("closeDialog(true);act('close')");
+ await wait(()=>gallery.isDestroyed());
+ test(await js('doc.id')===richId,'WV07 underlying draft remains available');
+
 
  assert.deepEqual(errors,[]);
  fs.writeFileSync(dest+'.json',JSON.stringify({platform:process.platform,electron:process.versions.electron,version:app.getVersion(),scale,steps,evidence}));

@@ -1,7 +1,7 @@
 'use strict';
 
 let prefsTab='editor',tmpPrefs
-function settings(which='editor',keep=false){
+function prev_settings(which='editor',keep=false){
  if(!keep)tmpPrefs={...p};let a=tmpPrefs;prefsTab=which
  const num=(key,label,low,high,cap='')=>F(label,'<input type="number" id="pref-'+key+'" min="'+low+'" max="'+high+'" step="1" value="'+a[key]+'">',cap)
  const sel=(key,label,items,cap='')=>F(label,S('pref-'+key,items,a[key]),cap),ck=(key,label)=>C('pref-'+key,label,a[key])
@@ -16,8 +16,8 @@ function settings(which='editor',keep=false){
 function captureSettings(){for(let x of qa('[id^="pref-"]')){let k=x.id.slice(5);if(x.type==='number'&&(!x.value||!x.checkValidity())){x.focus();toast('請輸入 '+x.min+' 至 '+x.max+' 之間的整數。','CircleAlert');return false}
  tmpPrefs[k]=x.type==='checkbox'?x.checked:typeof defaults[k]==='number'?Number(x.value):x.value}
  return true}
-function keys(){dialog('快捷鍵', '<div class="stack">'+meta([['新增草稿','Ctrl+N'],['立即儲存','Ctrl+S'],['另存與匯出','Ctrl+Shift+S'],['搜尋草稿','Ctrl+K'],['搜尋及取代正文','Ctrl+F'],['顯示或收合清單','Ctrl+B'],['附件面板','Alt+A'],['建立或編輯提醒','Alt+R'],['復原與重做','Ctrl+Z / Ctrl+Y'],['刪除清單中的草稿','Delete'],['開啟操作選單','Shift+F10'],['專注模式','F9'],['情境導覽','F1'],['圖片把手縮放','方向鍵 · Shift 加速'],['還原圖片','Enter 或按兩下把手'],['移動圖片引用','六點把手 · Alt + ↑ / ↓'],['並排圖片','六點把手 · Alt + ← / →'],['相對自由定位','Alt + 水平拖動圖片'],['移動畫布物件','方向鍵 · Shift 加速'],['複製畫布物件','Ctrl+D'],['格式化程式碼','Ctrl+Shift+F'],['OCR 框選','拖曳 · 方向鍵微調'],['分隔線調整','← / → · Home / End'],['還原分隔線','Enter 或按兩下'],['圖片切換與縮放','← / → · − / + · 0'],['返回或關閉','Esc']].map(([t,k])=>[t,'<kbd>'+k+'</kbd>']))+hint('瀏覽器可能優先攔截部分組合鍵。停用面板快捷鍵時，仍能使用畫面按鈕。')+'</div>',primary('close','完成'),480,'Keyboard')}
-function aboutDrafts(){dialog('草稿筆記智慧排版及進階文字編輯體驗改善','<div class="stack"><strong>Bulk File Studio v1.214.2</strong>'+hint('草稿由本機資料庫自動儲存。正文圖片可等比縮放，OCR 在本機進行。附件預設保留原始路徑。轉入工作區前可預覽內容。')+hint('方案 C+ · DS 方案 B。情境導覽使用獨立範例，離開後還原草稿，不會執行檔案移動、便條、通知或轉入。')+'</div>',B('guide','Compass','情境導覽')+primary('close','完成'),510,'Info')}
+function prev_keys(){dialog('快捷鍵', '<div class="stack">'+meta([['新增草稿','Ctrl+N'],['立即儲存','Ctrl+S'],['另存與匯出','Ctrl+Shift+S'],['搜尋草稿','Ctrl+K'],['搜尋及取代正文','Ctrl+F'],['顯示或收合清單','Ctrl+B'],['附件面板','Alt+A'],['建立或編輯提醒','Alt+R'],['復原與重做','Ctrl+Z / Ctrl+Y'],['刪除清單中的草稿','Delete'],['開啟操作選單','Shift+F10'],['專注模式','F9'],['情境導覽','F1'],['圖片把手縮放','方向鍵 · Shift 加速'],['還原圖片','Enter 或按兩下把手'],['移動圖片引用','六點把手 · Alt + ↑ / ↓'],['並排圖片','六點把手 · Alt + ← / →'],['相對自由定位','Alt + 水平拖動圖片'],['移動畫布物件','方向鍵 · Shift 加速'],['複製畫布物件','Ctrl+D'],['格式化程式碼','Ctrl+Shift+F'],['OCR 框選','拖曳 · 方向鍵微調'],['分隔線調整','← / → · Home / End'],['還原分隔線','Enter 或按兩下'],['圖片切換與縮放','← / → · − / + · 0'],['返回或關閉','Esc']].map(([t,k])=>[t,'<kbd>'+k+'</kbd>']))+hint('瀏覽器可能優先攔截部分組合鍵。停用面板快捷鍵時，仍能使用畫面按鈕。')+'</div>',primary('close','完成'),480,'Keyboard')}
+function aboutDrafts(){dialog('草稿筆記進階編輯及跨模組 UI 一致性改善','<div class="stack"><strong>Bulk File Studio v1.214.3</strong>'+hint('草稿由本機資料庫自動儲存。正文圖片可等比縮放，OCR 在本機進行。附件預設保留原始路徑。轉入工作區前可預覽內容。')+hint('方案 C+ 延伸設計 · DS 方案 B。情境導覽使用獨立範例，離開後還原草稿，不會執行檔案移動、便條、通知或轉入。')+'</div>',B('guide','Compass','情境導覽')+primary('close','完成'),510,'Info')}
 let guideTab='all',guideQuery='',guideType='all';const visited=new Set()
 const guides=[],groups={all:'全部',core:'重點改善',note:'草稿與編輯',file:'圖片及附件',task:'提醒與工作區',system:'版面與例外',audit:'可靠性',smart:'智慧圖片',scan:'文字辨識 OCR',ux:'操作與顯示'}
 function sceneDef(group,id,title,desc,index=0,run=()=>{},setup=()=>{}){guides.push({group,id,title,desc,index,run,setup})}
@@ -106,7 +106,7 @@ sys('S14','窄視窗','試用側欄收合與切換，縮窄瀏覽器會自動改
 sys('S15','停用提醒與快捷鍵','驗證停用偏好，並可在其他設定中還原。',0,()=>settings('behavior'),()=>{p.rem=p.stickers=p.shortcuts=false})
 sys('S16','結束與重開','Esc 先關閉子視窗與選單，再關閉面板。',0,()=>closeApp())
 sys('S17','還原版面與偏好','分別重設欄寬與編輯高度，按套用後生效。',0,()=>settings('layout'),()=>{p.lw=213;p.rw=385;p.manual=true;p.height=210})
-function enterScene(sc){
+function baseEnterScene(sc){
  batchSet=null;
  stopScan();if(sc)visited.add(sc.id)
  floatM?.remove();fmtJob=null;closeDialog();closeMenu();hide('toast');hide('find');if(!scene&&saveStatus==='waiting')flush();clearTimeout(saveTimer);epoch++

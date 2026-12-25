@@ -1,7 +1,7 @@
 'use strict';
 
 const figures=()=>qa('#body > figure'),byRid=id=>q('#body [data-rid="'+id+'"]')
-function inlinePhoto(f,r){
+function prev_inlinePhoto(f,r){
  let grip=B('moveHelp:'+r,'GripVertical','','tiny movePic','拖曳移動或並排 · Alt + 方向鍵移動，按一下開啟排版')
  let code=inlineImageFrame(f,r),v=viewStyle(r)
  if(folded.has(r))return code.replace('<button',grip+'<button')

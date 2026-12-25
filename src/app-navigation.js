@@ -41,6 +41,18 @@
   }
 
   const filters=document.getElementById('more-filters'),empty=document.getElementById('more-filter-empty');
+  const drafts=document.getElementById('draft-page-tab');
+  function arrangeDrafts(){
+   if(!drafts||typeof localStorage==='undefined')return;
+   let pinned=true;
+   try{pinned=JSON.parse(localStorage.getItem('draft-view-214')||'{}').pin43!==false;}catch{}
+   if(pinned&&innerWidth>=1150)bar.insertBefore(drafts,more);
+   else menu.append(drafts);
+   more.hidden=!menu.children.length;
+  }
+  if(drafts&&typeof window!=='undefined'&&window.addEventListener){
+   window.addEventListener('storage',arrangeDrafts);window.addEventListener('resize',arrangeDrafts);
+  }
   function filterMore(group='全部'){
    const keys=model.categories[group];let shown=0;
    for(const [key,tab] of tabs){
@@ -94,7 +106,7 @@
      bar.insertBefore(tab,more);
     }
    }
-   filterMore();
+   arrangeDrafts();filterMore();
    more.hidden=!menu.children.length;
    if(more.hidden)closeMore();
    if(focused===toggle&&more.hidden)(tabs.get(current)||tabs.get('home')).focus();

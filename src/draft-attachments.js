@@ -1,6 +1,6 @@
 'use strict';
 
-const isImg=f=>f?.kind==='image',imgs=()=>doc.files.filter(isImg),modeName=f=>({paste:'貼上圖片',link:'原始連結',copy:'草稿副本',move:'已移入草稿'})[f.mode],ext=f=>f.name.split('.').pop().toLowerCase(),fileinfo=f=>(f.kind==='folder'?'資料夾':mb(f.size))+' · '+(f.lost?'找不到來源':modeName(f)),folder=f=>f.kind==='folder',fmode=()=>mode||p.drop
+const isImg=f=>f?.kind==='image',imgs=()=>activeFiles().filter(isImg),modeName=f=>({paste:'貼上圖片',link:'原始連結',copy:'草稿副本',move:'已移入草稿'})[f.mode],ext=f=>f.name.split('.').pop().toLowerCase(),fileinfo=f=>(f.kind==='folder'?'資料夾':mb(f.size))+' · '+(f.lost?'找不到來源':modeName(f)),folder=f=>f.kind==='folder',fmode=()=>mode||p.drop
 function fileRow(f){
  let img=isImg(f),pdf=ext(f)==='pdf'
  return '<div class="file" data-file="'+f.id+'"><span class="fileicon tone'+(img?0:folder(f)?3:pdf?4:2)+'">'+(img?'<img alt="" src="'+getSrc(f)+'">':I(folder(f)?'Folder':'FileText',22)+(pdf?'<em>PDF</em>':''))+'</span><button class="grow" title="'+E(f.name)+'&#10;'+E(f.origin?'草稿儲存位置：'+f.path+'\n原位置：'+f.origin:f.path)+'" data-a="preview:'+f.id+'"><span class="ellipsis">'+E(photoName(f))+'</span><small class="'+(f.lost?'err':'')+'">'+fileinfo(f)+'</small></button>'+B('am:'+f.id,'Ellipsis','','btn','附件選單 · '+E(f.name))+'</div>'}
@@ -89,7 +89,7 @@ function missing(f){problem('找不到來源檔案',f.path+' 已移動或無法�
 function preview(f,how=p.preview,restricted=false){
  if(!f)return
  if(f.lost)return missing(f)
- if(!scene&&how!=='ask'&&!restricted)return inspectNative(f,how)
+ if(!scene&&!api.gallery&&how!=='ask'&&!restricted)return inspectNative(f,how)
  if(how==='system')return systemOpen(f)
  if(how==='ask')return dialog('選擇開啟方式','<div class="stack"><strong>'+E(f.name)+'</strong>'+option('inline:'+f.id,'Eye','視窗內預覽','在草稿筆記中檢視')+option('window:'+f.id,'Maximize2','獨立視窗','在獨立視窗檢視')+option('system:'+f.id,'ExternalLink','系統預設程式','由 Windows 選擇程式',2)+'</div>','',440,'Eye')
  if(folder(f))return fileInfo(f)

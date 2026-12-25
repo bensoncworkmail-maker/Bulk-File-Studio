@@ -35,13 +35,14 @@ class DraftNotes{
  owns(event){
   return ownsPage(event,this.window,'draft-notes.html');
  }
- open(){
-  if(this.active){this.window.show();this.window.focus();return {opened:true,popup:true};}
+ open(page=false){
+  if(this.active){this.window.mount?.(page);this.window.show();this.window.focus();return {opened:true,popup:true};}
   this.ready=false;this.allowClose=false;this.quitAfterClose=false;
   const {draftWindowWidth:width,draftWindowHeight:height}=this.settings();
   const bounds=this.desktop.bounds('draft',this.screen.getAllDisplays(),{width,height,minWidth:460,minHeight:460});
-  const win=new this.BrowserWindow({...bounds,autoHideMenuBar:true,title:'草稿筆記 · Bulk File Studio',
-   webPreferences:{preload:path.join(__dirname,'draft-notes-preload.js'),contextIsolation:true,sandbox:true,nodeIntegration:false,devTools:false}});
+  const options={...bounds,autoHideMenuBar:true,title:'草稿筆記 · Bulk File Studio',
+   webPreferences:{preload:path.join(__dirname,'draft-notes-preload.js'),contextIsolation:true,sandbox:true,nodeIntegration:false,devTools:false}};
+  const win=this.surface?this.surface(options,page):new this.BrowserWindow(options);
   this.window=win;
   this.secureWindow(win);
   this.desktop.attach('draft',win,this.onError);
@@ -84,7 +85,7 @@ class DraftNotes{
   extension=require('./draft-export-types').extension(extension);
   const draft=this.store().draft(id);if(draft.version!==version)throw new Error('草稿已變更，請重試');
   const ext=extension.replace(/^\./,'').toLowerCase(),name=(draft.title.trim()||'草稿筆記').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_');
-  const result=await this.dialog.showSaveDialog(this.window,{title:'另存草稿（UTF-8 文字）',defaultPath:name+'.'+ext,filters:require('./draft-export-types').filters(ext)});
+  const result=await this.dialog.showSaveDialog(this.window?.host||this.window,{title:'另存草稿（UTF-8 文字）',defaultPath:name+'.'+ext,filters:require('./draft-export-types').filters(ext)});
   if(result.canceled||!result.filePath)return {canceled:true};
   const dest=assertLocalPath(result.filePath),relative=path.relative(path.dirname(this.imageDir),dest);if(relative===''||!relative.startsWith('..'+path.sep)&&relative!=='..'&&!path.isAbsolute(relative))throw new Error('請選擇程式資料目錄以外的位置');if(!path.extname(dest))throw new Error('請為檔名加上副檔名，例如 .'+ext);require('./draft-export-types').extension(path.extname(dest).slice(1));
   // User-selected extension controls the filename; this remains plain UTF-8, not binary Word/PDF.
@@ -92,7 +93,7 @@ class DraftNotes{
  }
  async preview(id,index){
   const item=this.store().draft(id).attachments[index];if(!Number.isSafeInteger(index)||!item)throw new Error('附件已移除');
-  return this.onPreview(item.path,this.settings().draftPreviewMode||'inline',this.window);
+  return this.onPreview(item.path,this.settings().draftPreviewMode||'inline',this.window?.host||this.window);
  }
  remind(id,version,input){
   if(this.settings().draftReminders===false)throw new Error('請先在草稿筆記設定啟用提醒');
@@ -129,7 +130,7 @@ class DraftNotes{
    for(const item of additions)if(item.path===path.parse(item.path).root||inside(dataRoot,item.path)||inside(item.path,dataRoot))throw new Error('請選擇程式資料目錄以外的檔案／資料夾，不能搬移磁碟根目錄');
    const folder=assertLocalPath(path.join(this.imageDir,draft.id));
    if(mode==='move'){
-    const result=await this.dialog.showMessageBox(this.window,{type:'question',title:'移動附件到草稿',message:'移動 '+sources.length+' 個檔案／資料夾到草稿儲存區？',detail:'完整複製校驗並儲存附件後，會移除原位置的檔案。\n\n來源：\n'+sources.slice(0,8).join('\n')+(sources.length>8?'\n另有 '+(sources.length-8)+' 個來源':'')+'\n\n目的位置：\n'+folder,buttons:['取消','移動到草稿'],defaultId:0,cancelId:0,noLink:true});
+    const result=await this.dialog.showMessageBox(this.window?.host||this.window,{type:'question',title:'移動附件到草稿',message:'移動 '+sources.length+' 個檔案／資料夾到草稿儲存區？',detail:'完整複製校驗並儲存附件後，會移除原位置的檔案。\n\n來源：\n'+sources.slice(0,8).join('\n')+(sources.length>8?'\n另有 '+(sources.length-8)+' 個來源':'')+'\n\n目的位置：\n'+folder,buttons:['取消','移動到草稿'],defaultId:0,cancelId:0,noLink:true});
     if(result.response!==1)return {...draft,attachmentCanceled:true};
     if(store.draft(id).version!==version)throw new Error('草稿已變更，請重試');
    }
@@ -181,7 +182,10 @@ class DraftNotes{
   if(version!==draft.version)throw new Error('草稿已變更，請重新開啟');
   if(!draft.title.trim()&&!draft.body.trim()&&!draft.items?.length&&!draft.attachments.length)throw new Error('請先輸入內容或加入附件');
   if(!mapping||typeof mapping!=='object'||Array.isArray(mapping)||
-   Object.entries(mapping).some(([key,value])=>typeof value!=='string'||(key==='extraValue'?
+   Object.entries(mapping).some(([key,value])=>key==='carryTags'?typeof value!=='boolean':
+    key==='extra'?!Array.isArray(value)||value.length>64||value.some(pair=>!Array.isArray(pair)||pair.length!==2||
+     typeof pair[0]!=='string'||!M.ID.test(pair[0])||typeof pair[1]!=='string'||pair[1].length>20000||pair[1].includes('\0')):
+    typeof value!=='string'||(key==='extraValue'?
     value.length>20000||value.includes('\0'):!['title','body','items','extraField'].includes(key)||value&&!M.ID.test(value))))throw new Error('草稿欄位對應無效');
   const paths=draft.attachments.map(item=>item.path);
   if(disposition!==undefined&&!['ask','keep','delete'].includes(disposition))throw Error('原草稿處理方式無效');
@@ -212,16 +216,21 @@ class DraftNotes{
     if(value.length>limit)throw new Error('「'+field.label+'」最多 '+limit+' 字，請選擇其他欄位或保留在紀錄筆記');
     values[field.id]=value;
    }
-   if(mapping.extraField){
-    const field=sheet.fields.find(item=>item.id===mapping.extraField&&extraField(item));
+   const extra=mapping.extra?[...mapping.extra]:[],filled=new Set(Object.keys(values));
+   if(mapping.extraField)extra.unshift([mapping.extraField,mapping.extraValue]);
+   for(const [key,value] of extra){
+    const field=sheet.fields.find(item=>item.id===key&&extraField(item));
     if(!field)throw new Error('另填值的欄位已變更，請更新表格');
-    if(Object.hasOwn(values,field.id))throw new Error('另填值請選擇尚未對應的欄位');
-    if(mapping.extraValue!==undefined&&mapping.extraValue!=='')values[field.id]=M.gridValue(field,mapping.extraValue);
+    if(filled.has(field.id))throw new Error('另填值請選擇尚未對應的欄位');
+    filled.add(field.id);
+    if(value!==undefined&&value!=='')values[field.id]=M.gridValue(field,value);
    }
    function commit(links){
     if(store.draft(id).version!==version)throw new Error('草稿已變更，請重新開啟');
     const fileLinks=links.map(({path,type})=>({path,type,favoriteId:null,label:''}));
-    return store.saveRecord({sheetId,title,notes,tags:[],values,fileLinks},
+    const tags=mapping.carryTags?[...(draft.layout?.tags||[])]:[];
+    if(tags.length>20||tags.some(t=>t.length>32))throw Error('標籤超過工作區上限');
+    return store.saveRecord({sheetId,title,notes,tags,values,fileLinks},
      {operation:'草稿轉入工作區',expectedRevision:preview?.revision},afterTransfer==='delete'?{id,version}:undefined);
    }
    let result,copiedAttachments=0;
@@ -248,7 +257,7 @@ class DraftNotes{
   let draftDeleted=afterTransfer==='delete',draftWarning='';
   if(afterTransfer==='ask'){
    try{
-    const {response}=await this.dialog.showMessageBox(this.window,{
+    const {response}=await this.dialog.showMessageBox(this.window?.host||this.window,{
      type:'question',title:'處理原草稿',message:'紀錄已建立。要刪除原草稿嗎？',
      buttons:['保留草稿','刪除草稿'],defaultId:0,cancelId:0,noLink:true
     });

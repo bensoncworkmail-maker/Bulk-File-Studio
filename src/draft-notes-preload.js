@@ -2,6 +2,11 @@
 const {contextBridge,ipcRenderer,webUtils}=require('electron');
 const invoke=(name,...args)=>ipcRenderer.invoke('draft-'+name,...args);
 contextBridge.exposeInMainWorld('draftAPI',{
+ tagSnapshot:()=>invoke('tagSnapshot'),
+ linkTags:changes=>invoke('linkTags',changes),
+ navigate:(where,id)=>invoke('navigate',where,id),
+ onSurface:callback=>ipcRenderer.on('draft-surface',(_,where)=>callback(where)),
+ captureSnippet:text=>invoke('captureSnippet',text),
  panelRead:id=>invoke('panelRead',id),
  savePanel:(id,version,patch)=>invoke('savePanel',id,version,patch),
  duplicate:(id,version,patch)=>invoke('duplicate',id,version,patch),

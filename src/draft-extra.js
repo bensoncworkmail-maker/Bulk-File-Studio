@@ -25,7 +25,7 @@ def('DN07','便條同步與圖片位置','在「甲」前加字，核對同步�
 def('DN08','工作區預覽與寫入一致','核對圖片草稿的自動標題和附件，建立後查看紀錄。',3,reviewDefault)
 def('DN09','提醒文字邊界','保留起首空白，檢查第 4,000 字「界」與被截去的末字。',1,()=>reminder(),()=>{doc.body=' '+'甲'.repeat(3998)+'界乙';doc.title='換班備忘'})
 def('DN10','資料可靠性檢查','以獨立樣本讀寫SQLite 暫存，確認草稿與圖片參照的儲存結果。',0,diagnostics)
-def('DN11','拖曳正文圖片','拖曳圖片右下角等比縮放。按兩下把手還原，按圖片開啟預覽。',0,()=>q('.resizeGrip')?.focus({preventScroll:true}),()=>{doc.views.cape_1={w:75,align:'center'}})
+def('DN11','拖曳正文圖片','拖曳圖片右下角等比縮放。按兩下把手還原，按圖片開啟預覽。',0,()=>q('.resizeGrip')?.focus({preventScroll:true}),()=>{p.image43='open';doc.views.cape_1={w:75,align:'center'}})
 def('DN12','個別記住大小與對齊','同一張圖引用兩次。調整其中一張再切換草稿回來核對。',0,()=>{},samePhoto)
 def('DN13','OCR 框選辨識','拖曳四角或移動選框，僅辨識框內站名與班次。',3,()=>timeScan({box:timeOne}))
 def('DN14','OCR 語言與文字整理','切換繁中、簡中或英文，試用保留換行與移除中文字間空格。',3,()=>timeScan({raw:true,lang:'chi_tra'}))
@@ -71,17 +71,17 @@ uxCase('U05','精簡側欄與分隔線','在小寬度試用排序和新增，拖
 function rankGuide(s){return s.id.startsWith('DN')?Number(s.id.slice(2)):s.id==='UI16'?27:originalIDs.has(s.id)?100:50}
 guides.sort((a,b)=>rankGuide(a)-rankGuide(b))
 function basePriority(s){let n=Number(s.id.slice(2));return s.id.startsWith('DN')&&n>=7?(n<=10?'P0':n<=20?'P1':'P2'):''}
-function guide(restore=false){
+function prev_guide(restore=false){
  if(!restore){guideTab='all';guideQuery='';guideType='all'}
  const choices={...groups,all:'所有分類',P0:'P0 · 優先',P1:'P1 · 重要',P2:'P2 · 延伸'}
- const cnt=originalIDs.size,total=guides.length
- dialog('情境導覽 <small> · 原型 v3 · 方案 C+ · DS 方案 B</small>','<div class="guides"><div class="guideSearch"><div class="searchbox grow">'+I('Search')+T('guideQ',guideQuery,'搜尋情境、功能或編號，例如 DN30、自由畫布','aria-label="搜尋情境"')+'</div>'+S('guideType',choices,guideType,'aria-label="篩選情境分類"')+'</div>'+tabs('group',{all:'全部 '+total,fresh:'本版新增 '+(total-cnt),original:'原有 '+cnt,art:'自由畫布',core:'DN01–60',divider:'UI16'},guideTab)+'<div class="guideList" id="guideList"></div></div>','<small class="grow" id="guideCount"></small>'+(scene?B('leave','Reply','結束模擬','on'):'')+B('about','Info','功能說明','sm')+primary('close','返回'),906,'Compass','guideDialog')
+ const cnt=prior43.size,total=guides.length
+ dialog('情境導覽 <small> · 原型 v4 · 方案 C+ 延伸設計 · DS 方案 B</small>','<div class="guides"><div class="guideSearch"><div class="searchbox grow">'+I('Search')+T('guideQ',guideQuery,'搜尋情境、功能或編號，例如 TB01、自由畫布','aria-label="搜尋情境"')+'</div>'+S('guideType',choices,guideType,'aria-label="篩選情境分類"')+'</div>'+tabs('group',{all:'全部 '+total,fresh:'本版新增 '+(total-cnt),original:'原有 '+cnt,art:'自由畫布',core:'DN01–60',divider:'UI16'},guideTab)+'<div class="guideList" id="guideList"></div></div>','<small class="grow" id="guideCount"></small>'+(scene?B('leave','Reply','結束模擬','on'):'')+B('about','Info','功能說明','sm')+primary('close','返回'),906,'Compass','guideDialog')
  $('guideQ').oninput=()=>{guideQuery=val('guideQ');populateGuide()}
  $('guideType').onchange=()=>{guideType=val('guideType');populateGuide()};populateGuide()
  if(!restore)$('guideQ').focus({preventScroll:true})
 }
 function populateGuide(){
- let choices=guides.filter(s=>({all:true,fresh:!originalIDs.has(s.id),original:originalIDs.has(s.id),art:s.group==='art',core:s.id.startsWith('DN'),divider:s.id==='UI16'}[guideTab])&&(guideType==='all'||guideType===s.group||guideType===priority(s))&&guideQuery.trim().toLowerCase().split(/\s+/).every(w=>[s.id,s.title,s.desc,groups[s.group],priority(s),s.id==='UI16'?'分隔線 16':''].join(' ').toLowerCase().includes(w)))
+ let choices=guides.filter(s=>({all:true,fresh:!prior43.has(s.id),original:prior43.has(s.id),art:['canvas43','art'].includes(s.group),core:s.id.startsWith('DN'),divider:s.id==='UI16'}[guideTab])&&(guideType==='all'||guideType===s.group||guideType===priority(s))&&guideQuery.trim().toLowerCase().split(/\s+/).every(w=>[s.id,s.title,s.desc,groups[s.group],priority(s),s.id==='UI16'?'分隔線 16':''].join(' ').toLowerCase().includes(w)))
  html('guideList',choices.map(s=>B('go:'+s.id,'','<span class="code badge tone'+(s.group==='core'?0:['file','smart'].includes(s.group)?2:['task','audit','scan'].includes(s.group)?1:3)+'">'+s.id+'</span><span class="grow">'+s.title+(priority(s)?'<span class="guidePriority">'+priority(s)+'</span>':'')+'<small>'+s.desc+'</small></span>'+I(visited.has(s.id)?'History':'ChevronRight',15),'option'+(scene===s?' on':''))).join('')||empty('SearchX','找不到相符情境','試試其他關鍵字或清除條件。',B('guide','RotateCcw','清除篩選','sm on')))
  html('guideCount',choices.length+' / '+guides.length+' 項 <span class="hideS">· 範例獨立操作，結束後還原</span>')
 }

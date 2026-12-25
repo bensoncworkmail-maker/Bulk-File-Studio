@@ -24,7 +24,7 @@ function baseScenarios(){
  return {docs:[a,b,d,e,t,f,g,h],rem:[{id:uid(),doc:b.id,title:b.title,body:b.body,at:now+36e5,repeat:'week',kind:'草稿'}],records:[],p:{...defaults},id:a.id}
 }
 let state,p,doc,db,scene=null,orig=null,saveTimer,saveStatus='reading',epoch=0,forceError=false,overlay='',focus=false,mini=false,filter='all',query='',attFilter='all',isMDPreview=false,folded=new Set(),cursor=0,mode='',conflict=null,lastFocus,menuFocus,toastTimer,menuCb=null,closeCb=null,closed=false,undoMap=new Map,typing='',typedAt=0,locked=false
-const live=()=>{p=state.p;doc=state.docs.find(d=>d.id===state.id)||state.docs[0];state.id=doc?.id||''},docs=()=>state.docs,att=id=>doc?.files.find(a=>a.id===id),getSrc=f=>pics[f.src]||(scene?f.src:emptyPicture)
+const live=()=>{p=state.p;doc=state.docs.find(d=>d.id===state.id)||state.docs[0];state.id=doc?.id||''},docs=()=>state.docs,att=id=>activeFiles().find(a=>a.id===id),getSrc=f=>pics[f.src]||(scene?f.src:emptyPicture)
 function flush(){
  clearTimeout(saveTimer);
  if(forceError){saveStatus='error';status();return Promise.resolve(false)}
@@ -38,13 +38,13 @@ function checkpoint(key='',target=doc){if(!target)return;let h=historyOf(),now=D
  h.next=[];typing=key;typedAt=now}
 function changed(){doc.updated=Date.now();doc.rev++;save();list();syncButtons();updateMetaTime()}
 function edit(fn,redraw=true,key=''){checkpoint(key);fn(doc);changed();if(redraw)render(true)}
-function undo(dir){if(!doc)return;let h=historyOf(),to=dir?'next':'back',d=h[to].pop();if(!d)return;let active=document.activeElement,id=active?.id,isText=active?.matches('#body .text'),pos=active?.selectionStart,off=cursor;typing='';h[dir?'back':'next'].push(copy(doc));Object.assign(doc,d,{rev:doc.rev,pin:doc.pin});changed();render(true);if(isText)locate(Math.min(off,doc.body.length));else if((id==='title'||/^item\d+$/.test(id))&&$(id)){$(id).focus();$(id).setSelectionRange(pos,pos)}toast(dir?'已重做':'已復原')}
+function prev_undo(dir){if(!doc)return;let h=historyOf(),to=dir?'next':'back',d=h[to].pop();if(!d)return;let active=document.activeElement,id=active?.id,isText=active?.matches('#body .text'),pos=active?.selectionStart,off=cursor;typing='';h[dir?'back':'next'].push(copy(doc));Object.assign(doc,d,{rev:doc.rev,pin:doc.pin});changed();render(true);if(isText)locate(Math.min(off,doc.body.length));else if((id==='title'||/^item\d+$/.test(id))&&$(id)){$(id).focus();$(id).setSelectionRange(pos,pos)}toast(dir?'已重做':'已復原')}
 function toast(s,ic='CircleCheck',extra='',t=3100){clearTimeout(toastTimer);html('toast',I(ic)+'<span class="grow">'+E(s)+'</span>'+extra+X('noToast','關閉提示'));hide('toast',false);toastTimer=setTimeout(()=>hide('toast'),t)}
 function dialog(head,content,foot='',width=500,ic='',cls='',onClose=null){
  if($('ocrText'))stopScan();if($('veil').hidden)lastFocus=document.activeElement.closest('#menu')?menuFocus:document.activeElement;resetGuard();closeMenu();hide('toast');hide('veil',false);$('veil').className=cls==='drawer'?'drawer':'';$('dialog').className=cls==='drawer'?'':cls;$('dialog').style.width=width+'px';closeCb=onClose
  html('dialog','<header id="dh">'+I(ic,20)+'<h2 id="heading">'+head+'</h2>'+X()+'</header><div id="dc">'+content+'</div>'+(foot?'<footer id="df">'+foot+'</footer>':''));$('app').inert=true;$('dialog').focus({preventScroll:true});$('dc').scrollTop=0
 }
-function closeDialog(back=false){if($("ocrText"))stopScan();if($('veil').hidden)return;let f=closeCb;closeCb=null;hide('veil');$('app').inert=false;html('dialog','');if(lastFocus?.isConnected)lastFocus.focus({preventScroll:true});else q('#bar button')?.focus({preventScroll:true});if(back&&f)f()}
+function closeDialog(back=false){if($("ocrText"))stopScan();if($('veil').hidden)return;let f=closeCb;closeCb=null;hide('veil');$('app').inert=false;html('dialog','');if(lastFocus?.isConnected)lastFocus.focus({preventScroll:true});else q('#bar button')?.focus({preventScroll:true});if(back&&f)f();if(api.gallery)queueMicrotask(()=>{if($('veil').hidden)api.dismiss()})}
 let confirmFn=null
 function ask(head,body,action,fn,danger=false,back=null){confirmFn=fn;dialog(head,'<div class="stack">'+body+'</div>',cancel()+B('confirm','',action,danger?'remove':'primary'),445,danger?'TriangleAlert':'CircleHelp','',back);q('#df button')?.focus()}
 function closeMenu(restore=false){hide('menu');if(restore&&menuFocus?.isConnected)menuFocus.focus({preventScroll:true});menuCb=null}
@@ -59,8 +59,8 @@ function menu(anchor,heading,entries,cb=null){
  m.style.left=clamp(x,7,innerWidth-m.offsetWidth-7)+'px';m.style.top=clamp(y,7,innerHeight-m.offsetHeight-7)+'px'
  let items=qa('.menuitem:not(:disabled)',m);items[0]?.focus({preventScroll:true});items.forEach(i=>i.onpointermove=()=>i.focus({preventScroll:true}))
 }
-function topbar(){
- html('top','<div class="brand"><span class="logo">'+I('Layers',22)+'</span><span>Bulk File <b>Studio</b></span><span class="version hideXS" data-a="about" title="原型 v3 · 方案 C+ · DS 方案 B">v1.214.2</span></div><div class="grow"></div>'+B('new','Plus','','newIcon','新增草稿（Ctrl+N）','id="newTop" hidden')+B('helpMenu','CircleHelp','','','說明與情境導覽（F1）')+sep+B('theme',p.theme==='light'?'Sun':p.theme==='dark'?'Moon':'Palette','','','外觀主題')+B('focus',focus?'Minimize':'Maximize','','hideXXS '+(focus?'on':''),focus?'離開專注模式':'專注模式（F9）')+B('settings','Settings','','','草稿設定'))
+function prev_topbar(){
+ html('top','<div class="brand"><span class="logo">'+I('Layers',22)+'</span><span>Bulk File <b>Studio</b></span><span class="version hideXS" data-a="about" title="原型 v4 · 方案 C+ 延伸設計 · DS 方案 B">v1.214.3</span></div><div class="grow"></div>'+B('new','Plus','','newIcon','新增草稿（Ctrl+N）','id="newTop" hidden')+B('helpMenu','CircleHelp','','','說明與情境導覽（F1）')+sep+B('theme',p.theme==='light'?'Sun':p.theme==='dark'?'Moon':'Palette','','','外觀主題')+B('focus',focus?'Minimize':'Maximize','','hideXXS '+(focus?'on':''),focus?'離開專注模式':'專注模式（F9）')+B('settings','Settings','','','草稿設定'))
  hide('scenario',!scene)
  if(scene)html('scenario',B('sceneGuide','TableOfContents',scene.id,'sm','返回情境導覽')+'<strong>'+E(scene.title)+'</strong><span class="grow" title="'+E(scene.desc)+'">'+E(scene.desc)+'</span>'+B('again','RotateCcw','','sm hideXS','重設情境')+B('prevScene','ArrowLeft','','sm hideXS','上一個情境')+B('nextScene','ArrowRight','','sm','下一個情境')+B('leave','X','<span class="hideXS">結束模擬</span>','sm','結束模擬'))
 }
@@ -68,7 +68,7 @@ function status(){
  if(!p)return
  let code=forceError||((!scene&&!db)&&saveStatus!=='reading')?'error':saveStatus,ok=code==='ok'||code==='demo'
  let m=({reading:'正在讀取',ok:'已儲存至本機',busy:'正在儲存…',waiting:'等候自動儲存…',error:'尚未儲存 · 重試',demo:'情境模擬 · 不寫入'})[code]
- html('status',B(code==='error'?'save':'about','',I(ok?'CircleCheck':code==='error'?'CircleAlert':'Clock3',15)+m,ok?'good':code==='error'?'danger':'','草稿儲存在本機，情境模擬不寫入')+'<div class="grow"></div>'+(doc?'<span class="hideS">'+(doc.code?'程式碼':doc.md?'Markdown':'純文字')+'</span><span class="sep hideS"></span><span>'+fmt(doc.body.replace(refsFor(doc),'').length)+(p.limit?' / '+fmt(p.limit):'')+' 字</span><span class="hideXS flex">'+I('Paperclip',14)+doc.files.length+' / 48</span>'+sep:'')+B('keys','Keyboard','<span class="hideS">快捷鍵</span>','','鍵盤快捷鍵')+B('guide','Compass','<span class="hideXS">情境導覽</span><kbd class="hideS">F1</kbd>','subguide','情境導覽（F1）'))
+ html('status',B(code==='error'?'save':'about','',I(ok?'CircleCheck':code==='error'?'CircleAlert':'Clock3',15)+m,ok?'good':code==='error'?'danger':'','草稿儲存在本機，情境模擬不寫入')+'<div class="grow"></div>'+(surface==='ws'?'<span class="hideXS">資料工作區</span>'+sep+'<span>'+fmt(sheetRows().length)+' 筆紀錄</span>'+sep:doc?'<span class="hideS">'+(doc.rich?'格式化文字':doc.code?'程式碼':doc.md?'Markdown':'純文字')+'</span><span class="sep hideS"></span><span>'+fmt(doc.body.replace(refsFor(doc),'').length)+(p.limit?' / '+fmt(p.limit):'')+' 字</span><span class="hideXS flex">'+I('Paperclip',14)+doc.files.length+' / 48</span>'+sep:'')+B('keys','Keyboard','<span class="hideS">快捷鍵</span>','','鍵盤快捷鍵')+B('guide','Compass','<span class="hideXS">情境導覽</span><kbd class="hideS">F1</kbd>','subguide','情境導覽（F1）'))
 }
 function layout(){
  let w=$('frame').clientWidth,room=w-(p.left&&!focus?Math.min(p.lw,w-400):0)

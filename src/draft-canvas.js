@@ -42,7 +42,7 @@ function makeBoardFile(b,name,id=uid()){
  const data=boardDraw(b)
  return {id,kind:'image',board:copy(b),src:data,size:Math.floor(data.length*.75),name,mode:'paste',pasted:true,path:'草稿儲存區／'+name}
 }
-function openBoard(f=null,demo=false){
+function prev_openBoard(f=null,demo=false){
  artId=f?.id||'';boardState=f?copy(f.board):demo?boardDemo():{bg:'#f5f6fa',snap:true,grid:true,items:[]}
  artPick=boardState.items.length-1;artHistory=[];artRedo=[];artScale=1
  for(let o of boardState.items)if(o.kind==='image'&&!boardMedia[o.src]){let b=boardState;loadImage(pics[o.src]||o.src).then(i=>{boardMedia[o.src]=i;if(b===boardState&&$('artCanvas'))boardPaint()}).catch(()=>toast('無法載入畫布圖層。','Info'))}
@@ -60,7 +60,7 @@ function snapshotArt(){artHistory.push(copy(boardState));if(artHistory.length>30
 const artNames={image:'圖片',note:'便箋',text:'文字',arrow:'箭頭',ring:'圓形',box:'矩形'}
 function artFit(z){z.w=clamp(Math.round(z.w),44,1000);z.h=clamp(Math.round(z.h),32,560);z.x=clamp(Math.round(z.x),0,1000-z.w);z.y=clamp(Math.round(z.y),0,560-z.h)}
 function artStyle(btn,z){Object.assign(btn.style,{left:z.x/10+'%',top:z.y/5.6+'%',width:z.w/10+'%',height:z.h/5.6+'%',transform:'rotate('+z.rot+'deg)'})}
-function artRefresh(){
+function prev_artRefresh(){
  if(!$('artCanvas'))return
  boardPaint()
  let a=boardState.items;artPick=Math.min(artPick,a.length-1);let z=a[artPick]

@@ -22,7 +22,7 @@ function inlineImageFrame(f,rid){
  let root='<figure data-pic="'+key+'" data-rid="'+rid+'" data-file="'+key+'" class="inlinepic '+(isFolded?'fold':'')+'">'
  if(isFolded)return root+B('fold:'+rid,'Image','<span class="ellipsis">'+name+'</span>'+I('ChevronDown',14),'ref','展開圖片')+'</figure>'
  let actions=B('ocr:'+key,'ScanText','','sm','文字辨識 OCR')+B('preview:'+key,'Maximize2','','sm','放大檢視')+B('am:'+key,'Ellipsis','','sm','圖片操作')
- return root+'<div class="picstage"><div class="picbox"><button class="imagefull" data-a="preview:'+key+'" title="點按放大圖片"><img alt="'+name+'" draggable="false" src="'+getSrc(f)+'"></button><div class="pictools">'+actions+'</div><button class="resizeGrip" type="button" role="slider" aria-valuemin="15" aria-valuemax="100" aria-label="調整圖片寬度" title="拖曳或按方向鍵等比縮放，按兩下還原">'+I('MoveDiagonal2',15)+'</button><output class="rValue"></output></div></div><figcaption>'+I('Image',14)+'<span class="ellipsis" title="'+E(f.name)+'">'+name+'</span>'+sep+B('imageOpts:'+rid,'Scaling','<span class="wLabel">'+showWidth(view.w)+'</span>'+I('ChevronDown',12),'tiny sizebtn','圖片大小與對齊')+B('fold:'+rid,'ChevronUp','','tiny muted','收合圖片')+'</figcaption></figure>'
+ return root+'<div class="picstage"><div class="picbox"><button class="imagefull" data-a="preview:'+key+'" title="單擊選取，按兩下或空白鍵預覽"><img alt="'+name+'" draggable="false" src="'+getSrc(f)+'"></button><div class="pictools">'+actions+'</div><button class="resizeGrip" type="button" role="slider" aria-valuemin="15" aria-valuemax="100" aria-label="調整圖片寬度" title="拖曳或按方向鍵等比縮放，按兩下還原">'+I('MoveDiagonal2',15)+'</button><output class="rValue"></output></div></div><figcaption>'+I('Image',14)+'<span class="ellipsis" title="'+E(f.name)+'">'+name+'</span>'+sep+B('imageOpts:'+rid,'Scaling','<span class="wLabel">'+showWidth(view.w)+'</span>'+I('ChevronDown',12),'tiny sizebtn','圖片大小與對齊')+B('fold:'+rid,'ChevronUp','','tiny muted','收合圖片')+'</figcaption></figure>'
 }
 function bindPhotoResizers(){
  for(const el of qa('.inlinepic:not(.fold)')){
@@ -123,7 +123,7 @@ const snapshotText=d=>[bodyPlain(d),structured(d)].filter(Boolean).join('\n\n')
 const snapshotCut=s=>window.draftContent.cut(s,4000)
 const sourceSignature=d=>JSON.stringify([d.id,d.updated,d.title,d.body,d.type,d.items,d.files.map(f=>[f.id,f.name,f.path,f.lost,f.mode])])
 function remNow(){
- if(scene?.id==='DN25'){let d=new Date();d.setHours(21,39,0,0);return +d}
+ if(['DN25','UX07'].includes(scene?.id)){let d=new Date();d.setHours(21,39,0,0);return +d}
  return Date.now()
 }
 function nextAt(k){
@@ -133,9 +133,9 @@ function nextAt(k){
  return t
 }
 function timeChoices(){
- return ['15 分鐘後','1 小時後','今晚 20:00','明早 09:00','下週一 09:00'].map((t,i)=>{let passed=+nextAt(i)<=remNow();return B('time:'+i,'',t+(passed?' · 已過':''),'sm',passed?'時間已過，請選擇未來時間':dt(+nextAt(i),true),passed?'disabled':'')}).join('')+(scene?.id==='DN25'?'<small>情境時間固定在今天 21:39</small>':'')
+ return ['15 分鐘後','1 小時後','今晚 20:00','明早 09:00','下週一 09:00'].map((t,i)=>{let passed=+nextAt(i)<=remNow();return B('time:'+i,'',t+(passed?' · 已過':''),'sm',passed?'時間已過，請選擇未來時間':dt(+nextAt(i),true),passed?'disabled':'')}).join('')+(['DN25','UX07'].includes(scene?.id)?'<small>情境時間固定在今天 21:39</small>':'')
 }
-function validTime(){
+function prev_validTime(){
  if(!$('at'))return
  let error=!val('remTitle').trim()?'請填入提醒標題。':!(+new Date(val('at'))>remNow())?'請選擇未來的時間。':''
  html('remError',error);q('#df [data-a=saveRem]').disabled=!!error
@@ -151,7 +151,7 @@ function reanchor(d,v){
  return out+v.slice(last)
 }
 function remoteBody(v){return reanchor(doc,v)}
-function anchorPreview(){
+function prev_anchorPreview(){
  if(!doc||!$('anchorPreview'))return
  let next=remoteBody(val('stBody')),has=doc.body.match(refsFor(doc)),h=''
  if(has?.length){
@@ -174,7 +174,7 @@ function diagnostics(){
  show('辨認失效的預覽',sourceSignature(test)!==sourceSignature({...test,body:'新版本'}))
  show('同圖多次引用',new Set(Array.from((test.body+marker('foo')).matchAll(refsFor(test)),(m,i)=>refKey(m[1],{foo:i}))).size===2)
  if(scene?.id==='DN60'||!scene){
- show('情境覆蓋與編號',originalIDs.size===130&&new Set(guides.map(s=>s.id)).size===guides.length&&guides.filter(x=>x.id.startsWith('DN')).length===60&&originalIDs.has('UI16'))
+ show('情境覆蓋與編號',guides.length===330&&prior43.size===230&&originalIDs.size===130&&new Set(guides.map(s=>s.id)).size===guides.length&&guides.filter(x=>x.id.startsWith('DN')).length===60&&originalIDs.has('UI16'))
  show('舊版引用欄位相容',refsFor(test).test(test.body)&&test.views.foo_1.w===50)
  show('副檔名與語言識別',detectLang('','f.pks')==='plsql'&&detectLang('','t.ts')==='ts')
  show('畫布重疊圖層複製',copy(boardDemo()).items[1].kind==='image')
