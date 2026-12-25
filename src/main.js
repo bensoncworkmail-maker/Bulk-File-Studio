@@ -511,7 +511,12 @@ app.whenReady().then(() => {
     shortcutRecording=true;closeSnippetPicker();globalShortcut.unregisterAll();return {capturing:true};
   });
   handle('draft-open',openDrafts);
+  const draftPanel=require('./draft-workspace').handlers(draftNotes,{
+   configure:patch=>configureDesktop(patch),reminders:()=>recordReminders,
+   notify:value=>send(win,'record-reminders-changed',value),reveal:filename=>shell.showItemInFolder(filename)
+  });
   const draftHandlers={
+   ...draftPanel,choose:(...args)=>fileOperation(()=>draftPanel.choose(...args)),output:(...args)=>fileOperation(()=>draftPanel.output(...args)),
    data:()=>({...drafts.data(),stickerIds:stickerService.draftPins()}),read:id=>notesStore().draft(id),new:()=>notesStore().createDraft(),
    'sticker-pin':(id,version,pinned)=>{stickerService.changeDraft(id,version,pinned);return stickerService.draftPins();},
    save:(...args)=>drafts.save(...args),configure:patch=>drafts.configure(patch),export:(...args)=>drafts.export(...args),preview:(...args)=>drafts.preview(...args),remind:(...args)=>drafts.remind(...args),
@@ -527,7 +532,7 @@ app.whenReady().then(() => {
     if(name!=='close'&&name!=='cancel-close'&&fs.existsSync(path.join(app.getPath('userData'),'profile-transaction.json')))throw new Error('上次更新未能完成，請重新啟動程式以復原原有資料');
     if(name==='close')return handler(event);
     const result=handler(...args);
-    if(['new','save','attach','paste','remove','delete','send'].includes(name))Promise.resolve(result).then(value=>{
+    if(['new','save','savePanel','choose','duplicate','attach','paste','remove','delete','send'].includes(name))Promise.resolve(result).then(value=>{
      toolOverlay?.invalidate('drafts');
      if(name!=='new')stickerService.draftChanged(args[0],name==='delete'||value?.draftDeleted===true);
     },()=>{}).catch(error=>diagnostics.record('main','draft-sticker-refresh',error));

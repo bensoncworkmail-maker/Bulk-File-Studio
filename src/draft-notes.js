@@ -96,7 +96,7 @@ class DraftNotes{
  remind(id,version,input){
   if(this.settings().draftReminders===false)throw new Error('請先在草稿筆記設定啟用提醒');
   const draft=this.store().draft(id);if(draft.version!==version)throw new Error('草稿已變更，請重試');
-  return this.onStandaloneReminder({recordId:null,standalone:{title:draft.title.trim()||'未命名草稿',body:draftText(draft).slice(0,4000)},at:input?.at,repeat:input?.repeat||'none',delivery:input?.delivery||'default',fieldIds:[],includeNotes:false,message:''});
+  return this.onStandaloneReminder({recordId:null,standalone:{...(input?.fromPanel===true?{draftId:id}:{}),title:(typeof input?.title==='string'?input.title.trim():'')||draft.title.trim()||'未命名草稿',body:draftText(draft).slice(0,4000)},at:input?.at,repeat:input?.repeat||'none',delivery:input?.delivery||'default',fieldIds:[],includeNotes:false,message:''});
  }
  masters(sheetId){
   const doc=this.store().get().document,sheet=doc.sheets.find(sheet=>sheet.id===sheetId&&!sheet.deletedAt);
@@ -132,7 +132,7 @@ class DraftNotes{
     if(result.response!==1)return {...draft,attachmentCanceled:true};
     if(store.draft(id).version!==version)throw new Error('草稿已變更，請重試');
    }
-   const result=await transfer({sources,folder,mode,commit:items=>store.saveDraft(id,version,{attachments:[...draft.attachments,...items]})});
+   const result=await transfer({sources,folder,mode,commit:items=>store.saveDraft(id,version,{attachments:[...draft.attachments,...items.map(item=>({...item,mode}))]})});
    let warning=result.warning;
    if(result.moved.length&&this.onMoved)try{warning=[warning,this.onMoved(result.moved)].filter(Boolean).join('；');}catch(error){warning+='；收藏路徑未能同步：'+error.message;}
    return {...result.saved,attachmentWarning:warning};
@@ -166,7 +166,7 @@ class DraftNotes{
   if(!Number.isSafeInteger(index)||!draft.attachments[index])throw new Error('附件已移除');
   return store.saveDraft(id,version,{attachments:draft.attachments.filter((_,position)=>position!==index)});
  }
- async send(id,version,sheetId,masterId,withReminder=false,mapping={},attachmentMode='link'){
+ async send(id,version,sheetId,masterId,withReminder=false,mapping={},attachmentMode='link',disposition){
   if(!['link','copy'].includes(attachmentMode))throw Error('送出附件方式無效');
   if(typeof withReminder!=='boolean')throw new Error('提醒選項無效');
   const store=this.store(),draft=store.draft(id);
@@ -176,7 +176,8 @@ class DraftNotes{
    Object.entries(mapping).some(([key,value])=>typeof value!=='string'||(key==='extraValue'?
     value.length>20000||value.includes('\0'):!['title','body','items','extraField'].includes(key)||value&&!M.ID.test(value))))throw new Error('草稿欄位對應無效');
   const paths=draft.attachments.map(item=>item.path);
-  const afterTransfer=toolPreferences.value('draftAfterTransfer',this.settings().draftAfterTransfer);
+  if(disposition!==undefined&&!['ask','keep','delete'].includes(disposition))throw Error('原草稿處理方式無效');
+  const afterTransfer=disposition??toolPreferences.value('draftAfterTransfer',this.settings().draftAfterTransfer);
   const saved=await withIntranetPaths(paths,async()=>{
    if(store.draft(id).version!==version)throw new Error('草稿已變更，請重新開啟');
    const doc=store.get().document,sheet=doc.sheets.find(sheet=>sheet.id===sheetId&&!sheet.deletedAt);
@@ -249,4 +250,4 @@ class DraftNotes{
  }
 }
 
-module.exports={DraftNotes,pngBytes};
+module.exports={DraftNotes,pngBytes,draftText};

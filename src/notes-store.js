@@ -101,7 +101,7 @@ class NotesStore {
   return {id,version:row.version,updatedAt:row.updatedAt,type:'text',items:[],...JSON.parse(row.data)};
  }
  createDraft(){
-  const id=crypto.randomUUID(),now=new Date().toISOString(),data={title:'',body:'',attachments:[]};
+  const id=crypto.randomUUID(),now=new Date().toISOString(),data={title:'',body:'',attachments:[],createdAt:now};
   const insert=this.db.prepare('INSERT INTO note_drafts SELECT ?,1,?,? WHERE (SELECT count(*) FROM note_drafts)<50');
   if(!insert.run(id,now,JSON.stringify(data)).changes)throw new Error('最多保留 50 份草稿，請先送出或刪除一份');
   return this.draft(id);
@@ -113,10 +113,12 @@ class NotesStore {
   const rows=type==='text'?[]:model.structured.normalize(type,items);
   model.text(title,200,'草稿標題');if(!Number.isSafeInteger(limit)||limit<0||limit>10000000)throw new Error('草稿上限設定無效');if(typeof body!=='string'||body.includes('\0')||limit>0&&body.length>limit&&body.length>old.body.length)throw new Error('草稿內容超過設定上限或格式無效');
   if(old.version!==version)throw new Error('草稿已變更，請重新開啟');
-  if(title===old.title&&body===old.body&&attachments===old.attachments&&type===old.type&&JSON.stringify(rows)===JSON.stringify(old.items))return old;
+  const views=require('./draft-workspace');
+  const layout=patch.layout?views.layout(patch.layout,body,attachments):views.reconcile(old,body,attachments);
+  if(JSON.stringify(layout)===JSON.stringify(old.layout)&&title===old.title&&body===old.body&&attachments===old.attachments&&type===old.type&&JSON.stringify(rows)===JSON.stringify(old.items))return old;
   const now=new Date().toISOString();
   const update=this.db.prepare('UPDATE note_drafts SET version=version+1,updated_at=?,data=? WHERE id=? AND version=?');
-  if(!update.run(now,JSON.stringify({title,body,attachments,type,items:rows}),id,version).changes)throw new Error('草稿已變更，請重新開啟');
+  if(!update.run(now,JSON.stringify({title,body,attachments,type,items:rows,layout,createdAt:old.createdAt||old.updatedAt}),id,version).changes)throw new Error('草稿已變更，請重新開啟');
   return this.draft(id);
  }
  deleteDraft(id,version){
