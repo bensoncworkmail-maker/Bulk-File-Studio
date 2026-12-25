@@ -3,7 +3,7 @@
 const {app,dialog,globalShortcut,BrowserWindow}=require('electron');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
 const [home,dest]=process.argv.slice(-2);
-assert.equal(path.dirname(home),os.tmpdir());
+assert.equal(fs.realpathSync.native(path.dirname(home)),fs.realpathSync.native(os.tmpdir()));
 assert.match(path.basename(home),/^bfs-electron-check-[a-zA-Z0-9]+$/);
 assert.equal(path.dirname(dest),path.resolve('dist/preview-evidence'));
 app.setPath('userData',home);
@@ -23,6 +23,18 @@ async function run(win){
  win.show();await delay(1200);
  const scale=await js(()=>window.devicePixelRatio);
  await js(()=>{window.fileCompareUI.open();return true;});await delay(380);
+ // Validate the standalone preview fixtures without launching user applications.
+ const {samples,createSample}=require('./preview-samples.cjs');
+ for(let i=0;i<samples.length;i++){
+  const sample=await createSample(i,require('electron'));
+  try{
+   assert.ok((await sample.resolve()).size>0);
+   if(i===2)assert.equal(require('electron').nativeImage.createFromPath(sample.file).getSize().width,256);
+   fs.appendFileSync(sample.file,'!');
+   await assert.rejects(sample.resolve(),/已變更/);
+  }finally{fs.rmSync(path.dirname(sample.file),{recursive:true,force:true,maxRetries:5});}
+ }
+ test(samples.length===7,'seven isolated external samples and stale file checks');
  const fileUI=await js(()=>!!document.querySelector('#file-compare-page')?.clientWidth);
  test(fileUI,'comparison workspace');
  const sizes=await js(async()=>{
@@ -62,7 +74,7 @@ async function run(win){
   fs.writeFileSync(dest+'-contrast.png',(await web.capturePage()).toPNG());
  }finally{web.debugger.detach();}
  await js(()=>{document.querySelector('.sp-prefs[open] .sp-x').click();return true;});
- const folder=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-row-'));
+ const folder=fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'bfs-row-'));
  try{
   const left=path.join(folder,'Before'),right=path.join(folder,'After');
   fs.mkdirSync(left);fs.mkdirSync(right);

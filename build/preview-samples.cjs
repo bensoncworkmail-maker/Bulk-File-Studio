@@ -36,7 +36,7 @@ const samples=[
 ];
 async function createSample(index,electron){
  const [name,ext,generate,editor]=samples[index];
- const dir=await fs.mkdtemp(path.join(os.tmpdir(),'BFS-Sample-'));
+ const dir=await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()),'BFS-Sample-'));
  const file=path.join(dir,'BFS-Preview.'+ext);
  const bytes=await generate(electron);
  await fs.writeFile(file,bytes,{flag:'wx'});
@@ -53,7 +53,7 @@ async function createSample(index,electron){
 }
 async function start(){
  const electron=require('electron'),{app,dialog}=electron;
- app.setPath('userData',await fs.mkdtemp(path.join(os.tmpdir(),'BFS-TestProfile-')));
+ app.setPath('userData',await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()),'BFS-TestProfile-')));
  await app.whenReady();
  const ask=async(message,detail,buttons)=>(await dialog.showMessageBox({title:'Bulk File Studio · 外部程式驗收',message,detail,buttons,defaultId:buttons.length-1,cancelId:buttons.length-1,noLink:true})).response;
  for(;;){
@@ -70,6 +70,5 @@ async function start(){
  }
  app.exit(0);
 }
-if(process.versions.electron&&process.type==='browser')start().catch(e=>{console.error(e);require('electron').app.exit(1);});
-module.exports={createSample,samples};
+module.exports={createSample,samples,start};
 

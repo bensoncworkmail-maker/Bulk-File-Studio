@@ -4,7 +4,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const out=path.resolve('dist/preview-evidence');
 fs.mkdirSync(out,{recursive:true});
 for(const scale of [1,1.5,2]){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bfs-electron-check-'));
+ const dir=fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'bfs-electron-check-'));
  const dest=path.join(out,'desktop-'+scale);
  const args=['--disable-gpu','--force-device-scale-factor='+scale,'--user-data-dir='+dir,path.join(__dirname,'preview-electron.cjs'),dir,dest];
  const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;delete env.NODE_OPTIONS;
