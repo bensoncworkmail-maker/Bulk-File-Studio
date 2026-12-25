@@ -90,19 +90,21 @@
 #mdTools .grow{text-align:right;color:var(--muted)}
 .codeHost{background:var(--pane);padding:0;min-width:0;max-width:100%;margin:0;overflow:hidden;line-height:1.65;font-size:var(--csize,14px);text-align:left;letter-spacing:0;font-family:var(--cface,Consolas,monospace)}
 .codeHost .cm-editor{min-height:215px;max-height:61dvh}
-.codeHost .cm-scroller{font:inherit;overflow:auto}
+/* CodeMirror adopts its base rules after linked stylesheets. Scope the theme
+   within its editor so the chosen type scale and dark gutter take precedence. */
+.codeHost .cm-editor .cm-scroller{font:inherit;overflow:auto}
 .codeHost .cm-editor.cm-focused{outline:0}
 .codeHost:focus-within{border-color:var(--blue)}
-.codeHost .cm-content{padding:13px 0;caret-color:var(--vio)}
-.codeHost .cm-line{padding:0 14px}
-.codeHost .cm-gutters,.codeHost .cm-panels,.codeHost .cm-foldPlaceholder{background:var(--soft);color:var(--muted);border-color:var(--sub)}
-.codeHost .cm-activeLine,.codeHost .cm-activeLineGutter,.codeHost .cm-matchingBracket{background-color:var(--control);color:var(--vio)}
-.codeHost .cm-cursor{border-color:var(--vio)}
+.codeHost .cm-editor .cm-content{padding:13px 0;caret-color:var(--vio)}
+.codeHost .cm-editor .cm-line{padding:0 14px}
+.codeHost .cm-editor .cm-gutters,.codeHost .cm-editor .cm-panels,.codeHost .cm-editor .cm-foldPlaceholder{background:var(--soft);color:var(--muted);border-color:var(--sub)}
+.codeHost .cm-editor .cm-activeLine,.codeHost .cm-editor .cm-activeLineGutter,.codeHost .cm-editor .cm-matchingBracket{background-color:var(--control);color:var(--vio)}
+.codeHost .cm-editor .cm-cursor{border-color:var(--vio)}
 .codeHost .cm-editor .cm-selectionBackground,.codeHost .cm-editor.cm-focused>.cm-scroller>.cm-selectionLayer .cm-selectionBackground{background:color-mix(in srgb,var(--vio) 23%,transparent)}
-.codeHost .cm-foldGutter span{padding-inline:3px}
-.codeHost .cm-line.oldLine{background:var(--cream)}
-.codeHost .cm-line.newLine{background:var(--mint)}
-.codeHost .cm-search input[type=text]{width:130px}
+.codeHost .cm-editor .cm-foldGutter span{padding-inline:3px}
+.codeHost .cm-editor .cm-line.oldLine{background:var(--cream)}
+.codeHost .cm-editor .cm-line.newLine{background:var(--mint)}
+.codeHost .cm-editor .cm-search input[type=text]{width:130px}
 .fmtPair .codeHost{margin-top:8px}.fmtPair .cm-editor{height:clamp(235px,47dvh,540px)}
 .artDialog #dc{padding:0}.artDialog #dh{padding-block:10px}.artDialog #df{padding-block:10px}
 .artbar{gap:6px}.artDialog #dc>.artbar{padding:9px 18px;border-bottom:1px solid var(--sub)}

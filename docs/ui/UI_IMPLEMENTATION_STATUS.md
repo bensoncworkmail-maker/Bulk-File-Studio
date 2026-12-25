@@ -47,7 +47,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |settings-tab-draft|設定 ／ 草稿筆記|2|—|待遷移|DS55、DS60、DS65|實測 · 舊基準|重開確認未丟失草稿。|
 |settings-tab-system|設定 ／ 啟動與系統|2|—|待遷移|DS55、DS60、DS65|實測 · 舊基準|更換啟動頁後重開確認。|
 |settings-tab-data|設定 ／ 資料與備份|1|—|待遷移|DS36、DS59、DS65|實測 · 舊基準|隔離副本測無效備份及取消。|
-|draft-notes.html|草稿筆記|3|v1.214.2|待驗收|DS14、DS20、DS24、DS40、DS43、DS48、DS60、DS101～150、DS438、DS449|[草稿驗收](DRAFT_2142.md) · DN01～DN60、UI16、230 情境|實機覆核 Windows 中文語言套件、外部程式、實體移動與熱鍵。|
+|draft-notes.html|草稿筆記|3|v1.214.2|待驗收|DS14、DS20、DS24、DS40、DS43、DS48、DS60、DS101～150、DS438、DS449|[草稿驗收](DRAFT_2142.md) · DN01～DN60、UI16、230 情境，含 OC01 放大與 CE14 深色字級|實機覆核 Windows 中文語言套件、外部程式、實體移動與熱鍵。|
 |floating-capture.html|浮動快捷表單|3|—|待遷移|DS31、DS55、DS56|靜態 · 舊基準|以鍵盤貼多行，取消不新增。|
 |floating-search.html|浮動搜尋|3|—|待遷移|DS15、DS45、DS64|靜態 · 舊基準|方向鍵選擇及 Esc 返回。|
 |floating-tool-panel.html|獨立工具面板|3|—|待遷移|DS12、DS19、DS65|靜態 · 舊基準|同時開兩個面板，分別縮放。|

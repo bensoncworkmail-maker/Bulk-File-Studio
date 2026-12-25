@@ -137,6 +137,14 @@ async function run(win){
   for(const item of scenarios){
    const id=item.id;
    await js("go(guides.find(s=>s.id==="+JSON.stringify(id)+"))");
+   // The panning example starts at twice the fitted size once the image loads.
+   if(id==='OC01'){
+    await wait(()=>js("!!$('pic')?.naturalWidth&&previewFit>0&&Math.abs(zoom-previewFit*2)<0.001"));
+    test(await js("$('canvas').scrollWidth>$('canvas').clientWidth"),'OC01 enlarged before panning '+width);
+   }
+   if(id==='CE14'){
+    test(await js("(()=>{const font=getComputedStyle(q('.cm-scroller'));const gutter=getComputedStyle(q('.cm-gutters'));return font.fontSize==='17px'&&font.fontFamily===getComputedStyle(q('.codeHost')).fontFamily&&Number(gutter.backgroundColor.match(/\\d+/)?.[0])<100})()"),'CE14 dark gutter and 17px reader font '+width);
+   }
    if(id==='O08'){
     await wait(()=>js("!ocrSession.busy"));
     const scan=await js("[$('ocrText').value,$('engineState').innerText]");
