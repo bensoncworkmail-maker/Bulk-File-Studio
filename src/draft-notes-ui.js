@@ -2,7 +2,7 @@
 // Native adapter. The scenario gallery swaps out the entire state and never calls the write queue.
 const api=window.draftAPI,versions=new Map(),pendingSelection=[],pendingStickers=new Set();
 const emptyPicture='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 32"><path fill="#e6e7ef" d="M0 0H48V32H0Z"/><path fill="#a5aec6" d="m7 26 10-13 8 10 6-8 9 11Z"/></svg>');
-const localKeys=['theme','density','font','rw','left','right','manual','inline','sort','wrap','mono','thumb','md'];
+const localKeys=[...Object.keys(pref42),'splitOCR','theme','density','font','rw','left','right','manual','inline','sort','wrap','mono','thumb','md'];
 const prefKeys={lw:'draftListWidth',height:'draftBodyHeight',im:'draftImageHeight',limit:'draftBodyLimit',shortcuts:'draftLocalShortcuts',rem:'draftReminders',remember:'draftRememberWindow',ww:'draftWindowWidth',wh:'draftWindowHeight',after:'draftAfterTransfer',drop:'draftDropMode',preview:'draftPreviewMode',hot:'draftShortcut'};
 let pins=[],nativeBusy=false,closing=false,writeQueue=Promise.resolve(),lastPrefs={},initializing=true,externalSettings=null;
 const safeMessage=e=>String(e?.message||e).replace(/^Error invoking remote method .*?: Error: /,'');
@@ -36,6 +36,10 @@ function panelPrefs(settings,initial=false){
   try{
    const pref=JSON.parse(localStorage.getItem('draft-view-214')||'{}');
    for(const k of localKeys)if(typeof pref[k]===typeof defaults[k])out[k]=pref[k];
+   const choices={face:Object.keys(fontList),weight:[400,500,600,700],alignText:['left','right','center'],
+    codeFace:['Consolas','Cascadia Code','Courier New','monospace'],tabSize:[2,4,8],thumbCols:['auto','1','2','3'],fitThumb:['cover','contain'],contentW:[0,760,920,1080,1320]};
+   for(const [k,options] of Object.entries(choices))if(!options.includes(out[k]))out[k]=defaults[k];
+   for(const [k,min,max] of [['size',12,32],['heightText',1.2,2.4],['spaceText',0,3],['para',4,32],['codeSize',11,28],['splitOCR',35,65]])out[k]=clamp(out[k],min,max);
    if(pref.ask&&out.preview==='inline')out.preview='ask';
    if(!Object.hasOwn(themes,out.theme))out.theme='light';
    if(!Object.hasOwn(densities,out.density))out.density='normal';
@@ -61,27 +65,34 @@ function fromStore(data){
   id:a.key,name:view.names?.[i]||leaf(a.path),kind:a.type==='folder'?'folder':/\.(png|jpe?g|webp|gif|bmp)$/i.test(a.path)?'image':'file',
   pasted:!!a.image,mode:a.image?'paste':a.mode||(a.managed?'copy':'link'),src:a.key,path:a.path,origin:a.originalPath,size:0
  }));
- const seen={},views={};
+ const seen={},views={},restored={};
+ for(const item of view.boards||[])if(files[item.index]?.pasted)files[item.index].board=item.board;
  for(const ref of view.refs||[]){
   const f=files[ref.index];
-  if(!isImg(f))continue;
+  if(!f||!isImg(f))continue;
   const key=refKey(f.id,seen);
-  if(ref.width||ref.align)views[key]={w:ref.width??0,align:ref.align||'center'};
+  const {width=0,align='center',x,group,even,solo,fold,priorFold}=ref;
+  views[key]={w:width,align,x,group,even,solo,fold};
+  if(priorFold!==undefined)restored[key]=priorFold;
  }
  let body=data.body;
  for(const r of [...(view.refs||[])].reverse())if(isImg(files[r.index]))body=body.slice(0,r.offset)+marker(files[r.index].id)+body.slice(r.offset);
  const updated=Date.parse(data.updatedAt)||Date.now();
  versions.set(data.id,{version:data.version,rev:1});
- return blank({id:data.id,updated,views,backupOf:view.backupOf||'',originTitle:view.originTitle||'',created:Date.parse(data.createdAt)||updated,title:data.title,body,tags:view.tags||[],md:!!view.md,files,type:data.type,pin:pins.includes(data.id),
+ return blank({id:data.id,updated,views,code:!!view.code,lang:view.lang||'auto',
+  beforeFold:Object.keys(restored).length?restored:null,picMode:view.picMode||'auto',packing:view.packing||'auto',gap:view.gap??14,
+  backupOf:view.backupOf||'',originTitle:view.originTitle||'',created:Date.parse(data.createdAt)||updated,title:data.title,body,tags:view.tags||[],md:!!view.md,files,type:data.type,pin:pins.includes(data.id),
   items:data.items.map(item=>rowItem(item.label,item.status||(item.done?'done':'pending'),item.date||''))});
 }
 function toStore(d){
  const refs=[],seen={};let removed=0;
  const body=d.body.replace(refsFor(d),(token,key,at)=>{
-  const view=d.views?.[refKey(key,seen)];
-  refs.push({index:d.files.findIndex(f=>f.id===key),offset:at-removed,...(view?{width:view.w,align:view.align}:{})});
+  const rid=refKey(key,seen);
+  const {w:width,align,x,group,even,solo,fold}=d.views?.[rid]||{};
+  refs.push({index:d.files.findIndex(f=>f.id===key),offset:at-removed,width,align,x,group,even,solo,fold,priorFold:d.beforeFold?.[rid]});
   removed+=token.length;return '';});
- return {title:d.title,body,type:d.type,keys:d.files.map(f=>f.id),layout:{refs,...(d.backupOf?{backupOf:d.backupOf,originTitle:d.originTitle}:{}),names:d.files.map(f=>f.name===leaf(f.path)?'':f.name),tags:d.tags,md:d.md},
+ return {title:d.title,body,type:d.type,keys:d.files.map(f=>f.id),layout:{refs,code:d.code,lang:d.lang,picMode:d.picMode,packing:d.packing,gap:d.gap,
+   boards:d.files.flatMap((f,index)=>f.board?[{index,board:f.board}]:[]),...(d.backupOf?{backupOf:d.backupOf,originTitle:d.originTitle}:{}),names:d.files.map(f=>f.name===leaf(f.path)?'':f.name),tags:d.tags,md:d.md},
   items:d.items.filter(r=>r.name.trim()).map(r=>({label:r.name,done:r.status==='done',status:r.status,date:r.date}))};
 }
 const versionOf=d=>versions.get(d.id).version;
@@ -135,6 +146,72 @@ async function loadThumbs(d){
   rightPane();if($('attachments'))$('attachments').scrollTop=top;
  }
 }
+// New code always starts in a separate database row. File paths never travel
+// from the editor to a formatter, shell or write destination.
+async function openCodeCopy(text,lang,name){
+ if(!room()||conflict)return;
+ if(typeof text!=='string'||text.includes('\0')||text.length>(p.limit||10000000))return toast('檔案格式無效或內容超出文字上限。','Info');
+ const saved=await runNative(async()=>{
+  const d=fromStore(await api.newDraft());
+  Object.assign(d,{body:text,lang:lang||'auto',code:true,md:false,title:window.draftContent.cut(name,200),tags:['開發']});
+  d.rev++;closeDialog();addDoc(d);await flush();
+ });
+ if(saved&&doc?.code)locate(0);
+}
+function boardReady(){
+ if(boardState.items.some(o=>o.kind==='image'&&!boardMedia[o.src])){
+  toast('圖層圖片尚未完成載入，請稍候再試。','Info');return false;
+ }
+ return true;
+}
+async function canvasAttachment(file){
+ const owner=doc,b=boardState;
+ await runNative(async()=>{
+  const image=await api.inspect(owner.id,versionOf(owner),owner.files.indexOf(file),'source');
+  if(owner===doc&&b===boardState&&$('artCanvas'))await addArtPhoto(image.data,file.name);
+ });
+}
+async function exportCanvas(){
+ if(!boardReady())return;
+ return runNative(async()=>{
+  const canvas=new Uint8Array(await decode(boardDraw()).arrayBuffer());
+  const out=await api.output(doc.id,versionOf(doc),{kind:'pic',name:'自由畫布',canvas});
+  if(!out.canceled)toast('已儲存畫布 PNG','Download');
+ });
+}
+async function exportBatch(files){
+ return runNative(async()=>{
+  const selection=files.map(f=>doc.files.indexOf(f));
+  const out=await api.output(doc.id,versionOf(doc),{kind:'zip',name:'所選圖片',selection});
+  if(!out.canceled){batchSet=null;rightPane();toast('已匯出 '+selection.length+' 張圖片。','Download');}
+ });
+}
+// Stage the entire change without touching the live draft. The main process
+// owns the new PNG and commits the layout and the attachment together.
+async function applyCanvas(){
+ if(!boardReady())return;
+ const owner=doc,model=boardState,prior=att(artId);
+ await runNative(async()=>{
+  if(owner!==doc||boardState!==model||!$('artCanvas'))return;
+  const at=prior?doc.files.indexOf(prior):doc.files.length;
+  const pos=clamp(cursor,0,doc.body.length),d={...doc,files:doc.files.slice()};
+  const id=prior?.id||uid(),name=prior?.name||uniqueName('自由畫布.png',doc.files);
+  const data=boardDraw(model),png=new Uint8Array(await decode(data).arrayBuffer());
+  d.files[at]={id,kind:'image',path:'',name,board:model};
+  if(!prior)d.body=d.body.slice(0,pos)+marker(id)+d.body.slice(pos);
+  const patch=toStore(d);patch.keys[at]=null;
+  const fresh=await api.savePanel(doc.id,versionOf(doc),{...patch,canvas:{at,png}});
+  checkpoint();
+  Object.assign(doc,fromStore(fresh));
+  pics[doc.files[at].id]=data;doc.files[at].size=png.length;
+  isMDPreview=false;closeDialog();
+  cursor=prior?Math.min(cursor,doc.body.length):pos+marker(doc.files[at].id).length;
+  render(true);loadThumbs(doc);jump42(q('#body [data-pic="'+doc.files[at].id+'"]'));
+  toast(prior?'畫布已更新':'已插入自由畫布','Check',B('undo','Undo2','復原','tiny'));
+ });
+}
+
+
 async function newNative(){
  if(!room())return;
  await runNative(async()=>{
@@ -199,8 +276,8 @@ function inspectNative(f,how,confirmed=false){
   if(r?.type==='image'){
    pics[f.id]=r.data;f.size=r.size;preview(f,'inline',true);
   }else if(typeof r?.text==='string'){
-   f.text=r.text;
-   dialog(E(f.name),'<div class="stack">'+hint(folder(f)?'資料夾內容':'唯讀文字預覽'+(r.partial?' · 部分內容':''))+'<pre class="mono diff">'+E(f.text)+'</pre></div>',B('copyFile:'+f.id,'Copy','複製文字')+primary('close','完成'),770,'FileText');
+   f.text=r.text;f.partial=!!r.partial;
+   return codePreview(f,false,how);
   }
  });
 }
@@ -346,8 +423,13 @@ function dispatchNative(k,d,f,v){
  }
  return true;
 }
+let preparing;
 async function prepareSamples(){
+ if(preparing)return preparing;
+ return preparing=(async()=>{
  if(!pics.light)[pics.light,pics.rail,pics.time]=await Promise.all([raster(drawCoast()),raster(drawCoast(true)),raster(scheduleArt())]);
+ await cacheMedia();
+ })();
 }
 async function go(sc){
  if(nativeBusy)return;
@@ -363,6 +445,9 @@ async function go(sc){
 async function closeNative(){
  if(nativeBusy||initializing){api.cancelClose();return;}
  if(!db){closing=true;api.close();return;}
+ if(!scene&&!$('veil').hidden&&(modeGuard||($('ocrText')&&ocrSession?.dirty))){
+  api.cancelClose();if(!$('exitGuard'))askClose();return;
+ }
  if(scene)await go(null);
  if(conflict||!await flush()||docs().some(dirty)||saveStatus!=='ok'){
   api.cancelClose();if(conflict)showConflict();else problem('草稿尚未儲存','請保留視窗並重試。',B('export','Download','匯出備份')+primary('save','重試儲存'));return;
@@ -400,6 +485,7 @@ api.onStickerPins(syncPins);
 api.onStickerBodySaved(({id})=>{pendingStickers.add(id);processEvents();});
 async function start(){
  try{
+  await prepareSamples();
   const data=await api.data();pins=data.stickerIds||[];
   const drafts=[];
   for(const item of data.drafts)drafts.push(fromStore(await api.panelRead(item.id)));

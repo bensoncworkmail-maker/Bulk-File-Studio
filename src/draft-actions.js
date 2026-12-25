@@ -20,6 +20,7 @@ function closeApp(){if(!scene)return closeNative();if(forceError||saveStatus==='
 function act(code,a){
  const [k,...rest]=code.split(':'),v=rest.join(':'),i=Number(v),d=docs().find(o=>o.id===v)||doc,f=att(v)
  if(['tags','pin','remind','export','send'].includes(k)&&v&&d!==doc){if(conflict)return showConflict();switchDraft(d.id)}
+ if(v3Action(k,v,i,a,f))return
  if(v2Action(k,v,i,a,f))return
  if(!scene&&dispatchNative(k,d,f,v))return
  switch(k){
@@ -85,7 +86,7 @@ function act(code,a){
  case 'up':case 'down':reorder(i,i+(k==='up'?-1:1));break
  case 'below':addItem(i+1);break
  case 'removeItem':edit(d=>d.items.splice(i,1));toast('已移除項目','CircleCheck',B('undo','Undo2','復原','on sm'));break
- case 'panelOptions':menu(a,'附件管理',[['thumbnails',p.thumb?'List':'Grid2x2',p.thumb?'改用清單':'改用縮圖'],['inlineSet',p.inline?'Check':'ImagePlus','加入圖片時插入正文'],['allFold','Rows2',folded.size?'展開所有引用':'收合所有引用'],['dropHelp','Link','附件儲存方式'],['filePrefs','Settings2','附件設定']]);break
+ case 'panelOptions':menu(a,'附件管理',[['displayFiles','Settings2','縮圖大小與裁切'],['picMenu','Images','正文圖片排版','›'],['batch','SquareCheck','批次處理圖片'],'-',['thumbnails',p.thumb?'List':'Grid2x2',p.thumb?'改用清單':'改用縮圖'],['inlineSet',p.inline?'Check':'ImagePlus','加入圖片時插入正文'],['allFold','Rows2',folded.size?'展開所有引用':'收合所有引用'],['dropHelp','Link','附件儲存方式'],['filePrefs','Settings2','附件設定']]);break
  case 'rightClick':case 'am':attachMenu(f,a);break
  case 'thumbnails':p.thumb=!p.thumb;rightPane();save();break
  case 'inlineSet':p.inline=!p.inline;save();toast('插入正文引用已'+(p.inline?'開啟':'關閉'));break
@@ -225,7 +226,7 @@ document.addEventListener('keydown',e=>{
  }
  if(!$('veil').hidden){
   if(k==='escape'){if($('dialog').classList.contains('full'))return handle('full');return handle('close')}
-  if(k==='tab'){let targets=qa('button:not(:disabled),select,textarea,input,[tabindex="0"],summary',$('dialog')).filter(a=>a.getClientRects().length)
+  if(k==='tab'){let targets=qa('button:not(:disabled),select,textarea,input,[tabindex="0"],summary',$('dialog')).filter(a=>!a.closest('[inert]')&&a.getClientRects().length)
   if(!targets.length)return
   let first=targets[0],last=targets.at(-1)
   if(t===$('dialog')||t===last&&!e.shiftKey||t===first&&e.shiftKey){e.preventDefault();(e.shiftKey?last:first).focus()}}
@@ -238,7 +239,7 @@ document.addEventListener('keydown',e=>{
  if(cmd&&k==='s'&&!e.shiftKey)return handle('save')
  if(t.matches('.itemtext')&&k==='enter'){e.preventDefault();addItem(+t.closest('.task').dataset.item+1);return}
  if(k==='enter'&&t.id==='needle')return handle(e.shiftKey?'prevHit':'nextHit')
- if(k==='enter'&&t.id==='title'){e.preventDefault();q('.text')?.focus();return}
+ if(k==='enter'&&t.id==='title'){e.preventDefault();locate(0);return}
  if(k==='contextmenu'||k==='f10'&&e.shiftKey){if(context(t,t))e.preventDefault();return}
  if(!p.shortcuts)return
  if(cmd&&k==='n')return handle('new')
@@ -254,5 +255,14 @@ document.addEventListener('keydown',e=>{
 })
 window.addEventListener('beforeunload',e=>{if(!scene&&!closing){if(saveStatus==='waiting')flush();if(saveStatus!=='ok'||conflict){e.preventDefault();e.returnValue=true}}})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveStatus==='waiting')flush()})
-new ResizeObserver(()=>{if(p){autoHeight();if($('canvas'))resizePic('fit')}}).observe($('paper'))
+// ResizeObserver must not synchronously change the layout it is observing.
+let paperFrame=0
+function queueMeasure(){
+ if(paperFrame)return
+ paperFrame=requestAnimationFrame(()=>{
+  paperFrame=0
+  if(p){autoHeight();if($('canvas'))resizePic('fit')}
+ })
+}
+new ResizeObserver(queueMeasure).observe($('paper'))
 document.addEventListener('pointerup',e=>{if(p?.manual&&$('body')&&$('body').offsetHeight&&Math.abs($('body').offsetHeight-p.height)>2){p.height=clamp($('body').offsetHeight,140,2000);save()}})

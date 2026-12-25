@@ -14,16 +14,9 @@ function shiftStyles(d,str,pos){
  delete d.views[id+'_'+rank];folded.delete(id+'_'+rank)
  }
 }
-function togglePhoto(rid){
- let key=rid.includes('_')?rid:rid+'_1'
- let prev=q('[data-rid="'+key+'"]')?.getBoundingClientRect().top
- if(folded.has(key))folded.delete(key);else folded.add(key)
- bodyView();let updated=q('[data-rid="'+key+'"]')
- if(updated&&prev!=null){$('paper').scrollTop+=updated.getBoundingClientRect().top-prev;q('button',updated)?.focus({preventScroll:true})}
-}
 function viewStyle(key){return {w:0,align:'center',...doc.views?.[key]}}
 function showWidth(w){return w===-1?'原始大小':w?w+'%':'自動'}
-function inlinePhoto(f,rid){
+function inlineImageFrame(f,rid){
  if(!f)return hint('找不到圖片引用。','warn')
  let key=f.id,view=viewStyle(rid),name=E(photoName(f)),isFolded=folded.has(rid)
  let root='<figure data-pic="'+key+'" data-rid="'+rid+'" data-file="'+key+'" class="inlinepic '+(isFolded?'fold':'')+'">'
@@ -31,43 +24,28 @@ function inlinePhoto(f,rid){
  let actions=B('ocr:'+key,'ScanText','','sm','文字辨識 OCR')+B('preview:'+key,'Maximize2','','sm','放大檢視')+B('am:'+key,'Ellipsis','','sm','圖片操作')
  return root+'<div class="picstage"><div class="picbox"><button class="imagefull" data-a="preview:'+key+'" title="點按放大圖片"><img alt="'+name+'" draggable="false" src="'+getSrc(f)+'"></button><div class="pictools">'+actions+'</div><button class="resizeGrip" type="button" role="slider" aria-valuemin="15" aria-valuemax="100" aria-label="調整圖片寬度" title="拖曳或按方向鍵等比縮放，按兩下還原">'+I('MoveDiagonal2',15)+'</button><output class="rValue"></output></div></div><figcaption>'+I('Image',14)+'<span class="ellipsis" title="'+E(f.name)+'">'+name+'</span>'+sep+B('imageOpts:'+rid,'Scaling','<span class="wLabel">'+showWidth(view.w)+'</span>'+I('ChevronDown',12),'tiny sizebtn','圖片大小與對齊')+B('fold:'+rid,'ChevronUp','','tiny muted','收合圖片')+'</figcaption></figure>'
 }
-function paintPhoto(el,st){
- let box=q('.picbox',el),h=q('.resizeGrip',el)
- if(!box)return
- el.dataset.align=st.align;el.dataset.sz=st.w===0?'auto':st.w===-1?'natural':'set'
- box.style.width=st.w>0?st.w+'%':st.w===-1?'max-content':'100%'
- q('.wLabel',el).textContent=showWidth(st.w);q('.rValue',el).textContent=showWidth(st.w)
- h.ariaValueNow=st.w>0?st.w:Math.round(100*box.clientWidth/Math.max(1,box.parentElement.clientWidth))||100;h.ariaValueText=showWidth(st.w)
-}
-function setView(rid,patch){
- let view={...viewStyle(rid),...patch},el=q('[data-rid="'+rid+'"]')
- if(!el)return
- const prev=viewStyle(rid)
- if(prev.w!==view.w||prev.align!==view.align)edit(d=>{d.views[rid]=view},false)
- paintPhoto(el,view)
-}
-function bindPhotos(){
+function bindPhotoResizers(){
  for(const el of qa('.inlinepic:not(.fold)')){
  const rid=el.dataset.rid,h=q('.resizeGrip',el),box=q('.picbox',el)
  const reset=()=>setView(rid,{w:0,align:'center'})
  const img=q('img',box)
  const measure=()=>{if(!el.isConnected||!img.naturalWidth)return
  box.style.setProperty('--aspect',img.naturalWidth/img.naturalHeight)
- if(viewStyle(rid).w<=0)h.ariaValueNow=Math.max(1,Math.round(box.clientWidth*100/Math.max(1,box.parentElement.clientWidth)))}
+ if(viewStyle(rid).w<=0)h.ariaValueNow=Math.max(1,Math.round(box.clientWidth*100/Math.max(1,$('body').clientWidth)))}
  img.addEventListener('load',measure,{once:true})
  paintPhoto(el,viewStyle(rid));if(img.complete)measure()
  let drag=null
  h.onpointerdown=e=>{if(e.button!==0)return;e.stopPropagation();h.focus({preventScroll:true});h.setPointerCapture(e.pointerId)
- let st=viewStyle(rid),start=box.getBoundingClientRect(),full=box.parentElement.getBoundingClientRect()
+ let st=viewStyle(rid),start=box.getBoundingClientRect(),full=$('body').getBoundingClientRect()
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,sw:start.width,sh:start.height,fw:full.width,st,value:st.w}
  el.classList.add('adjusting')}
  h.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return
  let {sw,fw,x,y,st,sh}=drag,mv=e.clientX-x,dy=e.clientY-y
  if(Math.abs(mv)+Math.abs(dy)<2)return
- let dx=Math.abs(dy)>Math.abs(mv)?dy*sw/Math.max(1,sh):mv*(st.align==='center'?2:st.align==='right'?-1:1)
- drag.value=clamp(Math.round((sw+dx)/fw*100),15,100);paintPhoto(el,{...st,w:drag.value})}
+ let dx=Math.abs(dy)>Math.abs(mv)?dy*sw/Math.max(1,sh):mv*(st.align==='center'&&!st.even?2:st.align==='right'?-1:1)
+ drag.value=clamp(Math.round((sw+dx)/fw*100),15,100);paintPhoto(el,{...st,w:drag.value,even:0,group:null})}
  function end(cancel){if(!drag)return;let o=drag;drag=null;el.classList.remove('adjusting')
- if(cancel||!el.isConnected)paintPhoto(el,o.st);else setView(rid,{w:o.value})}
+ if(cancel||!el.isConnected||o.value===o.st.w){el._v=null;reflow()}else setView(rid,{w:o.value})}
  h.onpointerup=()=>end(false);h.onlostpointercapture=h.onpointercancel=()=>end(true)
  h.ondblclick=e=>{e.preventDefault();reset()}
  h.onkeydown=e=>{
@@ -76,14 +54,14 @@ function bindPhotos(){
  e.preventDefault();e.stopPropagation()
  if(e.key==='Escape'){if(drag)end(true);else q('.imagefull',el).focus();return}
  if(e.key==='Enter')return reset()
- let cw=viewStyle(rid).w>0?viewStyle(rid).w:Math.round(100*box.getBoundingClientRect().width/box.parentElement.getBoundingClientRect().width)||100
+ let cw=viewStyle(rid).w>0?viewStyle(rid).w:Math.round(100*box.getBoundingClientRect().width/$('body').getBoundingClientRect().width)||100
  setView(rid,{w:e.key==='Home'?15:e.key==='End'?100:clamp(cw+delta*(e.shiftKey?10:1),15,100)})
  }
  }
 }
-function imageOptions(anchor,rid){
+function openImageOptions(anchor,rid){
  const st=viewStyle(rid),f=att(rid.split('_')[0]);if(!f)return
- menu(anchor,'正文顯示 · '+showWidth(st.w),[
+ menu(anchor,'正文顯示 · '+showWidth(st.w),[...pictureEntries(rid),'-',
  ...[0,25,50,75,100,-1].map(w=>['setWidth:'+rid+':'+w,st.w===w?'Check':'',w===0?'自動適應':showWidth(w),w===-1?'受欄寬限制':'',st.w===w?'accent':'']),
  ['customWidth:'+rid,'Scaling','自訂寬度…'],'-',
  ...['left','center','right'].map((dir,i)=>['setAlign:'+rid+':'+dir,st.align===dir?'Check':['AlignLeft','AlignCenter','AlignRight'][i],['靠左','置中','靠右'][i],'',st.align===dir?'accent':'']),
@@ -102,12 +80,7 @@ function pictureSummary(){
  el.hidden=!show;if(!show){el.replaceChildren();return}
  el.innerHTML='<div class="between"><strong>'+I('Images',16)+' 只附加圖片</strong><small>'+files.length+' 張 · 尚未插入正文</small></div><div class="pictureTiles">'+files.map(f=>'<div data-file="'+f.id+'"><button class="thumb" data-a="preview:'+f.id+'" title="預覽圖片"><img src="'+getSrc(f)+'" alt="'+E(photoName(f))+'"></button><div class="ellipsis">'+E(photoName(f))+'</div><div class="row">'+B('insert:'+f.id,'ImagePlus','插入正文','sm on')+B('ocr:'+f.id,'ScanText','','sm','文字辨識')+B('am:'+f.id,'Ellipsis','','sm','圖片操作')+'</div></div>').join('')+'</div>'
 }
-function mdTools(){
- if(!$('mdTools'))return
- hide('mdTools',!doc.md||isMDPreview)
- html('mdTools',[['h','Heading2','標題'],['bold','Bold','粗體'],['i','Italic','斜體'],['list','List','清單'],['quote','TextQuote','引用'],['code','Code','行內程式碼']].map(([id,ic,t])=>B('mdFormat:'+id,ic,'','sm',t)).join('')+'<span class="grow"></span>'+B('mdHelp','CircleHelp','語法','sm muted'))
-}
-function mdAction(mode){
+function applyBasicMarkdown(mode){
  let t=qa('#body .text').reverse().find(el=>+el.dataset.off<=cursor)||q('#body .text');if(!t)return
  let a=t.selectionStart,b=t.selectionEnd,off=+t.dataset.off
  const tokens={h:'## ',bold:'**',i:'*',list:'- ',quote:'> ',code:String.fromCharCode(96)}
@@ -142,7 +115,7 @@ function more(a){
  menu(a,title(doc),[['clone','CopyPlus','複製草稿'],['tags','Tags','管理標籤'],['save','Save','立即儲存','Ctrl+S'],['export','FileDown','另存與匯出','Ctrl+Shift+S'],'-',['moreSub:editor','SquarePen','編輯與顯示','›'],['moreSub:manage','CalendarClock','便條、提醒與附件','›'],['moreSub:data','Archive','備份與紀錄','›'],['settings','SlidersHorizontal','草稿設定'],'-',['delete','Trash2','刪除草稿','','danger']])
 }
 function moreSub(a,kind){
- const sets={editor:[['new','Plus','新草稿','Ctrl+N'],['find','Search','搜尋及取代','Ctrl+F'],['undo','Undo2','復原','Ctrl+Z','',!historyOf().back.length],['redo','Redo2','重做','Ctrl+Y','',!historyOf().next.length],['format','Type','編輯格式與顯示','›'],['focus',focus?'Minimize':'Maximize',focus?'離開專注模式':'專注模式','F9']],manage:[(p.stickers||doc.pin)&&['pin','Pin',doc.pin?'桌面便條管理':'釘選為桌面便條'],p.rem&&['remind','Bell','草稿提醒','Alt+R'],['remList','CalendarClock','提醒排程'],['addFile','Paperclip','加入附件'],['pickScan','ScanText','文字辨識']],data:[['backups','History','轉換前備份'],['records','Table2','已建工作區紀錄'],['diagnostics','FileCheck2','草稿資料檢查']]}
+ const sets={editor:[['new','Plus','新草稿','Ctrl+N'],['find','Search','搜尋及取代','Ctrl+F'],['undo','Undo2','復原','Ctrl+Z','',!historyOf().back.length],['redo','Redo2','重做','Ctrl+Y','',!historyOf().next.length],['format','Type','編輯格式與顯示','›'],['focus',focus?'Minimize':'Maximize',focus?'離開專注模式':'專注模式','F9']],manage:[(p.stickers||doc.pin)&&['pin','Pin',doc.pin?'桌面便條管理':'釘選為桌面便條'],p.rem&&['remind','Bell','草稿提醒','Alt+R'],['remList','CalendarClock','提醒排程'],['addFile','Paperclip','加入附件'],['pickScan','ScanText','文字辨識']],data:[['backups','History','轉換前備份'],['records','Table2','已建工作區紀錄'],['tryOCR','ScanText','試用時刻表辨識'],['diagnostics','FileCheck2','草稿資料檢查']]}
  menu(a,'',[['more','ArrowLeft','返回更多操作'],'-',...sets[kind]])
 }
 const bodyPlain=d=>d.body.replace(refsFor(d),'')
@@ -200,6 +173,12 @@ function diagnostics(){
  show('不截斷表情符號',snapshotCut('甲'.repeat(3999)+'🥭').length===3999)
  show('辨認失效的預覽',sourceSignature(test)!==sourceSignature({...test,body:'新版本'}))
  show('同圖多次引用',new Set(Array.from((test.body+marker('foo')).matchAll(refsFor(test)),(m,i)=>refKey(m[1],{foo:i}))).size===2)
+ if(scene?.id==='DN60'||!scene){
+ show('情境覆蓋與編號',originalIDs.size===130&&new Set(guides.map(s=>s.id)).size===guides.length&&guides.filter(x=>x.id.startsWith('DN')).length===60&&originalIDs.has('UI16'))
+ show('舊版引用欄位相容',refsFor(test).test(test.body)&&test.views.foo_1.w===50)
+ show('副檔名與語言識別',detectLang('','f.pks')==='plsql'&&detectLang('','t.ts')==='ts')
+ show('畫布重疊圖層複製',copy(boardDemo()).items[1].kind==='image')
+ }
  show('SQLite 暫存與讀回',null,'檢查中')
  const finish=ok=>{status.pop();show('SQLite 暫存與讀回',ok)}
  api.probe().then(finish,()=>finish(false))

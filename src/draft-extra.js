@@ -70,18 +70,18 @@ uxCase('U04','過去時間攔截','建立按鈕停用，改用 15 分鐘後或�
 uxCase('U05','精簡側欄與分隔線','在小寬度試用排序和新增，拖曳分隔線，雙擊還原。',0,()=>{if($('left').hidden)openRail()},()=>{p.density='compact';p.lw=184;p.rw=282;p.im=72})
 function rankGuide(s){return s.id.startsWith('DN')?Number(s.id.slice(2)):s.id==='UI16'?27:originalIDs.has(s.id)?100:50}
 guides.sort((a,b)=>rankGuide(a)-rankGuide(b))
-function priority(s){let n=Number(s.id.slice(2));return s.id.startsWith('DN')&&n>=7?(n<=10?'P0':n<=20?'P1':'P2'):''}
+function basePriority(s){let n=Number(s.id.slice(2));return s.id.startsWith('DN')&&n>=7?(n<=10?'P0':n<=20?'P1':'P2'):''}
 function guide(restore=false){
  if(!restore){guideTab='all';guideQuery='';guideType='all'}
- const choices={...groups,all:'所有分類',P0:'P0 · 可靠性',P1:'P1 · 圖片與 OCR',P2:'P2 · 編輯與操作'}
+ const choices={...groups,all:'所有分類',P0:'P0 · 優先',P1:'P1 · 重要',P2:'P2 · 延伸'}
  const cnt=originalIDs.size,total=guides.length
- dialog('情境導覽 <small> · 原型 v2</small>','<div class="guides"><div class="guideSearch"><div class="searchbox grow">'+I('Search')+T('guideQ',guideQuery,'搜尋情境、功能或編號，例如 DN13','aria-label="搜尋情境"')+'</div>'+S('guideType',choices,guideType,'aria-label="篩選情境分類"')+'</div>'+tabs('group',{all:'全部 '+total,fresh:'本版新增 '+(total-cnt),original:'原有 '+cnt,core:'DN01–26',divider:'UI16'},guideTab)+'<div class="guideList" id="guideList"></div></div>','<small class="grow" id="guideCount"></small>'+(scene?B('leave','Reply','結束模擬','on'):'')+B('about','Info','功能說明','sm')+primary('close','返回'),906,'Compass','guideDialog')
+ dialog('情境導覽 <small> · 原型 v3 · 方案 C+ · DS 方案 B</small>','<div class="guides"><div class="guideSearch"><div class="searchbox grow">'+I('Search')+T('guideQ',guideQuery,'搜尋情境、功能或編號，例如 DN30、自由畫布','aria-label="搜尋情境"')+'</div>'+S('guideType',choices,guideType,'aria-label="篩選情境分類"')+'</div>'+tabs('group',{all:'全部 '+total,fresh:'本版新增 '+(total-cnt),original:'原有 '+cnt,art:'自由畫布',core:'DN01–60',divider:'UI16'},guideTab)+'<div class="guideList" id="guideList"></div></div>','<small class="grow" id="guideCount"></small>'+(scene?B('leave','Reply','結束模擬','on'):'')+B('about','Info','功能說明','sm')+primary('close','返回'),906,'Compass','guideDialog')
  $('guideQ').oninput=()=>{guideQuery=val('guideQ');populateGuide()}
  $('guideType').onchange=()=>{guideType=val('guideType');populateGuide()};populateGuide()
  if(!restore)$('guideQ').focus({preventScroll:true})
 }
 function populateGuide(){
- let choices=guides.filter(s=>({all:true,fresh:!originalIDs.has(s.id),original:originalIDs.has(s.id),core:s.id.startsWith('DN'),divider:s.id==='UI16'}[guideTab])&&(guideType==='all'||guideType===s.group||guideType===priority(s))&&guideQuery.trim().toLowerCase().split(/\s+/).every(w=>[s.id,s.title,s.desc,groups[s.group],priority(s),s.id==='UI16'?'分隔線 16':''].join(' ').toLowerCase().includes(w)))
+ let choices=guides.filter(s=>({all:true,fresh:!originalIDs.has(s.id),original:originalIDs.has(s.id),art:s.group==='art',core:s.id.startsWith('DN'),divider:s.id==='UI16'}[guideTab])&&(guideType==='all'||guideType===s.group||guideType===priority(s))&&guideQuery.trim().toLowerCase().split(/\s+/).every(w=>[s.id,s.title,s.desc,groups[s.group],priority(s),s.id==='UI16'?'分隔線 16':''].join(' ').toLowerCase().includes(w)))
  html('guideList',choices.map(s=>B('go:'+s.id,'','<span class="code badge tone'+(s.group==='core'?0:['file','smart'].includes(s.group)?2:['task','audit','scan'].includes(s.group)?1:3)+'">'+s.id+'</span><span class="grow">'+s.title+(priority(s)?'<span class="guidePriority">'+priority(s)+'</span>':'')+'<small>'+s.desc+'</small></span>'+I(visited.has(s.id)?'History':'ChevronRight',15),'option'+(scene===s?' on':''))).join('')||empty('SearchX','找不到相符情境','試試其他關鍵字或清除條件。',B('guide','RotateCcw','清除篩選','sm on')))
  html('guideCount',choices.length+' / '+guides.length+' 項 <span class="hideS">· 範例獨立操作，結束後還原</span>')
 }
@@ -89,7 +89,7 @@ function v2Action(k,v,i,a,f){
  let [key,data]=v.split(':')
  switch(k){
  case 'sceneGuide':guide();break
- case 'helpMenu':menu(a,'草稿筆記',[['guide','Compass','情境導覽','F1'],['keys','Keyboard','快捷鍵'],['mdHelp','FileCode','Markdown 語法'],['diagnostics','FileCheck2','草稿資料檢查'],'-',['about','Info','關於草稿筆記']]);break
+ case 'helpMenu':menu(a,'草稿筆記',[['guide','Compass','情境導覽','F1'],['keys','Keyboard','快捷鍵'],['mdHelp','FileCode','Markdown 語法'],['tryOCR','ScanText','試用時刻表辨識'],['diagnostics','FileCheck2','草稿資料檢查'],'-',['about','Info','關於草稿筆記']]);break
  case 'prevScene':go(guides[(guides.indexOf(scene)-1+guides.length)%guides.length]);break
  case 'imageOpts':imageOptions(a,v);break
  case 'setWidth':setView(key,{w:+data});break

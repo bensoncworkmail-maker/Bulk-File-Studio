@@ -56,7 +56,7 @@ async function run(win){
  const scale=await js('devicePixelRatio');
  const capture=async id=>fs.writeFileSync(dest+'-'+id+'.png',(await panel.webContents.capturePage()).toPNG());
  test((await js("typeof require==='undefined' && !!window.draftAPI")),'sandboxed draft window');
- test(await js("originalIDs.size===83&&originalIDs.has('UI16')&&guides.length===130&&new Set(guides.map(x=>x.id)).size===130"),'130 unique scenarios');
+ test(await js("originalIDs.size===130&&originalIDs.has('UI16')&&guides.length===230&&new Set(guides.map(x=>x.id)).size===230"),'230 unique scenarios');
  const first=await js('doc.id');
  await js("edit(d=>{d.title='草稿資料測試';d.body='確認本機儲存';d.tags=['測試'];d.md=true;})");
  await wait(()=>js("saveStatus==='ok'"));
@@ -152,15 +152,68 @@ async function run(win){
     await delay(40);await capture(width+'-'+id);
    }
   }
-  test(true,'130 scenarios at '+width);
+  test(true,'230 scenarios at '+width);
  }
  await js('go(null)');
  test(before===await js("JSON.stringify(state.docs.map(d=>[d.id,d.body,versionOf(d)]))"),'guide restores active drafts');
  test(await js("(async()=>{for(const d of docs())if((await api.read(d.id)).version!==versionOf(d))return false;return true})()"),'guide preserved SQLite versions');
  const old=panel;old.close();await wait(()=>old.isDestroyed());await open();
  test(await js("docs().some(d=>d.body==='確認本機儲存'&&d.md)&&docs().length===5&&docs().some(d=>d.backupOf&&Object.values(d.views).some(v=>v.w===75))"),'close, flush and reopen');
+ // Work only in the throw-away profile. These run outside the scene gallery.
+ await js("newNative()");
+ const working=await js("doc.id");
+ await js("edit(d=>{d.title='自訂旅行';d.body='相片';});flush()");
+ await js("importNative([decode(pics.rail)],true,'paste')");
+ await js("edit(d=>d.body='起點'+marker(d.files[0].id).repeat(2)+'終點');groupPhotos('',2);flush()");
+ test(await js("figures().length===2&&figures()[0].offsetTop===figures()[1].offsetTop"),'DN30/31 adjacent group displayed in one row');
+ await js("setView(doc.files[0].id+'_1',{w:40,x:12,align:'left'});setView(doc.files[0].id+'_2',{w:41});flush()");
+ test(await js("(async()=>{const r=(await api.read(doc.id)).layout.refs;return r[0].x===12&&r[0].width===40&&r[1].width===41})()"),'LP relative positions persist on separate references');
+ await js("togglePhoto(doc.files[0].id+'_1');allPics('thumb');flush()");
+ test(await js("(async()=>{const x=(await api.read(doc.id)).layout;return x.picMode==='thumb'&&x.refs[0].priorFold&&!x.refs[1].priorFold})()"),'DN34/35 preserved individual folds');
+ await js("allPics('restore');flush()");
+ test(await js("figures()[0].classList.contains('fold')&&!figures()[1].classList.contains('fold')"),'DN36 restore prior folds');
+ await js("cursor=doc.body.length;openBoard();addArt('note',{text:'第一層'});canvasAttachment(doc.files[0])");
+ test(await js("boardState.items.length===2&&boardState.items[1].src.startsWith('data:image/webp;')"),'CV03 self-contained layer from real attachment');
+ await js("applyCanvas()");
+ test(await js("doc.files.length===2&&doc.files[1].board.items[0].text==='第一層'&&figures().length===3"),'CV13 insert PNG and editable layers');
+ const firstImage=await js('doc.files[1].path');
+ await js("openBoard(doc.files[1]);addArt('arrow');applyCanvas()");
+ test(await js("doc.files[1].board.items.length===3")&&await js('doc.files[1].path')!==firstImage&&fs.existsSync(firstImage),'CV07 new canvas revision preserves the original');
+ await js("undo(false);flush()");
+ test(await js("doc.files[1].board.items.length===2")&&await js("doc.files[1].path")===firstImage,'CV08 undo to the prior managed image');
+ await js("undo(true);p.face='serif';p.size=20;p.weight=500;p.splitOCR=60;p.showLine=false;flush()");
+ await js("openCodeCopy(samples42.plsql,'plsql','行程.pks')");
+ test(await js("doc.code&&codeViews.length===1&&autoLang()==='plsql'&&!!q('.cm-content')"),'DN44/45 isolated PL/SQL editor');
+ await js("formatPreview()");
+ test(await js("!!fmtJob?.out&&fmtJob.out.includes('/*+ FIRST_ROWS(1) */')&&fmtJob.out.endsWith('/')&&!!q('.newLine')"),'DN49 PL/SQL preview preserves hints and slash');
+ await js("act('applyFmt');flush()");
+ test(await js("doc.body!==samples42.plsql&&doc.body.includes('SELECT')"),'DN48/49 explicit apply to code copy');
+ await js("undo(false);flush()");
+ test(await js("doc.body===samples42.plsql"),'DN48 full text undo');
+ await js("edit(d=>{d.body='const text = 1;';d.lang='js'});codeViews[0].dispatch({changes:{from:13,to:14,insert:'2'}});flush()");
+ test(await js("(async()=>{const d=await api.read(doc.id);return d.layout.code&&d.layout.lang==='js'&&d.body==='const text = 2;'})()"),'DN46 typed content, language and caret update');
+ const codeId=await js("doc.id");
+ const reopen=panel;reopen.close();await wait(()=>reopen.isDestroyed());await open();
+ test(await js("p.face==='serif'&&p.size===20&&p.weight===500&&p.splitOCR===60&&!p.showLine"),'DN40/41/55 display and OCR preferences after reopen');
+ await js("switchDraft("+JSON.stringify(codeId)+");flush()");
+ test(await js("doc.code&&autoLang()==='js'&&doc.body==='const text = 2;'"),'DN60 code and content after reopen');
+ await js("switchDraft("+JSON.stringify(working)+");flush()");
+ test(await js("doc.files[1].board.items[2].kind==='arrow'&&doc.views[doc.files[0].id+'_1'].x===12&&doc.files[1].board.items[1].src.startsWith('data:image/webp;')"),'DN60 drawing layers and position after reopen');
+ await js("openBoard(doc.files[1]);addArt('text');act('close')");
+ test(await js("!!$('exitGuard')&&!!$('artCanvas')"),'DN28 protects unsaved canvas');
+ await js("act('dropEdit');go(guides.find(s=>s.id==='DN27'))");
+ test(await js("for(const name of ['pointerdown','pointerup'])$('veil').dispatchEvent(new PointerEvent(name,{pointerId:2,bubbles:true}));$('veil').hidden"),'DN27 read-only backdrop dismiss');
+ for(const id of ['DN48','DN50','CE04','CE05','CE06','CE07','CE08','CE09']){
+  await js("go(guides.find(s=>s.id==="+JSON.stringify(id)+"))");
+  await wait(()=>js("!!fmtJob?.out||!!$('compareBody')?.querySelector('.warn')"));
+  test(await js(['CE08','CE09'].includes(id)?"!fmtJob?.out&&q('[data-a=applyFmt]').disabled":"!!fmtJob.out&&!q('[data-a=applyFmt]').disabled"),id+' format or reject without silent changes');
+ }
+ await js("go(guides.find(s=>s.id==='DN54'))");
+ test(await js("act('toggleRaw');ocrSession.showRaw&&$('ocrText').readOnly"),'DN54 raw OCR review is read-only');
+ await js("go(null)");
+
  assert.deepEqual(errors,[]);
  fs.writeFileSync(dest+'.json',JSON.stringify({platform:process.platform,electron:process.versions.electron,version:app.getVersion(),scale,steps,evidence}));
 }
-setTimeout(()=>{console.error('Draft acceptance timed out',steps.slice(-4));app.exit(2);},255000);
+setTimeout(()=>{console.error('Draft acceptance timed out',steps.slice(-4));app.exit(2);},540000);
 require('../src/main.js');

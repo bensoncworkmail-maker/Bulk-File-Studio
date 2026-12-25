@@ -8,6 +8,7 @@ const {inside}=require('./draft-file-transfer');
 const ext=require('./draft-export-types');
 const picture=name=>/\.(?:jpe?g|png|gif|bmp|webp)$/i.test(name);
 const clean=name=>String(name||'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').replace(/^[. ]+|[. ]+$/g,'').slice(0,170)||'草稿';
+const composition=require('./draft-layout-model');
 const content=require('./draft-content');
 const limit=64*1024*1024;
 
@@ -23,14 +24,15 @@ function layout(input,body,attachments){
   backup.backupOf=input.backupOf;backup.originTitle=input.originTitle;
  }
  if(typeof body!=='string')throw Error('草稿正文無效');
- const positions=refs.map(({offset,index,width=0,align='center'})=>{
+ const positions=refs.map(ref=>{
+  const {offset,index,width=0,align='center'}=ref;
   if(!Number.isSafeInteger(offset)||offset<0||offset>body.length||!Number.isSafeInteger(index)||!picture(attachments[index]?.path||''))throw Error('圖片引用位置無效');
   if(!Number.isInteger(width)||![0,-1].includes(width)&&(width<15||width>100)||
     !['left','center','right'].includes(align))throw Error('圖片尺寸或對齊無效');
   if(/[\ud800-\udbff]/.test(body.charAt(offset-1))&&/[\udc00-\udfff]/.test(body.charAt(offset)))throw Error('圖片引用位置無效');
-  return {offset,index,...(width?{width}:{}),...(align!=='center'?{align}:{})};
+  return {offset,index,...composition.placement(ref,width),...(width?{width}:{}),...(align!=='center'?{align}:{})};
  });
- return {tags:[...new Set(tags)],md,names,...backup,refs:positions.sort((a,b)=>a.offset-b.offset)};
+ return {tags:[...new Set(tags)],md,names,...backup,...composition.editor(input,attachments),refs:positions.sort((a,b)=>a.offset-b.offset)};
 }
 // Non-panel writers (e.g. desktop stickers) can edit plain text without learning editor tokens.
 function reconcile(old,body,attachments){
@@ -39,7 +41,8 @@ function reconcile(old,body,attachments){
  const names=attachments.map((_,i)=>view.names[map.indexOf(i)]||'');
  const next=content.positions(old.body,body,view.refs.map(r=>r.offset));
  const refs=view.refs.flatMap((ref,i)=>map[ref.index]<0?[]:[{...ref,index:map[ref.index],offset:next[i]}]);
- return layout({...view,names,refs},body,attachments);
+ const boards=(view.boards||[]).filter(b=>map[b.index]>=0).map(b=>({...b,index:map[b.index]}));
+ return layout({...view,names,refs,boards},body,attachments);
 }
 function uniqueNames(d){
  const used=new Set();
@@ -106,8 +109,31 @@ function handlers(get,{configure,reminders,notify,reveal}){
   if(attachments.some(x=>!x)||attachments.filter(x=>x.image).length>8)throw Error('附件已變更，請重新整理');
   return {title,body,type,items,attachments,layout:layout(input.layout,body,attachments)};
  }
+ function saveCanvas(d,input){
+  const app=service(),{at,png}=input.canvas;
+  const existing=d.layout?.boards?.some(b=>b.index===at);
+  if(!Number.isInteger(at)||(!existing&&at!==d.attachments.length)||
+     !input.layout?.boards?.some(b=>b.index===at)||!Array.isArray(input.keys)||
+     input.keys.length!==d.attachments.length+(existing?0:1)||input.keys[at]!==null||
+     input.keys.some((key,i)=>i!==at&&handles.get(d.id)?.get(key)?.path!==d.attachments[i]?.path))
+   throw Error('畫布與草稿附件不相符');
+  if(!existing&&(d.attachments.length>=48||d.attachments.filter(f=>f.image).length>=8))
+   throw Error('每份草稿最多 48 個附件，其中貼圖與畫布合計最多 8 張');
+  const attachments=d.attachments.slice();
+  attachments[at]={path:'canvas.png',type:'file',image:true};
+  const next=layout(input.layout,input.body,attachments);
+  const file=app.writeImage(d,png);
+  attachments[at]=file;
+  let saved;
+  try{
+   saved=app.store().saveDraft(d.id,d.version,{body:input.body,attachments,layout:next},app.settings().draftBodyLimit??100000);
+  }catch(e){fs.rmSync(file.path,{force:true});throw e;}
+  return expose(saved);
+ }
  function savePanel(id,version,input){
-  const app=service(),d=current(id,version),value=patch(d,input);
+  const app=service(),d=current(id,version);
+  if(input.canvas)return saveCanvas(d,input);
+  const value=patch(d,input);
   if(JSON.stringify(value.attachments)===JSON.stringify(d.attachments))delete value.attachments;
   return expose(app.store().saveDraft(id,version,value,app.settings().draftBodyLimit??100000));
  }
@@ -140,6 +166,7 @@ function handlers(get,{configure,reminders,notify,reveal}){
   return withIntranetPaths([source],()=>{
    const {path:filename,type}=inspectLinks([source])[0],prev=d.attachments[index];
    if(type!==prev.type||path.extname(filename).toLowerCase()!==path.extname(prev.path).toLowerCase()&&type==='file'||d.attachments.some((f,i)=>i!==index&&f.path===filename))throw Error('請選擇相同類型、尚未加入的附件');
+   if(d.layout?.boards?.some(b=>b.index===index))throw Error('畫布只可編輯或另存圖片');
    const attachments=d.attachments.with(index,{path:filename,type});
    return app.store().saveDraft(id,version,{attachments,layout:d.layout});
   });
@@ -177,7 +204,7 @@ function handlers(get,{configure,reminders,notify,reveal}){
   if(!['inline','window','system'].includes(action))throw Error('附件操作無效');
   return app.onPreview(src,action,app.window);
  }
- async function output(id,version,{kind,name,index,suffix,recovery}){
+ async function output(id,version,{kind,name,index,suffix,recovery,selection,canvas}){
   const app=service(),original=current(id,version);
   let d=original;
   if(recovery){
@@ -189,10 +216,24 @@ function handlers(get,{configure,reminders,notify,reveal}){
    d={...original,...value};
   }
   const file=d.attachments[index];
+  let selected,rendered;
+  if(selection!==undefined){
+   if(kind!=='zip'||recovery||!Array.isArray(selection)||!selection.length||selection.length>48||
+      new Set(selection).size!==selection.length||selection.some(i=>!Number.isInteger(i)||!picture(d.attachments[i]?.path||'')||d.attachments[i].type!=='file'))
+    throw Error('所選圖片無效');
+   selected=selection.map(i=>d.attachments[i]);
+  }
+  if(canvas!==undefined){
+   if(kind!=='pic'||recovery||index!==undefined)throw Error('畫布匯出格式無效');
+   const {pngBytes}=require('./draft-notes');
+   const image=app.nativeImage.createFromBuffer(pngBytes(canvas));
+   if(image.isEmpty())throw Error('畫布圖片無效');
+   rendered=pngBytes(image.toPNG());
+  }
   if(!['pic','zip','md','txt'].includes(kind))throw Error('匯出類型無效');
-  if(kind==='pic'&&(!Number.isInteger(index)||!picture(file?.path||'')))throw Error('請選擇圖片');
+  if(!rendered&&kind==='pic'&&(!Number.isInteger(index)||!picture(file?.path||'')))throw Error('請選擇圖片');
   if(!['zip','pic'].includes(kind)&&!d.body.trim()&&!d.items.length)throw Error('沒有可匯出的文字，請選圖片或 ZIP');
-  const extension=kind==='pic'?path.extname(file.path).slice(1):kind==='zip'?'zip':ext.extension(suffix);
+  const extension=rendered?'png':kind==='pic'?path.extname(file.path).slice(1):kind==='zip'?'zip':ext.extension(suffix);
   const r=await app.dialog.showSaveDialog(app.window,{defaultPath:clean(name)+'.'+extension,filters:['pic','zip'].includes(kind)?[{name:extension.toUpperCase(),extensions:[extension]}]:ext.filters(extension)});
   if(r.canceled||!r.filePath)return {canceled:true};
   const dest=assertLocalPath(r.filePath);
@@ -200,7 +241,21 @@ function handlers(get,{configure,reminders,notify,reveal}){
   const suffixOut=ext.extension(path.extname(dest));
   if(['pic','zip'].includes(kind)&&suffixOut!==extension.toLowerCase())throw Error('副檔名與格式不符');
   let bytes,omitted=0;
-  if(kind==='zip')({bytes,omitted}=await archive(d));
+  if(selected){
+   const zip=new (require('jszip'))();
+   const names=uniqueNames(d);
+   let remaining=limit;
+   for(const f of selected){
+    const data=await withIntranetPaths([f.path],()=>{
+     inspectLinks([f.path]);
+     return readStableBytes(f.path,{maxBytes:remaining,label:'所選圖片'});
+    });
+    remaining-=data.length;
+    zip.file(names[d.attachments.indexOf(f)],data);
+   }
+   bytes=await zip.generateAsync({type:'nodebuffer'});
+  }else if(rendered)bytes=rendered;
+  else if(kind==='zip')({bytes,omitted}=await archive(d));
   else if(kind==='pic'){
    const r=await require('./document-preview').readSelectedPreview(file.path);
    if(r.type!=='image')throw Error('圖片無效');bytes=Buffer.from(r.data.split(',')[1],'base64');
@@ -240,7 +295,9 @@ function handlers(get,{configure,reminders,notify,reveal}){
   const {DatabaseSync}=require('node:sqlite');
   const db=new DatabaseSync(':memory:');
   try{
-   const data=layout({refs:[{index:0,offset:1,width:50,align:'right'}]},'甲乙',[{path:'sample.png'}]);
+   const data=layout({refs:[{index:0,offset:1,width:50,align:'right',x:12,fold:true}],
+    code:true,lang:'plsql',boards:[{index:0,board:{bg:'#ffffff',grid:true,snap:true,
+     items:[{kind:'text',text:'測試',size:18,x:20,y:20,w:240,h:90,rot:0,color:'#102040'}]}}]},'甲乙',[{path:'sample.png',image:true}]);
    db.exec('CREATE TABLE sample(payload TEXT)');
    db.prepare('INSERT INTO sample VALUES (?)').run(JSON.stringify(data));
    return db.prepare('SELECT payload FROM sample').get().payload===JSON.stringify(data);

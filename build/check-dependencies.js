@@ -11,15 +11,15 @@ function checkDependencies(root){
   try{
    const metadata=path.join(root,'node_modules',...name.split('/'),'package.json');if(!fs.existsSync(metadata))throw new Error('not installed in this project');const installed=JSON.parse(fs.readFileSync(metadata,'utf8')).version;
    if(!versionMatches(installed,range))throw new Error('installed '+installed+', expected '+range);
-   const entry=localRequire.resolve(name);if(!fs.statSync(entry).isFile())throw new Error('entry file is missing');
-   if(name!=='electron')localRequire(name);
+   const entry=localRequire.resolve(name==='@codemirror/legacy-modes'?name+'/mode/clike':name);if(!fs.statSync(entry).isFile())throw new Error('entry file is missing');
+   if(name!=='electron')localRequire(entry);
    if(name==='electron'){const executable=localRequire(name);if(typeof executable!=='string'||!fs.existsSync(executable)||!fs.statSync(executable).isFile())throw new Error('Electron executable is missing; reinstall with npm scripts enabled');}
   }catch(error){issues.push(name+': '+String(error.message||error).split('\n')[0]);}
  }
  return issues;
 }
 if(require.main===module){
- try{const issues=checkDependencies(path.resolve(__dirname,'..'));if(issues.length){process.stderr.write('Build/start dependencies are missing, outdated or incomplete:\n'+issues.map(issue=>'  - '+issue).join('\n')+'\nRun: npm install --include=prod --include=dev\n');process.exitCode=1;}else process.stdout.write('Production and build dependencies are ready.\n');}
+ try{const issues=checkDependencies(path.resolve(__dirname,'..'));if(issues.length){process.stderr.write('Build/start dependencies are missing, outdated or incomplete:\n'+issues.map(issue=>'  - '+issue).join('\n')+'\nRun: npm install --include=prod --include=dev\n');process.exitCode=1;}else {if(require('../package.json').scripts?.['build:draft'])require('./build-draft-tools').build();process.stdout.write('Production and build dependencies are ready.\n');}}
  catch(error){process.stderr.write('Cannot verify dependencies: '+error.message+'\n');process.exitCode=1;}
 }
 module.exports={checkDependencies,versionMatches};

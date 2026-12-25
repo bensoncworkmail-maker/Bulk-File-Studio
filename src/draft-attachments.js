@@ -4,7 +4,7 @@ const isImg=f=>f?.kind==='image',imgs=()=>doc.files.filter(isImg),modeName=f=>({
 function fileRow(f){
  let img=isImg(f),pdf=ext(f)==='pdf'
  return '<div class="file" data-file="'+f.id+'"><span class="fileicon tone'+(img?0:folder(f)?3:pdf?4:2)+'">'+(img?'<img alt="" src="'+getSrc(f)+'">':I(folder(f)?'Folder':'FileText',22)+(pdf?'<em>PDF</em>':''))+'</span><button class="grow" title="'+E(f.name)+'&#10;'+E(f.origin?'草稿儲存位置：'+f.path+'\n原位置：'+f.origin:f.path)+'" data-a="preview:'+f.id+'"><span class="ellipsis">'+E(photoName(f))+'</span><small class="'+(f.lost?'err':'')+'">'+fileinfo(f)+'</small></button>'+B('am:'+f.id,'Ellipsis','','btn','附件選單 · '+E(f.name))+'</div>'}
-function rightPane(){
+function renderAttachments(){
  if(!doc){html('right',empty('Paperclip','尚無草稿'));return}
  let images=imgs(),files=doc.files.filter(f=>!isImg(f)),dm=fmode(),all=attFilter==='all'
  html('right','<div class="panelTop"><h2>'+I('Paperclip',18)+'附件 <span class="badge">'+doc.files.length+'</span></h2>'+B('addFile','Plus','','newIcon','加入附件')+B('panelOptions','Ellipsis','','','附件顯示及設定')+X('right','收合附件面板')+'</div>'+tabs('atab',{all:'全部',image:'圖片 <small>'+images.length+'</small>',file:'檔案與資料夾 <small>'+files.length+'</small>'},attFilter)+'<div class="scroll" id="attachments">'+
@@ -20,7 +20,7 @@ function attachMenu(f,a){if(!f)return;let id=f.id,im=isImg(f)
  menu(a,photoName(f),[
  ['preview:'+id,im?'Eye':folder(f)?'FolderOpen':'Eye',im?'預覽圖片':folder(f)?'檢視資料夾':'預覽檔案'],
  ['system:'+id,'ExternalLink','使用預設程式開啟'],['openDir:'+id,'FolderOpen','開啟所在資料夾'],'-',
- im&&['copyPic:'+id,'Copy','複製圖片'],['copyPath:'+id,'Link','複製路徑'],im&&['savePic:'+id,'Download','圖片另存為…'],
+ im&&['atText:'+id,'Locate','定位正文引用'],im&&f.board&&['editBoard:'+id,'PanelsTopLeft','編輯自由畫布'],!im&&f.text!==undefined&&['toCode:'+id,'FileCode','以程式碼副本編輯'],im&&['copyPic:'+id,'Copy','複製圖片'],['copyPath:'+id,'Link','複製路徑'],im&&['savePic:'+id,'Download','圖片另存為…'],
  im&&'-',im&&['ocr:'+id,'ScanText','文字辨識並複製'],im&&['ocrIn:'+id,'TextCursorInput','辨識並插入正文'],im&&'-',
  im&&['insert:'+id,'ImagePlus','在正文插入圖片引用'],im&&doc.body.includes(marker(id))&&['unref:'+id,'Link2Off','移除正文引用'],['rename:'+id,'Pencil','編輯顯示名稱'],['info:'+id,'Info','附件資訊'],'-',['remove:'+id,'Link2Off','移除附件','','danger']])}
 function chooseFiles(){
@@ -71,7 +71,7 @@ async function importFiles(set,pasted=false,dir='',method=fmode()){
  if(pasted&&(file.type!=='image/png'||file.size>5242880))throw Error('請貼上 5 MB 以內的 PNG 圖片。')
  let im=/^image\/(png|jpe?g|webp|gif|bmp)$/.test(file.type),f={name:pasted?'貼上的圖片 '+(imgs().filter(f=>f.pasted).length+files.length+1)+'.png':file.name,id:uid(),size:file.size,kind:im?'image':'file',path:'選取位置／'+file.name}
  if(im){if(file.size>12582912)throw Error('此離線原型可載入 12 MB 以內的圖片。');f.src=await dataURL(file);let image=await loadImage(f.src);if(pasted&&(image.width>4096||image.height>4096))throw Error('貼上圖片的寬高各不得超過 4,096 像素。')}
- else if(file.size<=8*1024*1024){f.data=await dataURL(file);if(/\.(txt|csv|json|md|log|js|html|xml|css|sql|yaml|ini)$/i.test(f.name))f.text=await file.slice(0,64000).text()}
+ else if(file.size<=8*1024*1024){f.data=await dataURL(file);if(/\.(txt|csv|json|md|log|js|html?|xml|css|sql|ya?ml|ini|tsx?|mjs|jsx|cjs|pls|plsql|pks|pkb|prc|fnc|trg|cs|dart|py|ps1|rb|rs|go|kt|sh|java|c|cpp|h|vue|svg|toml|bat|cmd|php|scss)$/i.test(f.name))f.text=await file.slice(0,64000).text()}
  files.push(f)
  }
  if(!doc||doc.id!==id||doc.rev!==startRev||!$('veil').hidden)return toast('畫面已切換，請在目標草稿重新加入。','Info')
@@ -81,7 +81,7 @@ async function importFiles(set,pasted=false,dir='',method=fmode()){
 let currentPic,zoom=1,previewFit=1,pdfPage=1
 function systemOpen(f){
  if(f.lost)return missing(f)
- if(/\.(js|html?|vbs|py|bat|ps1|sh|cmd|reg|ts|css|sql|xml|java|c|cpp|cs|php|rb|svg|jsx|mjs|tsx)$/i.test(f.name))return preview(f,'window',true)
+ if(/\.(js|plsql|pks|pkb|pls|prc|fnc|trg|dart|rs|go|kt|yaml|yml|html?|vbs|py|bat|ps1|sh|cmd|reg|ts|css|sql|xml|java|c|cpp|cs|php|rb|svg|jsx|mjs|tsx)$/i.test(f.name))return preview(f,'window',true)
  if(!/\.(png|jpe?g|gif|webp|bmp|pdf|txt|md|csv|mp3|mp4|docx|xlsx|pptx|log)$/i.test(f.name)&&!folder(f))return problem('已阻擋外部開啟','此檔案類型無法安全地交給外部程式。請改用檔案資訊。',primary('info:'+f.id,'附件資訊'))
  dialog('使用預設程式開啟','<div class="stack"><strong>'+E(f.name)+'</strong>'+meta([['檔案位置',E(f.path)],['開啟方式',folder(f)?'檔案總管':'系統檔案關聯']])+hint('原型只示範交接流程，不會啟動外部程式。外部程式可能修改原始檔案。','warn')+'</div>',cancel()+(isImg(f)||f.text?B('inline:'+f.id,'Eye','內建預覽'):'')+primary('sysDone','模擬開啟','ExternalLink'),455,'ExternalLink')
 }
@@ -98,7 +98,7 @@ function preview(f,how=p.preview,restricted=false){
   pdfPage=1
   dialog(E(f.name)+' · 文件預覽','<div class="previewArea" id="pdf"></div>',B('pdfPrev','ChevronLeft','','','上一頁')+'<span id="page"></span>'+B('pdfNext','ChevronRight','','','下一頁')+B('system:'+f.id,'ExternalLink','預設程式'),890,'FileText','viewer');drawPDF();return
  }
- if(f.text!==undefined)return dialog(E(f.name),'<div class="stack">'+(restricted?hint('此類原始碼僅限唯讀預覽，已阻擋系統開啟。','warn'):hint((how==='window'?'獨立視窗模擬 · ':'')+'唯讀文字預覽'+(f.size>64000?' · 前 64 KB':'')))+'<pre class="mono diff">'+E(f.text)+'</pre></div>',B('copyFile:'+f.id,'Copy','複製文字')+primary('close','完成'),770,'FileText')
+ if(f.text!==undefined)return codePreview(f,restricted,how)
  return problem('無法在原型內預覽','此格式僅顯示檔案資訊。範例 PDF 可操作分頁，匯入的 PDF 不會在本頁中執行。',B('info:'+f.id,'Info','附件資訊')+primary('system:'+f.id,'預設程式'))
  }
  currentPic=f

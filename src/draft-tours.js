@@ -1,0 +1,132 @@
+'use strict';
+
+originalIDs.clear();for(let s of guides)originalIDs.add(s.id)
+Object.assign(groups,{media42:'圖文編排與定位',art:'自由畫布',reading42:'閱讀與輸入',syntax42:'程式碼與格式化',compare42:'OCR 校對與附件',protection42:'可靠性與視窗'})
+const v3dn=(n,t,d,run,setup,idx=0)=>sceneDef('core','DN'+n,t,d,idx,run,setup)
+function priority(s){
+ if(!s.id.startsWith('DN')||originalIDs.has(s.id))return basePriority(s)
+ const n=Number(s.id.slice(2));return [57,58].includes(n)?'P2':n===31||n>=42&&n<=56?'P1':'P0'
+}
+function smaller(){doc.views={cape_1:{w:40},rail_1:{w:41}}}
+function attach3(){doc.body=doc.body.replace(marker('rail'),marker('rail')+marker('times'));doc.views={cape_1:{w:30},rail_1:{w:30},times_1:{w:30}}}
+function separate(){smaller();doc.body='早上走步道，先到觀景台。'+marker('cape')+'下午沿著海邊走，再轉車。\n第二段有獨立的行程說明。'+marker('rail')+'最後在瑞芳集合。'}
+function openArtDemo(){openBoard(null,true)}
+function setCodeDoc(k,custom){
+ doc.code=true;doc.md=false;doc.type='text';doc.items=[];doc.body=custom??samples42[k];doc.title='筆記範例.'+k;doc.lang=k;doc.files=[newCodeFile(),sample('code')]
+}
+function makeLong(){doc.body='週末的海岸散策，先從瑞芳火車站出發\n\n沿海有一段路沒有遮蔭，記得補充飲用水。\n下午改搭火車回程。';doc.title='';doc.type='text';doc.items=[];doc.files=[]}
+function protectExample(){reminder();$('remTitle').value='明早確認班次與集合時間';$('remTitle').dispatchEvent(new Event('input',{bubbles:true}))}
+function selectCode(){let code=cmActive;code.focus();code.dispatch({selection:{anchor:doc.body.lastIndexOf('select'),head:doc.body.length}})}
+function preparedBatch(){beginBatch();batchSet.add('rail');batchSet.add('cape');rightPane()}
+function headerMenu(){picMenu(q('[data-a=picMenu]'))}
+function sideFocus(){openRail();q('.note.active')?.focus()}
+function boardGuide(){openBoard(doc.files[0])}
+function textProof(){timeScan({});let t=$('ocrText');t.value+='｜已核對';t.dispatchEvent(new Event('input',{bubbles:true}));t.focus()}
+function proofNums(){timeScan({});let o=ocrSession;o.raw='班 次 A02\n票 價 折 扣 30 %\n轉 乘 + 2 站';o.input.value=cleanScan(o.raw);ocrCount();scanMessage('示範校對字串。切換原始文字與數字符號選項，比較空格。')}
+v3dn(27,'點擊遮罩關閉唯讀預覽','按預覽框外的灰色遮罩關閉。圖片內拖曳到框外放開時保持開啟。',view1)
+v3dn(28,'未套用變更保護','提醒標題已修改。按 Esc 或關閉，選擇繼續編輯或捨棄變更。',protectExample)
+v3dn(29,'正文圖片拖曳排序','握住圖名旁的六點把手移到其他段落。按 Alt + 上下鍵也能排序。',()=>q('.movePic').focus(),separate)
+v3dn(30,'相鄰小圖自動並排','40% 和 41% 的圖片放在同一排。調整側欄或視窗，檢視換行及復位。',undefined,smaller)
+v3dn(31,'建立等寬群組','將連續圖片排為兩欄或三欄，調整間距後再解除群組。',layoutDialog,attach3)
+v3dn(32,'拖放插入提示','移動六點把手至另一張圖的左側或右側。紫線會標示預定插入位置。',undefined,separate)
+v3dn(33,'小圖工具與等比縮放','縮小的圖片把工具移到外側。用右下角把手等比例調整，按兩下重設。',()=>q('.resizeGrip').focus(),attach3)
+v3dn(34,'正文圖片一次展開或收合','從正文的圖片選單切換全部展開或全部收合，也可由附件面板進入。',headerMenu)
+v3dn(35,'縮圖閱讀與個別狀態','第一張原先收起。使用「還原個別狀態」，核對其他圖的尺寸。',()=>{togglePhoto('cape_1');allPics('thumb')},attach3)
+v3dn(36,'收合後緊密排列','三張圖收合成小標籤，逐一展開，再切回檢查同一份草稿。',()=>allPics('fold'),attach3)
+v3dn(37,'選取底色與鍵盤焦點','按 Tab 比較當前草稿和正在操作的控制項。檢查焦點沒有額外疊框。',sideFocus)
+v3dn(38,'正文游標與左側留白','移動游標及選取文字，檢查輸入位置旁沒有多餘的垂直色線。',()=>locate(3))
+v3dn(39,'時間軸欄位與拼字檢查','在事件欄位輸入內容，切換編輯格式中的拼字檢查。',()=>$('item0').focus(),()=>{doc.items[0].name='Meetup at Ruifang'},4)
+v3dn(40,'字型、字重與行距','拖動字級與行高滑桿，觀察樣稿。套用後檢查筆記與清單。',()=>reading())
+v3dn(41,'閱讀寬度與對齊','切換窄版、標準或填滿視窗。試用字距與靠齊，查看圖片排列。',()=>reading(),()=>{p.left=p.right=false;p.size=19;p.contentW=760})
+v3dn(42,'Markdown 進階排版','插入標題、待辦、表格、連結或程式碼區塊，按預覽檢視。',()=>locate(doc.body.length),undefined,5)
+v3dn(43,'選取文字的浮動工具列','預選正文片語，試著加粗、標記刪除線或清除格式。',()=>{locate(9,5);showFloat(q('.text'))},undefined,5)
+v3dn(44,'程式碼編輯模式','調整縮排、輸入程式碼，切換純文字後內容保留。',undefined,undefined,9)
+v3dn(45,'辨識語言與手動切換','從副檔名與內容辨識 Oracle PL/SQL，也可手動選擇語言。',()=>act('codeLang',q('[data-a=codeLang]')),()=>{setCodeDoc('plsql');doc.lang='auto'})
+v3dn(46,'語法上色、行號與配對符號','點選括號，觀察配對標示。變更行號、換行與空白顯示。',()=>locate(doc.body.indexOf('(')+1),()=>setCodeDoc('js'))
+v3dn(47,'程式碼區塊摺疊','按行號旁的箭頭或選單摺疊全部，展開後仍能繼續編輯。',()=>act('codeOptions',q('[data-a=codeOptions]')),()=>setCodeDoc('py'))
+v3dn(48,'SQL 格式化與比較','原稿與排版建議並列顯示。檢查字串、欄位和換行後套用或取消。',()=>formatPreview(),()=>setCodeDoc('sql'))
+v3dn(49,'Oracle PL/SQL 排版','比較提示註解、中文字串和結尾斜線，套用後用 Ctrl+Z 還原。',()=>formatPreview(),()=>setCodeDoc('plsql'))
+v3dn(50,'前端程式碼格式化','先預覽 JavaScript，再由程式碼範例切換 TS、HTML、CSS 或 JSON。',()=>formatPreview(),()=>setCodeDoc('js'))
+v3dn(51,'附件縮圖與密度','切換一至三欄、清單及完整顯示，保留附件內容。',displayFiles)
+v3dn(52,'正文與附件雙向定位','按縮圖的引用次數逐一定位。由正文圖片選單回到附件。',()=>act('atText:cape'),()=>{doc.body+=marker('cape');doc.views.cape_2={w:33}})
+v3dn(53,'本機語言與影像預處理','調整灰階、對比和反相。按「改用離線引擎」實際讀取時間欄。',()=>timeScan({box:{x:.70,y:.29,w:.24,h:.6}}),undefined,3)
+v3dn(54,'原始結果與人工校對','試用中文間距、數字與符號修正，再比較原始結果。',proofNums,undefined,3)
+v3dn(55,'可調整的 OCR 雙欄','拖動結果與原圖間的分隔線，按兩下還原。小視窗改為上下配置。',()=>timeScan({box:timeRows}),()=>p.splitOCR=44,3)
+v3dn(56,'標題、摘要與轉換備份','自動標題從第一段取字，摘要從下一段開始。備份顯示原稿名與類型。',sideFocus,()=>{makeLong();let z=docs()[4];addBackup(z);addBackup(z)})
+v3dn(57,'多選圖片批次處理','按選擇順序插入、打包 ZIP 或確認移除。原始檔案保留。',preparedBatch)
+v3dn(58,'更多程式語言','用 Dart 測試語法上色。由語言選單切換 C#、Python、PowerShell 等。',undefined,()=>setCodeDoc('dart'))
+v3dn(59,'深色、高對比與大字級','檢查大字級下的三欄與換行。從上方外觀按鈕切換主題。',undefined,()=>{p.theme='contrast';p.font=16;p.size=20;p.density='detail'})
+v3dn(60,'儲存相容性與資料檢查','在獨立暫存鍵讀寫圖片位置、畫布和程式碼偏好，核對資料與情境索引。',diagnostics)
+const case42=(group,prefix)=>{let n=0;return(t,d,run,setup,idx=0)=>sceneDef(group,prefix+pad(++n),t,d,idx,run,setup)}
+const mediaCase=case42('media42','LP'),artCase=case42('art','CV'),readCase=case42('reading42','TX'),codeCase=case42('syntax42','CE'),checkCase=case42('compare42','OC'),safeCase=case42('protection42','RV')
+mediaCase('相對自由定位','在預覽中左右拖動，或指定左側起點與百分比寬度。',()=>positionDialog('cape_1'),smaller)
+mediaCase('正文內水平移動','左右拖動已定位的燈塔圖。其他圖片可按住 Alt 拖動。',undefined,()=>{smaller();doc.views.cape_1.x=6;doc.views.rail_1.x=55})
+mediaCase('對齊線與吸附','移動到中央附近，然後取消吸附，改用鍵盤精調 1%。',()=>positionDialog('rail_1'),smaller)
+mediaCase('超過可用空間','兩張圖的水平位置互相衝突時自動換行，調小寬度後可回到同排。',undefined,()=>{smaller();doc.views.cape_1.x=10;doc.views.rail_1.x=30})
+mediaCase('保留有文字的段落','兩圖之間有行程說明，套用自動並排時保留文字順序。',layoutDialog,separate)
+mediaCase('保留手動空行','兩張小圖以換行分開，調整面板時仍分行呈現。',undefined,()=>{smaller();doc.body=doc.body.replace(marker('rail'),'\n'+marker('rail'))})
+mediaCase('三圖等寬與換行','調整側欄寬度，觀察三欄改為兩欄或單欄。',()=>groupPhotos('',3),attach3)
+mediaCase('單圖獨立一行','將第二張圖獨立列出，再從圖片選單改回自動排列。',()=>act('oneRow:rail_1'),smaller)
+mediaCase('同圖多處與不同大小','移動其中一處引用，確認另一處引用的寬度和原檔不變。',()=>togglePhoto('cape_1'),samePhoto)
+mediaCase('鍵盤移動與復原','聚焦六點按鈕，按 Alt + 下鍵往後移，再按 Ctrl+Z。',()=>q('.movePic').focus(),smaller)
+mediaCase('只移除此處引用','從正文選單移除一處引用，另一處及來源圖仍保留。',()=>imageOptions(q('.movePic'),'cape_1'),samePhoto)
+mediaCase('段落間新增文字','插入點位於兩圖之間。輸入說明後圖片會分行。',()=>act('afterPic:cape_1'),smaller)
+mediaCase('圖文閱讀順序','切換到 Markdown 匯出，再看完整 ZIP 的正文引用方式。',()=>exportsUI('md'),separate)
+artCase('自由畫布 · 海岸拼貼','拖動燈塔、列車與便箋，觀察圖層如何重疊。儲存後重新開啟。',boardGuide,undefined,8)
+artCase('空白畫布','從本機、附件或範例加入圖片。插入後整幅畫布隨段落移動。',()=>openBoard())
+artCase('從目前附件匯入','從圖片選單選取附件，調整畫布副本。原圖保留。',()=>{openBoard();act('artAdd:image',q('[data-a="artAdd:image"]'))})
+artCase('等比縮放與旋轉','拖動列車圖右下角。按住 Shift 可變更比例，滑桿可調整角度。',()=>{openArtDemo();act('artPick:1')})
+artCase('標註箭頭與圈選','調整圓圈的位置、大小與顏色，試著加入箭頭和矩形。',()=>{openArtDemo();addArt('ring',{x:236,y:86,w:118,h:120})})
+artCase('文字與便箋','更改文字內容、字級及背景顏色。選擇其他圖層後再返回。',()=>{openArtDemo();$('artText').select()})
+artCase('圖層前後順序','選中列車圖，向下移一層，觀察與燈塔圖的遮擋關係。',()=>{openArtDemo();act('artPick:1')})
+artCase('複製、刪除和復原','已有一張便箋副本。刪除或移動後試用復原、重做。',()=>{openArtDemo();act('artClone')})
+artCase('格線與自由移動','移動圖層時按住 Alt 暫停吸附，或關閉格線與吸附。',()=>{openArtDemo();act('artPick:0')})
+artCase('鍵盤定位','用方向鍵移動文字，Shift 加快移動。也可輸入 X、Y 及寬高。',()=>{openArtDemo();act('artPick:2');q('.artObj.picked').focus()})
+artCase('放大查看畫布','在放大模式下捲動檢視，按放大鏡返回全幅。',()=>{openArtDemo();act('artZoom')})
+artCase('合成 PNG','下載圖層合成結果。輔助格線、控制點與外框不會寫入圖片。',openArtDemo)
+artCase('插入、收合與再次編輯','收合整幅畫布，再展開並按「編輯畫布」，檢視圖層。',()=>allPics('fold'),undefined,8)
+artCase('編輯內容保護','按關閉或 Esc，選擇繼續編輯，核對剛加入的便箋。',()=>{openArtDemo();addArt('note');askClose()})
+artCase('畫布和圖片並排','將整幅畫布和照片一起排版，縮小視窗時查看換行。',undefined,()=>{let f=doc.files[1];doc.body+=marker(f.id);doc.views={[doc.files[0].id+'_1']:{w:47},[f.id+'_1']:{w:47}}},8)
+
+function rank42(z){return z.id.startsWith('DN')?+z.id.slice(2):z.id==='UI16'?61:originalIDs.has(z.id)?120:70}
+guides.sort((x,y)=>rank42(x)-rank42(y))
+
+readCase('單行自動標題','標題截斷時在摘要延續未顯示文字。調整左側寬度比較。',sideFocus,()=>{makeLong();doc.body='確認本週活動接駁車班次、步道路況、出發時間與回程安排。';p.lw=230})
+readCase('短文與中英文混排','正文只有一個短句時，摘要顯示文字類型及字數。',sideFocus,()=>{makeLong();doc.body='訂好 A02 車票'})
+readCase('自訂標題與重複首行','略過重複標題，改用下個有意義的段落作摘要。',sideFocus,()=>{makeLong();doc.title='集合地點';doc.body='集合地點\n\n08:40 瑞芳車站大門旁'})
+readCase('精簡密度與備份辨識','檢視同一分鐘產生的兩份備份，改回標準密度查看原稿資訊。',sideFocus,()=>{p.density='compact';p.lw=228;addBackup(doc);addBackup(doc)})
+readCase('顯示設定與文字分離','切換為宋體、大字、靠左，對照純文字匯出內容。',()=>reading(),()=>{p.face='serif';p.size=22;p.heightText=2.1})
+readCase('Markdown 表格與待辦','返回編輯，調整表格或勾選符號，再切回預覽。',undefined,()=>{doc.body='# 週末行程\n\n| 集合 | 時間 |\n| --- | --- |\n| 瑞芳 | 08:40 |\n| 鼻頭角 | 09:20 |\n\n- [x] 交通確認\n- [ ] 買水\n\n> 帶上輕便雨衣。';isMDPreview=true},5)
+readCase('程式碼區塊預覽','預覽中的標記以文字顯示，不會載入網頁或外部圖片。',undefined,()=>{doc.body='## 範例\n\n\x60\x60\x60html\n<section>沿海散策</section>\n\x60\x60\x60\n\n[查看行程](https://example.com)';isMDPreview=true},5)
+readCase('清除選取文字格式','選取有標記的內容，再按浮動工具列的清除格式。',()=>{locate(doc.body.indexOf('**'),8);showFloat(q('.text'))},undefined,5)
+codeCase('讀入 UTF-8 檔案','按資料夾圖示選取本機文字檔，建立一份新草稿進行編輯。',()=>act('codeOptions',q('[data-a=codeOptions]')),undefined,9)
+codeCase('唯讀原始碼與編輯副本','檢視附件。按「編輯副本」建立獨立文字，原始附件完整保留。',()=>preview(doc.files[0],'inline',true),undefined,9)
+codeCase('只格式化選取範圍','僅選取第二段 SQL，檢查預覽，套用後第一段保持原樣。',()=>{selectCode();formatPreview(true)},undefined,9)
+codeCase('TypeScript 型別宣告','對照型別、變數與函式縮排。',()=>formatPreview(),()=>setCodeDoc('ts'))
+codeCase('HTML 靜態格式化','對照巢狀標籤與換行。原始文字一律不執行。',()=>formatPreview(),()=>setCodeDoc('html'))
+codeCase('CSS 選取器與屬性','把單行樣式拆成區塊，核對色彩值與欄數。',()=>formatPreview(),()=>setCodeDoc('css'))
+codeCase('JSON 物件與陣列','確認鍵名、文字、數字及巢狀物件仍在。',()=>formatPreview(),()=>setCodeDoc('json'))
+codeCase('解析失敗保留原文','缺少右括號時停用套用。取消後補上括號再試。',()=>formatPreview(),()=>setCodeDoc('json','{"stop":"瑞芳","time":"08:40"'))
+codeCase('缺少 SQL 引號','排版前發現引號不成對，檢視提示後返回修正。',()=>formatPreview(),()=>setCodeDoc('sql',"select * from coast_stops where name='瑞芳;"))
+codeCase('格式化復原與重做','已套用一組排版。按 Ctrl+Z 復原，再按 Ctrl+Y 重做。',()=>edit(d=>d.body='SELECT\n  id,\n  name\nFROM\n  coast_stops;'),()=>setCodeDoc('sql','select id, name from coast_stops;'))
+codeCase('搜尋及取代程式碼','搜尋正文中的 region，逐處取代並檢查復原。',()=>{findOpen();$('needle').value='region';scan();act('replaceBar')},undefined,9)
+codeCase('混合模式保留引用','分段排版，插在程式碼之間的圖片仍在原位。',()=>formatPreview(),()=>{setCodeDoc('js');doc.files.push(newImage('rail','imgjs'));doc.body='const trip={name:"瑞芳"};'+marker('imgjs')+'const time=[8,40];';doc.views.imgjs_1={w:40}})
+codeCase('唯讀語法支援範圍','PowerShell 提供語法上色與手動編輯。無適用格式化器時按鈕停用。',undefined,()=>setCodeDoc('ps1',"$stops = @('瑞芳', '鼻頭角')\nforeach ($stop in $stops) {\n  Write-Output $stop\n}"))
+codeCase('深色程式碼閱讀','對照關鍵字、字串與註解，調整程式碼字型和字級。',undefined,()=>{setCodeDoc('plsql');p.theme='dark';p.codeSize=17})
+checkCase('預覽拖出遮罩不關閉','放大後拖動原圖，從框內按下、框外放開。單點遮罩可關閉。',()=>{view1();let el=$('pic');setTimeout(()=>{if(el===$('pic'))resizePic(2)},140)})
+checkCase('關閉遮罩操作偏好','取消勾選遮罩關閉後，按 Esc 或右上角按鈕仍可退出預覽。',displayFiles,()=>p.readClose=false)
+checkCase('附件清單與完整縮圖','由面板切換清單、裁切與完整縮圖，查看寬幅照片的兩側。',openPane,()=>{p.fitThumb='contain';p.thumbCols='2'})
+checkCase('只插入選取的辨識文字','先選取站名與時間，再按「插入選取文字」。',()=>{timeScan({box:timeRows});let t=$('ocrText');t.focus();t.setSelectionRange(0,t.value.indexOf('\n'))},undefined,3)
+checkCase('重新辨識前保留校對','嘗試重新辨識已改過的結果，選擇保留或取代。',()=>{textProof();act('readAgain')},undefined,3)
+checkCase('附件批次移除確認','核對要移除的連結與引用總數。取消可保留原選擇。',()=>{preparedBatch();batchRun('batchClear')})
+checkCase('原始文字切回校對','比較原始內容與手動補充的註記，切回校對後仍保留。',()=>{textProof();toggleRaw(ocrSession)},undefined,3)
+checkCase('建議文字範圍','從全圖選出班次範圍，接著用四角把手調整。',()=>{timeScan({});guessCrop(ocrSession)},undefined,3)
+safeCase('單線分隔與相對定位','調整正文兩側，窄版保持閱讀順序。按兩下分隔線返回預設值。',undefined,()=>{smaller();doc.views.cape_1.x=4;doc.views.rail_1.x=55})
+safeCase('高對比鍵盤瀏覽','用 Tab 從選取的草稿移到下一列，再移入附件和編輯區。',sideFocus,()=>p.theme='contrast')
+safeCase('大字與窄欄','使用較大的字級與較窄的面板，觀察自動換行和工具列。',undefined,()=>{p.font=17;p.size=25;p.lw=216;p.rw=280;attach3()})
+safeCase('深色畫布與圖層','切換圖層並改變畫布背景色，確認原圖色彩不隨外觀改變。',openArtDemo,()=>p.theme='dark')
+safeCase('舊版圖片資料','載入沒有新版定位及群組欄位的舊引用。試用收合、排版及復原。',undefined,()=>{doc.body=marker('cape');doc.views={cape_1:{w:55,align:'right'}};delete doc.gap;delete doc.picMode})
+safeCase('儲存異常與暫存編輯','畫布、附件仍可檢視。按重試或先匯出 ZIP。',undefined,()=>forceError=true,8)
+safeCase('編輯內容按 Esc 保護','校對後點外部不會離開。按 Esc 可選擇繼續編輯或捨棄變更。',textProof,undefined,3)
+safeCase('隔離範例還原','這份示例已修改圖片與字級。按結束模擬後回到進入前的草稿。',()=>{togglePhoto('cape_1');p.size=19;typography();autoHeight()},smaller)
+guides.sort((x,y)=>rank42(x)-rank42(y))

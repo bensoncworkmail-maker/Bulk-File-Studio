@@ -5,7 +5,7 @@ const tick=async()=>{for(let i=0;i<8;i++)await new Promise(setImmediate);};
 // focus are checked in build/draft-electron.cjs against the packaged page and real preload.
 function fixture(){
  const calls=[],events=new Map(),elements={},warnings=[];
- const document={body:{},getElementById:id=>elements[id]??={hidden:true},querySelector:()=>null,querySelectorAll:()=>[],
+ const document={body:{},getElementById:id=>elements[id]??={hidden:true,addEventListener(){}},querySelector:()=>null,querySelectorAll:()=>[],
   addEventListener:(name,handler)=>events.set(name,handler)};
  const draft={id:crypto.randomUUID(),version:1,title:'Note',body:'Text',type:'text',items:[],attachments:[]};
  let settings,stickerUpdate;
@@ -14,9 +14,11 @@ function fixture(){
   onSettings:fn=>settings=fn,onStickerBodySaved:fn=>stickerUpdate=fn,inspect:async()=>({size:30}),
   attach:async(...args)=>{calls.push(args);draft.version++;draft.attachments=[{key:'a',path:'/managed/a.txt',type:'file',managed:true,originalPath:args[2][0]}];return structuredClone(draft);}};
  const window={draftContent:require('../src/draft-content'),draftAPI:api,addEventListener(){}};
- const context=vm.createContext({window,document,ResizeObserver:class{observe(){}},pics:{},icons:{File:''},setTimeout,clearTimeout,console});
+ const context=vm.createContext({structuredClone,window,document,ResizeObserver:class{observe(){}},pics:{},icons:{File:''},setTimeout,clearTimeout,console});
  const run=script=>vm.runInContext(script,context);
- for(const f of ['ui-base','editor','attachments','flows','scenarios','actions','smart','ocr','extra'])run(fs.readFileSync(require.resolve('../src/draft-'+f+'.js'),'utf8'));
+ for(const f of ['ui-base','editor','attachments','flows','scenarios','actions','smart','ocr','extra','reading','layout','canvas','code','proof','tours'])run(fs.readFileSync(require.resolve('../src/draft-'+f+'.js'),'utf8'));
+ context.drawCoast=context.scheduleArt=()=>'';context.raster=async()=>'';
+ run('loadImage=async()=>({})');
  context.warn=(...m)=>warnings.push(m);
  run('render=list=toolbar=rightPane=status=split=panel=toast=showConflict=()=>{};problem=warn');
  run(fs.readFileSync(require.resolve('../src/draft-notes-ui.js'),'utf8'));

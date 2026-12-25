@@ -6,7 +6,7 @@ function allowedPreviewRequest(url,snapshot){try{const parsed=new URL(url);if(pa
 // Recognized source files are always rendered as inert text in the preview.
 const sourceExtensions=Object.freeze((
  'js jsx mjs cjs ts tsx dart cs csproj sln sql pls pks pkb css scss vue py ps1 cmd bat sh '+
- 'toml properties config java go rs cpp h').split(' '));
+ 'toml properties config java go rs cpp h c plsql prc fnc trg kt rb csx').split(' '));
 const textExtensions=Object.freeze([...('txt html htm md csv log json xml yaml yml ini').split(' '),...sourceExtensions]);
 const isSourcePreview=filename=>typeof filename==='string'&&sourceExtensions.includes(path.extname(filename.trim()).slice(1).toLowerCase());
 const previewExtensions=Object.freeze(['pdf',...Object.keys(TYPES).map(ext=>ext.slice(1)),...textExtensions]);

@@ -3,17 +3,17 @@
 function tstamp(time){let d=new Date(time),now=new Date();if(d.toDateString()===now.toDateString())return dt(time).slice(-5);if(d.toDateString()===new Date(Date.now()-864e5).toDateString())return '昨天';return (d.getMonth()+1)+'/'+d.getDate()}
 function remindOf(d){return state.rem.find(r=>r.doc===d.id&&!r.record)}
 function progress(d){let n=d.items.length,k=d.items.filter(r=>r.status==='done').length;return d.type==='timeline'?n+' 個事件':k+' / '+n+' 已完成'}
-function listMeta(d){if(d.backupOf)return I("History",13)+" "+E(d.originTitle)+" · "+types[d.type];let img=d.files.filter(f=>f.kind==='image').length,files=d.files.length-img
+function structuredSummary(d){if(d.backupOf)return I("History",13)+" "+E(d.originTitle)+" · "+types[d.type];let img=d.files.filter(f=>f.kind==='image').length,files=d.files.length-img
  return [d.type!=='text'?progress(d):'',img?I('Image',13)+' '+img+(files?'':' 張圖片'):'',files?I('Paperclip',13)+' '+files+(img?'':' 個附件'):''].filter(Boolean).join(' · ')||E(docText(d).replace(/[#*_>\x60]/g,'').slice(0,80))||'尚無內容'
 }
 function rail(){
  html('left','<div class="panelTop"><div class="flex"><h1>草稿筆記</h1><span class="badge" title="上限 50 份">'+docs().length+'</span></div>'+B('new','Plus','','newIcon','新增草稿（Ctrl+N）')+'</div><div class="searchbox">'+I('Search')+T('search',query,'搜尋草稿或標籤','aria-label="搜尋草稿或標籤" autocomplete="off"')+B('clearSearch','X','','tiny','清除搜尋','id="clearSearch"')+'</div><div class="flex" id="filters"></div><nav class="scroll" id="list" aria-label="草稿清單"></nav><div class="sidefoot">'+B('remList','CalendarClock','提醒排程 <span class="grow"></span><span class="badge">'+state.rem.length+'</span>')+B('settings','SlidersHorizontal','草稿設定')+'</div>')
  list()
 }
-function scopeOpts(){return {all:'全部草稿',pinned:'已釘選',rem:'有提醒',file:'有附件',image:'有圖片',...types,md:'Markdown',backup:'轉換前備份',...Object.fromEntries([...new Set(docs().flatMap(d=>d.tags))].map(t=>['#'+t,'# '+t]))}}
+function scopeOpts(){return {all:'全部草稿',pinned:'已釘選',rem:'有提醒',file:'有附件',image:'有圖片',...types,md:'Markdown',code:'程式碼',board:'自由畫布',backup:'轉換前備份',...Object.fromEntries([...new Set(docs().flatMap(d=>d.tags))].map(t=>['#'+t,'# '+t]))}}
 function list(){
  if(!$('list'))return
- let a=docs().filter(d=>({all:true,pinned:d.pin,rem:!!remindOf(d),file:d.files.length>0,image:d.files.some(f=>f.kind==='image'),md:d.md,backup:!!d.backupOf})[filter]||d.type===filter||filter[0]==='#'&&d.tags.includes(filter.slice(1)))
+ let a=docs().filter(d=>({all:true,pinned:d.pin,rem:!!remindOf(d),file:d.files.length>0,image:d.files.some(f=>f.kind==='image'),md:d.md,code:d.code,board:d.files.some(f=>f.board),backup:!!d.backupOf})[filter]||d.type===filter||filter[0]==='#'&&d.tags.includes(filter.slice(1)))
  let words=query.toLowerCase().trim().split(/\s+/)
  a=a.filter(d=>{const text=[title(d),docText(d),...d.items.map(r=>r.name),...d.files.flatMap(f=>[f.name,photoName(f)]),...d.tags.map(t=>'#'+t)].join(' ').toLowerCase();return words.every(k=>text.includes(k))})
  a.sort((d,e)=>p.sort==='alpha'?title(d).localeCompare(title(e),'zh-Hant'):p.sort==='old'?d.updated-e.updated:p.sort==='created'?e.created-d.created:e.updated-d.updated)
@@ -23,7 +23,7 @@ function list(){
  html('list',a.map(d=>{let time=tstamp(d.updated),date=time.includes(':')?'今天':time==='昨天'?'昨天':'較早',group=p.sort==='updated'&&prev!==date?'<div class="group">'+date+'</div>':''
  prev=date
  const onlyImage=!d.title&&!docText(d)&&d.files.some(f=>f.kind==='image')
- return group+'<button class="note '+(doc===d?'active':'')+'" data-note="'+d.id+'" data-a="open:'+d.id+'" title="'+E(title(d))+' · '+dt(d.updated,true)+'" aria-current="'+(doc===d)+'"><span class="symbol tone'+(onlyImage?3:tones[d.type])+'">'+I(onlyImage?'Image':d.md?'FileCode':typeIc[d.type],18)+'</span><span class="grow"><span class="between"><span class="name ellipsis">'+E(title(d))+'</span><span class="mini">'+(d.pin?I('Pin',13):'')+(remindOf(d)?I('Bell',13):'')+'<span class="small">'+time+'</span><span data-a="noteMenu:'+d.id+'" title="草稿選單（Shift+F10）" class="notemore">'+I('Ellipsis')+'</span></span></span><span class="summary ellipsis">'+listMeta(d)+'</span>'+(p.density==='detail'?'<span class="minor ellipsis">'+E(d.tags.map(t=>'#'+t).join('  ')||types[d.type])+'</span>':'')+'</span></button>'}).join('')||empty('SearchX',docs().length?'找不到草稿':'尚無草稿',docs().length?'試試其他關鍵字或清除篩選。':'開始記下第一個想法。',B(docs().length?'clearFilter':'new',docs().length?'RotateCcw':'Plus',docs().length?'清除篩選':'新增草稿','on sm')))
+ return group+'<button class="note '+(doc===d?'active':'')+'" data-note="'+d.id+'" data-a="open:'+d.id+'" title="'+E(title(d))+' · '+dt(d.updated,true)+'" aria-current="'+(doc===d)+'"><span class="symbol tone'+(onlyImage?3:tones[d.type])+'">'+I(onlyImage?'Image':d.md||d.code?'FileCode':typeIc[d.type],18)+'</span><span class="grow"><span class="between"><span class="name ellipsis">'+E(rowTitle(d))+'</span><span class="mini">'+(d.pin?I('Pin',13):'')+(remindOf(d)?I('Bell',13):'')+'<span class="small">'+time+'</span><span data-a="noteMenu:'+d.id+'" title="草稿選單（Shift+F10）" class="notemore">'+I('Ellipsis')+'</span></span></span><span class="summary ellipsis">'+listMeta(d)+'</span>'+(p.density==='detail'?'<span class="minor ellipsis">'+E(d.tags.map(t=>'#'+t).join('  ')||types[d.type])+'</span>':'')+'</span></button>'}).join('')||empty('SearchX',docs().length?'找不到草稿':'尚無草稿',docs().length?'試試其他關鍵字或清除篩選。':'開始記下第一個想法。',B(docs().length?'clearFilter':'new',docs().length?'RotateCcw':'Plus',docs().length?'清除篩選':'新增草稿','on sm')))
 }
 function toolbar(){
  let h=B('left','PanelLeft','','','展開或收合草稿清單（Ctrl+B）')+sep
@@ -37,11 +37,10 @@ function syncButtons(){
 }
 function updateMetaTime(){if($('when'))$('when').textContent='更新於 '+dt(doc.updated)}
 function metaTags(){
- html('meta',doc.tags.map((t,i)=>B('tags','',E(t),'tag tone'+i%4,'管理標籤')).join('')+B('tags','Plus',doc.tags.length?'':'新增標籤','tag addtag','編輯標籤')+'<span class="date">'+I('Clock3',14)+'<span id="when"></span></span><span class="grow"></span>'+B('format','', (doc.md?'Markdown':'純文字')+I('ChevronDown',13),'sm muted','編輯格式與顯示')+(doc.md?B('mdView',isMDPreview?'SquarePen':'Eye',isMDPreview?'編輯':'預覽','sm on','切換 Markdown 編輯與預覽'):''))
+ html('meta',doc.tags.map((t,i)=>B('tags','',E(t),'tag tone'+i%4,'管理標籤')).join('')+B('tags','Plus',doc.tags.length?'':'新增標籤','tag addtag','編輯標籤')+'<span class="date">'+I('Clock3',14)+'<span id="when"></span></span><span class="grow"></span>'+vTools()+B('format','', (doc.code?'程式碼':doc.md?'Markdown':'純文字')+I('ChevronDown',13),'sm muted','編輯格式與顯示')+(doc.md?B('mdView',isMDPreview?'SquarePen':'Eye',isMDPreview?'編輯':'預覽','sm on','切換 Markdown 編輯與預覽'):''))
  updateMetaTime();mdTools()
 }
-function md(s){return E(s).split('\n').map(line=>{let a=line.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\*([^*]+)\*/g,'<em>$1</em>').replace(/\x60([^\x60]+)\x60/g,'<code>$1</code>');if(/^#{1,3} /.test(a))return '<h3>'+a.replace(/^#+ /,'')+'</h3>';if(a.startsWith('&gt; '))return '<blockquote>'+a.slice(5)+'</blockquote>';if(/^[-*] /.test(a))return '<div>•　'+a.slice(2)+'</div>';return '<div>'+(a||'<br>')+'</div>'}).join('')}
-function bodyView(){
+function renderBodyBlocks(){
  const a=$('body');a.className=(p.mono?'mono ':'')+(p.wrap?'':'nowrap ')+(p.manual?'manual':'');a.style.height=p.manual?p.height+'px':''
  let src=doc.body,str='',start=0,k=0,seen={}
  function block(s,off,last){if(doc.md&&isMDPreview)return '<div class="md">'+md(s)+'</div>';let ph=!src?'輸入筆記，或直接貼上圖片…':last&&!s?'繼續輸入…':'';return '<textarea class="text" data-off="'+off+'" aria-label="草稿正文 '+(++k)+'" rows="1" spellcheck="false" placeholder="'+ph+'" wrap="'+(p.wrap?'soft':'off')+'">\n'+E(s)+'</textarea>'}
@@ -50,21 +49,21 @@ function bodyView(){
  qa('.text',a).forEach(t=>{t.oninput=()=>inputText(t);for(const e of ['click','keyup','blur','focus','select'])t.addEventListener(e,()=>{cursor=+t.dataset.off+t.selectionStart})})
  autoHeight()
 }
-function autoHeight(){if(!$('body'))return;let scroll=$('paper').scrollTop,sc=$('body').scrollTop
+function measureTextBlocks(){if(!$('body'))return;let scroll=$('paper').scrollTop,sc=$('body').scrollTop
  qa('.text',$('body')).forEach(t=>{t.style.height='1px';t.style.height=(t.scrollHeight+(!p.wrap&&t.scrollWidth>t.clientWidth?18:1))+'px'})
  $('paper').scrollTop=scroll;$('body').scrollTop=sc}
 function lim(x){return p.limit&&x.replace(refsFor(doc),'').length>Math.max(p.limit,doc.body.replace(refsFor(doc),'').length)}
-function inputText(t){let v='',start=t.selectionStart
+function syncTextBlock(t){let v='',start=t.selectionStart
  for(let n of $('body').children)if(n.matches('.text')){n.dataset.off=v.length;v+=n.value}else if(n.dataset.pic)v+=marker(n.dataset.pic)
  if(lim(v)){bodyView();toast('已達 '+fmt(p.limit)+' 字上限，請縮短文字或調整設定。','CircleAlert');return}
  cursor=+t.dataset.off+start;edit(d=>d.body=v,false,'body');pictureSummary();autoHeight()
 }
-function locate(n,len=0){let areas=qa('#body .text'),b=areas.reverse().find(t=>+t.dataset.off<=n)||areas.at(-1);if(!b)return;let s=n-(+b.dataset.off);b.focus();b.setSelectionRange(s,s+len);cursor=n;let rect=b.getBoundingClientRect(),parent=$('paper'),y=rect.top-parent.getBoundingClientRect().top+parseFloat(getComputedStyle(b).lineHeight)*(b.value.slice(0,s).split('\n').length-1);if(y<0||y>parent.clientHeight-38)parent.scrollTop+=y-parent.clientHeight/3}
+function focusTextBlock(n,len=0){let areas=qa('#body .text'),b=areas.reverse().find(t=>+t.dataset.off<=n)||areas.at(-1);if(!b)return;let s=n-(+b.dataset.off);b.focus();b.setSelectionRange(s,s+len);cursor=n;let rect=b.getBoundingClientRect(),parent=$('paper'),y=rect.top-parent.getBoundingClientRect().top+parseFloat(getComputedStyle(b).lineHeight)*(b.value.slice(0,s).split('\n').length-1);if(y<0||y>parent.clientHeight-38)parent.scrollTop+=y-parent.clientHeight/3}
 function insert(str,pos=cursor){
  pos=clamp(pos,0,doc.body.length);let v=doc.body.slice(0,pos)+str+doc.body.slice(pos);if(lim(v))return toast('文字超過設定上限，未插入。','CircleAlert')
  isMDPreview=false;edit(d=>{shiftStyles(d,str,pos);d.body=v});if(overlay==='r'){overlay='';layout()}locate(pos+str.length)
 }
-function tasks(){
+function renderTaskList(){
  let area=$('tasks');if(!area)return;area.hidden=doc.type==='text'
  if(area.hidden)return
  const d=doc,done=d.items.filter(r=>r.status==='done').length
@@ -92,7 +91,7 @@ function updateNotice(){
 }
 function switchDraft(id,clean=false){
  if(conflict&&id!==doc.id)return showConflict();if(doc?.id!==id)sendData=null
- let prev=doc;state.id=id;live();if(prev!==doc){cursor=doc?.body.length||0;folded=new Set();mode='';attFilter='all';hide('find');isMDPreview=false;typing=''}
+ batchSet=null;let prev=doc;state.id=id;live();if(prev!==doc){cursor=doc?.body.length||0;folded=new Set();mode='';attFilter='all';hide('find');isMDPreview=false;typing=''}
  if(!scene&&doc)loadThumbs(doc);if(clean){query='';filter='all'}
  overlay='';render();save();q('.note.active')?.scrollIntoView({block:'nearest'})
 }

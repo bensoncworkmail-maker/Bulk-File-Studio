@@ -145,14 +145,21 @@ class DraftNotes{
   if(draft.attachments.length>=MAX_ATTACHMENTS||draft.attachments.filter(item=>item.image).length>=MAX_IMAGES){
    throw new Error('每份草稿最多 48 個附件，其中最多 8 張貼上的圖片');
   }
+  const file=this.writeImage(draft,bytes);
+  try{return store.saveDraft(id,version,{attachments:[...draft.attachments,file]});}
+  catch(error){fs.rmSync(file.path,{force:true});throw error;}
+ }
+ // File creation is exclusive. A new canvas revision must not change any file
+ // still referenced by an undo entry, a transfer, or a saved backup.
+ writeImage(draft,input){
+  const bytes=pngBytes(input);
   const image=this.nativeImage.createFromBuffer(bytes);
   if(image.isEmpty())throw new Error('無法讀取 PNG 圖片');
   const png=pngBytes(image.toPNG());
   const folder=assertLocalPath(path.join(this.imageDir,draft.id));
   fs.mkdirSync(folder,{recursive:true});
   const numbers=fs.readdirSync(folder).map(name=>/^(?:貼上的圖片 |[0-9a-f-]{36}-)([0-9]{1,6})\.png$/.exec(name)).filter(Boolean).map(match=>Number(match[1]));let number=Math.max(draft.attachments.filter(item=>item.image).length,...numbers,0)+1;if(number>999999)throw Error('圖片編號已達上限');let filepath;for(;;){filepath=assertLocalPath(path.join(folder,draft.id+'-'+String(number).padStart(6,'0')+'.png'));try{fs.writeFileSync(filepath,png,{flag:'wx',mode:0o600});break;}catch(error){if(error.code!=='EEXIST')throw error;if(++number>999999)throw Error('圖片編號已達上限');}}
-  try{return store.saveDraft(id,version,{attachments:[...draft.attachments,{path:filepath,type:'file',image:true}]});}
-  catch(error){fs.rmSync(filepath,{force:true});throw error;}
+  return {path:filepath,type:'file',image:true};
  }
  image(id,index){
   const draft=this.store().draft(id),item=draft.attachments[index];

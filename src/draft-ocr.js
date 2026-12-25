@@ -36,7 +36,7 @@ function runOCR(f,toNote=false,opts={}){
  let result='<div class="resultColumn"><div class="scanActions">'+S('scanLang',ocrLanguages,o.language,'aria-label="辨識語言"')+'<span class="grow"></span>'+B('readAgain','RefreshCw','重新辨識','sm outline')+'</div>'+
  '<div id="engineState" role="status"></div><div class="scanActions"><strong>辨識結果</strong><span class="grow"></span><small id="scanCount"></small>'+B('rawResult','RotateCcw','','tiny','還原最初辨識文字')+'</div>'+
  '<textarea id="ocrText" placeholder="可直接輸入或貼上文字校對" aria-label="核對辨識結果" spellcheck="false"></textarea><div class="resultOpts">'+C('cleanCJK','整理中文字間空格',!opts.raw)+C('keepLines','保留換行',true)+'</div>'+
- '<div class="row" id="moreScan">'+(demo?B('realScan','ScanText','改用離線引擎','tiny accent'):B('tryOCR','ScanText','試用時刻表範例','tiny accent'))+B('scanData','Languages','語言檔','tiny muted')+'</div><div id="trainInfo" hidden><small>可載入 Tesseract 的 chi_tra.traineddata 或 chi_sim.traineddata，僅於本次開啟期間使用。</small><input type="file" id="trainFile" aria-label="載入本機中文語言檔" accept=".traineddata"></div></div>'
+ '<div class="row" id="moreScan">'+(demo?B('realScan','ScanText','改用離線引擎','tiny accent'):'')+B('scanData','Languages','語言檔','tiny muted')+'</div><div id="trainInfo" hidden><small>可載入 Tesseract 的 chi_tra.traineddata 或 chi_sim.traineddata，僅於本次開啟期間使用。</small><input type="file" id="trainFile" aria-label="載入本機中文語言檔" accept=".traineddata"></div></div>'
  dialog('文字辨識 <small> · OCR</small>','<div class="scanInfo"><span class="ellipsis">'+I('Image')+' '+E(photoName(f))+'</span><span id="engineLabel" class="badge"></span></div><div class="ocrColumns">'+source+result+'</div>',
  '<small class="grow hideS">'+I('LockKeyhole',14)+' 圖片只在本機處理</small>'+cancel()+B(toNote?'ocrCopy':'ocrInsert',toNote?'Copy':'TextCursorInput',toNote?'複製文字':'插入正文','outline')+primary(toNote?'ocrInsert':'ocrCopy',toNote?'插入正文':'複製文字',toNote?'TextCursorInput':'Copy'),1090,'ScanText','scanDialog',fromViewer?()=>preview(f,'inline'):null)
  o.input=$('ocrText');o.input.oninput=()=>{o.dirty=true;o.stale=false;o.edited=o.input.value;ocrCount()}
@@ -50,7 +50,7 @@ function runOCR(f,toNote=false,opts={}){
    ocrModels[lang]=bytes;hide('trainInfo');replaceOCR(()=>{o.demo=false;o.language=lang;$('scanLang').value=lang;readSelection(o)})}
   catch{scanMessage('語言檔無法讀取，請重新選擇。','warn')}
  }
- wireCrop(o)
+ upgradeOCR(o);wireCrop(o)
  let image=$('scanImage')
  image.onload=()=>{if(ocrAlive(o))drawCrop(o)}
  image.onerror=()=>{if(ocrAlive(o))scanMessage('讀取圖片失敗，請確認原始附件。','warn')}
@@ -63,12 +63,12 @@ function ocrCount(){
  html('scanCount',(o.dirty?'已編輯 · ':'')+fmt(txt.length)+' 字')
  qa('#df [data-a^="ocr"]').forEach(b=>b.disabled=!txt.trim()||o.busy||o.stale)
  q('[data-a=rawResult]').disabled=o.busy||!o.raw
- o.input.readOnly=o.busy
+ o.input.readOnly=o.busy||!!o.showRaw
  q('[data-a=readAgain]').innerHTML=I(o.busy?'X':'RefreshCw')+(o.busy?'停止':'重新辨識')
 }
 function cleanScan(s){
  if(checked('cleanCJK'))s=s.replace(/([\p{Script=Han}])[ \t]+(?=[\p{Script=Han}])/gu,'$1')
- if(!checked('keepLines'))s=s.replace(/\r?\n+/g,' ')
+ if(checked('cleanNum'))s=s.replace(/(\d)\s+([%％])/g,'$1$2').replace(/([+＋])\s+(?=\d)/g,'$1');if(!checked('keepLines'))s=s.replace(/\r?\n+/g,' ')
  return s
 }
 function replaceOCR(fn,cancelFn){
@@ -141,7 +141,7 @@ function wireCrop(o){
 }
 async function readSelection(o){
  if(!ocrAlive(o))return
- stopScan();o.dirty=false;o.stale=false;o.raw='';o.input.value='';o.gen++
+ stopScan();o.dirty=false;o.stale=false;o.raw='';o.showRaw=false;if($('scanMode'))$('scanMode').textContent='原始';o.input.value='';o.gen++
  const n=o.gen,alive=()=>ocrAlive(o)&&o.gen===n
  let lang=val('scanLang')
  html('engineLabel',scanSource(o));ocrCount()
@@ -163,7 +163,7 @@ async function readSelection(o){
   let b=o.box,sx=b.x*img.width,sy=b.y*img.height,w=b.w*img.width,h=b.h*img.height
   let scale=Math.min(2,3000/Math.max(w,h),Math.sqrt(5200000/Math.max(w*h,1)))
   let c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale))
-  let ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,sx,sy,w,h,0,0,c.width,c.height)
+  let ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.filter=scanFilter();ctx.drawImage(img,sx,sy,w,h,0,0,c.width,c.height)
   if(useWindows(o,lang)){
    scanMessage('正在使用本機 Windows OCR 辨識選取範圍…')
    try{
