@@ -3,8 +3,23 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const TYPES={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.bmp':'image/bmp'};
 const PDF_ORIGIN='chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai';
 function allowedPreviewRequest(url,snapshot){try{const parsed=new URL(url);if(parsed.protocol==='data:')return true;if(parsed.protocol==='chrome-extension:')return parsed.hostname==='mhjfbmdgcfjbbpaeojofohoefgiehjai';if(parsed.protocol==='chrome:')return parsed.hostname==='resources';if(parsed.protocol==='blob:')return url.startsWith('blob:'+PDF_ORIGIN+'/');if(parsed.protocol!=='file:'||parsed.hostname)return false;parsed.hash='';parsed.search='';return parsed.href===pathToFileURL(snapshot).href;}catch{return false;}}
-function previewType(filename){const extension=path.extname(filename).toLowerCase(),type=TYPES[extension]?'image':extension==='.pdf'?'pdf':['.txt','.html','.htm','.md','.csv','.log','.json','.xml','.yaml','.yml','.ini'].includes(extension)?'text':null;if(!type)throw new Error('預覽支援 PDF、PNG／JPG／GIF／WebP／BMP 及 UTF-8／UTF-16 文字檔');return type;}
-function decodePreview(filename,type,bytes){const extension=path.extname(filename).toLowerCase();if(type==='pdf'&&!bytes.subarray(0,1024).includes(Buffer.from('%PDF-')))throw new Error('文件不是有效的 PDF');const out={type,name:path.basename(filename),path:filename,size:bytes.length};if(type==='image')return {...out,data:'data:'+TYPES[extension]+';base64,'+bytes.toString('base64')};if(type==='text'){const encoding=bytes[0]===0xff&&bytes[1]===0xfe?'utf-16le':bytes[0]===0xfe&&bytes[1]===0xff?'utf-16be':'utf-8';return {...out,text:new TextDecoder(encoding,{fatal:true}).decode(bytes)};}return {...out,bytes};}
+// Recognized source files are always rendered as inert text in the preview.
+const sourceExtensions=Object.freeze((
+ 'js jsx mjs cjs ts tsx dart cs csproj sln sql pls pks pkb css scss vue py ps1 cmd bat sh '+
+ 'toml properties config java go rs cpp h').split(' '));
+const textExtensions=Object.freeze([...('txt html htm md csv log json xml yaml yml ini').split(' '),...sourceExtensions]);
+const isSourcePreview=filename=>typeof filename==='string'&&sourceExtensions.includes(path.extname(filename.trim()).slice(1).toLowerCase());
+const previewExtensions=Object.freeze(['pdf',...Object.keys(TYPES).map(ext=>ext.slice(1)),...textExtensions]);
+function previewKind(filename){
+ const ext=path.extname(filename).toLowerCase();
+ return TYPES[ext]?'image':ext==='.pdf'?'pdf':textExtensions.includes(ext.slice(1))?'text':null;
+}
+function previewType(filename){const type=previewKind(filename);if(!type)throw new Error('預覽支援 PDF、PNG／JPG／GIF／WebP／BMP 及 UTF-8／UTF-16 文字檔');return type;}
+function decodePreview(filename,type,bytes){const extension=path.extname(filename).toLowerCase();if(type==='pdf'&&!bytes.subarray(0,1024).includes(Buffer.from('%PDF-')))throw new Error('文件不是有效的 PDF');const out={type,name:path.basename(filename),path:filename,size:bytes.length};if(type==='image')return {...out,data:'data:'+TYPES[extension]+';base64,'+bytes.toString('base64')};if(type==='text'){const encoding=bytes[0]===0xff&&bytes[1]===0xfe?'utf-16le':bytes[0]===0xfe&&bytes[1]===0xff?'utf-16be':'utf-8';let text;
+ try{text=new TextDecoder(encoding,{fatal:true}).decode(bytes);}
+ catch{throw Error('無法辨識文字編碼，請使用 UTF-8 或具位元組順序標記的 UTF-16');}
+ if(text.includes('\0'))throw Error('檔案含二進位資料，無法以文字預覽');
+ return {...out,text};}return {...out,bytes};}
 function previewLimit(type){
  return {maxBytes:type==='text'?2*1024*1024:25*1024*1024,label:'預覽文件'};
 }
@@ -56,4 +71,4 @@ window.webContents.session.webRequest.onBeforeRequest((details,callback)=>callba
  }
  close(){for(const window of this.windows)window.destroy();}
 }
-module.exports={isPreviewImage,readPreview,readSelectedPreview,DocumentPreview,allowedPreviewRequest};
+module.exports={isSourcePreview,previewKind,previewExtensions,isPreviewImage,readPreview,readSelectedPreview,DocumentPreview,allowedPreviewRequest};

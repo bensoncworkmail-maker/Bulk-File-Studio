@@ -8,6 +8,8 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-25|v1.213.2|favorites|DS301～DS320、DS400|共用選單定位、鍵盤焦點與圖示，保留收藏設定。|PR #201 · S46，選單回歸與 Windows 待驗|
+|2026-12-25|v1.213.2|file-compare、text-compare、notes、tracking、snippets、zip-update-mode-compare、zip-update-mode-normal、zip-update-mode-create|DS301～320、DS351～395、DS400|方案 C 與 DS 方案 B。文字及檔案選單、唯讀預覽、比較設定與工作分組、ZIP 摘要及完整行檢閱。|PR #201 · Node 24 及 Linux Electron，Windows 待驗|
 |2026-12-25|v1.213.1|file-compare|DS56、DS385|FD15 · 拒絕相同及巢狀來源，同一 ZIP 可選不同根目錄。|PR #201 · S10，重試與失效檢查|
 |2026-12-25|v1.213.1|file-compare、text-compare、tracking、zip-update-mode-compare、zip-update-mode-normal、zip-update-mode-create、snippets、notes|DS01～DS400|方案 C · FD01～FD250，排除預覽、實體 ASAR、共用選單、導覽、側欄底列與單線分隔。保留 DS 方案 B。|PR #201 · S01～S50，Windows 待驗|
 |2026-12-25|v1.213.1|favorites|DS321～DS400|共用選單、導覽與側欄底列，設定入口完整顯示。|PR #201 · S46，Windows 待驗|

@@ -4,7 +4,8 @@ const groups=[
  ['複製選取文字','複製本行','複製差異區塊','複製全部內容'],
  ['搜尋','搜尋選取文字','跳至行號','上一處差異','下一處差異'],
  ['就地編輯','採用左側','採用右側','套用至左側','套用至右側'],
- ['並排明細','顯示差異明細','自動換行','顯示空白符號']
+ ['並排明細','查看完整行','顯示差異明細'],
+ ['自動換行','顯示空白符號']
 ];
 function template(entries,choose){
  if(!Array.isArray(entries)||!entries.length||entries.length>20)throw Error('無效的選單');
@@ -23,7 +24,7 @@ function template(entries,choose){
 }
 function register(handle,Menu,parent,clipboard){
  let current,permit;
- // Only a native Copy selection can authorize one bounded clipboard write.
+ // Only an isolated or native Copy selection can authorize one bounded clipboard write.
  handle('row-context-copy',async(event,text)=>{
   const granted=permit;
   permit=null;
@@ -33,25 +34,34 @@ function register(handle,Menu,parent,clipboard){
   if(typeof text!=='string'||Buffer.byteLength(text)>8*1024*1024)throw Error('複製文字最多 8 MiB。');
   await clipboard.writeText(text);
  });
- handle('row-context-menu',async(event,entries)=>{
+ handle('row-context-menu',async(event,entries,point)=>{
   const win=parent();
   if(!win||win.isDestroyed()||event.sender!==win.webContents||!win.isFocused())return -1;
   return new Promise((resolve,reject)=>{
    permit=null;
-   const menu=Menu.buildFromTemplate(template(entries,i=>{
+   let menu;
+   const items=template(entries,i=>{
     if(menu!==current)return;
     if(groups[0].includes(entries[i][0]))permit={sender:event.sender,expires:Date.now()+3000};
     resolve(i);
-   }));
+   });
    current?.closePopup(win);
-   current=menu;
    const done=()=>{
     win.removeListener('closed',done);
     if(current===menu)current=null;
     setImmediate(()=>resolve(null));
    };
    win.once('closed',done);
-   try{menu.popup({window:win,callback:done});}catch(e){done();reject(e);}
+   try{
+    if(point&&win.contentView){
+     const surface=require('./context-surface');
+     menu=surface.popup(Menu,items,win,point,surface.validCaption(point.caption),done);
+     current=menu;
+    }else{
+     current=menu=Menu.buildFromTemplate(items);
+     menu.popup({window:win,callback:done});
+    }
+   }catch(e){done();reject(e);}
   });
  });
 }

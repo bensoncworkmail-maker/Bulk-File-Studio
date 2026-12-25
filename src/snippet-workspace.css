@@ -134,8 +134,9 @@ dialog::backdrop{background:#17233e53}
 dialog.big{width:min(920px,95vw)}
 dialog .cap{padding:12px 18px;border-bottom:1px solid var(--l)}
 dialog .scroll{padding:18px 20px}
-#pop{position:fixed;z-index:100;min-width:204px;padding:5px;border-radius:10px;max-height:75vh;max-width:92vw;overflow:auto}
-#pop button{width:100%;justify-content:flex-start}
+#pop{position:fixed;z-index:100;min-width:min(224px,90vw);padding:5px;border-radius:10px;max-height:calc(100vh - 16px);max-width:min(360px,92vw);overscroll-behavior:contain;overflow:auto}
+#pop button{width:100%;justify-content:flex-start;min-height:36px;gap:9px;padding:6px 10px;border-radius:6px;font-size:calc(13px * var(--font-scale,1))}
+#pop svg{width:16px;height:16px}
 #pop hr{margin:5px}
 #pop kbd{margin-left:auto}
 #toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);z-index:5000;background:#242b40;color:#fff;padding:11px 22px;border-radius:10px;box-shadow:0 6px 18px #1112;max-width:90vw}

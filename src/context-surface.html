@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>操作選單</title>
+<link rel="stylesheet" href="favorites.css"><link rel="stylesheet" href="sidebar-divider.css">
+<style>
+:root{--panel:white;--text:#222f47;--line:#e0e4eb;--accent:#6945bf;--surface-2:#f2effb;--muted:#536077;--shadow:0 6px 18px #12234524}
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;color:var(--text);overflow:hidden}
+#actions{position:fixed;visibility:hidden;z-index:1}
+#actions button{width:100%;background:transparent;border:none;text-align:left;color:var(--text);cursor:pointer;font-size:13px}
+#actions button:enabled:is(:hover,:focus){outline:none;background:var(--surface-2);color:var(--accent)}
+#actions button:focus-visible{box-shadow:inset 0 0 0 1px var(--accent)}
+#actions button:disabled{cursor:default}#actions svg{stroke-linejoin:round;stroke-linecap:round}
+#actions kbd{font-size:12px}#actions [data-danger]{color:#c33550}
+</style></head><body><div id="actions" class="favorite-context-menu" role="menu"></div><script src="context-surface-view.js"></script></body></html>

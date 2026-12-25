@@ -9,7 +9,8 @@ const {compose}=require('./text-compare-merge');
 const {encode,decode}=require('./text-compare-engine');
 const TTL=30*60*1000,MODES=['file','folder','archive'],CHOICES=['clear','skip','left','right'];
 const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
-const summarize=entry=>entry?{kind:entry.kind,...(entry.archive?{archived:true}:{}),relative:entry.relative,size:entry.size,mtime:entry.mtime,error:entry.error}:null;
+const {previewKind}=require('./document-preview');
+const summarize=entry=>entry?{kind:entry.kind,...(entry.archive?{archived:true}:entry.kind==='file'?{previewKind:previewKind(entry.file||entry.relative)}:{}),relative:entry.relative,size:entry.size,mtime:entry.mtime,error:entry.error}:null;
 function pair(left,right,kind,method='full'){
  const rows=[],make=(l,r,key)=>{
   const relative=kind==='file'&&l&&r&&l.relative!==r.relative?l.relative+' ↔ '+r.relative:l?.relative||r.relative;

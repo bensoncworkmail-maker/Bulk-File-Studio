@@ -21,7 +21,7 @@
  function icon(k){
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.classList.add('f-svg');
-  const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',paths[k]);svg.append(p);return svg;
+  const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',paths[k]||paths.file);svg.append(p);return svg;
  }
  function btn(name,k,fn,mini=false){
   const b=node('button',mini?'f-btn f-icon':'f-btn',mini?'':name);

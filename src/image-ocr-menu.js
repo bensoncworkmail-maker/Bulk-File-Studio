@@ -26,6 +26,7 @@ function imageOcrMenu({clipboard,dialog,Menu,ipcMain,platform=process.platform,r
   const window=windows.get(event.sender);
   if(!window||window.isDestroyed()||!event.senderFrame||event.senderFrame!==event.sender.mainFrame||
    !imageData(source)||!Number.isFinite(point?.x)||!Number.isFinite(point?.y))return;
+  if(window.contentView)return void require('./context-surface').popup(Menu,[item(window,()=>source)],window,point,'圖片預覽',onSettled);
   Menu.buildFromTemplate([item(window,()=>source)]).popup({window,x:Math.round(point.x),y:Math.round(point.y),callback:onSettled});
  });
  function install(window){

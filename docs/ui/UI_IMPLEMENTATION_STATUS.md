@@ -4,7 +4,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
 
-應用版本 v1.213.1
+應用版本 v1.213.2
 
 本表是頁面進度的唯一登記處。版本欄只記錄已導入的設計基準。規劃中的版本放在下一步。批次沿用差距報告，0 代表凍結。待遷移的項目仍有既有功能，未取得新版驗收證據。各列的版本和提交只在該頁改動時更新。
 
@@ -12,19 +12,19 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |---|---|---|---|---|---|---|---|
 |home|工作首頁|2|—|待遷移|DS11、DS21、DS42|實測 · 舊基準|調整小工具再重開，保留排序與隱藏狀態。|
 |rename|批次改名與搬移|1|—|待遷移|DS14、DS34、DS46、DS59|實測 · 舊基準|加入同名檔案，核對衝突、預覽、取消和復原。|
-|tracking|Everything 追蹤|1|v1.213.1|待驗收|DS09、DS12、DS15、DS16、DS18、DS24、DS45、DS64、DS68、DS101～165、DS321、DS336、DS346、DS400|共用導覽與側欄 · Prototype v2|PR #201 · Windows DPI 與讀屏待驗|
-|favorites|我的收藏|1|v1.213.1|待驗收|DS09、DS12、DS14、DS18、DS24、DS28、DS34、DS45、DS64、DS65、DS68、DS101～150、DS321、DS336、DS346、DS400|共用導覽與側欄 · Prototype v2|PR #201 · Windows DPI 與讀屏待驗|
-|notes|資料工作區|0|v1.213.1|凍結|DS18、DS26、DS41、DS48、DS65、DS101～150、DS321、DS336、DS346、DS400|共用導覽與側欄 · 凍結，僅共用外框|PR #201 · Windows DPI 與讀屏待驗|
+|tracking|Everything 追蹤|1|v1.213.2|待驗收|DS09、DS12、DS15、DS16、DS18、DS24、DS45、DS64、DS68、DS101～165、DS321、DS336、DS346、DS400、DS301～320|沿用原操作，共用選單樣式與鍵盤|PR #201 · Windows 實機、縮放及讀屏待驗|
+|favorites|我的收藏|1|v1.213.2|待驗收|DS09、DS12、DS14、DS18、DS24、DS28、DS34、DS45、DS64、DS65、DS68、DS101～150、DS321、DS336、DS346、DS400、DS301～320|沿用原操作，共用選單樣式與鍵盤|PR #201 · Windows 實機、縮放及讀屏待驗|
+|notes|資料工作區|0|v1.213.2|凍結|DS18、DS26、DS41、DS48、DS65、DS101～150、DS321、DS336、DS346、DS400、DS301～320|凍結，僅共用選單及文件預覽|PR #201 · Windows 實機、縮放及讀屏待驗|
 |search|全域搜尋|1|—|待遷移|DS15、DS17、DS50|實測 · 舊基準|查無結果後清除，開啟結果再返回，保留原查詢。|
-|zip-update-mode-compare|ZIP 比較更新|1|v1.213.1|待驗收|DS16、DS46、DS58、DS59、DS101～300、DS321、DS336、DS346、DS400|共用導覽與側欄 · Prototype v2|PR #201 · Windows DPI 與讀屏待驗|
-|zip-update-mode-normal|ZIP 一般解壓|1|v1.213.1|待驗收|DS34、DS45、DS58、DS101～300、DS321、DS336、DS346、DS400|共用導覽與側欄 · Prototype v2|PR #201 · Windows DPI 與讀屏待驗|
-|zip-update-mode-create|建立 ZIP|2|v1.213.1|待驗收|DS21、DS55、DS56、DS101～300、DS321、DS336、DS346、DS400|共用導覽與側欄 · Prototype v2|PR #201 · Windows DPI 與讀屏待驗|
-|file-compare|檔案與資料夾比較|1|v1.213.1|待驗收|DS14、DS21、DS46、DS58、DS59、DS101、DS163、DS262、DS321、DS336、DS346、DS400|共用導覽與側欄 · Prototype v2，同源與巢狀路徑檢查|PR #201 · Windows DPI 與讀屏待驗|
-|text-compare|文字比較|1|v1.213.1|待驗收|DS14、DS20、DS46、DS64、DS101、DS163、DS262、DS321、DS336、DS346、DS400|共用導覽與側欄 · Prototype v2|PR #201 · Windows DPI 與讀屏待驗|
+|zip-update-mode-compare|ZIP 比較更新|1|v1.213.2|待驗收|DS16、DS46、DS58、DS59、DS101～300、DS321、DS336、DS346、DS400、DS301～320|沿用原操作，共用選單樣式與鍵盤|PR #201 · Windows 實機、縮放及讀屏待驗|
+|zip-update-mode-normal|ZIP 一般解壓|1|v1.213.2|待驗收|DS34、DS45、DS58、DS101～300、DS321、DS336、DS346、DS400、DS301～320|沿用原操作，共用選單樣式與鍵盤|PR #201 · Windows 實機、縮放及讀屏待驗|
+|zip-update-mode-create|建立 ZIP|2|v1.213.2|待驗收|DS21、DS55、DS56、DS101～300、DS321、DS336、DS346、DS400、DS301～320|沿用原操作，共用選單樣式與鍵盤|PR #201 · Windows 實機、縮放及讀屏待驗|
+|file-compare|檔案與資料夾比較|1|v1.213.2|待驗收|DS14、DS21、DS46、DS58、DS59、DS101、DS163、DS262、DS321、DS336、DS346、DS400、DS301～320、DS351～395|方案 C · 預覽、設定、工作及 ZIP 說明|PR #201 · Windows 實機、縮放及讀屏待驗|
+|text-compare|文字比較|1|v1.213.2|待驗收|DS14、DS20、DS46、DS64、DS101、DS163、DS262、DS321、DS336、DS346、DS400、DS301～320、DS351～395|完整行對照、隔離選單及差異單位|PR #201 · Windows 實機、縮放及讀屏待驗|
 |planning-calendar-mode|日曆|2|—|待遷移|DS26、DS33、DS50|實測 · 舊基準|跨月與空白日切換，驗證日期與議程同步。|
 |planning-board-mode|看板|1|—|待遷移|DS26、DS42、DS43、DS44|實測 · 舊基準|長標題、多欄、拖放取消及不使用滑鼠的狀態更新。|
 |logs|查看紀錄|1|—|待遷移|DS15、DS20、DS45、DS65|實測 · 舊基準|換日期、開啟指定紀錄並返回，驗證自訂預設。|
-|snippets|常用文字片段|1|v1.213.1|進行中|DS01～DS300、DS321、DS336、DS346、DS400|共用導覽與側欄 · Prototype v2|PR #201 · Windows DPI 與讀屏待驗|
+|snippets|常用文字片段|1|v1.213.2|進行中|DS01～DS300、DS321、DS336、DS346、DS400、DS301～320|沿用原操作，共用選單樣式與鍵盤|PR #201 · Windows 實機、縮放及讀屏待驗|
 |prompt-builder|提示詞產生器|2|—|待遷移|DS15、DS37、DS55、DS65|實測 · 舊基準|換範本再返回，核對語言、格式、個人內容及複製全文。|
 |info|關於與更新紀錄|3|—|待遷移|DS20、DS38、DS39|實測 · 舊基準|閱讀最舊紀錄後返回原設定分類。|
 |repair|批次修復路徑|1|—|待遷移|DS21、DS49、DS59|實測 · 舊基準|測相似前綴、無效路徑與部分勾選，取消不改連結。|

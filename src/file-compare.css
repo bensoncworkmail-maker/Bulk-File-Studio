@@ -317,3 +317,34 @@ tr[data-state=type-conflict] .fc-tag::before,tr[data-state=blocked] .fc-tag::bef
 #file-compare-page.fc-contrast{--muted:var(--text);--line:color-mix(in srgb,var(--text) 56%,var(--bg))}
 #file-compare-page.fc-contrast :is(button,select,input,textarea):focus-visible{outline:3px solid currentColor;outline-offset:1px}
 #file-compare-page.fc-contrast .fc-badge{color:var(--text);outline:1px solid currentColor}
+
+/* Comparison preferences and job editor, keeping the original settings controls. */
+.fc-modal::backdrop,#text-compare-log-dialog::backdrop{background:rgba(22,34,62,.27)}
+#file-compare-page .fc-modal[open]:has(.fc-preferences,.fc-job-section){
+ display:flex;flex-direction:column;overflow:hidden;width:min(700px,94vw)
+}
+#file-compare-page .fc-modal :is(.fc-preferences,.file-compare-presets){min-height:0;overflow:auto;padding:3px}
+#file-compare-page .fc-modal :is(.fc-heading,.fc-actions,.fc-notice){flex-shrink:0}
+.fc-pref-tabs,.fc-pref-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.fc-pref-tabs{border-bottom:1px solid var(--line);padding-bottom:8px}
+#file-compare-page .fc-pref-tabs button[aria-selected=true]{background:var(--tint);color:var(--accent);font-weight:650}
+#file-compare-page .fc-pref-page:not([hidden]){display:grid;gap:17px;padding:20px 4px 12px;min-height:183px;align-content:start;justify-items:start}
+.fc-pref-grid,.fc-job-section{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);gap:10px 16px;width:100%;align-items:end}
+#file-compare-page .fc-modal .file-compare-presets{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+#file-compare-page .fc-job-section{padding-bottom:14px;border-bottom:1px solid var(--line)}
+.fc-job-section h4,.fc-job-section .fc-pref-row{grid-column:1/-1;margin:0}
+#file-compare-page :is(.fc-pref-page,.fc-job-section) label{display:grid;width:100%;min-width:0;gap:6px;align-items:center;color:var(--muted);font-size:13px}
+#file-compare-page :is(.fc-pref-page,.fc-job-section) label:has([type=checkbox]){display:flex;min-height:36px;color:var(--text)}
+#file-compare-page :is(.fc-pref-page,.fc-job-section) :is(select,input:not([type=checkbox])){min-width:0;width:100%;accent-color:var(--accent)}
+#file-compare-page .fc-job-section input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);flex:none}
+#file-compare-page .fc-pref-page label:has([type=range]){grid-template-columns:auto 1fr 45px;gap:14px}
+.fc-pref-page p,.fc-problem-list p{color:var(--muted);margin:0;line-height:1.65}
+#file-compare-page :is(#file-compare-remove-profile,#file-compare-forget-place){color:var(--danger,#b52644)}
+#file-compare-archive-hint:not([hidden]){display:flex;gap:6px 18px;align-items:baseline;flex-wrap:wrap;margin:2px 0 12px;line-height:1.6}
+#file-compare-archive-hint details{flex:1 1 110px}
+#file-compare-archive-hint details[open]{flex-basis:100%}
+#file-compare-archive-hint summary,.fc-problem-list summary{color:var(--accent);cursor:pointer}
+.fc-modal .fc-problem-list{display:grid;gap:12px;overflow-wrap:anywhere}
+.fc-modal .fc-problem-list pre{white-space:pre-wrap;word-break:break-word;max-height:28vh;background:var(--surface);padding:10px}
+#file-compare-table-wrap tbody tr:hover:not(.selected,.is-selected,[aria-selected=true],.file-compare-active-diff){background:var(--surface)}
+@media(max-width:620px){.fc-job-section,.fc-pref-grid{grid-template-columns:minmax(0,1fr)}.fc-pref-tabs{gap:2px}}

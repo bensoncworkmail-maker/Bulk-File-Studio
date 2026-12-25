@@ -351,14 +351,18 @@
     for(const action of actions){
       if(action.caption){menu.append(node('div','sc-caption',action.caption));continue;}
       if(action.separator&&menu.children.length)menu.append(document.createElement('hr'));
-      const parts=action.label.split(/ · (?=(?:Ctrl\+|Shift\+|Esc$|F\d+$|Delete$))/);
+      const parts=action.label.split(/ · (?=(?:Ctrl\+|Alt\+|Shift\+|Esc$|F\d+$|Delete$))/);
       const sub=action.children?.length;
       const el=button(parts[0],()=>{
         if(sub){expand(el,action,true);return;}
         closeMenu(true);action.run();
       },'');
       el.setAttribute('role','menuitem');el.disabled=Boolean(action.disabled);
-      if(action.icon&&window.favoriteLayout)el.prepend(window.favoriteLayout.icon(action.icon));
+      if(window.favoriteLayout){
+        const fallback=sub?'folder':/複製/.test(action.label)?'copy':/移除|刪除/.test(action.label)?'trash':/檢視|預覽|查看/.test(action.label)?'view':'file';
+        el.prepend(window.favoriteLayout.icon(action.icon||fallback));
+      }
+      if(action.disabled&&action.reason)el.title=action.reason;
       if(action.danger)el.classList.add('f-remove');
       if(parts[1])el.append(node('kbd','',parts[1]));
       if(sub){
@@ -375,13 +379,15 @@
   function menuAt(event,actions) {
     closeMenu();const menu=$('favorite-context-menu');
     returnTarget=event.currentTarget?.focus?event.currentTarget:document.activeElement;
-    menu.setAttribute('aria-label','更多操作');
+    menu.setAttribute('aria-label',actions.find(a=>a.caption)?.caption||'更多操作');
     fillMenu(menu,actions);
     menu.classList.remove('hidden');
     menu.onscroll=closeChild;
     menu.onpointerleave=()=>clearTimeout(hoverTimer);
     const rect=event.currentTarget?.getBoundingClientRect?.();
-    place(menu,event.clientX||rect?.left||20,event.clientY||rect?.bottom||80);
+    const x=event.clientX||rect?.left||20,y=event.clientY||rect?.bottom||80;
+    place(menu,x+menu.offsetWidth>window.innerWidth-8?x-menu.offsetWidth:x,
+     y+menu.offsetHeight>window.innerHeight-8&&y>menu.offsetHeight?y-menu.offsetHeight:y);
     menu.querySelector('button:not(:disabled)')?.focus();
   }
   function menuKey(event){
