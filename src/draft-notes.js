@@ -2,6 +2,7 @@
 const {pageURL,ownsPage}=require('./ipc-sender');
 const fs=require('node:fs'),path=require('node:path'),{randomUUID}=require('node:crypto');
 const M=require('./notes-model');
+const content=require('./draft-content');
 const {locationPath,inspectLinks}=require('./notes-location-links');
 const {withIntranetPaths}=require('./intranet-path');
 const {assertLocalPath}=require('./offline-policy');
@@ -66,12 +67,12 @@ class DraftNotes{
  destroy(){if(this.active)this.window.destroy();}
  data(){
   const {theme,fontSize}=this.settings(),store=this.store(),drafts=store.draftList();
-  const doc=store.get().document;
+  const {document:doc,revision}=store.get();
   const sheets=doc.sheets.filter(sheet=>!sheet.deletedAt).map(sheet=>({id:sheet.id,name:sheet.name,
    group:doc.areas.find(area=>area.id===sheet.areaId)?.name||'',parentSheetId:M.parentField(doc,sheet)?.targetSheetId||null,
    fields:sheet.fields.filter(field=>extraField(field)||M.structured.isType(field.type)).map(({id,label,type,options})=>({id,label,type,options}))}));
   this.ready=true;
-  return {theme,fontSize,drafts,sheets,preferences:require('./desktop-state').normalize(this.settings())};
+  return {theme,fontSize,drafts,sheets,revision,preferences:require('./desktop-state').normalize(this.settings())};
  }
  configure(patch){
   const allowed=['draftListWidth','draftBodyHeight'];
@@ -96,7 +97,7 @@ class DraftNotes{
  remind(id,version,input){
   if(this.settings().draftReminders===false)throw new Error('請先在草稿筆記設定啟用提醒');
   const draft=this.store().draft(id);if(draft.version!==version)throw new Error('草稿已變更，請重試');
-  return this.onStandaloneReminder({recordId:null,standalone:{...(input?.fromPanel===true?{draftId:id}:{}),title:(typeof input?.title==='string'?input.title.trim():'')||draft.title.trim()||'未命名草稿',body:draftText(draft).slice(0,4000)},at:input?.at,repeat:input?.repeat||'none',delivery:input?.delivery||'default',fieldIds:[],includeNotes:false,message:''});
+  return this.onStandaloneReminder({recordId:null,standalone:{...(input?.fromPanel===true?{draftId:id}:{}),title:(typeof input?.title==='string'?input.title.trim():'')||draft.title.trim()||'未命名草稿',body:content.cut(draftText(draft),4000)},at:input?.at,repeat:input?.repeat||'none',delivery:input?.delivery||'default',fieldIds:[],includeNotes:false,message:''});
  }
  masters(sheetId){
   const doc=this.store().get().document,sheet=doc.sheets.find(sheet=>sheet.id===sheetId&&!sheet.deletedAt);
@@ -166,7 +167,7 @@ class DraftNotes{
   if(!Number.isSafeInteger(index)||!draft.attachments[index])throw new Error('附件已移除');
   return store.saveDraft(id,version,{attachments:draft.attachments.filter((_,position)=>position!==index)});
  }
- async send(id,version,sheetId,masterId,withReminder=false,mapping={},attachmentMode='link',disposition){
+ async send(id,version,sheetId,masterId,withReminder=false,mapping={},attachmentMode='link',disposition,preview){
   if(!['link','copy'].includes(attachmentMode))throw Error('送出附件方式無效');
   if(typeof withReminder!=='boolean')throw new Error('提醒選項無效');
   const store=this.store(),draft=store.draft(id);
@@ -180,8 +181,9 @@ class DraftNotes{
   const afterTransfer=disposition??toolPreferences.value('draftAfterTransfer',this.settings().draftAfterTransfer);
   const saved=await withIntranetPaths(paths,async()=>{
    if(store.draft(id).version!==version)throw new Error('草稿已變更，請重新開啟');
-   const doc=store.get().document,sheet=doc.sheets.find(sheet=>sheet.id===sheetId&&!sheet.deletedAt);
+   const {document:doc,revision}=store.get(),sheet=doc.sheets.find(sheet=>sheet.id===sheetId&&!sheet.deletedAt);
    if(!sheet)throw new Error('請選擇可用表格');
+   if(preview&&preview.revision!==revision)throw Error('工作區已變更，請更新表格並重新預覽');
    const parent=M.parentField(doc,sheet);
    const values=parent?{[parent.id]:[masterId]}:{};
    const targets=sheet.fields.filter(field=>field.type===draft.type);
@@ -189,7 +191,11 @@ class DraftNotes{
    if(target&&!targets.some(field=>field.id===target))throw new Error('清單對應的欄位已變更，請更新表格');
    const structured=Boolean(draft.items?.length&&target);
    if(structured)values[target]=draft.items;
-   const title=draft.title.trim()||draft.body.split(/\r?\n/).find(line=>line.trim())?.trim().slice(0,200)||draft.items?.[0]?.label||'草稿筆記';
+   const title=content.caption(draft.title,draft.body,draft.items?.[0]?.label,draft.updatedAt,
+    draft.attachments.some(f=>f.type!=='folder'&&/\.(png|jpe?g|webp|gif|bmp)$/i.test(f.path)),
+    draft.layout?.names?.[0]||(paths.length?path.basename(paths[0]):''));
+   const notes=draftText(draft,{includeBody:!mapping.body,includeItems:!structured});
+   if(preview&&(preview.title!==title||preview.notes!==notes))throw Error('標題或內容已變更，請重新預覽');
    if(mapping.title&&mapping.title===mapping.body)throw new Error('標題與正文請對應不同欄位');
    for(const [fieldId,value] of [[mapping.title,title],[mapping.body,draft.body]]){
     if(!fieldId)continue;
@@ -208,8 +214,8 @@ class DraftNotes{
    function commit(links){
     if(store.draft(id).version!==version)throw new Error('草稿已變更，請重新開啟');
     const fileLinks=links.map(({path,type})=>({path,type,favoriteId:null,label:''}));
-    return store.saveRecord({sheetId,title,notes:draftText(draft,{includeBody:!mapping.body,includeItems:!structured}),tags:[],values,fileLinks},
-     {operation:'草稿轉入工作區'},afterTransfer==='delete'?{id,version}:undefined);
+    return store.saveRecord({sheetId,title,notes,tags:[],values,fileLinks},
+     {operation:'草稿轉入工作區',expectedRevision:preview?.revision},afterTransfer==='delete'?{id,version}:undefined);
    }
    let result,copiedAttachments=0;
    if(attachmentMode==='copy'&&paths.length){
@@ -227,7 +233,10 @@ class DraftNotes{
     result=copied.saved;
    }else result=commit(paths.length?inspectLinks(paths):[]);
    try{this.onSent(result);}catch(error){this.onError(error);}
-   return {id:result.result.id,sheet:sheet.name,copiedAttachments};
+   const written=preview&&result.document.records.find(r=>r.id===result.result.id);
+   return {id:result.result.id,sheet:sheet.name,copiedAttachments,...(preview&&written?{record:{
+    title:written.title,notes:written.notes,files:written.fileLinks.map(f=>f.path)
+   }}:{})};
   });
   let draftDeleted=afterTransfer==='delete',draftWarning='';
   if(afterTransfer==='ask'){

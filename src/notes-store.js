@@ -137,7 +137,7 @@ class NotesStore {
    if(old)doc.records[doc.records.indexOf(old)]=record;else doc.records.push(record);
    if(draft)this.deleteDraft(draft.id,draft.version);if(context.receiptDraftId){this.db.exec('CREATE TABLE IF NOT EXISTS workflow_receipts (draft_id TEXT PRIMARY KEY, record_id TEXT NOT NULL)');this.db.prepare('INSERT INTO workflow_receipts VALUES (?,?)').run(model.id(context.receiptDraftId),record.id);}
    return {id:record.id};
-  },undefined,context);
+  },context.expectedRevision,context);
  }
  batchSheets(entries,revision){if(!Number.isSafeInteger(revision))throw new Error('請重新整理表格選取');return this.change(doc=>{const plan=model.sheetDeletionPlan(doc,entries),now=new Date().toISOString();for(const entry of plan.sheets){const sheet=doc.sheets.find(sheet=>sheet.id===entry.id);sheet.deletedAt=now;sheet.updatedAt=now;sheet.version++;}return {count:plan.sheets.length,records:plan.records};},revision,{operation:'批次回收主表／明細表'});}
 

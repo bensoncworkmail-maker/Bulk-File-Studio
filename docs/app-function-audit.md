@@ -1,8 +1,8 @@
 # 應用程式功能與模組盤點
 
-版本：v1.214.0。以 `npm run audit:functions` 重新產生。
+版本：v1.214.1。以 `npm run audit:functions` 重新產生。
 
-讀取 src 全部 334 個 JS／HTML／CSS 檔案；核對 17 個頁面、7 個工具入口、31 項功能導覽與 252 個介面／桌面偏好。
+讀取 src 全部 339 個 JS／HTML／CSS 檔案；核對 17 個頁面、7 個工具入口、31 項功能導覽與 252 個介面／桌面偏好。
 
 ## 盤點與整合結果
 
@@ -227,21 +227,26 @@
 | [browser-snippet-extension/background.js](../src/browser-snippet-extension/background.js) | `showConnectionHelp` |
 | [browser-snippet-extension/connection.html](../src/browser-snippet-extension/connection.html) | 視窗／頁面結構及本機資源引用 |
 | [browser-snippet-extension/connection.js](../src/browser-snippet-extension/connection.js) | 宣告、設定或共用模型 |
-| [draft-actions.js](../src/draft-actions.js) | `act`、`closeApp`、`context`、`menuFor`、`more`、`noteMenu`、`renameNote`、`rm`、`tagEditor`、`tagInput`、`tokenRemove` |
-| [draft-attachments.js](../src/draft-attachments.js) | `addFiles`、`attachMenu`、`chooseFiles`、`cleanName`、`clipboard`、`dataURL`、`decode`、`download`、`drawPDF`、`dropHint`、`dropInfo`、`fileInfo`、`fileRow`、`hintMode`、`importFiles`、`isImg`、`loadImage`、`missing`、`preview`、`problem`、`resizePic`、`rightPane`、`runOCR`、`systemOpen`、`uniqueName`、`update` |
-| [draft-editor.js](../src/draft-editor.js) | `addDoc`、`addItem`、`askDelete`、`autoHeight`、`block`、`bodyView`、`cloneNote`、`deleteDoc`、`findOpen`、`inlinePhoto`、`inputText`、`insert`、`lim`、`list`、`listMeta`、`locate`、`md`、`metaTags`、`paper`、`progress`、`rail`、`remindOf`、`render`、`reorder`、`room`、`scan`、`scopeOpts`、`structured`、`switchDraft`、`syncButtons`、`tasks`、`toolbar`、`tstamp`、`typePick`、`updateMetaTime`、`updateNotice` |
+| [draft-actions.js](../src/draft-actions.js) | `act`、`closeApp`、`context`、`handle`、`menuFor`、`noteMenu`、`renameNote`、`rm`、`tagEditor`、`tagInput`、`tokenRemove` |
+| [draft-attachments.js](../src/draft-attachments.js) | `addFiles`、`attachMenu`、`chooseFiles`、`cleanName`、`clipboard`、`dataURL`、`decode`、`download`、`drawPDF`、`dropHint`、`dropInfo`、`fileInfo`、`fileRow`、`hintMode`、`importFiles`、`isImg`、`loadImage`、`missing`、`preview`、`problem`、`resizePic`、`rightPane`、`systemOpen`、`uniqueName`、`update` |
+| [draft-content.js](../src/draft-content.js) | `caption`、`cut`、`positions` |
+| [draft-editor.js](../src/draft-editor.js) | `addDoc`、`addItem`、`askDelete`、`autoHeight`、`block`、`bodyView`、`cloneNote`、`deleteDoc`、`findOpen`、`inputText`、`insert`、`lim`、`list`、`listMeta`、`locate`、`md`、`metaTags`、`paper`、`progress`、`rail`、`remindOf`、`render`、`reorder`、`room`、`scan`、`scopeOpts`、`structured`、`switchDraft`、`syncButtons`、`tasks`、`toolbar`、`tstamp`、`typePick`、`updateMetaTime`、`updateNotice` |
 | [draft-export-types.js](../src/draft-export-types.js) | `extension`、`filters` |
+| [draft-extra.js](../src/draft-extra.js) | `audit`、`guide`、`idPhoto`、`openBackups`、`populateGuide`、`prepSticky`、`priority`、`rankGuide`、`reviewDefault`、`samePhoto`、`showSticky`、`timeScan`、`v2Action` |
 | [draft-file-transfer.js](../src/draft-file-transfer.js) | `copyFile`、`digest`、`inside`、`key`、`scan`、`stat`、`transfer` |
-| [draft-flows.js](../src/draft-flows.js) | `bad`、`col`、`commitSend`、`exportNow`、`exportsUI`、`finishSend`、`openRecord`、`pin`、`quickTime`、`raw`、`readSend`、`recordList`、`recordView`、`reminder`、`reminderList`、`remoteBody`、`resolveConflict`、`reviewSend`、`saveReminder`、`sendEdit`、`sendOpen`、`sheetSetup`、`showConflict`、`showExtra`、`startConflict`、`sticky`、`textExport`、`updateHint` |
+| [draft-flows.js](../src/draft-flows.js) | `bad`、`col`、`commitSend`、`exportNow`、`exportsUI`、`finishSend`、`openRecord`、`pin`、`raw`、`readSend`、`recordList`、`recordView`、`reminder`、`reminderList`、`resolveConflict`、`reviewSend`、`saveReminder`、`sendEdit`、`sendOpen`、`sheetSetup`、`showConflict`、`showExtra`、`startConflict`、`sticky`、`textExport`、`updateHint` |
 | [draft-illustrations.js](../src/draft-illustrations.js) | `G`、`boat`、`cliff`、`cloud`、`drawCoast`、`hill`、`p`、`pine`、`rand`、`raster`、`scheduleArt`、`y` |
 | [draft-notes-preload.js](../src/draft-notes-preload.js) | `invoke` |
-| [draft-notes-ui.js](../src/draft-notes-ui.js) | `closeNative`、`compareRemote`、`defaultTarget`、`deleteNative`、`dirty`、`dispatchNative`、`fromStore`、`go`、`importNative`、`inspectNative`、`itemFields`、`leaf`、`loadParents`、`loadTables`、`loadThumbs`、`makeCopy`、`nativeExtra`、`nativeFailure`、`nativeOCR`、`nativeSend`、`newNative`、`outputNative`、`panelPrefs`、`persist`、`pinNative`、`processEvents`、`readSchedule`、`realTables`、`resolveNative`、`runNative`、`safeMessage`、`scheduleNative`、`start`、`storePrefs`、`syncPins`、`toStore`、`versionOf`、`write` |
+| [draft-notes-ui.js](../src/draft-notes-ui.js) | `closeNative`、`compareRemote`、`defaultTarget`、`deleteNative`、`dirty`、`dispatchNative`、`fromStore`、`go`、`importNative`、`inspectNative`、`itemFields`、`leaf`、`loadParents`、`loadTables`、`loadThumbs`、`makeCopy`、`nativeExtra`、`nativeFailure`、`nativeOCR`、`nativeSend`、`newNative`、`outputNative`、`panelPrefs`、`persist`、`pinNative`、`prepareSamples`、`processEvents`、`readSchedule`、`realTables`、`resolveNative`、`runNative`、`safeMessage`、`scheduleNative`、`start`、`storePrefs`、`syncPins`、`toStore`、`versionOf`、`write` |
 | [draft-notes.css](../src/draft-notes.css) | 版面、主題與互動狀態樣式 |
 | [draft-notes.html](../src/draft-notes.html) | 視窗／頁面結構及本機資源引用 |
 | [draft-notes.js](../src/draft-notes.js) | `attach`、`cancelClose`、`close`、`commit`、`configure`、`constructor`、`data`、`destroy`、`draftText`、`export`、`extraField`、`fileKey`、`image`、`masters`、`open`、`owns`、`paste`、`pngBytes`、`preview`、`remind`、`removeAttachment`、`requestClose`、`save`、`textField`、`updateSettings` |
-| [draft-scenarios.js](../src/draft-scenarios.js) | `about`、`captureSettings`、`def`、`enterScene`、`guide`、`keys`、`num`、`openPane`、`populateGuide`、`sceneDef`、`sel`、`settings` |
+| [draft-ocr-worker.js](../src/draft-ocr-worker.js) | 宣告、設定或共用模型 |
+| [draft-ocr.js](../src/draft-ocr.js) | `boxAll`、`cleanScan`、`clearTimeout`、`drawCrop`、`err`、`finish`、`ocrAlive`、`ocrCount`、`pickScan`、`point`、`readSelection`、`regionChanged`、`replaceOCR`、`runOCR`、`sampleReading`、`scanAction`、`scanMessage`、`scanSource`、`stop`、`stopScan`、`useWindows`、`wireCrop` |
+| [draft-scenarios.js](../src/draft-scenarios.js) | `about`、`captureSettings`、`def`、`enterScene`、`keys`、`num`、`openPane`、`sceneDef`、`sel`、`settings` |
+| [draft-smart.js](../src/draft-smart.js) | `addBackup`、`anchorPreview`、`backupMeta`、`backupStrip`、`backups`、`bindPhotos`、`bodyPlain`、`customWidth`、`diagnostics`、`end`、`extSafe`、`finish`、`imageOptions`、`inlinePhoto`、`marks`、`mdAction`、`mdHelp`、`mdTools`、`measure`、`more`、`moreSub`、`nextAt`、`paintPhoto`、`photoName`、`pictureSummary`、`quickTime`、`reanchor`、`refKey`、`remNow`、`remoteBody`、`reset`、`setView`、`shiftStyles`、`show`、`showWidth`、`snapshotCut`、`snapshotText`、`sourceSignature`、`timeChoices`、`togglePhoto`、`validTime`、`viewStyle` |
 | [draft-ui-base.js](../src/draft-ui-base.js) | `$`、`B`、`I`、`X`、`adjust`、`ask`、`blank`、`changed`、`checkpoint`、`closeDialog`、`closeMenu`、`dialog`、`edit`、`flush`、`hide`、`historyOf`、`layout`、`live`、`marker`、`menu`、`newImage`、`panel`、`rowItem`、`sample`、`save`、`seed`、`split`、`status`、`toast`、`topbar`、`undo` |
-| [draft-workspace.js](../src/draft-workspace.js) | `archive`、`choose`、`clean`、`current`、`duplicate`、`expose`、`handlers`、`inspect`、`layout`、`markdown`、`output`、`patch`、`picture`、`reconcile`、`recordReminder`、`savePanel`、`schedule`、`service`、`setPanel`、`uniqueNames`、`updateReminder` |
+| [draft-workspace.js](../src/draft-workspace.js) | `archive`、`choose`、`clean`、`current`、`duplicate`、`expose`、`handlers`、`inspect`、`layout`、`markdown`、`output`、`patch`、`picture`、`probe`、`reconcile`、`recordReminder`、`savePanel`、`scanAssets`、`schedule`、`service`、`setPanel`、`uniqueNames`、`updateReminder` |
 | [snippet-browser-host.js](../src/snippet-browser-host.js) | `deliverToApp` |
 | [snippet-browser-setup.js](../src/snippet-browser-setup.js) | `installBrowserSnippetExtension`、`refreshBrowserSnippetExtension`、`writeBridge`、`writeBridgeFile` |
 | [snippet-capture-preload.js](../src/snippet-capture-preload.js) | 宣告、設定或共用模型 |

@@ -1,6 +1,6 @@
 {
   "name": "bulk-rename-studio",
-  "version": "1.214.0",
+  "version": "1.214.1",
   "description": "離線收藏、標籤、自訂資料工作區、批次重新命名與檔案搬移工具",
   "main": "src/main.js",
   "author": "Bulk File Studio",
@@ -78,6 +78,8 @@
     ]
   },
   "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "tesseract.js-core": "7.0.0",
     "@zip.js/zip.js": "2.25.0",
     "diff": "9.0.0",
     "jszip": "3.10.1",

@@ -2,9 +2,6 @@
 
 function renameNote(d){dialog('重新命名草稿',F('標題（選填）',T('newName',d.title,title(d),'maxlength="200"')),cancel()+primary('saveTitle:'+d.id,'儲存'),420,'Pencil');$('newName').select()}
 function noteMenu(d,a){if(!d)return;menu(a,title(d),[['open:'+d.id,'FileText','開啟草稿'],['renameDoc:'+d.id,'Pencil','重新命名'],['clone:'+d.id,'CopyPlus','複製草稿'],['tags:'+d.id,'Tags','管理標籤'],'-',(p.stickers||d.pin)&&['pin:'+d.id,d.pin?'PinOff':'Pin',d.pin?'檢視或取消桌面便條':'釘選為桌面便條'],p.rem&&['remind:'+d.id,'Bell','設定提醒'],['export:'+d.id,'FileDown','另存與匯出'],['send:'+d.id,'Send','送往資料工作區'],'-',['delete:'+d.id,'Trash2','刪除草稿','Del','danger']])}
-function more(a){
- menu(a,title(doc),[['new','Plus','新草稿','Ctrl+N'],['clone','CopyPlus','複製草稿'],['tags','Tags','管理標籤'],['save','Save','立即儲存','Ctrl+S'],['export','FileDown','另存與匯出','Ctrl+Shift+S'],'-',['find','Search','搜尋及取代','Ctrl+F'],['undo','Undo2','復原','Ctrl+Z','',!historyOf().back.length],['redo','Redo2','重做','Ctrl+Y','',!historyOf().next.length],['format','Type','編輯格式與顯示','›'],['focus',focus?'Minimize':'Maximize',focus?'離開專注模式':'專注模式','F9'],'-',(p.stickers||doc.pin)&&['pin','Pin',doc.pin?'桌面便條管理':'釘選為桌面便條'],p.rem&&['remind','Bell','草稿提醒','Alt+R'],['remList','CalendarClock','提醒排程'],['addFile','Paperclip','加入附件'],['records','Table2','已建工作區紀錄'],['settings','SlidersHorizontal','草稿設定'],'-',['delete','Trash2','刪除草稿','','danger']])
-}
 function menuFor(a,dic,cur,key,h){menu(a,h,Object.entries(dic).map(([k,t])=>[key+':'+k,cur===k?'Check':'',t,'',cur===k?'accent':'']))}
 function tagEditor(){
  let candidates=[...new Set(docs().flatMap(d=>d.tags))]
@@ -14,7 +11,7 @@ function tagEditor(){
 function tagInput(){return [...new Set(val('tagInput').split(/[,，、\n]/).map(t=>t.trim().replace(/^#/,'')).filter(Boolean))]}
 function tokenRemove(f,also=false){
  let n=doc.body.split(marker(f.id)).length-1
- function rm(){edit(d=>{d.body=d.body.split(marker(f.id)).join('');if(also)d.files=d.files.filter(o=>o!==f)});toast(also?'已解除附件連結，來源檔案保留。':'已移除引用，附件仍保留。','CircleCheck',B('undo','Undo2','復原','on sm'))}
+ function rm(){for(let k of [...folded])if(k.startsWith(f.id+'_'))folded.delete(k);edit(d=>{for(let k in d.views)if(k.startsWith(f.id+'_'))delete d.views[k];d.body=d.body.split(marker(f.id)).join('');if(also)d.files=d.files.filter(o=>o!==f)});toast(also?'已解除附件連結，來源檔案保留。':'已移除引用，附件仍保留。','CircleCheck',B('undo','Undo2','復原','on sm'))}
  ask(also?'移除附件？':'移除正文引用？','<strong>'+E(f.name)+'</strong>'+hint((n?'正文中的 '+n+' 處圖片引用將一併移除。':'')+(also?'只解除連結，不會刪除來源檔案或資料夾。':'附件仍保留在面板中。'),'warn'),also?'移除附件':'移除引用',rm,true)
 }
 function closeApp(){if(!scene)return closeNative();if(forceError||saveStatus==='error')return problem('草稿尚未儲存','請先重試，或匯出備份再處理。',B('export','FileDown','匯出')+primary('save','重試儲存'));if(conflict)return showConflict()
@@ -23,6 +20,7 @@ function closeApp(){if(!scene)return closeNative();if(forceError||saveStatus==='
 function act(code,a){
  const [k,...rest]=code.split(':'),v=rest.join(':'),i=Number(v),d=docs().find(o=>o.id===v)||doc,f=att(v)
  if(['tags','pin','remind','export','send'].includes(k)&&v&&d!==doc){if(conflict)return showConflict();switchDraft(d.id)}
+ if(v2Action(k,v,i,a,f))return
  if(!scene&&dispatchNative(k,d,f,v))return
  switch(k){
  case 'close':closed=false;return closeDialog(true)
@@ -100,8 +98,8 @@ function act(code,a){
  case 'addFile':chooseFiles();break
  case 'chooseFiles':case 'chooseFolder':{const el=$(k==='chooseFiles'?'files':'folders');el.dataset.method=val('dropChoice');closeDialog();el.click();break}
  case 'sample':{let method=val('dropChoice');closeDialog();addFiles([imageNames[v]?{...newImage(v),path:'D:\\旅行企劃\\'+imageNames[v]}:sample(v)],method);break}
- case 'allFold':folded=folded.size?new Set():new Set(imgs().map(f=>f.id));bodyView();break
- case 'fold':folded.has(v)?folded.delete(v):folded.add(v);bodyView();break
+ case 'allFold':folded=folded.size?new Set():new Set(qa('[data-rid]').map(el=>el.dataset.rid));bodyView();break
+ case 'fold':togglePhoto(v);break
  case 'preview':preview(f);break
  case 'inline':case 'window':preview(f,k);break
  case 'info':fileInfo(f);break
@@ -114,11 +112,18 @@ function act(code,a){
  case 'savePic':download(decode(getSrc(f)),f.name);toast('已送出圖片下載。','Download');break
  case 'tryOCR':{let img=newImage('time');currentPic=img;runOCR(img,true);closeCb=null;break}
  case 'ocr':case 'ocrIn':runOCR(f,k==='ocrIn');break
- case 'ocrCopy':case 'ocrInsert':{let s=val('ocrText');if(!s.trim())return toast('請先輸入或選擇辨識結果。','Info');closeDialog();if(k==='ocrCopy')clipboard(s);else insert((cursor?'\n':'')+s);break}
- case 'insert':closeDialog();folded.delete(v);insert(marker(v));break
+ case 'ocrCopy':case 'ocrInsert':{
+  const o=ocrSession
+  if(!o||!ocrAlive(o)||o.busy||o.stale)return
+  if(k==='ocrInsert'){
+   if(!doc||doc!==o.doc||doc.rev!==o.revision)return toast('草稿已變更，請複製校對結果後重新選擇插入位置。','CircleAlert')
+   cursor=o.cursor
+  }
+  let s=val('ocrText');if(k==='ocrInsert'&&lim(doc.body+'\n'.repeat(cursor?1:0)+s))return toast('超過正文上限，請先縮短文字或複製結果。','Info');if(!s.trim())return toast('請先輸入或選擇辨識結果。','Info');closeDialog();if(k==='ocrCopy')clipboard(s);else insert((cursor?'\n':'')+s);break}
+ case 'insert':closeDialog();insert(marker(v));break
  case 'unref':case 'remove':tokenRemove(f,k==='remove');break
- case 'rename':dialog('重新命名附件','<div class="stack">'+F('顯示名稱',T('fileLabel',f.name,'','maxlength="160"'))+hint('只變更草稿中的名稱，原始檔名與引用維持不變。')+'</div>',cancel()+primary('label:'+v,'儲存'),440,'Pencil');$('fileLabel').select();break
- case 'label':{let name=val('fileLabel').trim();if(!name||name!==cleanName(name)||(!folder(f)&&ext({name})!==ext(f))||doc.files.some(o=>o!==f&&o.name.toLowerCase()===name.toLowerCase()))return toast('請使用不同的有效名稱並保留副檔名。','CircleAlert');closeDialog();edit(()=>f.name=name);break}
+ case 'rename':dialog('編輯顯示名稱','<div class="stack">'+F('顯示名稱',T('fileLabel',isImg(f)&&photoName(f).startsWith('貼上的圖片 ')?photoName(f):f.name,'','maxlength="160"'))+hint('只變更草稿中的名稱，原始檔名與引用維持不變。')+'</div>',cancel()+primary('label:'+v,'儲存'),440,'Pencil');$('fileLabel').select();break
+ case 'label':{let name=val('fileLabel').trim();if(isImg(f)&&name===photoName(f)){closeDialog();break}if(!name||name!==cleanName(name)||(!folder(f)&&ext({name})!==ext(f))||doc.files.some(o=>o!==f&&(o.name.toLowerCase()===name.toLowerCase()||photoName(o).toLowerCase()===name.toLowerCase())))return toast('請使用不同的有效名稱並保留副檔名。','CircleAlert');closeDialog();edit(()=>f.name=name);break}
  case 'relink':ask('重新連結來源？',hint('將範例路徑更新為 D:\\旅行企劃\\備份\\'+E(f.name)+'，不修改磁碟資料。'),'模擬重新連結',()=>{edit(()=>{f.lost=false;f.path='D:\\旅行企劃\\備份\\'+f.name});toast('已更新原型連結')});break
  case 'nextPic':case 'prevPic':{let all=imgs();preview(all[(all.indexOf(currentPic)+(k==='nextPic'?1:-1)+all.length)%all.length],'inline');break}
  case 'actual':case 'fit':resizePic(k);break
@@ -138,7 +143,7 @@ function act(code,a){
  case 'fire':{let r=state.rem.find(r=>r.id===v);dialog('提醒通知 · 模擬','<div class="stack"><h3>'+E(r.title)+'</h3><small>'+dt(r.at,true)+' · '+freq[r.repeat]+'</small><pre class="diff">'+E(r.body)+'</pre></div>',B('snooze:'+v,'Timer','10 分鐘後提醒','outline')+primary('remList','知道了'),420,'BellRing');break}
  case 'snooze':state.rem.find(r=>r.id===v).at=Date.now()+600000;save();reminderList();break
  case 'linkDoc':closeDialog();switchDraft(v,true);break
- case 'pin':pin(doc);break
+ case 'pin':if(conflict)return showConflict();pin(doc);break
  case 'unpin':closeDialog();doc.pin=false;render(true);save();toast('已取消桌面便條釘選');break
  case 'syncSticky':{let s=remoteBody(val('stBody'));if(lim(s))return toast('已超過正文上限。','CircleAlert');closeDialog();edit(d=>d.body=s);toast('已同步便條內容至原型草稿');break}
  case 'tryConflict':{let text=val('stBody');closeDialog();startConflict(text+'\n便條新增的文字。');break}
@@ -168,7 +173,7 @@ document.addEventListener('click',e=>{
 })
 function context(target,a){
  let f=target.closest('[data-file]'),d=target.closest('[data-note]'),t=target.closest('[data-item]')
- if(f)attachMenu(att(f.dataset.file),a)
+ if(target.closest('[data-rid]'))imageOptions(a,target.closest('[data-rid]').dataset.rid);else if(f)attachMenu(att(f.dataset.file),a)
  else if(d)noteMenu(docs().find(o=>o.id===d.dataset.note),a)
  else if(t)act('itemmenu:'+t.dataset.item,a)
  else if(target.closest('#list'))menu(a,'草稿清單',[['new','Plus','新增草稿'],['sort','ArrowDownWideNarrow','排序方式'],['density','ListFilter','清單密度']])
@@ -210,9 +215,11 @@ document.addEventListener('drop',e=>{hide('drop')
 })
 document.addEventListener('keydown',e=>{
  if(!p||nativeBusy||e.isComposing||e.keyCode===229)return
- let k=e.key.toLowerCase(),cmd=e.ctrlKey||e.metaKey,t=e.target
+ if(e.defaultPrevented)return;let k=e.key.toLowerCase(),cmd=e.ctrlKey||e.metaKey,t=e.target
  function handle(a){e.preventDefault();act(a,t)}
  if(!$('menu').hidden){
+  if(k==='arrowleft'&&q('[data-a=more]',$('menu'))){e.preventDefault();act('more',menuFocus);return}
+  if(k==='arrowright'&&t.dataset.a?.startsWith('moreSub')){e.preventDefault();t.click();return}
   if(k==='escape'||k==='tab'){e.preventDefault();closeMenu(true);return}
   if(['arrowdown','arrowup','home','end'].includes(k)){e.preventDefault();let a=qa('.menuitem:not(:disabled)',$('menu'));let i=a.indexOf(document.activeElement);a[k==='home'?0:k==='end'?a.length-1:(i+(k==='arrowdown'?1:-1)+a.length)%a.length]?.focus()}return
  }
@@ -223,7 +230,7 @@ document.addEventListener('keydown',e=>{
   let first=targets[0],last=targets.at(-1)
   if(t===$('dialog')||t===last&&!e.shiftKey||t===first&&e.shiftKey){e.preventDefault();(e.shiftKey?last:first).focus()}}
   if($('pic')){let a=({arrowleft:'prevPic',arrowright:'nextPic','+':'zoomIn','=':'zoomIn','-':'zoomOut','0':'fit'})[k];if(a&&!cmd)handle(a)}
-  if(k==='enter'&&t.tagName==='INPUT'&&['tagInput','fileLabel','newName','outfile'].includes(t.id)){e.preventDefault();q('#df .primary')?.click()}return
+  if(k==='enter'&&t.tagName==='INPUT'&&['tagInput','fileLabel','newName','outfile','customValue'].includes(t.id)){e.preventDefault();q('#df .primary')?.click()}return
  }
  if(k==='escape'){e.preventDefault();if(overlay)act('shade');else if(!$('find').hidden)act('closeFind');else if(focus)act('focus');else if(query||filter!=='all')act('clearFilter');else closeApp();return}
  if(k==='f1')return handle('guide')

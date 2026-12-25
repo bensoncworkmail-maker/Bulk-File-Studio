@@ -61,17 +61,27 @@ function fromStore(data){
   id:a.key,name:view.names?.[i]||leaf(a.path),kind:a.type==='folder'?'folder':/\.(png|jpe?g|webp|gif|bmp)$/i.test(a.path)?'image':'file',
   pasted:!!a.image,mode:a.image?'paste':a.mode||(a.managed?'copy':'link'),src:a.key,path:a.path,origin:a.originalPath,size:0
  }));
+ const seen={},views={};
+ for(const ref of view.refs||[]){
+  const f=files[ref.index];
+  if(!isImg(f))continue;
+  const key=refKey(f.id,seen);
+  if(ref.width||ref.align)views[key]={w:ref.width??0,align:ref.align||'center'};
+ }
  let body=data.body;
  for(const r of [...(view.refs||[])].reverse())if(isImg(files[r.index]))body=body.slice(0,r.offset)+marker(files[r.index].id)+body.slice(r.offset);
  const updated=Date.parse(data.updatedAt)||Date.now();
  versions.set(data.id,{version:data.version,rev:1});
- return blank({id:data.id,updated,created:Date.parse(data.createdAt)||updated,title:data.title,body,tags:view.tags||[],md:!!view.md,files,type:data.type,pin:pins.includes(data.id),
+ return blank({id:data.id,updated,views,backupOf:view.backupOf||'',originTitle:view.originTitle||'',created:Date.parse(data.createdAt)||updated,title:data.title,body,tags:view.tags||[],md:!!view.md,files,type:data.type,pin:pins.includes(data.id),
   items:data.items.map(item=>rowItem(item.label,item.status||(item.done?'done':'pending'),item.date||''))});
 }
 function toStore(d){
- const refs=[];let removed=0;
- const body=d.body.replace(refsFor(d),(token,key,at)=>{refs.push({index:d.files.findIndex(f=>f.id===key),offset:at-removed});removed+=token.length;return '';});
- return {title:d.title,body,type:d.type,keys:d.files.map(f=>f.id),layout:{refs,names:d.files.map(f=>f.name===leaf(f.path)?'':f.name),tags:d.tags,md:d.md},
+ const refs=[],seen={};let removed=0;
+ const body=d.body.replace(refsFor(d),(token,key,at)=>{
+  const view=d.views?.[refKey(key,seen)];
+  refs.push({index:d.files.findIndex(f=>f.id===key),offset:at-removed,...(view?{width:view.w,align:view.align}:{})});
+  removed+=token.length;return '';});
+ return {title:d.title,body,type:d.type,keys:d.files.map(f=>f.id),layout:{refs,...(d.backupOf?{backupOf:d.backupOf,originTitle:d.originTitle}:{}),names:d.files.map(f=>f.name===leaf(f.path)?'':f.name),tags:d.tags,md:d.md},
   items:d.items.filter(r=>r.name.trim()).map(r=>({label:r.name,done:r.status==='done',status:r.status,date:r.date}))};
 }
 const versionOf=d=>versions.get(d.id).version;
@@ -85,6 +95,10 @@ function persist(){
    try{
     const saved=await api.savePanel(d.id,versionOf(d),toStore(d));
     versions.set(d.id,{version:saved.version,rev});
+    if(rev===d.rev&&saved.updatedAt){
+     d.updated=Date.parse(saved.updatedAt);
+     if(doc===d)updateMetaTime();
+    }
    }catch(e){
     if(safeMessage(e).includes('草稿已變更'))await compareRemote(d);
     throw e;
@@ -106,6 +120,7 @@ async function loadThumbs(d){
   if(pics[file.id]&&file.size)continue;
   try{
    const result=await api.inspect(d.id,version,index,isImg(file)?'thumb':'stat');
+   if(doc!==d||scene||version!==versionOf(d)||file!==d.files[index])return;
    file.size=result.size;file.lost=false;
    if(result.data){
     pics[file.id]=result.data;
@@ -131,9 +146,14 @@ async function newNative(){
 async function makeCopy(d,label='副本',select=true,remoteVersion){
  if(!room())return false;
  return runNative(async()=>{
-  const data=toStore(d);data.title=cloneNote(d,label).title;
+  const data=toStore(d);
+  delete data.layout.backupOf;delete data.layout.originTitle;
+  if(label==='轉換前'){
+   const {title,backupOf,originTitle}=backupMeta(d);
+   data.title=title;Object.assign(data.layout,{backupOf,originTitle});
+  }else data.title=label==='還原'?window.draftContent.cut(d.originTitle||title(d),194)+' · 還原':cloneNote(d,label).title;
   const clone=fromStore(await api.duplicate(d.id,remoteVersion??versionOf(d),data));
-  if(select)addDoc(clone);else state.docs.push(clone);
+  if(select){closeDialog();addDoc(clone);}else state.docs.push(clone);
  },!remoteVersion);
 }
 function deleteNative(d){
@@ -184,12 +204,13 @@ function inspectNative(f,how,confirmed=false){
   }
  });
 }
-async function nativeOCR(f,toNote){
- if(!f)return;
- toast('正在辨識圖片…','ScanText','',30000);
- await runNative(async()=>{
-  const result=await api.inspect(doc.id,versionOf(doc),doc.files.indexOf(f),'ocr');
-  dialog('文字辨識 · OCR','<div class="stack"><img class="ocrThumb" alt="'+E(f.name)+'" src="'+getSrc(f)+'">'+hint('已在本機辨識。請核對內容後複製或插入正文。')+F('核對辨識結果','<textarea id="ocrText" rows="5">'+E(result.text)+'</textarea>')+'</div>',cancel()+B(toNote?'ocrCopy':'ocrInsert',toNote?'Copy':'TextCursorInput',toNote?'複製':'插入正文')+primary(toNote?'ocrInsert':'ocrCopy',toNote?'插入正文':'複製文字',toNote?'TextCursorInput':'Copy'),620,'ScanText','',()=>preview(f,'inline'));
+function nativeOCR(f,toNote){
+ if(!isImg(f)||!doc.files.includes(f))return;
+ const d=doc;
+ return runNative(async()=>{
+  const data=await api.inspect(d.id,versionOf(d),d.files.indexOf(f),'source');
+  if(doc!==d||!d.files.includes(f))throw Error('草稿已變更，請重新選擇圖片。');
+  runOCR(f,toNote,{source:data.data});
  });
 }
 function outputNative(kind,file){
@@ -249,6 +270,7 @@ function scheduleNative(r){
   readSchedule(await api.schedule());closeDialog();render(true);toast('已儲存提醒。','Bell',B('remList','','檢視','on sm'));
  });
 }
+let workspaceRevision;
 function realTables(sheets){
  tables=Object.fromEntries(sheets.map(t=>[t.id,{name:[t.group,t.name].filter(Boolean).join(' ／ '),fields:Object.fromEntries(t.fields.map(f=>[f.id,f.label])),spec:Object.fromEntries(t.fields.map(f=>[f.id,f])),parent:t.parentSheetId?{}:null}]));
 }
@@ -267,7 +289,8 @@ function nativeExtra(field,value){
 async function loadTables(reload){
  await runNative(async()=>{
   const old=reload?val('table'):'';
-  realTables((await api.data()).sheets);
+  const workspace=await api.data();workspaceRevision=workspace.revision;
+  realTables(workspace.sheets);
   if(old&&!tables[old])toast('表格已移除，請重新選擇。','Info');
   sendOpen(tables[old]?old:'');
   if(tables[old])await loadParents(old);
@@ -284,9 +307,15 @@ async function loadParents(key){
  }catch(e){nativeFailure(e);}
 }
 async function nativeSend(){
- const s=sendData;if(!s||s.docId!==doc.id||s.revision!==doc.rev||s.version!==versionOf(doc))return toast('內容已變更，請重新預覽。','CircleAlert');
+ const s=sendData;if(!s?.record||s.docId!==doc?.id||s.revision!==doc.rev||s.source!==sourceSignature(doc)||s.version!==versionOf(doc))return toast('內容已變更，請重新預覽。','CircleAlert');
  return runNative(async()=>{
-  const saved=await api.send(doc.id,versionOf(doc),s.key,s.master,s.remind,{title:s.title,body:s.body,items:s.items,extraField:s.extra,extraValue:s.value},s.attachments,s.after);
+  if(s!==sendData||s.version!==versionOf(doc)||s.revision!==doc.rev)throw Error('草稿已變更，請重新核對');
+  const saved=await api.send(doc.id,versionOf(doc),s.key,s.master,s.remind,{title:s.title,body:s.body,items:s.items,extraField:s.extra,extraValue:s.value},s.attachments,s.after,
+   {title:s.record.title,notes:s.record.body,revision:workspaceRevision});
+  if(saved.record){
+   s.record.title=saved.record.title;s.record.body=saved.record.notes;
+   s.record.files.forEach((f,i)=>f.path=saved.record.files[i]||f.path);
+  }
   state.records.unshift({...s.record,id:saved.id});sendData=null;closeDialog();
   if(saved.draftDeleted)deleteDoc(doc);
   toast(saved.draftWarning||'已建立「'+saved.sheet+'」紀錄。','CircleCheck',B('record:'+saved.id,'Table2','檢視','on sm'));
@@ -311,21 +340,25 @@ function dispatchNative(k,d,f,v){
  case 'delRem':ask('取消這個提醒？','只會移除排程，原草稿仍保留。','確定取消提醒',()=>runNative(async()=>{readSchedule(await api.updateReminder(v,null));render(true);reminderList();}),true,reminderList);break;
  case 'snooze':{const r=state.rem.find(r=>r.id===v);scheduleNative({...r,at:Date.now()+600000});break;}
  case 'applyPrefs':if(captureSettings())runNative(async()=>{await storePrefs(tmpPrefs);p=state.p={...tmpPrefs};mode=overlay='';closeDialog();render(true);toast('已套用草稿設定');});break;
- case 'sample':case 'tryConflict':case 'tryOCR':case 'resetAll':case 'sysDone':break;
+ case 'tryOCR':prepareSamples().then(()=>{if(!scene)runOCR(newImage('time'),true,{sample:true});}).catch(nativeFailure);break;
+ case 'sample':case 'tryConflict':case 'resetAll':case 'sysDone':break;
  default:return false;
  }
  return true;
+}
+async function prepareSamples(){
+ if(!pics.light)[pics.light,pics.rail,pics.time]=await Promise.all([raster(drawCoast()),raster(drawCoast(true)),raster(scheduleArt())]);
 }
 async function go(sc){
  if(nativeBusy)return;
  if(!scene){
   if(!await flush())return;
-  if(!pics.light)[pics.light,pics.rail,pics.time]=await Promise.all([raster(drawCoast()),raster(drawCoast(true)),raster(scheduleArt())]);
+  await prepareSamples();
   if(scene||conflict||saveStatus!=='ok')return;
   tables=demoTables;
  }
  enterScene(sc);
- if(!sc){tables={};processEvents();if(doc)loadThumbs(doc);}
+ if(!sc){tables={};await writeQueue;processEvents();if(doc)loadThumbs(doc);}
 }
 async function closeNative(){
  if(nativeBusy||initializing){api.cancelClose();return;}

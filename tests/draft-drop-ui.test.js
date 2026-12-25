@@ -13,10 +13,10 @@ function fixture(){
   panelRead:async()=>structuredClone(draft),pathForFile:file=>file.path,onClose(){},onSelect(){},onStickerPins(){},
   onSettings:fn=>settings=fn,onStickerBodySaved:fn=>stickerUpdate=fn,inspect:async()=>({size:30}),
   attach:async(...args)=>{calls.push(args);draft.version++;draft.attachments=[{key:'a',path:'/managed/a.txt',type:'file',managed:true,originalPath:args[2][0]}];return structuredClone(draft);}};
- const window={draftAPI:api,addEventListener(){}};
+ const window={draftContent:require('../src/draft-content'),draftAPI:api,addEventListener(){}};
  const context=vm.createContext({window,document,ResizeObserver:class{observe(){}},pics:{},icons:{File:''},setTimeout,clearTimeout,console});
  const run=script=>vm.runInContext(script,context);
- for(const f of ['ui-base','editor','attachments','flows','actions'])run(fs.readFileSync(require.resolve('../src/draft-'+f+'.js'),'utf8'));
+ for(const f of ['ui-base','editor','attachments','flows','scenarios','actions','smart','ocr','extra'])run(fs.readFileSync(require.resolve('../src/draft-'+f+'.js'),'utf8'));
  context.warn=(...m)=>warnings.push(m);
  run('render=list=toolbar=rightPane=status=split=panel=toast=showConflict=()=>{};problem=warn');
  run(fs.readFileSync(require.resolve('../src/draft-notes-ui.js'),'utf8'));

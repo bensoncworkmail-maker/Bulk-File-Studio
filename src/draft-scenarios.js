@@ -8,7 +8,7 @@ function settings(which='editor',keep=false){
  let content={
  editor:sel('theme','主題',themes)+sel('density','清單密度',densities)+sel('font','字級',Object.fromEntries([13,14,15,16,17,18].map(x=>[x,x+' px'])))+num('limit','正文字數上限',0,10000000,'0 表示不設上限。調低上限不會裁切原有內容。')+ck('mono','使用等寬字體')+ck('wrap','自動換行')+ck('md','新草稿使用 Markdown')+ck('manual','固定正文高度，可拖曳調整')+num('height','手動高度（px）',140,2000),
  files:sel('drop','拖入附件的預設方式',drops,'只影響往後拖入的檔案與資料夾。')+sel('preview','圖片與檔案預覽',previews,'程式原始碼維持唯讀。')+num('im','縮圖高度（px）',48,360)+ck('thumb','以縮圖顯示圖片')+ck('inline','加入圖片後在游標位置插入引用')+sel('after','建立工作區紀錄後',after)+hint('從正文移除圖片引用，仍會保留附件。從附件面板移除只解除連結，不刪除來源。'),
- layout:num('lw','草稿清單寬度（px）',156,600)+num('rw','附件面板寬度（px）',275,640)+ck('left','展開草稿清單')+ck('right','展開附件面板')+ck('remember','記住上次視窗大小與位置')+'<div class="pair">'+num('ww','啟動寬度',460,3000)+num('wh','啟動高度',460,3000)+'</div>'+hint('窄視窗將清單與附件切換為覆蓋面板。')+B('resetLayout','RotateCcw','重設分隔線與編輯高度','outline'),
+ layout:'<div class="quick">'+B('layoutChoice:compact','','精簡','sm outline')+B('layoutChoice:normal','','標準','sm outline')+B('layoutChoice:detail','','詳細','sm outline')+'</div>'+sel('density','清單密度',densities)+sel('font','顯示字級',Object.fromEntries([13,14,15,16,17,18].map(x=>[x,x+' px'])))+num('lw','草稿清單寬度（px）',156,600)+num('rw','附件面板寬度（px）',275,640)+ck('left','展開草稿清單')+ck('right','展開附件面板')+ck('remember','記住上次視窗大小與位置')+'<div class="pair">'+num('ww','啟動寬度',460,3000)+num('wh','啟動高度',460,3000)+'</div>'+hint('窄視窗將清單與附件切換為覆蓋面板。')+B('resetLayout','RotateCcw','重設分隔線與編輯高度','outline'),
  behavior:ck('rem','允許草稿直接建立提醒')+ck('stickers','可將草稿釘選為桌面便條')+ck('shortcuts','啟用面板快捷鍵')+F('快速開啟草稿的全域快捷鍵',T('pref-hot',a.hot,'Ctrl+Alt+D'),'請使用未被其他功能佔用的快捷鍵。')+B('keys','Keyboard','查看快捷鍵','outline')+hint('Ctrl+S 儲存和 Esc 關閉不受面板快捷鍵設定影響。')+(scene?B('resetAll','RotateCcw','重設原型範例與偏好…','danger outline'):'')
  }[which]
  dialog('草稿設定','<div class="stack">'+tabs('prefsTab',{editor:'編輯',files:'附件與轉入',layout:'版面',behavior:'其他'},which)+content+'</div>',B('defaults','RotateCcw','預設值','sm')+'<span class="grow"></span>'+cancel()+primary('applyPrefs','套用','Check'),460,'SlidersHorizontal','drawer')
@@ -16,10 +16,10 @@ function settings(which='editor',keep=false){
 function captureSettings(){for(let x of qa('[id^="pref-"]')){let k=x.id.slice(5);if(x.type==='number'&&(!x.value||!x.checkValidity())){x.focus();toast('請輸入 '+x.min+' 至 '+x.max+' 之間的整數。','CircleAlert');return false}
  tmpPrefs[k]=x.type==='checkbox'?x.checked:typeof defaults[k]==='number'?Number(x.value):x.value}
  return true}
-function keys(){dialog('快捷鍵', '<div class="stack">'+meta([['新增草稿','Ctrl+N'],['立即儲存','Ctrl+S'],['另存與匯出','Ctrl+Shift+S'],['搜尋草稿','Ctrl+K'],['搜尋及取代正文','Ctrl+F'],['顯示或收合清單','Ctrl+B'],['附件面板','Alt+A'],['建立或編輯提醒','Alt+R'],['復原與重做','Ctrl+Z / Ctrl+Y'],['刪除清單中的草稿','Delete'],['開啟操作選單','Shift+F10'],['專注模式','F9'],['情境導覽','F1'],['分隔線調整','← / → · Home / End'],['還原分隔線','Enter 或按兩下'],['圖片切換與縮放','← / → · − / + · 0'],['返回或關閉','Esc']].map(([t,k])=>[t,'<kbd>'+k+'</kbd>']))+hint('瀏覽器可能優先攔截部分組合鍵。停用面板快捷鍵時，仍能使用畫面按鈕。')+'</div>',primary('close','完成'),480,'Keyboard')}
-function about(){dialog('草稿筆記及附件管理體驗改善','<div class="stack"><strong>Bulk File Studio v1.214.0</strong>'+hint('草稿由本機資料庫自動儲存。附件預設保留原始路徑。轉入工作區前可預覽內容。')+hint('方案 C · DS 方案 B。情境導覽使用獨立範例，離開後還原草稿，不會執行檔案移動、便條、通知或轉入。')+'</div>',B('guide','Compass','情境導覽')+primary('close','完成'),510,'Info')}
-let guideTab='all',guideQuery=''
-const guides=[],groups={all:'全部',core:'重點改善',note:'草稿',file:'附件',task:'提醒與工作區',system:'版面與例外'}
+function keys(){dialog('快捷鍵', '<div class="stack">'+meta([['新增草稿','Ctrl+N'],['立即儲存','Ctrl+S'],['另存與匯出','Ctrl+Shift+S'],['搜尋草稿','Ctrl+K'],['搜尋及取代正文','Ctrl+F'],['顯示或收合清單','Ctrl+B'],['附件面板','Alt+A'],['建立或編輯提醒','Alt+R'],['復原與重做','Ctrl+Z / Ctrl+Y'],['刪除清單中的草稿','Delete'],['開啟操作選單','Shift+F10'],['專注模式','F9'],['情境導覽','F1'],['圖片把手縮放','方向鍵 · Shift 加速'],['還原圖片','Enter 或按兩下把手'],['OCR 框選','拖曳 · 方向鍵微調'],['分隔線調整','← / → · Home / End'],['還原分隔線','Enter 或按兩下'],['圖片切換與縮放','← / → · − / + · 0'],['返回或關閉','Esc']].map(([t,k])=>[t,'<kbd>'+k+'</kbd>']))+hint('瀏覽器可能優先攔截部分組合鍵。停用面板快捷鍵時，仍能使用畫面按鈕。')+'</div>',primary('close','完成'),480,'Keyboard')}
+function about(){dialog('草稿筆記可靠性、智慧圖片及 OCR 體驗改善','<div class="stack"><strong>Bulk File Studio v1.214.1</strong>'+hint('草稿由本機資料庫自動儲存。正文圖片可等比縮放，OCR 在本機進行。附件預設保留原始路徑。轉入工作區前可預覽內容。')+hint('方案 C · DS 方案 B。情境導覽使用獨立範例，離開後還原草稿，不會執行檔案移動、便條、通知或轉入。')+'</div>',B('guide','Compass','情境導覽')+primary('close','完成'),510,'Info')}
+let guideTab='all',guideQuery='',guideType='all';const visited=new Set()
+const guides=[],groups={all:'全部',core:'重點改善',note:'草稿與編輯',file:'圖片及附件',task:'提醒與工作區',system:'版面與例外',audit:'可靠性',smart:'智慧圖片',scan:'文字辨識 OCR',ux:'操作與顯示'}
 function sceneDef(group,id,title,desc,index=0,run=()=>{},setup=()=>{}){guides.push({group,id,title,desc,index,run,setup})}
 const def=(...a)=>sceneDef('core',...a),note=(...a)=>sceneDef('note',...a),file=(...a)=>sceneDef('file',...a),task=(...a)=>sceneDef('task',...a),sys=(...a)=>sceneDef('system',...a)
 const openPane=()=>panel('right',true),openRail=()=>panel('left',true),view1=()=>preview(doc.files[0],'inline')
@@ -106,21 +106,14 @@ sys('S14','窄視窗','試用側欄收合與切換，縮窄瀏覽器會自動改
 sys('S15','停用提醒與快捷鍵','驗證停用偏好，並可在其他設定中還原。',0,()=>settings('behavior'),()=>{p.rem=p.stickers=p.shortcuts=false})
 sys('S16','結束與重開','Esc 先關閉子視窗與選單，再關閉面板。',0,()=>closeApp())
 sys('S17','還原版面與偏好','分別重設欄寬與編輯高度，按套用後生效。',0,()=>settings('layout'),()=>{p.lw=213;p.rw=385;p.manual=true;p.height=210})
-function guide(restore=false){
- if(!restore){guideTab='all';guideQuery=''}
- dialog('情境導覽 <small>　原型 v1 · 方案 C · DS 方案 B</small>','<div class="guides"><div class="searchbox">'+I('Search')+T('guideQ',guideQuery,'搜尋情境、功能或編號，例如 DN03','aria-label="搜尋情境"')+'</div>'+tabs('group',groups,guideTab)+'<div class="guideList" id="guideList"></div></div>','<small class="grow" id="guideCount"></small>'+(scene?B('leave','Reply','結束模擬','on'):'')+B('about','Info','原型說明','sm')+primary('close','返回'),840,'Compass')
- $('guideQ').oninput=()=>{guideQuery=val('guideQ');populateGuide()};populateGuide()
-}
-function populateGuide(){let choices=guides.filter(s=>(guideTab==='all'||s.group===guideTab)&&[s.title,s.id,s.desc].join().toLowerCase().includes(guideQuery.toLowerCase().trim()))
- html('guideList',choices.map(s=>B('go:'+s.id,'','<span class="code badge tone'+(s.group==='core'?0:s.group==='file'?2:s.group==='task'?1:s.group==='note'?3:2)+'">'+s.id+'</span><span class="grow">'+s.title+'<small>'+s.desc+'</small></span>'+I('ChevronRight',15),'option')).join('')||empty('SearchX','沒有符合的情境'))
- html('guideCount',choices.length+' / '+guides.length+' 項 · 各情境使用獨立範例，結束時還原。')}
 function enterScene(sc){
+ stopScan();if(sc)visited.add(sc.id)
  closeDialog();closeMenu();hide('toast');hide('find');if(!scene&&saveStatus==='waiting')flush();clearTimeout(saveTimer);epoch++
- if(!scene){orig={state,focus,query,filter,undoMap,conflict,mode,attFilter,isMDPreview,cursor,folded,scroll:$('paper').scrollTop}}
+ if(!scene){orig={state,forceError,overlay,focus,query,filter,undoMap,conflict,mode,attFilter,isMDPreview,cursor,folded,scroll:$('paper').scrollTop,listScroll:$('list')?.scrollTop||0,fileScroll:$('attachments')?.scrollTop||0}}
  scene=sc;forceError=false;closed=false;overlay='';typing='';sendData=null
  if(sc){
-  state=seed();state.id=state.docs[sc.index].id;focus=isMDPreview=false;query=mode='';filter=attFilter='all';undoMap=new Map;conflict=null;folded=new Set;saveStatus='demo';live();cursor=doc?.body.length||0;sc.setup();render();sc.run()
+  state=seed();state.id=state.docs[sc.index].id;focus=isMDPreview=false;query=mode='';filter=attFilter='all';undoMap=new Map;conflict=null;folded=new Set;saveStatus='demo';live();cursor=doc?.body.length||0;sc.setup();cursor=doc?.body.length||0;render();sc.run()
  }else if(orig){
-  let scroll=orig.scroll;({state,focus,query,filter,undoMap,conflict,mode,attFilter,isMDPreview,cursor,folded}=orig);orig=null;live();render();$('paper').scrollTop=scroll;flush()
+  let {scroll,listScroll,fileScroll}=orig;({state,forceError,overlay,focus,query,filter,undoMap,conflict,mode,attFilter,isMDPreview,cursor,folded}=orig);orig=null;live();render();$('paper').scrollTop=scroll;if($('list'))$('list').scrollTop=listScroll;if($('attachments'))$('attachments').scrollTop=fileScroll;flush()
  }
 }

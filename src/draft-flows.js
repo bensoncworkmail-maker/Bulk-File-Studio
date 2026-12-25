@@ -8,7 +8,7 @@ function exportsUI(fmt='txt'){
  dialog('另存與匯出','<div class="stack"><strong>'+E(title(doc))+'</strong>'+(only?hint('此草稿只有圖片或附件，沒有可輸出的正文。可另存單張圖片，或下載含附件的 ZIP。','warn'):'')+
  '<div class="quick" id="exports">'+[['txt','FileText','純文字'],['md','FileCode','Markdown'],['pic','Image','單張圖片'],['zip','FileArchive','完整草稿 ZIP']].map(([k,i,t])=>B('exp:'+k,i,t,k===kind?'on':'','',k==='pic'&&!images.length||!text&&['txt','md'].includes(k)?'disabled':'')).join('')+'</div>'+
  (['txt','md'].includes(kind)?F('儲存類型',S('ext',formats,kind))+'<div id="otherExt" hidden>'+F('自訂副檔名',T('suffix','ini','','maxlength="13"'))+'</div>':'')+
- (kind==='pic'?F('選擇圖片',S('oneImg',Object.fromEntries(images.map(f=>[f.id,f.name])),images[0].id))+'<img id="onePreview" alt="匯出圖片" data-look="s7">':'')+
+ (kind==='pic'?F('選擇圖片',S('oneImg',Object.fromEntries(images.map(f=>[f.id,photoName(f)])),images[0].id))+'<img id="onePreview" alt="匯出圖片" data-look="s6">':'')+
  F('檔名（不含副檔名）',T('outfile',kind==='pic'?images[0].name.replace(/\.[^.]+$/,''):cleanName(title(doc)),'請輸入檔名','maxlength="140"'))+
  '<div id="exportHint"></div></div>',cancel()+primary('download:'+kind,'下載','Download'),530,'FileDown')
  function refresh(){let k=val('ext')||kind;let files=doc.files,linked=files.filter(f=>scene?!f.data&&!f.src:folder(f)||f.lost).length
@@ -26,20 +26,19 @@ async function exportNow(kind){
 let rBase
 function reminder(r=null,record=null){
  if(!r&&!record&&!p.rem)return toast('請先在草稿設定中啟用直接建立提醒。','Info')
- const base=r||{id:uid(),doc:record?'':doc.id,record:record?.id,kind:record?'工作區':'草稿',title:record?.title||title(doc),body:record?.body??raw(),repeat:'none',at:Date.now()+3600e3}
- rBase=copy(base)
+ const base=r||{id:uid(),doc:record?'':doc.id,record:record?.id,kind:record?'工作區':'草稿',title:record?.title||title(doc),body:record?.body??snapshotText(doc),repeat:'none',at:remNow()+3600e3}
+ rBase=copy(base);rBase.body=snapshotCut(base.body)
  dialog((r?'編輯':'建立')+(base.record?'紀錄':'草稿')+'提醒','<div class="stack">'+F('提醒標題',T('remTitle',base.title,'請輸入提醒標題','maxlength="200"'))+
- F('提醒時間','<input type="datetime-local" id="at" value="'+dateInput(base.at)+'">')+'<div class="quick">'+['15 分鐘後','1 小時後','今晚 20:00','明早 09:00','下週一 09:00'].map((t,i)=>B('time:'+i,'',t,'sm')).join('')+'</div>'+F('重複',S('repeat',freq,base.repeat))+
+ F('提醒時間','<input type="datetime-local" id="at" value="'+dateInput(base.at)+'">')+'<div class="quick">'+timeChoices()+'</div>'+F('重複',S('repeat',freq,base.repeat))+
  (base.record?hint('提醒將連結到剛建立的工作區紀錄。'):hint('獨立提醒保留建立當下的文字快照。之後修改或刪除草稿都不會變更提醒，不含圖片與附件。'))+
- (base.body.length>4000?hint('內容共 '+fmt(base.body.length)+' 字。提醒只保留前 4,000 字，原草稿不受影響。','warn'):'')+
- '<details '+(base.body.length>4000?'open':'')+'><summary>提醒內容 · '+fmt(Math.min(4000,base.body.length))+' 字</summary><pre class="diff" data-look="s8">'+E(base.body.slice(0,4000)||'只有提醒標題，沒有文字內容。')+'</pre></details><div id="remError" class="err" role="alert"></div></div>',
+ (base.body.length>rBase.body.length?hint('內容共 '+fmt(base.body.length)+' 字。提醒最多保留前 4,000 字，原草稿不受影響。','warn'):'')+
+ '<details '+(base.body.length>rBase.body.length?'open':'')+'><summary>提醒內容 · '+fmt(rBase.body.length)+' 字</summary><pre class="diff" id="snapshot" data-look="s7"><span>'+E(rBase.body||'只有提醒標題，沒有文字內容。')+'</span></pre></details><div id="remError" class="err" role="alert"></div></div>',
  (r?B('delRem:'+r.id,'Trash2','取消提醒','danger sm'):'')+'<span class="grow"></span>'+cancel()+primary('saveRem',r?'儲存變更':'建立提醒','Bell'),470,'Bell','drawer')
+ $('at').oninput=validTime;$('remTitle').oninput=validTime;validTime()
 }
-function quickTime(k){let t=new Date();if(k<2)t=new Date(Date.now()+(k===0?15:60)*6e4);else{if(k===3)t.setDate(t.getDate()+1);if(k===4)t.setDate(t.getDate()+8-(t.getDay()||7));t.setHours(k===2?20:9,0,0,0)}
- $('at').value=dateInput(t);html('remError',t<=new Date()?'這個時間已過，請改選其他時間。':'')}
 function saveReminder(){let at=+new Date(val('at'))
- if(!val('remTitle').trim()||!(at>Date.now()))return html('remError','請輸入標題並選擇未來的時間。')
- let r={...rBase,body:rBase.body.slice(0,4000),repeat:val('repeat'),title:val('remTitle').trim(),at};if(!scene)return scheduleNative(r);state.rem=[r,...state.rem.filter(x=>x.id!==r.id)];save();closeDialog();render(true);toast('提醒已加入原型排程，不會發送系統通知。','Bell',B('remList','','檢視','on sm'))}
+ if(!val('remTitle').trim()||!(at>remNow()))return html('remError','請輸入標題並選擇未來的時間。')
+ let r={...rBase,body:rBase.body,repeat:val('repeat'),title:val('remTitle').trim(),at};if(!scene)return scheduleNative(r);state.rem=[r,...state.rem.filter(x=>x.id!==r.id)];save();closeDialog();render(true);toast('提醒已加入原型排程，不會發送系統通知。','Bell',B('remList','','檢視','on sm'))}
 function reminderList(){
  let a=state.rem.slice().sort((x,y)=>x.at-y.at)
  dialog('提醒排程','<div class="stack">'+hint('草稿提醒可獨立存在。工作區提醒會連結紀錄。')+(a.map(r=>'<div class="box stack tight"><div class="flex">'+tag(r.kind,r.record?2:0)+'<strong class="grow ellipsis">'+E(r.title)+'</strong>'+B('editRem:'+r.id,'SquarePen','','sm','編輯提醒')+B('delRem:'+r.id,'Trash2','','sm danger','取消提醒')+'</div><div class="small">'+dt(r.at,true)+' · '+freq[r.repeat]+'</div><small class="ellipsis">'+E(r.body||'只有標題')+'</small><div>'+B('fire:'+r.id,'BellRing','預覽提醒','sm on')+(docs().some(d=>d.id===r.doc)?B('linkDoc:'+r.doc,'FileText','查看草稿','sm'):r.record?B('record:'+r.record,'Table2','查看紀錄','sm'):tag('原草稿已移除',3))+'</div></div>').join('')||empty('Bell','目前沒有提醒'))+'</div>',cancel('close','關閉')+(doc&&p.rem?primary('newRem','新增提醒','Plus'):''),460,'CalendarClock','drawer')
@@ -49,20 +48,8 @@ function pin(d){
  if(!d.pin){d.pin=true;save();render(true);sticky(d)}else sticky(d)
 }
 function sticky(d){
- dialog(scene?'桌面便條 · 模擬':'桌面便條','<div class="stack"><div class="box stack" data-look="s9"><strong>'+E(title(d))+'</strong>'+F('便條正文','<textarea id="stBody" rows="6">\n'+E(d.body.replace(refsFor(d),''))+'</textarea>')+(d.items.length?'<small>'+progress(d)+'</small>':'')+(d.files.length?'<span>'+I('Paperclip')+' '+d.files.length+' 個附件</span>':'')+'</div>'+(!scene?hint('已釘選。同步文字會保留附件與圖片引用。'):hint('只模擬本機便條。修改同步至草稿時會保留圖片引用。如需比較不同版本，可模擬同時編輯。')+B('tryConflict','GitCompare','模擬同時編輯','outline'))+'</div>',B('unpin','PinOff','取消釘選','sm')+'<span class="grow"></span>'+primary('syncSticky','同步文字','Check'),440,'Pin')
-}
-function remoteBody(v){
- const src=doc.body, re=refsFor(doc),old=src.replace(re,'')
- if(old===v)return src
- let head=0,tail=0,delta=v.length-old.length,removed=0,last=0,out=''
- while(head<Math.min(old.length,v.length)&&old[head]===v[head])head++
- while(tail<Math.min(old.length,v.length)-head&&old[old.length-1-tail]===v[v.length-1-tail])tail++
- for(let match of src.matchAll(re)){
-  let at=match.index-removed;removed+=match[0].length
-  let place=at<=head?at:at>=old.length-tail?at+delta:Math.min(at,v.length-tail)
-  out+=v.slice(last,place)+match[0];last=place
- }
- return out+v.slice(last)
+ dialog(scene?'桌面便條 · 模擬':'桌面便條','<div class="stack"><div class="box stack" data-look="s8"><strong>'+E(title(d))+'</strong>'+F('便條正文','<textarea id="stBody" rows="6">\n'+E(d.body.replace(refsFor(d),''))+'</textarea>')+(d.items.length?'<small>'+progress(d)+'</small>':'')+(d.files.length?'<span>'+I('Paperclip')+' '+d.files.length+' 個附件</span>':'')+'</div>'+'<div id="anchorPreview"></div>'+hint('同步只更新正文。圖片位置會依相鄰文字調整，附件與圖片尺寸保留。')+(scene?B('tryConflict','GitCompare','模擬同時編輯','outline'):'')+'</div>',B('unpin','PinOff','取消釘選','sm')+'<span class="grow"></span>'+primary('syncSticky','同步文字','Check'),540,'Pin')
+ $('stBody').oninput=anchorPreview;anchorPreview()
 }
 function startConflict(v){
  if(!doc)return
@@ -101,11 +88,11 @@ function sendOpen(key='',prop={}){
 function sendEdit(){
  let s=sendData,t=s.offline?null:tables[s.key],fields=t?.fields||{},texts=Object.fromEntries(Object.entries(fields).filter(([k])=>scene?['topic','summary','owner'].includes(k):['text','longtext'].includes(t.spec[k].type))),other=Object.fromEntries(Object.entries(fields).filter(([k])=>scene?!types[k]:!types[t.spec[k].type]||t.spec[k].type==='text'))
  let m=Object.keys(fields).length
- dialog('送往資料工作區','<div class="stack"><div class="box stack tight"><div class="flex">'+I(typeIc[doc.type])+'<strong class="ellipsis">'+E(title(doc))+'</strong></div><small>'+types[doc.type]+' · '+fmt(docText(doc).length)+' 字 · '+doc.files.length+' 個附件</small></div>'+
+ dialog('送往資料工作區','<div class="stack"><div class="box stack tight"><div class="flex">'+I(typeIc[doc.type])+'<strong class="ellipsis">'+E(title(doc))+'</strong></div><small>'+types[doc.type]+' · '+fmt(bodyPlain(doc).length)+' 字 · '+doc.files.length+' 個附件</small></div>'+
  '<div class="between"><strong>目標表格</strong>'+B('reloadTables','RefreshCw','更新表格','sm accent')+'</div>'+S('table',s.offline?{'':'工作區尚無可用表格'}:{'':'請選擇表格',...Object.fromEntries(Object.entries(tables).map(([k,t])=>[k,t.name]))},s.key,'aria-label="目標表格"'+(s.offline?' disabled':''))+
  (s.offline?hint('目前沒有可用表格。建立表格後可按「更新表格」。','warn'):'')+
  (t?.parent?F('主紀錄（必選）',S('master',{'':'請選擇主紀錄',...t.parent},s.master)):'')+
- (m?'<details class="box" id="map" '+(s.expanded?'open':'')+'><summary data-look="s10">對應工作區欄位</summary><div class="stack" data-look="s11">'+F('紀錄標題另存到',S('mapTitle',{'':'只保留在紀錄標題',...texts},s.title))+F('草稿正文存到',S('mapBody',{'':'只保留在紀錄筆記',...texts},s.body),'指定欄位後，正文只存入該欄位。')+
+ (m?'<details class="box" id="map" '+(s.expanded?'open':'')+'><summary data-look="s9">對應工作區欄位</summary><div class="stack" data-look="s10">'+F('紀錄標題另存到',S('mapTitle',{'':'只保留在紀錄標題',...texts},s.title))+F('草稿正文存到',S('mapBody',{'':'只保留在紀錄筆記',...texts},s.body),'指定欄位後，正文只存入該欄位。')+
  (doc.items.length?F('結構化項目',S('mapItems',{'':'附在紀錄筆記',...(scene?(fields[doc.type]?{[doc.type]:fields[doc.type]}:{}):itemFields(s.key))},s.items)):'')+
  F('另填欄位',S('extra',{'':'不另填欄位',...other},s.extra))+'<div id="extraWrap"></div></div></details>':t?hint('這個表格沒有自訂欄位，正文和清單將保留在紀錄筆記。'):'')+
  (doc.files.length?F('附件處理',S('sendMode',{link:'保留現有附件路徑',copy:'複製到目標表格的附件資料夾'},s.attachments))+'<div id="sendHint"></div>':'')+F('建立後如何處理原草稿',S('after',after,s.after))+C('follow','建立後設定紀錄提醒',s.remind)+'<div id="sendErr" class="err" role="alert"></div></div>',B('records','History','已建紀錄','sm')+'<div class="grow"></div>'+cancel()+primary('review','預覽紀錄','ArrowRight',!t),465,'Send','drawer')
@@ -127,21 +114,21 @@ function reviewSend(){
  if(t?.parent&&!s.master)return bad('請為明細表格選擇主紀錄。')
  if(a.length!==new Set(a).size)return bad('同一欄位只能對應一次，請檢查標題、正文與另填欄位。')
  let limit=(scene?s.body==='summary':t.spec[s.body]?.type==='longtext')?20000:2000
- if(s.extra&&$('extraVal')&&!$('extraVal').checkValidity())return bad('請檢查另填欄位的值。');if(s.body&&docText(doc).length>limit)return bad('此欄位最多 '+fmt(limit)+' 字，請改選其他欄位或保留在紀錄筆記。')
+ if(s.extra&&$('extraVal')&&!$('extraVal').checkValidity())return bad('請檢查另填欄位的值。');if(s.body&&bodyPlain(doc).length>limit)return bad('此欄位最多 '+fmt(limit)+' 字，請改選其他欄位或保留在紀錄筆記。')
  if(doc.files.some(f=>f.lost))return bad('找不到來源附件，請先重新連結或移除。')
- let values=Object.create(null);if(s.title)values[t.fields[s.title]]=title(doc);if(s.body)values[t.fields[s.body]]=docText(doc);if(s.items)values[t.fields[s.items]]=structured(doc);if(s.extra&&s.value!=='')values[t.fields[s.extra]]=s.value
- let body=[!s.body&&docText(doc),!s.items&&structured(doc)].filter(Boolean).join('\n\n')
- s.revision=doc.rev;if(!scene)s.version=versionOf(doc)
- s.record={id:uid(),table:t.name,title:title(doc),body,values,master:t.parent?.[s.master],files:doc.files.map(f=>({name:f.name,path:s.attachments==='copy'?t.name+'／附件／'+f.name:f.path})),when:Date.now(),mode:s.attachments}
+ let values=Object.create(null);if(s.title)values[t.fields[s.title]]=title(doc);if(s.body)values[t.fields[s.body]]=bodyPlain(doc);if(s.items)values[t.fields[s.items]]=structured(doc);if(s.extra&&s.value!=='')values[t.fields[s.extra]]=s.value
+ let body=[!s.body&&bodyPlain(doc),!s.items&&structured(doc)].filter(Boolean).join('\n\n')
+ s.revision=doc.rev;if(!scene)s.version=versionOf(doc);s.source=sourceSignature(doc)
+ s.record={id:uid(),table:t.name,title:title(doc),body,values,master:t.parent?.[s.master]||'',files:doc.files.map(f=>({name:photoName(f),path:s.attachments==='copy'?t.name+'／附件／'+f.name:f.path})),when:Date.now(),mode:s.attachments}
  dialog('確認建立紀錄','<div class="stack">'+recordView(s.record)+hint((s.after==='ask'?'成功後會詢問是否保留原草稿':'成功後將'+after[s.after])+(s.remind?'，並開啟紀錄提醒設定。':'。')+(scene?'此操作只影響原型資料。':'請核對目標表格與附件後再建立。'),s.after==='delete'?'warn':'ok')+'</div>',cancel('sendBack','返回修改')+primary('commit','建立紀錄','Check'),560,'Table2','',sendEdit)
 }
-function recordView(r){return '<div class="stack">'+meta([['表格',E(r.table)],...(r.master?[['主紀錄',E(r.master)]]:[]),['標題',E(r.title)],...Object.entries(r.values).map(([k,v])=>[E(k),'<pre class="diff">'+E(v||'—')+'</pre>'])])+(r.body?'<pre class="diff">'+E(r.body)+'</pre>':'')+(r.files.length?'<strong>'+r.files.length+' 個附件 · '+(r.mode==='link'?'保留路徑，不複製':'複製至目標表格')+'</strong>'+r.files.map(f=>'<small>'+E(f.path)+'</small>').join(''):'')+'</div>'}
+function recordView(r){return '<div class="stack">'+meta([['表格',E(r.table)],...(r.master?[['主紀錄',E(r.master)]]:[]),['標題',E(r.title)],...Object.entries(r.values).map(([k,v])=>[E(k),'<pre class="diff"><span>'+E(v||'—')+'</span></pre>'])])+(r.body?'<pre class="diff"><span>'+E(r.body)+'</span></pre>':'')+(r.files.length?'<strong>'+r.files.length+' 個附件 · '+(r.mode==='link'?'保留路徑，不複製':'複製至目標表格')+'</strong>'+r.files.map(f=>'<div class="stack tight recpath"><strong>'+E(f.name)+'</strong><small>'+E(f.path)+'</small></div>').join(''):'')+'</div>'}
 function commitSend(){
  if(!scene)return nativeSend()
- let s=sendData;if(!s||s.docId!==doc.id||!s.record)return
- if(s.revision!==doc.rev)return problem('草稿已更新','請重新預覽最新內容。這次沒有建立紀錄。',primary('sendBack','返回修改','Reply'))
+ let s=sendData;if(!s||s.docId!==doc?.id||!s.record)return problem("草稿已切換","原預覽已失效，請重新選擇草稿。")
+ if(s.revision!==doc.rev||s.source!==sourceSignature(doc)||s.stale)return problem('草稿已更新','請重新預覽最新內容。這次沒有建立紀錄。',primary('sendBack','返回修改','Reply'))
  if(state.records.find(r=>r.id===s.record.id))return finishSend(false)
- state.records.unshift(s.record);save()
+ if(s.failed){s.failed=false;return problem('暫時無法寫入紀錄','本次未建立紀錄，原草稿與附件都保留。可重試相同的預覽內容。',primary('commit','重試建立','RefreshCw'))}state.records.unshift(copy(s.record));save()
  if(s.after==='ask')return dialog('已建立紀錄','<div class="stack"><p>已在「'+E(s.record.table)+'」建立原型紀錄。要刪除原草稿嗎？</p>'+hint('刪除草稿後，原檔與已建立的獨立提醒仍保留。')+'</div>',B('postDelete','Trash2','刪除原草稿','danger')+primary('postKeep','保留草稿','Check'),475,'CircleCheck','',()=>finishSend(false))
  finishSend(s.after==='delete')
 }

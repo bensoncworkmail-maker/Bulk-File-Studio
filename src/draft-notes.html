@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <title>草稿筆記 · Bulk File Studio</title>
 <link rel="stylesheet" href="draft-notes.css">
 </head>
@@ -25,11 +25,15 @@
 <div id="menu" role="menu" hidden></div><div id="toast" role="status" hidden></div>
 <input id="files" type="file" multiple hidden><input id="folders" type="file" webkitdirectory multiple hidden>
 <script src="draft-illustrations.js"></script>
+<script src="draft-content.js"></script>
 <script src="draft-ui-base.js"></script>
 <script src="draft-editor.js"></script>
 <script src="draft-attachments.js"></script>
 <script src="draft-flows.js"></script>
 <script src="draft-scenarios.js"></script>
 <script src="draft-actions.js"></script>
+<script src="draft-smart.js"></script>
+<script src="draft-ocr.js"></script>
+<script src="draft-extra.js"></script>
 <script src="draft-notes-ui.js"></script>
 </body></html>

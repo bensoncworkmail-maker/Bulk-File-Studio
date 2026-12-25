@@ -8,8 +8,8 @@ const defaults={theme:'light',density:'normal',font:14,lw:282,rw:322,left:true,r
 const imageNames={light:'鼻頭角燈塔.png',rail:'海岸列車.png',time:'接駁車時刻表.png'},ocrText={time:'海岸線　週末接駁車　A02\n瑞芳車站　08:40\n鼻頭角　09:20\n南雅　16:30\n瑞芳車站　17:15\n行程草案 ／ 示意班次'}
 function newImage(key,id=uid()){return{id,name:imageNames[key],src:key,kind:'image',size:Math.round(pics[key].length*.75),mode:'paste',path:'草稿儲存區／'+imageNames[key],pasted:true}}
 function sample(kind){let folder=kind==='folder',name=({folder:'取景參考',file:'海岸步道地圖.pdf',txt:'採買清單.txt',lost:'舊行程.xlsx',code:'行程範例.js'})[kind];return {id:uid(),name,kind:folder?'folder':'file',mode:kind==='file'?'copy':'link',size:kind==='file'?1323581:970,path:(kind==='file'?'草稿儲存區／':'D:\\旅行企劃\\')+name,lost:kind==='lost',text:kind==='txt'?'隨身水壺\n相機電池\n防曬乳':kind==='code'?'const stops = ["瑞芳", "鼻頭角", "南雅"]':'',demo:kind}}
-const marker=id=>'{{img:'+id+'}}',refsFor=d=>{let ids=d.files.filter(f=>f.kind==='image'&&/^[a-z0-9]+$/.test(f.id)).map(f=>f.id);return ids.length?new RegExp('\\{\\{img:('+ids.join('|')+')\\}\\}','g'):/(?!)/g},docText=d=>d.body.replace(refsFor(d),'').trim(),title=d=>d.title.trim()||docText(d).split('\n')[0].replace(/^#+\s*/,'').slice(0,80)||d.items.find(r=>r.name)?.name||(d.files.some(f=>f.kind==='image')?'圖片草稿 · '+dt(d.updated).slice(-5):d.files[0]?.name)||'未命名草稿'
-function blank(props={}){return{id:uid(),title:'',body:'',tags:[],type:'text',items:[],files:[],created:Date.now(),updated:Date.now(),pin:false,md:false,rev:1,...props}}
+const marker=id=>'{{img:'+id+'}}',refsFor=d=>{let ids=d.files.filter(f=>f.kind==='image'&&/^[a-z0-9]+$/.test(f.id)).map(f=>f.id);return ids.length?new RegExp('\\{\\{img:('+ids.join('|')+')\\}\\}','g'):/(?!)/g},docText=d=>d.body.replace(refsFor(d),'').trim(),title=d=>window.draftContent.caption(d.title,docText(d),d.items.find(r=>r.name.trim())?.name,d.updated,d.files.some(f=>f.kind==='image'),d.files[0]?.name)
+function blank(props={}){return{id:uid(),title:'',body:'',tags:[],type:'text',items:[],files:[],views:{},backupOf:"",created:Date.now(),updated:Date.now(),pin:false,md:false,rev:1,...props}}
 const rowItem=(name='',status='pending',date='')=>({id:uid(),name,status,date})
 function seed(){
  const now=Date.now(),items=(a)=>a.map(r=>rowItem(...r)),doc=(mins,title,body,others={})=>blank({title,body,created:now-(mins+520)*60000,updated:now-mins*60000,...others})
@@ -31,7 +31,7 @@ function flush(){
  if(scene){saveStatus='demo';status();return Promise.resolve(true)}
  return persist()
 }
-function save(){clearTimeout(saveTimer);epoch++;saveStatus='waiting';status();saveTimer=setTimeout(flush,350)}
+function save(){clearTimeout(saveTimer);epoch++;saveStatus=scene?'demo':'waiting';status();if(!scene)saveTimer=setTimeout(flush,350)}
 function historyOf(){if(!undoMap.has(doc.id))undoMap.set(doc.id,{back:[],next:[]});return undoMap.get(doc.id)}
 function checkpoint(key='',target=doc){if(!target)return;let h=historyOf(),now=Date.now()
  if(!key||typing!==key||now-typedAt>1200){h.back.push(copy(target));if(h.back.length>35)h.back.shift()}
@@ -41,10 +41,10 @@ function edit(fn,redraw=true,key=''){checkpoint(key);fn(doc);changed();if(redraw
 function undo(dir){if(!doc)return;let h=historyOf(),to=dir?'next':'back',d=h[to].pop();if(!d)return;let active=document.activeElement,id=active?.id,isText=active?.matches('#body .text'),pos=active?.selectionStart,off=cursor;typing='';h[dir?'back':'next'].push(copy(doc));Object.assign(doc,d,{rev:doc.rev,pin:doc.pin});changed();render(true);if(isText)locate(Math.min(off,doc.body.length));else if((id==='title'||/^item\d+$/.test(id))&&$(id)){$(id).focus();$(id).setSelectionRange(pos,pos)}toast(dir?'已重做':'已復原')}
 function toast(s,ic='CircleCheck',extra='',t=3100){clearTimeout(toastTimer);html('toast',I(ic)+'<span class="grow">'+E(s)+'</span>'+extra+X('noToast','關閉提示'));hide('toast',false);toastTimer=setTimeout(()=>hide('toast'),t)}
 function dialog(head,content,foot='',width=500,ic='',cls='',onClose=null){
- if($('veil').hidden)lastFocus=document.activeElement;closeMenu();hide('toast');hide('veil',false);$('veil').className=cls==='drawer'?'drawer':'';$('dialog').className=cls==='drawer'?'':cls;$('dialog').style.width=width+'px';closeCb=onClose
+ if($('ocrText'))stopScan();if($('veil').hidden)lastFocus=document.activeElement;closeMenu();hide('toast');hide('veil',false);$('veil').className=cls==='drawer'?'drawer':'';$('dialog').className=cls==='drawer'?'':cls;$('dialog').style.width=width+'px';closeCb=onClose
  html('dialog','<header id="dh">'+I(ic,20)+'<h2 id="heading">'+head+'</h2>'+X()+'</header><div id="dc">'+content+'</div>'+(foot?'<footer id="df">'+foot+'</footer>':''));$('app').inert=true;$('dialog').focus({preventScroll:true});$('dc').scrollTop=0
 }
-function closeDialog(back=false){if($('veil').hidden)return;let f=closeCb;closeCb=null;hide('veil');$('app').inert=false;html('dialog','');if(lastFocus?.isConnected)lastFocus.focus({preventScroll:true});else q('#bar button')?.focus({preventScroll:true});if(back&&f)f()}
+function closeDialog(back=false){if($("ocrText"))stopScan();if($('veil').hidden)return;let f=closeCb;closeCb=null;hide('veil');$('app').inert=false;html('dialog','');if(lastFocus?.isConnected)lastFocus.focus({preventScroll:true});else q('#bar button')?.focus({preventScroll:true});if(back&&f)f()}
 let confirmFn=null
 function ask(head,body,action,fn,danger=false,back=null){confirmFn=fn;dialog(head,'<div class="stack">'+body+'</div>',cancel()+B('confirm','',action,danger?'remove':'primary'),445,danger?'TriangleAlert':'CircleHelp','',back);q('#df button')?.focus()}
 function closeMenu(restore=false){hide('menu');if(restore&&menuFocus?.isConnected)menuFocus.focus({preventScroll:true});menuCb=null}
@@ -60,15 +60,15 @@ function menu(anchor,heading,entries,cb=null){
  let items=qa('.menuitem:not(:disabled)',m);items[0]?.focus({preventScroll:true});items.forEach(i=>i.onpointermove=()=>i.focus({preventScroll:true}))
 }
 function topbar(){
- html('top','<div class="brand"><span class="logo">'+I('Layers',22)+'</span><span>Bulk File <b>Studio</b></span><span class="version hideXS">v1.214.0</span></div><div class="grow"></div>'+B('new','Plus','<span>新草稿</span>','primary','新增草稿（Ctrl+N）','id="newTop" hidden')+B('guide','Compass','<span>情境導覽</span>','on ghost','原型 v1 · 情境導覽（F1）')+sep+B('theme',p.theme==='light'?'Sun':p.theme==='dark'?'Moon':'Palette','','','外觀主題')+B('focus',focus?'Minimize':'Maximize','','hideXXS '+(focus?'on':''),focus?'離開專注模式':'專注模式（F9）')+B('settings','Settings','','','草稿設定'))
+ html('top','<div class="brand"><span class="logo">'+I('Layers',22)+'</span><span>Bulk File <b>Studio</b></span><span class="version hideXS">v1.214.1</span></div><div class="grow"></div>'+B('new','Plus','','newIcon','新增草稿（Ctrl+N）','id="newTop" hidden')+B('helpMenu','CircleHelp','','','說明與情境導覽（F1）')+sep+B('theme',p.theme==='light'?'Sun':p.theme==='dark'?'Moon':'Palette','','','外觀主題')+B('focus',focus?'Minimize':'Maximize','','hideXXS '+(focus?'on':''),focus?'離開專注模式':'專注模式（F9）')+B('settings','Settings','','','草稿設定'))
  hide('scenario',!scene)
- if(scene)html('scenario',B('guide','TableOfContents',scene.id,'sm')+'<strong>'+E(scene.title)+'</strong><span class="grow" title="'+E(scene.desc)+'">'+E(scene.desc)+'</span>'+B('again','RotateCcw','','sm hideXS','重設情境')+B('nextScene','ArrowRight','','sm','下一個情境')+B('leave','X','結束模擬','sm'))
+ if(scene)html('scenario',B('sceneGuide','TableOfContents',scene.id,'sm','返回情境導覽')+'<strong>'+E(scene.title)+'</strong><span class="grow" title="'+E(scene.desc)+'">'+E(scene.desc)+'</span>'+B('again','RotateCcw','','sm hideXS','重設情境')+B('prevScene','ArrowLeft','','sm hideXS','上一個情境')+B('nextScene','ArrowRight','','sm','下一個情境')+B('leave','X','<span class="hideXS">結束模擬</span>','sm','結束模擬'))
 }
 function status(){
  if(!p)return
  let code=forceError||((!scene&&!db)&&saveStatus!=='reading')?'error':saveStatus,ok=code==='ok'||code==='demo'
  let m=({reading:'正在讀取',ok:'已儲存至本機',busy:'正在儲存…',waiting:'等候自動儲存…',error:'尚未儲存 · 重試',demo:'情境模擬 · 不寫入'})[code]
- html('status',B(code==='error'?'save':'about','',I(ok?'CircleCheck':code==='error'?'CircleAlert':'Clock3',15)+m,ok?'good':code==='error'?'danger':'','草稿儲存在本機，情境模擬不寫入')+'<div class="grow"></div>'+(doc?'<span class="hideS">'+(doc.md?'Markdown':'純文字')+'</span><span class="sep hideS"></span><span>'+fmt(doc.body.replace(refsFor(doc),'').length)+(p.limit?' / '+fmt(p.limit):'')+' 字</span><span class="hideXS flex">'+I('Paperclip',14)+doc.files.length+' / 48</span>'+sep:'')+B('keys','Keyboard','<span class="hideS">快捷鍵</span>','','鍵盤快捷鍵')+B('about','','<span class="hideXS">關於</span>','hideXS','方案 C · DS 方案 B'))
+ html('status',B(code==='error'?'save':'about','',I(ok?'CircleCheck':code==='error'?'CircleAlert':'Clock3',15)+m,ok?'good':code==='error'?'danger':'','草稿儲存在本機，情境模擬不寫入')+'<div class="grow"></div>'+(doc?'<span class="hideS">'+(doc.md?'Markdown':'純文字')+'</span><span class="sep hideS"></span><span>'+fmt(doc.body.replace(refsFor(doc),'').length)+(p.limit?' / '+fmt(p.limit):'')+' 字</span><span class="hideXS flex">'+I('Paperclip',14)+doc.files.length+' / 48</span>'+sep:'')+B('keys','Keyboard','<span class="hideS">快捷鍵</span>','','鍵盤快捷鍵')+B('guide','Compass','<span class="hideXS">情境導覽</span><kbd class="hideS">F1</kbd>','subguide','情境導覽（F1）'))
 }
 function layout(){
  let w=$('frame').clientWidth,room=w-(p.left&&!focus?Math.min(p.lw,w-400):0)
@@ -97,7 +97,7 @@ function split(id,prop){let g=$(id),start
  const adjust=x=>{p[prop]=clamp(Math.round(x),+g.ariaValueMin,+g.ariaValueMax);layout()}
  g.onpointerdown=e=>{if(e.button!==0)return;start=[e.clientX,+g.ariaValueNow];g.setPointerCapture(e.pointerId);document.body.classList.add('resizing');g.classList.add('drag')}
  g.onpointermove=e=>{if(start)adjust(start[1]+(e.clientX-start[0])*(id==='sl'?1:-1))}
- g.onlostpointercapture=g.onpointercancel=()=>{start=null;g.classList.remove('drag');document.body.classList.remove('resizing');save()}
+ g.onlostpointercapture=g.onpointercancel=()=>{if(!start)return;start=null;g.classList.remove('drag');document.body.classList.remove('resizing');save()}
  g.ondblclick=()=>{adjust(defaults[prop]);save()}
  g.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End','Enter'].includes(e.key))return;e.preventDefault();adjust(e.key==='Enter'?defaults[prop]:e.key==='Home'?+g.ariaValueMin:e.key==='End'?+g.ariaValueMax:+g.ariaValueNow+((id==='sl')===(e.key==='ArrowRight')?12:-12));save()}
 }

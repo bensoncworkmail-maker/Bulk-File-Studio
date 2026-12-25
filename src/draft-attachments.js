@@ -3,12 +3,12 @@
 const isImg=f=>f?.kind==='image',imgs=()=>doc.files.filter(isImg),modeName=f=>({paste:'貼上圖片',link:'原始連結',copy:'草稿副本',move:'已移入草稿'})[f.mode],ext=f=>f.name.split('.').pop().toLowerCase(),fileinfo=f=>(f.kind==='folder'?'資料夾':mb(f.size))+' · '+(f.lost?'找不到來源':modeName(f)),folder=f=>f.kind==='folder',fmode=()=>mode||p.drop
 function fileRow(f){
  let img=isImg(f),pdf=ext(f)==='pdf'
- return '<div class="file" data-file="'+f.id+'"><span class="fileicon tone'+(img?0:folder(f)?3:pdf?4:2)+'">'+(img?'<img alt="" src="'+getSrc(f)+'">':I(folder(f)?'Folder':'FileText',22)+(pdf?'<em>PDF</em>':''))+'</span><button class="grow" title="'+E(f.name)+'&#10;'+E(f.origin?'草稿儲存位置：'+f.path+'\n原位置：'+f.origin:f.path)+'" data-a="preview:'+f.id+'"><span class="ellipsis">'+E(f.name)+'</span><small class="'+(f.lost?'err':'')+'">'+fileinfo(f)+'</small></button>'+B('am:'+f.id,'Ellipsis','','btn','附件選單 · '+E(f.name))+'</div>'}
+ return '<div class="file" data-file="'+f.id+'"><span class="fileicon tone'+(img?0:folder(f)?3:pdf?4:2)+'">'+(img?'<img alt="" src="'+getSrc(f)+'">':I(folder(f)?'Folder':'FileText',22)+(pdf?'<em>PDF</em>':''))+'</span><button class="grow" title="'+E(f.name)+'&#10;'+E(f.origin?'草稿儲存位置：'+f.path+'\n原位置：'+f.origin:f.path)+'" data-a="preview:'+f.id+'"><span class="ellipsis">'+E(photoName(f))+'</span><small class="'+(f.lost?'err':'')+'">'+fileinfo(f)+'</small></button>'+B('am:'+f.id,'Ellipsis','','btn','附件選單 · '+E(f.name))+'</div>'}
 function rightPane(){
  if(!doc){html('right',empty('Paperclip','尚無草稿'));return}
  let images=imgs(),files=doc.files.filter(f=>!isImg(f)),dm=fmode(),all=attFilter==='all'
- html('right','<div class="panelTop"><h2>'+I('Paperclip',18)+'附件 <span class="badge">'+doc.files.length+'</span></h2>'+B('addFile','Plus','','','加入附件')+B('panelOptions','Ellipsis','','','附件顯示及設定')+X('right','收合附件面板')+'</div>'+tabs('atab',{all:'全部',image:'圖片 <small>'+images.length+'</small>',file:'檔案與資料夾 <small>'+files.length+'</small>'},attFilter)+'<div class="scroll" id="attachments">'+
- ((all||attFilter==='image')&&images.length?'<h4>圖片</h4>'+(p.thumb?'<div class="photos">'+images.map(f=>'<div class="photo" data-file="'+f.id+'"><button class="thumb" data-a="preview:'+f.id+'" title="預覽 '+E(f.name)+'"><img src="'+getSrc(f)+'" alt="'+E(f.name)+'">'+(doc.body.includes(marker(f.id))?'<span title="正文已引用" class="reficon">'+I('Link2',14)+'</span>':'')+'</button><div class="between"><span class="ellipsis" title="'+E(f.name)+'">'+E(f.name)+'</span>'+B('am:'+f.id,'Ellipsis','','tiny muted','圖片選單 · '+E(f.name))+'</div></div>').join('')+'</div>':images.map(fileRow).join('')):'')+
+ html('right','<div class="panelTop"><h2>'+I('Paperclip',18)+'附件 <span class="badge">'+doc.files.length+'</span></h2>'+B('addFile','Plus','','newIcon','加入附件')+B('panelOptions','Ellipsis','','','附件顯示及設定')+X('right','收合附件面板')+'</div>'+tabs('atab',{all:'全部',image:'圖片 <small>'+images.length+'</small>',file:'檔案與資料夾 <small>'+files.length+'</small>'},attFilter)+'<div class="scroll" id="attachments">'+
+ ((all||attFilter==='image')&&images.length?'<div class="sectionHead"><h4>圖片</h4>'+B('pickScan','ScanText','文字辨識','tiny accent','選取要辨識的圖片')+'</div>'+(p.thumb?'<div class="photos">'+images.map(f=>'<div class="photo" data-file="'+f.id+'"><button class="thumb" data-a="preview:'+f.id+'" title="預覽 '+E(f.name)+'"><img src="'+getSrc(f)+'" alt="'+E(f.name)+'">'+(doc.body.includes(marker(f.id))?'<span title="正文已引用" class="reficon">'+I('Link2',14)+'</span>':'')+'</button><div class="between"><span class="ellipsis" title="'+E(f.name)+'">'+E(photoName(f))+'</span>'+B('am:'+f.id,'Ellipsis','','tiny muted','圖片選單 · '+E(f.name))+'</div><small class="imginfo">'+extSafe(f)+' · '+mb(f.size)+'</small></div>').join('')+'</div>':images.map(fileRow).join('')):'')+
  ((all||attFilter==='file')&&files.length?'<h4 data-look="s2">檔案與資料夾</h4>'+files.map(fileRow).join(''):'')+
  (all&&!doc.files.length?empty('Paperclip','尚無附件','可直接在筆記中貼上 PNG 圖片。'):!all&&!(attFilter==='image'?images:files).length?empty('Filter','這個分類沒有附件','',B('atab:all','','顯示全部','on')):'')+
  B('addFile','',''+I('CloudUpload',24)+'<span>拖放檔案或資料夾至此</span><span class="accent">選擇附件</span>','dropbox')+
@@ -17,12 +17,12 @@ function rightPane(){
 }
 
 function attachMenu(f,a){if(!f)return;let id=f.id,im=isImg(f)
- menu(a,f.name,[
+ menu(a,photoName(f),[
  ['preview:'+id,im?'Eye':folder(f)?'FolderOpen':'Eye',im?'預覽圖片':folder(f)?'檢視資料夾':'預覽檔案'],
  ['system:'+id,'ExternalLink','使用預設程式開啟'],['openDir:'+id,'FolderOpen','開啟所在資料夾'],'-',
  im&&['copyPic:'+id,'Copy','複製圖片'],['copyPath:'+id,'Link','複製路徑'],im&&['savePic:'+id,'Download','圖片另存為…'],
  im&&'-',im&&['ocr:'+id,'ScanText','文字辨識並複製'],im&&['ocrIn:'+id,'TextCursorInput','辨識並插入正文'],im&&'-',
- im&&['insert:'+id,'ImagePlus','在正文插入圖片引用'],im&&doc.body.includes(marker(id))&&['unref:'+id,'Link2Off','移除正文引用'],['rename:'+id,'Pencil','重新命名附件'],['info:'+id,'Info','附件資訊'],'-',['remove:'+id,'Link2Off','移除附件','','danger']])}
+ im&&['insert:'+id,'ImagePlus','在正文插入圖片引用'],im&&doc.body.includes(marker(id))&&['unref:'+id,'Link2Off','移除正文引用'],['rename:'+id,'Pencil','編輯顯示名稱'],['info:'+id,'Info','附件資訊'],'-',['remove:'+id,'Link2Off','移除附件','','danger']])}
 function chooseFiles(){
  if(!scene){
   dialog('加入附件','<div class="stack"><div class="pair">'+option('chooseFiles','FilePlus','選擇檔案','可多選圖片與文件')+option('chooseFolder','FolderPlus','選擇資料夾','加入整個資料夾',3)+'</div>'+F('加入方式',S('dropChoice',drops,fmode()))+'<div id="choiceHint"></div></div>',cancel(),540,'Paperclip')
@@ -42,9 +42,9 @@ function addFiles(files,method=fmode(),pos=cursor){
  if(!doc||!files.length)return
  if(doc.files.length+files.length>48)return problem('附件數量超出上限','每份草稿最多 48 個附件，目前還可加入 '+(48-doc.files.length)+' 個。')
  if(method==='paste'&&doc.files.filter(f=>f.pasted).length+files.length>8)return problem('貼上圖片已達上限','每份草稿最多貼上 8 張圖片，請先移除部分圖片。')
- let target=doc.id
+ let target=doc.id,rev=doc.rev
  function commit(){
- if(doc.id!==target)return
+ if(doc?.id!==target||doc.rev!==rev)return toast('草稿已更新，請重新加入附件。','Info')
  let count=0,refs=''
  edit(d=>{for(const f of files){f.mode=method;f.pasted=method==='paste';if(!f.pasted&&method==='link'&&d.files.some(o=>o.path===f.path&&o.mode==='link'))continue
  f.name=uniqueName(f.name,d.files);if(method!=='link'){f.origin=f.path;f.path='草稿儲存區／'+f.name}
@@ -61,7 +61,7 @@ function loadImage(src){return new Promise((ok,no)=>{const i=new Image();i.onloa
 async function importFiles(set,pasted=false,dir='',method=fmode()){
  if(!scene)return importNative(set,pasted,method)
  if(!doc||!set.length&&!dir)return
- let id=doc.id,pos=cursor,m=pasted?'paste':method
+ let id=doc.id,startRev=doc.rev,pos=cursor,m=pasted?'paste':method
  if(dir)return addFiles([{id:uid(),name:dir,kind:'folder',size:0,path:'選取位置／'+dir}],m)
  if(set.length+doc.files.length>48)return problem('附件數量超出上限','每份草稿最多 48 個附件，請減少選取數量。')
  let files=[]
@@ -74,7 +74,7 @@ async function importFiles(set,pasted=false,dir='',method=fmode()){
  else if(file.size<=8*1024*1024){f.data=await dataURL(file);if(/\.(txt|csv|json|md|log|js|html|xml|css|sql|yaml|ini)$/i.test(f.name))f.text=await file.slice(0,64000).text()}
  files.push(f)
  }
- if(!doc||doc.id!==id||!$('veil').hidden)return toast('畫面已切換，請在目標草稿重新加入。','Info')
+ if(!doc||doc.id!==id||doc.rev!==startRev||!$('veil').hidden)return toast('畫面已切換，請在目標草稿重新加入。','Info')
  addFiles(files,m,pos)
  }catch(e){problem('無法加入附件',e.message||'圖片無法解碼，請重新選擇。')}
 }
@@ -103,7 +103,7 @@ function preview(f,how=p.preview,restricted=false){
  }
  currentPic=f
  const all=imgs(),index=all.indexOf(f),ctrl=(a,ic,t)=>B(a,ic,'','',t)
- dialog('<span class="ellipsis">'+E(f.name)+'</span><small data-look="s5">'+(how==='window'?'獨立視窗模擬 · ':'')+(index+1)+' / '+all.length+'　<span id="picDim"></span></small>',
+ dialog('<span class="ellipsis">'+E(photoName(f))+'</span><small data-look="s5">'+(how==='window'?'獨立視窗模擬 · ':'')+(index+1)+' / '+all.length+'　<span id="picDim"></span></small>',
  '<div class="previewArea" id="canvas"><img draggable="false" data-file="'+f.id+'" id="pic" alt="'+E(f.name)+'" src="'+getSrc(f)+'"></div>'+(all.length>1?'<div class="film">'+all.map(x=>B('inline:'+x.id,'','<img src="'+getSrc(x)+'" alt="'+E(x.name)+'">',x===f?'on':'',x.name)).join('')+'</div>':''),
  (all.length>1?ctrl('prevPic','ChevronLeft','上一張')+ctrl('nextPic','ChevronRight','下一張')+sep:'')+ctrl('zoomOut','Minus','縮小')+B('actual','','100%','sm','原始大小','id="scale"')+ctrl('zoomIn','Plus','放大')+B('fit','Scan','<span class="hideS">符合視窗</span>','','符合視窗')+ctrl('full','Maximize','切換全螢幕檢視')+B('ocr:'+f.id,'ScanText','<span class="hideXS">文字辨識</span>','on','文字辨識')+B('am:'+f.id,'Ellipsis','','','圖片操作'),1160,'Image','viewer')
  let area=$('canvas'),img=$('pic'),drag=null
@@ -122,11 +122,6 @@ function resizePic(z,event){let area=$('canvas'),img=$('pic');if(!img||!img.natu
 }
 function drawPDF(){html('pdf','<div class="doc"><small>海岸散策　／　範例文件</small><h2>'+(pdfPage===1?'鼻頭角步道路線':'行前備忘')+'</h2><hr><img alt="海岸示意" width="100%" src="'+pics[pdfPage===1?'light':'rail']+'">'+(pdfPage===1?'瑞芳車站　→　鼻頭角　→　南雅　→　瑞芳車站':'準備飲用水、行動電源與離線地圖。')+'<p><small>第 '+pdfPage+' 頁 · 示意內容</small></p></div>');html('page',pdfPage+' / 2');q('[data-a=pdfPrev]').disabled=pdfPage===1;q('[data-a=pdfNext]').disabled=pdfPage===2}
 function fileInfo(f){dialog('附件資訊','<div class="stack"><h3>'+E(f.name)+'</h3>'+meta([['類型',folder(f)?'資料夾':E(ext(f).toUpperCase())],['加入方式',modeName(f)],['位置',E(f.path)],...(f.origin?[['原始位置',E(f.origin)]]:[]),['狀態',f.lost?'來源遺失':doc.body.includes(marker(f.id))?'已在正文引用':'僅作附件']])+hint(scene?'原型中的位置為示意路徑。瀏覽器無法取得實際完整路徑。':'移除附件只會解除連結，檔案或資料夾仍保留。')+'</div>',B('copyPath:'+f.id,'Copy','複製路徑')+B('openDir:'+f.id,'FolderOpen','所在資料夾')+primary('close','完成'),500,'Info')}
-function runOCR(f,toNote){
- if(!scene)return nativeOCR(f,toNote);
- if(!f)return;let value=ocrText[f.src]||''
- dialog('文字辨識 · OCR','<div class="stack"><img alt="'+E(f.name)+'" data-look="s6" src="'+getSrc(f)+'">'+hint('離線原型使用時刻表的預設辨識結果。其他圖片可手動輸入辨識文字，不會上傳圖片。')+(value?'':'<div class="row">這張圖片沒有預設結果。'+B('tryOCR','ScanText','試用時刻表範例','sm on')+'</div>')+F('核對辨識結果','<textarea id="ocrText" rows="5" placeholder="貼上或輸入辨識結果…">'+E(value)+'</textarea>')+'</div>',cancel()+B(toNote?'ocrCopy':'ocrInsert',toNote?'Copy':'TextCursorInput',toNote?'複製':'插入正文')+primary(toNote?'ocrInsert':'ocrCopy',toNote?'插入正文':'複製文字',toNote?'TextCursorInput':'Copy'),620,'ScanText','',()=>preview(f,'inline'))
-}
 function download(blob,name){if(scene)return toast('情境模擬不會寫入檔案。');let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=cleanName(name);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 function decode(src){let [mime,b64]=src.split(',');let u=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));return new Blob([u],{type:mime.split(';')[0].slice(5)})}
 async function clipboard(s,pic=false){

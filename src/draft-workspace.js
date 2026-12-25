@@ -8,6 +8,7 @@ const {inside}=require('./draft-file-transfer');
 const ext=require('./draft-export-types');
 const picture=name=>/\.(?:jpe?g|png|gif|bmp|webp)$/i.test(name);
 const clean=name=>String(name||'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').replace(/^[. ]+|[. ]+$/g,'').slice(0,170)||'草稿';
+const content=require('./draft-content');
 const limit=64*1024*1024;
 
 function layout(input,body,attachments){
@@ -15,18 +16,29 @@ function layout(input,body,attachments){
  if(typeof md!=='boolean'||!Array.isArray(tags)||tags.length>240||tags.some(t=>typeof t!=='string'||t.length>240||t.includes('\0'))||
    !Array.isArray(names)||names.length>attachments.length||names.some(n=>typeof n!=='string'||n.length>255||/[\\/\0]/.test(n))||
    !Array.isArray(refs)||refs.length>4096)throw Error('草稿標籤、附件名稱或引用無效');
- const positions=refs.map(({offset,index})=>{
+ const backup={};
+ if(input?.backupOf){
+  if(typeof input.backupOf!=='string'||!require('./notes-model').ID.test(input.backupOf)||
+    typeof input.originTitle!=='string'||input.originTitle.length>200||input.originTitle.includes('\0'))throw Error('原稿資訊無效');
+  backup.backupOf=input.backupOf;backup.originTitle=input.originTitle;
+ }
+ if(typeof body!=='string')throw Error('草稿正文無效');
+ const positions=refs.map(({offset,index,width=0,align='center'})=>{
   if(!Number.isSafeInteger(offset)||offset<0||offset>body.length||!Number.isSafeInteger(index)||!picture(attachments[index]?.path||''))throw Error('圖片引用位置無效');
-  return {offset,index};
+  if(!Number.isInteger(width)||![0,-1].includes(width)&&(width<15||width>100)||
+    !['left','center','right'].includes(align))throw Error('圖片尺寸或對齊無效');
+  if(/[\ud800-\udbff]/.test(body.charAt(offset-1))&&/[\udc00-\udfff]/.test(body.charAt(offset)))throw Error('圖片引用位置無效');
+  return {offset,index,...(width?{width}:{}),...(align!=='center'?{align}:{})};
  });
- return {tags:[...new Set(tags)],md,names,refs:positions.sort((a,b)=>a.offset-b.offset)};
+ return {tags:[...new Set(tags)],md,names,...backup,refs:positions.sort((a,b)=>a.offset-b.offset)};
 }
 // Non-panel writers (e.g. desktop stickers) can edit plain text without learning editor tokens.
 function reconcile(old,body,attachments){
  const view=old.layout;if(!view)return;
  const map=old.attachments.map(x=>attachments.findIndex(y=>x.path===y.path));
  const names=attachments.map((_,i)=>view.names[map.indexOf(i)]||'');
- const refs=view.refs.flatMap(({index,offset})=>map[index]<0?[]:[{index:map[index],offset:Math.min(offset,body.length)}]);
+ const next=content.positions(old.body,body,view.refs.map(r=>r.offset));
+ const refs=view.refs.flatMap((ref,i)=>map[ref.index]<0?[]:[{...ref,index:map[ref.index],offset:next[i]}]);
  return layout({...view,names,refs},body,attachments);
 }
 function uniqueNames(d){
@@ -132,13 +144,29 @@ function handlers(get,{configure,reminders,notify,reveal}){
    return app.store().saveDraft(id,version,{attachments,layout:d.layout});
   });
  }
- async function inspect(id,version,index,action){
+ async function inspect(id,version,index,action,options){
   const app=service(),file=current(id,version).attachments[index];
   if(!Number.isInteger(index)||!file)throw Error('附件已移除');
   const src=file.path;
   if(action==='reveal')return withIntranetPaths([src],()=>{inspectLinks([src]);reveal(src);return true;});
   if(action==='stat')return withIntranetPaths([src],async()=>{inspectLinks([src]);return {size:(await fs.promises.lstat(src)).size};});
-  if(action==='ocr')return require('./windows-ocr').recognize(src);
+  if(action==='ocr'){
+   // Never let a renderer choose a path, system command, language code or engine flags.
+   const ocr=require('./windows-ocr');
+   if(!options)return ocr.recognize(src);
+   if(!picture(src)||!['auto','eng','chi_tra','chi_sim'].includes(options.lang)||
+    ocr.imageData(options.data)?.[1]!=='png')throw Error('OCR 圖片或語言無效');
+   const language={auto:'',eng:'en-US',chi_tra:'zh-Hant',chi_sim:'zh-Hans'}[options.lang];
+   const result=await ocr.recognizeData(options.data,{language,lineBreaks:true});
+   current(id,version);
+   return {text:result.text,language:result.language};
+  }
+  if(action==='source'&&picture(src)){
+   const original=await require('./document-preview').readSelectedPreview(src);
+   current(id,version);
+   if(original.type!=='image')throw Error('圖片無法讀取');
+   return {data:original.data,size:original.size};
+  }
   if(action==='thumb'&&picture(src)){
    const r=await require('./document-preview').readSelectedPreview(src);
    if(r.type!=='image')throw Error('圖片無法預覽');
@@ -207,6 +235,23 @@ function handlers(get,{configure,reminders,notify,reveal}){
   if(!doc.records.some(r=>r.id===id&&require('./notes-model').live(doc,r)))throw Error('紀錄已不存在');
   app.onRemind(id);
  }
- return {recordReminder,panelRead:id=>expose(service().store().draft(id)),savePanel,duplicate,choose,inspect,output,setPanel,schedule,updateReminder};
+ // Probe the codec on a private connection. No user tables, files or paths are accepted.
+ function probe(){
+  const {DatabaseSync}=require('node:sqlite');
+  const db=new DatabaseSync(':memory:');
+  try{
+   const data=layout({refs:[{index:0,offset:1,width:50,align:'right'}]},'甲乙',[{path:'sample.png'}]);
+   db.exec('CREATE TABLE sample(payload TEXT)');
+   db.prepare('INSERT INTO sample VALUES (?)').run(JSON.stringify(data));
+   return db.prepare('SELECT payload FROM sample').get().payload===JSON.stringify(data);
+  }finally{db.close();}
+ }
+ function scanAssets(){
+  const wasm=fs.readFileSync(require.resolve('tesseract.js-core/tesseract-core-lstm.wasm'));
+  const lang=path.join(path.dirname(require.resolve('@tesseract.js-data/eng')),'4.0.0_best_int','eng.traineddata.gz');
+  const model=require('node:zlib').gunzipSync(fs.readFileSync(lang),{maxOutputLength:16*1024*1024});
+  return {wasm,model};
+ }
+ return {probe,scanAssets,recordReminder,panelRead:id=>expose(service().store().draft(id)),savePanel,duplicate,choose,inspect,output,setPanel,schedule,updateReminder};
 }
 module.exports={layout,reconcile,handlers,archive,markdown};
