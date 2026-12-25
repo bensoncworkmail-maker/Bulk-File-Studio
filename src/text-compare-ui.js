@@ -1690,9 +1690,16 @@
    if(detail.hidden||editing)return;
    const bound=Math.max(100,Math.floor(body.clientHeight*.30));
    const contentHeight=detailHead.offsetHeight+detailPair.scrollHeight+6;
-   const height=Math.min(body.clientHeight*.55,saved.height||Math.min(bound,Math.max(120,contentHeight)));
+   const maxHeight=Math.min(500,Math.floor(body.clientHeight*.55));
+   const height=Math.min(maxHeight,saved.height||Math.min(bound,Math.max(120,contentHeight)));
    detail.style.height=height+'px';
-   detail.querySelector('.tc-detail-grip')?.setAttribute('aria-valuenow',String(Math.round(height)));
+   const handle=detail.querySelector('.tc-detail-grip');
+   if(handle){
+    handle.setAttribute('aria-valuemin',String(Math.min(90,maxHeight)));
+    handle.setAttribute('aria-valuemax',String(maxHeight));
+    handle.setAttribute('aria-valuenow',String(Math.round(height)));
+    handle.setAttribute('aria-valuetext',Math.round(height)+' px');
+   }
    detail.classList.toggle('tc-vertical',!!saved.vertical);
    detail.classList.toggle('tc-nowrap',!reading.panWrap);
    stackButton.textContent=saved.vertical?'上下':'並排';
@@ -1791,7 +1798,7 @@
    if(origin)make(viewBox,'pre','','基準 · '+(origin.base||'無對應行'));
    fitDetail();
   }
-  grip(detail,'tc-detail-grip',(_,dy)=>{saved.height=Math.min(500,Math.max(90,detail.offsetHeight-dy));detail.style.height=saved.height+'px';});
+  grip(detail,'tc-detail-grip',(_,dy)=>{saved.height=Math.min(500,Math.max(90,detail.offsetHeight-dy));fitDetail();});
   detail.querySelector('.tc-detail-grip').ondblclick=detailHead.ondblclick;
   detail.querySelector('.tc-detail-grip').setAttribute('aria-orientation','horizontal');
   window.addEventListener('resize',fitDetail);

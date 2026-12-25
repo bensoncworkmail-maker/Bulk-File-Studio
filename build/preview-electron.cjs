@@ -106,6 +106,37 @@ async function run(win){
   test(await js(()=>document.querySelector('#file-compare-rows input:checked').closest('tr').innerText.includes('item100.js')&&document.querySelector('#file-compare-rows').children.length===2),'FE60 restore row 100 on page 2 after insertion');
   fs.writeFileSync(dest+'-rescan.png',(await web.capturePage()).toPNG());
  }finally{fs.rmSync(folder,{recursive:true,force:true,maxRetries:5});}
+ await js(()=>{window.textCompareUI.open();return true;});
+ await delay(480);
+ await js(()=>{
+  const get=id=>document.getElementById('text-compare-'+id);
+  for(const side of ['left','right']){
+   get('paste-mode-'+side).click();
+   const input=get('text-'+side);
+   input.value='first\n'+side+'\nlast';
+   input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  get('run').click();return true;
+ });
+ for(let i=0;i<80;i++){
+  if(await js(()=>document.querySelector('#text-compare-page').innerText.includes('差異區塊 1')))break;
+  await delay(100);
+ }
+ await js(()=>{if(!document.querySelector(".tc-detail-grip").parentElement.offsetHeight)[...document.querySelectorAll("#text-compare-page button")].find(b=>b.textContent.trim()==="明細"&&b.offsetWidth)?.click();return true;});
+ await delay(200);
+ const heights=await js(()=>{
+  const h=document.querySelector('.tc-detail-grip');
+  const current=()=>Number(h.getAttribute('aria-valuenow'));
+  const base=current();
+  h.focus();
+  h.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true,cancelable:true}));
+  const raised=current(),height=h.parentElement.offsetHeight;
+  h.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
+  return [base,raised,height,current()];
+ });
+ test(heights[0]>0&&heights[1]>heights[0]&&Math.abs(heights[2]-heights[1])<=1&&heights[3]===heights[0],
+  'FE151/194 accessible height, arrow key and reset '+heights.join('/'));
+ fs.writeFileSync(dest+'-panel.png',(await web.capturePage()).toPNG());
  test(!win.isDestroyed()&&BrowserWindow.getAllWindows().includes(win),'main window retained');
  fs.writeFileSync(dest+'.json',JSON.stringify({platform:process.platform,electron:process.versions.electron,version:app.getVersion(),scale,steps}));
 }
