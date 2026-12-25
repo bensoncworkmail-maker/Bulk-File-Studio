@@ -429,3 +429,29 @@
 :is(#text-compare-log-detail,#text-compare-page .inline-line-pair) pre{display:block;text-align:left;font:14px/1.55 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;background:var(--surface);padding:10px;margin:0}
 :is(#text-compare-log-detail,#text-compare-page .inline-line-pair) mark{background:#ffe29a;color:#472d0b}
 @media(max-width:680px){#text-compare-page .tc-detail-pair.inline-line-pair{grid-template-columns:1fr}}
+
+/* DS421–449 · Keep selection, keyboard focus and change marks independent. */
+#text-compare-page .tc-line:focus:not(:focus-visible){outline:none}
+#text-compare-page .tc-line:focus-visible{outline:1px solid var(--accent);outline-offset:-2px}
+#text-compare-page .tc-diff [data-index].tc-selected>.tc-num:first-child,
+#text-compare-page .tc-diff [data-index].text-compare-current>.tc-num:first-child{box-shadow:inset 3px 0 var(--accent);color:var(--accent)}
+#text-compare-page .tc-selected .tc-num{background:var(--tc-tint)}
+#text-compare-page .tc-diff [data-index]:hover:not(.tc-selected) .tc-num{background:var(--surface-2)}
+#text-compare-page .tc-line .tc-long{display:block;min-height:22px;height:auto;font:12px "Segoe UI",sans-serif;color:var(--accent);padding:2px 6px;background:var(--tc-tint)}
+#text-compare-page .tc-line mark.tc-current-word{outline:2px solid var(--accent);outline-offset:1px}
+#text-compare-page .tc-detail{max-height:55vh}
+#text-compare-page.tc-focus .tc-detail:not([hidden]):not(.tf-collapse){display:flex}
+#text-compare-page.tc-focus:not([hidden]){position:fixed;inset:0;z-index:12;background:var(--panel)}
+#text-compare-page .tc-detail-head,#text-compare-page .tc-result-bar{overflow:auto;white-space:nowrap;scrollbar-width:thin;flex-shrink:0}
+#text-compare-page .tc-detail-head{height:auto;min-height:39px;gap:5px;padding:4px 10px}
+#text-compare-page .tc-detail-head>*,#text-compare-page .tc-result-bar>.btn{flex:none}
+#text-compare-page .tc-detail-head .btn[aria-pressed=true]{background:var(--tc-tint);color:var(--accent)}
+#text-compare-page .tc-panel-query{width:120px;min-height:27px;height:27px}
+#text-compare-page .tc-vertical .tm-line{grid-template-columns:var(--tc-num) minmax(0,1fr)}
+#text-compare-page .tc-vertical .inline-line-pair{grid-template-columns:1fr}
+#text-compare-page .tc-nowrap :is(pre,.tm-line code){white-space:pre;overflow-x:auto}
+#text-compare-page .tc-detail pre{font-size:var(--tc-font)}
+#text-compare-page .tc-line .tc-panel-match{background:#b1e5ff;color:#172d49}
+#text-compare-page .tc-detail .tc-detail-grip:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
+#text-compare-page [data-changed=true] .text-compare-gap{background:repeating-linear-gradient(135deg,var(--surface-2),var(--surface-2) 5px,var(--line) 6px,var(--surface-2) 7px)}
+@media(forced-colors:active){#text-compare-page [aria-current=true],#text-compare-page .tc-selected{border-left:3px solid Highlight}#text-compare-page mark,.sp-modal .on{outline:1px solid Highlight}}

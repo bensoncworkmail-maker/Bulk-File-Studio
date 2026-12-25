@@ -414,12 +414,17 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
   location.title='在檔案總管定位\n'+filepath;location.hidden=!!config().hideLocation;
   const content=el('div','w-doc-text');content.append(name,location);
   const preview=[...actions.children].find(a=>a.textContent==='預覽');
+  const smart=!folder&&window.smartPreview;
+  const ref={area:'notes',id:record.id,index};
+  if(smart)name.addEventListener('keydown',e=>smart.shortcut(e,ref),true);
   const direct=folder?button('folder','',()=>action('open'),'開啟資料夾'):button('view','',()=>preview?.click(),'預覽文件');
   const path=el('details','w-path');path.open=current().expand;
   path.append(el('summary','','完整路徑'),el('small','',filepath),button('copy','複製路徑',()=>action('copy')));
   const warning=el('div','w-warning','找不到檔案或無法存取');warning.dataset.linkWarning=index;warning.hidden=true;
   warning.append(button('reset','重新定位',()=>change(false)));
   const show=b=>menu(b,[
+   smart&&item('file','智慧開啟附件',()=>smart.open(ref)),
+   smart&&item('view','唯讀預覽',()=>smart.open(ref,'inline')),
    item(folder?'folder':'file',folder?'開啟資料夾':'開啟檔案',()=>action('open')),
    preview&&item('view','預覽文件',()=>preview.click()),item('folder','開啟所在位置',()=>action('show')),el('hr'),
    item('copy',folder?'複製資料夾名稱':'複製檔名',()=>window.workspaceAPI.draftLocation(filepath,'name').catch(()=>context.failure('無法複製檔名'))),

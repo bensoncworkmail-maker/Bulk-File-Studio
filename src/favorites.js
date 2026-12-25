@@ -190,6 +190,9 @@
             label=fileIcon(item,cell,icons);
           }
           label.append(node('span','favorite-cell-text',value));cell.title=(key==='name'?(item.type==='folder'?'資料夾':'檔案')+' · ':'')+item.path+'\n'+(settings.favoriteOpenMode==='single'?'單擊':'雙擊')+(key==='name'?'開啟':'定位');
+          if(key==='name'&&item.type==='file'&&item.status==='ready')cell.addEventListener('keydown',event=>{
+            if(window.smartPreview?.shortcut(event,{area:'favorites',id:item.id}))event.stopImmediatePropagation();
+          },true);
           const activate=()=>key==='name'?open(item):run(()=>api.show(item.id));
           cell.addEventListener(settings.favoriteOpenMode==='single'?'click':'dblclick',event=>{if(!window.tableSelection?.modifier(event)&&!(settings.favoriteOpenMode==='single'&&selected.size>1))activate();});
           cell.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();event.stopPropagation();activate();}});
@@ -219,6 +222,7 @@
       });
       row.addEventListener('keydown',event=>{
         if(busy)return;
+        if(event.target===row&&selected.size<=1&&item.type==='file'&&item.status==='ready'&&window.smartPreview?.shortcut(event,{area:'favorites',id:item.id}))return;
         if(window.tableSelection?.selectAll(event)){
           event.preventDefault();event.stopPropagation();selected=new Set(visibleItems().map(item=>item.id));anchor=item.id;selectionUI();
         }else if(event.target===row&&event.key==='Enter'){event.preventDefault();row.querySelector('[title="查看詳情"]')?.click();}else if(event.target===row&&event.key===' '){event.preventDefault();selectRow(event,item,!selected.has(item.id));}
@@ -430,6 +434,8 @@
     const actions=[
       {icon:'view',label:'開啟',disabled:item.status!=='ready',run:()=>open(item)},
       {icon:'folder',label:'顯示所在位置',disabled:item.status!=='ready',run:()=>run(()=>api.show(item.id))},
+      ...(window.smartPreview&&ids.length===1&&item.type!=='folder'?[{icon:'view',label:'智慧開啟',disabled:item.status!=='ready',run:()=>window.smartPreview.open({area:'favorites',id:item.id})},
+       {icon:'view',label:'唯讀預覽',disabled:item.status!=='ready',run:()=>window.smartPreview.open({area:'favorites',id:item.id},'inline')}]:[]),
       ...(window.fileCompareUI?[{icon:'branch',label:'帶入檔案比較',disabled:ids.length>2,run:()=>window.fileCompareUI.fromFavorites(ids)}]:[]),
       ...(window.stickerSettingsUI?.enabled('favorites')?[{icon:'pin',label:'釘選為桌面便條',run:()=>run(async()=>{
        await window.stickerSettingsUI.pin('favorites',{id:item.id,kind:'favorite'});

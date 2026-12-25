@@ -59,7 +59,33 @@
   if(row.status==='different'&&row.canReview&&!binary(row))return;
   return sides.find(side=>row[side]?.kind==='file'&&!row[side].archived);
  }
+ function smartFile(row,method='smart',explicit){
+  if(!currentList()||busy||dirty())return;
+  if(!window.smartPreview||row.folderInfo||!plan.complete||plan.method!=='full')return showDetail(row);
+  const {token,revision}=plan;
+  const files=sides.filter(side=>row[side]?.kind==='file'&&(!explicit||explicit===side)).map(side=>({
+   label:side==='left'?'左側':'右側',side,path:fullPath(row,side),size:size(row[side].size),
+   open:()=>window.smartPreview.open({area:'compare',token,revision,id:row.id,side},method,valid=>{
+    if(plan?.token!==token)return;
+    if(valid){status('外部檢視結束，來源未變更。');return;}
+    const pageBefore=page,relative=row.relativePath;
+    reset();status('來源已變更，先前決定已失效。請重新比較。',true);
+    const bar=box('bar sp-note',node('span','來源已變更，先前決定已鎖定。'),act('重新比較','refresh',()=>void task(async()=>{
+     await compare(true);
+     if(!plan?.complete)return;
+     if(pageBefore&&listing.last>=pageBefore){page=pageBefore;await refresh();}
+     const found=listing.rows.find(r=>r.relativePath===relative);
+     if(found){selection.selected.add(found.id);selection.paint();focusDifference(found);}
+    })));
+    tools.after(bar);
+   })
+  }));
+  if(!files.length)return showDetail(row);
+  if(files.length===1)return files[0].open();
+  window.smartPreview.choose(row.relativePath.split('/').pop(),files,method,row.canReview&&!binary(row)?()=>openReview(row):null);
+ }
  function previewSide(row,side){
+  if(window.smartPreview&&plan?.method==='full'&&plan.complete)return smartFile(row,'inline',side);
   const {token,revision}=plan,req={token,revision,id:row.id,side};
   const valid=()=>currentList()&&plan?.token===token&&plan.revision===revision&&!dirty()&&!busy;
   if(!valid())return;
@@ -87,7 +113,7 @@
  }
  function clearPreview(){if(readyUX)closeFor($('preview-panel'));clearDelivery();preview=null;$('preview-panel').hidden=true;control();}
  function currentList(){return listing&&displayedSequence===listSequence&&listing.token===plan?.token&&listing.revision===plan.revision;}
- function reset(){clearTimeout(searchTimer);expanded.clear();currentId='';listSequence++;activeDifference='';plan=null;listing=null;page=0;scope='';selection.clear();clearPreview();renderRows();}
+ function reset(){root.querySelector('.sp-note')?.remove();clearTimeout(searchTimer);expanded.clear();currentId='';listSequence++;activeDifference='';plan=null;listing=null;page=0;scope='';selection.clear();clearPreview();renderRows();}
  function control(){
   for(const field of root.querySelectorAll('button,input,select,textarea'))field.disabled=busy||field.dataset?.permanentDisabled==='true';
   const ready=model.sources.every(Boolean),hasPlan=Boolean(plan),allowed=Boolean(plan?.complete&&!plan.readOnly),selected=selection.selected.size;
@@ -399,12 +425,12 @@
  }
  $('rows').addEventListener('keydown',event=>{
   const tr=event.target;
-  if(tr.parentElement!==$('rows')||tr!==document.activeElement||busy||!currentList()||event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+  if(tr.parentElement!==$('rows')||tr!==document.activeElement||busy||!currentList()||event.defaultPrevented||event.isComposing||event.altKey||(event.ctrlKey&&event.key!=='Enter')||event.metaKey||event.shiftKey)return;
   if(document.querySelector('dialog[open],#favorite-context-menu:not(.hidden)'))return;
   const index=tr.sectionRowIndex,row=listing.rows[index];
   if(!row||row.id!==tr.dataset.compareRow||dirty())return;
-  if(event.key==='Enter'){
-   event.preventDefault();inspectRow(row);
+  if(event.key==='Enter'||event.key===' '){
+   event.preventDefault();if(event.key===' ')event.stopPropagation();if(row.folderInfo||!window.smartPreview)inspectRow(row);else smartFile(row,event.ctrlKey?'reveal':event.key===' '?'inline':'smart');
   }else if(event.key==='F7'||event.key==='F8'){
    event.preventDefault();
    void task(async()=>{
@@ -420,7 +446,7 @@
     (delta===1?$('rows').firstElementChild:$('rows').lastElementChild)?.focus();
    });
   }
- });
+ },true);
  function focusDifference(row){
   if(!row){status('目前篩選範圍內沒有更多差異。');return;}
   activeDifference=row.id;currentId=row.id;if(!details.hidden)showDetail(row);counter.textContent='差異 '+(activeIndex()+1)+' / '+listing.differences;
@@ -432,6 +458,7 @@
   status('已定位差異：'+row.relativePath);
  }
  async function compare(approved=false){
+  root.querySelector('.sp-note')?.remove();
   if(approved!==true&&!guardChange())return;
   const rulesText=$('exclude').value;
   const roots=sides.map(s=>[$('prefix-'+s).value,$('secret-'+s).value]);
@@ -927,7 +954,8 @@
  const only=button('僅來源',()=>{root.classList.toggle('fc-only');paint();});
  const ruleButton=act('排除規則','filter',()=>rulePanel());
  ruleButton.setAttribute('aria-label','比較規則');
- const tools=box('tools',sourcesBtn,icon($('swap'),'swap',true),$('method'),ruleButton,icon($('prev-diff'),'up',true),counter,icon($('next-diff'),'down',true),search,filterBtn,box('push'),$('inspect'),$('tree'),detailsButton,focus,display,icon($('run'),'play'),icon($('rerun'),'refresh'));
+ const smartPrefs=act('預覽偏好','gear',()=>window.smartPreview?.preferences());
+ const tools=box('tools',sourcesBtn,icon($('swap'),'swap',true),$('method'),ruleButton,icon($('prev-diff'),'up',true),counter,icon($('next-diff'),'down',true),search,filterBtn,box('push'),smartPrefs,$('inspect'),$('tree'),detailsButton,focus,display,icon($('run'),'play'),icon($('rerun'),'refresh'));
  if(['quick','basic'].includes(layoutState.method))$('method').value=layoutState.method;
  $('method').options[0].textContent='完整比較';$('method').title='完整比較採用 SHA-256';
  $('run').lastChild.textContent='開始比較';
@@ -1046,14 +1074,20 @@
    const menu=[{caption:multiple?'已選 '+ids.length+' 項':r.relativePath.split('/').pop()+' · '+rowStatus(r)}];
    function command(key,icon,label=available.get(key)){return {label,icon,run:()=>void invoke(key).catch(e=>status(e.message,true))};}
    if(!multiple){
+    const canOpen=!!window.smartPreview&&plan.method==='full'&&plan.complete&&!r.folderInfo;
+    if(canOpen)menu.push(command('smart','branch','智慧開啟'),command('inline','view','內建唯讀預覽'),command('reveal','folder','定位原檔'));
     const preferred=preferredSide(r);
-    if(preferred&&available.has('preview-'+preferred)&&!media(r))menu.push(command('preview-'+preferred,'view',previewLabel(r,preferred)));
+    if(!canOpen&&preferred&&available.has('preview-'+preferred)&&!media(r))menu.push(command('preview-'+preferred,'view',previewLabel(r,preferred)));
     if(available.has('review')&&!binary(r))menu.push(command('review','view'));
     if(media(r))menu.push(command('review','view','查看圖片／Excel'));
     menu.push(command('detail','stack'));
     for(const side of sides){
      const children=['preview','locate','archive','copy'].map(k=>k+'-'+side).filter(k=>available.has(k)).map(k=>command(k,k.startsWith('preview')?'view':k.startsWith('copy')?'copy':'folder'));
-     menu.push({label:side==='left'?'左側來源':'右側來源',icon:side==='left'?'back':'next',children,disabled:!children.length,reason:'此側沒有可用的來源',separator:side==='left'});
+     if(canOpen&&r[side]?.kind==='file'){
+      children.unshift(command('smart-'+side,'branch','智慧開啟'));
+      if(!available.has('preview-'+side))children.unshift(command('preview-'+side,'view','內建唯讀預覽'));
+     }
+     menu.push({label:(side==='left'?'左側來源':'右側來源')+(r[side]?'':' · 不存在'),icon:side==='left'?'back':'next',children,disabled:!children.length,reason:'此側沒有可用的來源',separator:side==='left'});
     }
     menu.push({label:'複製',icon:'copy',children:['name','relative','copy-left','copy-right'].filter(k=>available.has(k)).map(k=>command(k,'copy'))});
    }
@@ -1085,6 +1119,7 @@
     return task(()=>decide(ids,key,multiple?null:r));
    }
    const [action,side]=key.split('-');
+   if(['smart','inline','reveal'].includes(action))return smartFile(r,action,side);
    if(action==='archive')return task(()=>api.command('locate-archive',{...req,side}));
    if(action==='preview')return previewSide(r,side);
    if(action==='locate')return task(()=>api.command('document',{...req,side,action}));

@@ -887,6 +887,7 @@
    const actions=el('div',undefined,'notes-tools');
    if(options.notesShowFileLinkButtons)actions.append(button('開啟',()=>action('open')),button('定位',()=>action('show')));
    if(showCopy)actions.append(button('複製路徑',()=>action('copy')));
+   if(link.type==='file'&&window.smartPreview)actions.append(button('智慧開啟',()=>window.smartPreview.open({area:'notes',id:record.id,index})));
    if(link.type==='file')actions.append(button('預覽',()=>window.productivityUI?.previewLink(record.id,index)));
    row.append(actions);
    if(modern())W.attachment(row,{record,index,link,filepath,sheet:sheetMap.get(record.sheetId).name,action,

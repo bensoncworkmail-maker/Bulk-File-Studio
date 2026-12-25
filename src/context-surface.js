@@ -5,7 +5,7 @@ const path=require('node:path');
 const active=new WeakMap(),secured=new WeakSet();
 const keys={'搜尋':'Ctrl+F','搜尋選取文字':'Ctrl+F','跳至行號':'Ctrl+G','複製選取文字':'Ctrl+C',
  '上一處差異':'Alt+↑','下一處差異':'Alt+↓','套用至左側':'Alt+←','套用至右側':'Alt+→'};
-const validCaption=s=>typeof s==='string'&&/^(左側|右側)( · (目標現有|ZIP 新版))? · (第 \d{1,9} 行|無對應行)$/.test(s)?s:'文字比較';
+const validCaption=s=>typeof s==='string'&&/^(左側|右側)( · (目標現有|ZIP 新版))? · (第 \d{1,9} 行|無對應行|已選 \d{1,9} 行)( · 區塊 \d{1,9})?$/.test(s)?s:'文字比較';
 function popup(Menu,items,win,point={},caption='更多操作',done=()=>{}){
  const {WebContentsView}=require('electron');
  const native=()=>{

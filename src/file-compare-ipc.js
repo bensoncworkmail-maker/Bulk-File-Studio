@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 const delivery=require('./compare-delivery'),{assertLocalPath}=require('./offline-policy');
 const {FileCompare}=require('./file-compare-core');
 const {safePath}=require('./file-compare-source');
-function register({handle,root,dialog,parent,fileOperation,textCompare,progress,favorites,tracking,zipUpdate,previewDocument,locate}){
+function register({handle,root,dialog,parent,fileOperation,textCompare,progress,favorites,tracking,zipUpdate,previewDocument,locate,smart}){
  const service=new FileCompare(root,{progress});
  const settingsImport=require('./compare-settings').importer();
  function locations(){
@@ -222,6 +222,50 @@ function register({handle,root,dialog,parent,fileOperation,textCompare,progress,
     }else await service.setOutput(value);return state();
    }
    case 'preview':return service.preview(value||{});case 'preview-page':return service.previewPage(value?.token,value?.page,value?.query,value?.type);
+   case 'smart-document':{
+    idle();
+    const v=value||{},source=require('./file-compare-source');
+    const resolve=async()=>{
+     if(v.area==='compare'){
+      service.assertIdle();
+      const p=service.get(v.token,v.action==='verify'?undefined:v.revision);
+      if(p.method!=='full'||!p.complete||!['left','right'].includes(v.side))throw Error('請先完成完整比較。');
+      const entry=p.byId.get(v.id)?.[v.side];
+      if(!entry?.file||entry.kind!=='file'||entry.error)throw Error('沒有可用的檔案。');
+      if(v.action==='handoff'&&p.readOnly)throw Error('此比較僅供唯讀檢視。');
+      try{
+       if(entry.archive)await require('./compare-archive').verify(service,entry);
+       else await source.verifyFile(entry,service.root,()=>service.check(),service.writeLimit);
+      }catch(error){
+       if(service.plan===p&&!service.busy&&!service.update.busy)service.invalidate();
+       throw Error('來源已變更或無法讀取，請重新比較。');
+      }
+      service.get(p.token,v.action==='verify'?undefined:v.revision);
+      return {...entry,outer:entry.archive?.path};
+     }
+     let file;
+     if(v.area==='favorites'){
+      const store=favorites(),item=store.get(v.id,true);
+      if(store.state(item).status!=='ready')throw Error('請重新連結收藏。');
+      file=item.path;
+     }else if(v.area==='tracking'){
+      if(!Number.isSafeInteger(v.index)||v.index<0)throw Error('無效的追蹤項目。');
+      file=tracking().selection(v.id,v.token,[v.index]).paths[0];
+     }else if(v.area==='notes'){
+      const doc=smart.notes(),record=doc.records.find(r=>r.id===v.id&&require('./notes-model').live(doc,r));
+      const link=Number.isSafeInteger(v.index)&&v.index>=0&&record?.fileLinks?.[v.index];
+      if(!link||link.type!=='file')throw Error('文件連結已移除。');
+      file=link.favoriteId?favorites().get(link.favoriteId,true).path:link.path;
+     }else throw Error('不支援的工作區');
+     file=safePath(file,root);
+     const stat=await fs.promises.lstat(file,{bigint:true});
+     if(!stat.isFile()||stat.nlink!==1n)throw Error('僅支援一般檔案。');
+     const stamp=source.identity(stat);
+     if(v.action!=='inspect'&&(v.stamp!==stamp||v.expected!==file))throw Error('已選取的檔案有變更，請重新選取。');
+     return {file,size:Number(stat.size),mtime:Number(stat.mtimeMs),stamp};
+    };
+    return require('./smart-preview').request(v,resolve,{...smart,locate});
+   }
    case 'document':{const file=await service.documentPath(value?.token,value?.id,value?.side);if(value.action==='preview'&&previewDocument)return previewDocument(file);if(value.action==='locate'&&locate){locate(file);return {opened:true};}throw Error('不支援的文件操作');}
    case 'review':{
     idle();if(!Number.isInteger(value?.revision))throw Error('缺少比較決定版本');const p=service.writable(value?.token,value?.revision),row=p.byId.get(value?.id);if(!row||row.status!=='different'||row.left?.kind!=='file'||row.right?.kind!=='file')throw Error('此項目不可進行文字審查');

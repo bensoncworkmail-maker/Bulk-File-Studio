@@ -271,6 +271,7 @@
      callbacks.showToast('已釘選桌面便條');
     }catch(error){callbacks.showFailure('無法釘選桌面便條',error);}
    }}]:[]),
+   ...(window.smartPreview&&one&&token&&query.snapshot.rows[index]?.type==='file'?[{icon:'view',label:'智慧開啟',run:()=>window.smartPreview.open({area:'tracking',id:query.id,token,index})},{icon:'view',label:'唯讀預覽',run:()=>window.smartPreview.open({area:'tracking',id:query.id,token,index},'inline')}]:[]),
    ...(window.fileCompareUI?[{label:'帶入檔案比較',disabled:count>2||!token,run:()=>window.fileCompareUI.fromTracking({id:query.id,token,indices:[...selected]})}]:[]),
    {label:'複製完整路徑 · Ctrl+C',run:()=>action('copy')},{label:'複製檔名 · Ctrl+Shift+C',run:()=>action('copy-names')},{label:'複製所在資料夾',run:()=>action('copy-folders')},{label:'複製所選表格（可貼到試算表）',run:()=>action('copy-table')},
    {label:'重新命名… · F2',disabled:!one,run:renameItem},{label:'批次改名…',run:()=>action('rename')},{label:'批次搬移… · Ctrl+Shift+M',run:()=>action('move')},{label:'保留為一般收藏',run:()=>action('favorite')},{label:'移至資源回收筒… · Delete',run:()=>action('trash')},
@@ -425,6 +426,10 @@
   if(ctrl&&!event.shiftKey&&key==='f'){event.preventDefault();event.stopPropagation();if(layout&&window.settingsUI?.get().everythingToolsExpanded===false)updateView({everythingToolsExpanded:true},true);const field=$('everything-tracking-filter');field.focus();field.select?.();return;}
   const target=event.target,input=target.closest('input');
   if(target.closest('textarea,select,[contenteditable]')||input&&input.type!=='checkbox')return;
+  if(selected.size===1&&!target.closest('button,a,input')){
+   const query=current(),index=[...selected][0];
+   if(query?.snapshot?.rows[index]?.type==='file'&&window.smartPreview?.shortcut(event,{area:'tracking',id:query.id,token:query.snapshot.token,index}))return;
+  }
   let run;
   if((key==='contextmenu'||key==='f10'&&event.shiftKey)&&selected.size)run=()=>rowMenu(event,[...selected][0]);
   else if(ctrl&&key==='a')run=()=>selectResults(event.shiftKey?'invert':'all');

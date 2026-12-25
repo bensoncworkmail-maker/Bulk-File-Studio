@@ -112,6 +112,7 @@
      const action=code.nextElementSibling;
      if(action)action.hidden=code.dataset.linePreview!=='truncated'&&code.scrollHeight<=code.clientHeight+1&&code.scrollWidth<=code.clientWidth+1;
     }
+    node.measureReading?.();
     const position=start+local,actual=node.getBoundingClientRect?.().height;
     if(actual>0&&Math.abs(actual-(offsets[position+1]-offsets[position]))>.25){
      measured.set(indices[position],actual);
@@ -155,6 +156,7 @@
   if(typeof window.ResizeObserver==='function')new window.ResizeObserver(schedule).observe(viewport);
   return {
    configure,
+   remeasure(){first=-1;render(scroll(),true);},
    set(source,visible,next,anchor){
     cancelPending();
     rows=source;indices=visible;geometry='';

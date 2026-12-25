@@ -478,7 +478,10 @@ app.whenReady().then(() => {
       const menu=Menu.buildFromTemplate(items.map(({id,...item})=>({...item,click:()=>resolve(id)})));
       menu.popup({window:win,callback:()=>setImmediate(()=>resolve(null))});
     })});
-  require('./file-compare-ipc').register({handle,textCompare,zipUpdate,root:app.getPath('userData'),dialog,parent:()=>win,fileOperation,progress:value=>send(win,'file-compare-progress',value),previewDocument:filepath=>productivity.previewFile(filepath,'window'),locate:filepath=>shell.showItemInFolder(filepath),favorites:()=>favorites,tracking:()=>everythingTracking});
+  require('./file-compare-ipc').register({handle,textCompare,zipUpdate,root:app.getPath('userData'),dialog,parent:()=>win,fileOperation,progress:value=>send(win,'file-compare-progress',value),previewDocument:filepath=>productivity.previewFile(filepath,'window'),
+   smart:{showPDF:data=>productivity.showPDF(data),open:file=>shell.openPath(file),
+    edit:(file,index)=>launchWithShell(()=>require('./smart-preview').openEditor(file,index)),notes:()=>notesStore().get().document},
+   locate:filepath=>shell.showItemInFolder(filepath),favorites:()=>favorites,tracking:()=>everythingTracking});
   promptBuilder=require('./prompt-builder').register({
    handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipboard,settings:()=>desktop.settings,desktop,mainWindow:()=>win,
    showPage:target=>{
