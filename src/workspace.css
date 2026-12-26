@@ -374,3 +374,10 @@ dialog.notes-image-preview.dialog-has-size img{width:100%;height:100%;max-height
 .file-tool-modes strong{margin-right:8px}
 .file-tool-modes [aria-pressed=true]{border-color:var(--accent);color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
 .file-tool-modes .notes-hint{margin:0 0 0 auto}
+
+.w-media-tabs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-bottom:1px solid var(--line);margin-bottom:10px}
+.w-media-tabs button[aria-pressed=true]{color:var(--accent,#6644c7);box-shadow:inset 0 -2px currentColor;border-radius:0}
+.w-media-summary:empty,.w-media-grid:empty{display:none}
+.w-media-summary>.notes-record-images,.w-media-grid>.notes-record-images{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(124px,100%),1fr));gap:10px}
+.w-media-summary .notes-image-zoom,.w-media-grid .notes-image-zoom{width:100%;max-width:none}
+.w-media-summary>button{margin-inline-start:auto}

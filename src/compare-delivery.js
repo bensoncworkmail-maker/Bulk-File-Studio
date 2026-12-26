@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('node:fs/promises'),path=require('node:path'),{randomUUID}=require('node:crypto');
+const fs=require('./physical-fs').promises,path=require('node:path'),{randomUUID}=require('node:crypto');
 const {LIMITS,entryPath,reserveName,zipNameKey,within,fingerprint}=require('./zip-update');
 const source=require('./file-compare-source');
 const zip=require('./zip-create');
@@ -41,7 +41,7 @@ async function prepare(service,request,folder){
 }
 function get(service,token){
  const d=service.delivery;
- if(!d||token!==d.token)throw Error('請重新預覽交付');
+ if(!d||token!==d.token)throw Error('交付預覽已失效，請重新預覽交付');
  service.writable(d.plan.token,d.revision);
  return d;
 }

@@ -70,8 +70,9 @@
    if(footer)footer.append(grip);
    else{row.append(grip);dialog.append(row);}
    new MutationObserver(()=>{
-    if(dialog.open)apply(dialog,window.settingsUI.get().dialogSizes[dialog.id]);
+    if(dialog.open)apply(dialog,remember()?window.settingsUI.get().dialogSizes[dialog.id]:null);
    }).observe(dialog,{attributes:true,attributeFilter:['open']});
+   const remember=()=>dialog.id!=='notes-record-dialog'||window.settingsUI.get().notesWorkspace?.rememberEditor!==false;
    let drag;
    const bounded=(w,h)=>({
     width:Math.round(Math.max(Math.min(280,innerWidth-24),Math.min(innerWidth-24,w))),
@@ -92,7 +93,7 @@
    function finish(event){
     if(drag?.id!==event.pointerId)return;
     const {size}=drag;drag=null;
-    if(size)save(dialog.id,size).catch(error=>status.textContent=error.message);
+    if(size&&remember())save(dialog.id,size).catch(error=>status.textContent=error.message);
    }
    grip.addEventListener('pointerup',finish);grip.addEventListener('lostpointercapture',finish);
    grip.addEventListener('keydown',event=>{
@@ -101,6 +102,7 @@
     const box=dialog.getBoundingClientRect(),step=event.shiftKey?40:12;
     const size=bounded(box.width+({ArrowLeft:-step,ArrowRight:step}[event.key]||0),
      box.height+({ArrowUp:-step,ArrowDown:step}[event.key]||0));
+    if(!remember()){apply(dialog,size);return;}
     save(dialog.id,size).catch(error=>status.textContent=error.message);
    });
   }

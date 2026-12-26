@@ -244,3 +244,47 @@ test('creating ZIP can switch just its named output location and remembers it wi
  const reopened=await openCreate(start().invoke);
  assert.equal(reopened('zip-create-target-path').textContent,source);
 });
+
+test('batch subfolders are previewed without writes and created only on publish', async t => {
+  const { config, target, start } = fixture(t);
+  const copied = [], { invoke } = start({ copyArchives: list => copied.push(...list) });
+  const value = { ...config, batchSubfolder: 'HR API' };
+  await invoke('create-preview', value);
+  assert.deepEqual(fs.readdirSync(target), []);
+  const result = await invoke('create-run', value);
+  assert.equal(path.dirname(result.path), path.join(target, 'HR API'));
+  await invoke('create-copy', [result.path]);
+  assert.deepEqual(copied, [result.path]);
+  await assert.rejects(invoke('create-copy', [config.source]));
+  for (const batchSubfolder of ['..', 'x/y', 'CON', 'x\\y', 'x.', '/tmp']) {
+    await assert.rejects(invoke('create-run', { ...config, batchSubfolder }));
+  }
+});
+test('Explorer selects only successful output files or their direct subfolders', async t => {
+  const {config,target,start}=fixture(t);
+  const calls=[];
+  const {invoke}=start({reveal:(root,items)=>calls.push({root,items})});
+  const a=await invoke('create-run',config),b=await invoke('create-run',config);
+  const files=[a.path,b.path];
+  await invoke('create-reveal',{files});
+  assert.deepEqual(calls[0],{root:target,items:files});
+  await invoke('create-reveal',{root:path.dirname(target),files});
+  assert.deepEqual(calls[1].items,[target]);
+  await assert.rejects(invoke('create-reveal',{root:path.dirname(path.dirname(target)),files}),/不一致/);
+  await assert.rejects(invoke('create-reveal',{files:[path.join(target,'old.zip')]}),/本次/);
+  fs.unlinkSync(a.path);
+  assert.equal((await invoke('create-reveal',{files})).missing,1);
+  assert.deepEqual(calls[2].items,[b.path]);
+});
+
+test('Batch reveal routes a single file through locate and reports background Explorer for multi-select',async t=>{
+ const {config,start}=fixture(t),located=[];
+ const {invoke}=start({locate:file=>located.push(file),reveal:async()=>'background'});
+ const a=await invoke('create-run',config),b=await invoke('create-run',config);
+ assert.equal((await invoke('create-reveal',{files:[a.path]})).selected,1);
+ assert.deepEqual(located,[a.path]);
+ assert.deepEqual(await invoke('create-reveal',{files:[a.path,b.path]}),{selected:0,missing:0,background:true,reason:'unconfirmed'});
+ fs.unlinkSync(a.path);
+ assert.deepEqual(await invoke('create-reveal',{files:[a.path,b.path]}),{selected:1,missing:1});
+ assert.deepEqual(located,[a.path,b.path]);
+});

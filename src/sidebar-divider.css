@@ -1,0 +1,46 @@
+/* Draw a single stroke over the boundary, independent of its hit target. */
+:is(#file-compare-page>.split-handle,#text-compare-page .tc-side-grip,#favorites-page #tag-panel-resizer,#notes-page #notes-panel-resizer,#workspace-favorite-tag-resizer,#tracking-page .everything-tracking-layout>.split-handle,#zip-update-page .zj-edge,#zip-update-page .zv-grip) {
+ width:10px!important;cursor:col-resize;touch-action:none;opacity:1!important;
+ border:0!important;background:linear-gradient(var(--line),var(--line)) center/1px 100% no-repeat!important;
+ &:hover {background:linear-gradient(var(--studio-hover),var(--studio-hover)) center/2px 100% no-repeat!important}
+ &:is(:active,:focus-visible,.dragging){background:linear-gradient(var(--accent),var(--accent)) center/2px 100% no-repeat!important}
+ &::after{display:none!important}
+}
+body.w206 #notes-layout #notes-sidebar,#favorites-page .favorites-sidebar,#tracking-page.et209 aside,#zip-update-page .zj-rail{border-right-color:transparent!important}
+#favorites-page .tag-panel-resizer{left:-5px!important}
+body.w206 #notes-panel-resizer{transform:translateX(-5px)!important}
+#tracking-page .everything-tracking-layout>.split-handle{margin-left:-5px}
+
+/* DS321–350. Place the divider on the container so rounded buttons can focus
+   and hover without clipping their bottom edge. */
+body :is(#file-compare-page,#text-compare-page,#tracking-page,#favorites-page,#zip-update-page) .studio-side-foot,
+body.w206 #notes-sidebar #w-sidebar-bottom {
+ flex:none;display:flex;flex-direction:column;gap:2px;border-radius:0;
+ padding:8px 12px 12px;border-top:1px solid var(--line);min-width:0
+}
+#file-compare-page .fc-side-foot,#text-compare-page .tc-side>.studio-side-foot,
+#tracking-page.et209 .et-side>.studio-side-foot,#favorites-page .favorites-sidebar>.studio-side-foot {
+ margin-inline:-12px
+}
+#tracking-page.et209 .et-side,#favorites-page .favorites-sidebar,#text-compare-page .tc-side{
+ padding-inline:12px!important;padding-bottom:0!important
+}
+#text-compare-page .tc-side{border-right:0}
+body :is(#file-compare-page,#text-compare-page,#tracking-page,#favorites-page,#zip-update-page) .studio-side-foot>button{
+ display:flex;align-items:center;justify-content:flex-start;text-align:left;
+ width:100%;gap:10px;border:none!important;padding:5px 10px;margin:0;min-height:36px;height:auto;
+ white-space:normal;line-height:1.4;border-radius:7px;background:transparent;box-shadow:none
+}
+body :is(#file-compare-page,#text-compare-page,#tracking-page,#favorites-page,#zip-update-page) .studio-side-foot>button:hover{background:var(--surface-2);color:var(--accent)}
+body #w-header #w-pins .w-btn:not(.w-active,:hover,:disabled),body #w-header #w-pages:not(.w-active,:hover),
+body .studio-tabs>.studio-tab:not(.active,:hover,:disabled){color:var(--muted)}
+:root[data-theme=light] body #w-header #w-pins .w-btn:not(.w-active,:hover,:disabled),
+:root[data-theme=light] body #w-header #w-pages:not(.w-active,:hover){color:#566176}
+body #w-header #w-pins .w-btn:disabled{opacity:.5}
+body .favorite-context-menu button,body #w-menu button{min-height:36px}
+body .favorite-context-menu:has(.sc-caption){min-width:min(250px,90vw);overflow-x:hidden}
+.favorite-context-menu .sc-caption{font-size:13px;color:var(--muted);padding:6px 10px;white-space:nowrap;max-width:300px;text-overflow:ellipsis;overflow:hidden}
+body .favorite-context-menu button svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.65}
+@media(forced-colors:active){
+ body .split-handle:focus-visible,.tc-side-grip:focus-visible{outline:2px solid Highlight}
+}

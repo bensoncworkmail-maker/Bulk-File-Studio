@@ -1,403 +1,534 @@
 'use strict';
-(() => {
- const api=window.draftAPI,structured=window.structuredNoteModel,$=id=>document.getElementById(id);
- const type=$('draft-type');
- let pendingSelection=null,initialized=false,stickerIds=new Set();
- api.onSelect?.(id=>{pendingSelection=id;openPendingSelection();});
- let itemsEditor;
- const title=$('title'),body=$('body'),sheet=$('sheet'),master=$('master'),status=$('status');
- let current=null,summaries=[],sheets=[],timer,writing,busy=false,closeRequested=false,closing=false;
- let listFocusRequested=false,draftSplit,stickerUpdate=null;
- let mastersRequest=0,attachmentsRequest=0,preferences={draftLocalShortcuts:true,draftReminders:true,draftBodyLimit:100000,draftImageHeight:96},bodyResizeTimer;
- const conflictMessage='便條已更新這份草稿。可先複製未儲存的文字，再載入最新草稿。';
- const message=error=>String(error.message||error).replace(/^Error invoking remote method '[^']+': (?:Error: )?/i,'');
- function report(text,error=false){status.textContent=text;status.dataset.error=String(error);}
- function el(tag,text){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;}
- function option(value,text){const node=el('option',text);node.value=value;return node;}
- for(const [key,label] of Object.entries(structured.TYPES))type.append(option(key,label));
- function draftItems(){return itemsEditor?.value()||[];}
- function renderItems(items){
-  const host=$('draft-items'),enabled=structured.isType(type.value);
-  host.hidden=!enabled;
-  $('draft-type-hint').hidden=type.value!=='timeline';
-  $('draft-type-hint').textContent='輸出時按日期排列';
-  itemsEditor=enabled?window.structuredNoteUI.editor(type.value,items,inputChanged):null;
-  if(itemsEditor)itemsEditor.element.dataset.type=type.value;
-  host.replaceChildren(...(itemsEditor?[itemsEditor.element]:[]));
- }
- type.addEventListener('change',()=>{
-  const previous=itemsEditor?.element.dataset.type||'text';
-  if(draftItems().length&&!window.confirm('切換類型會移除目前的清單項目。要繼續嗎？')){
-   type.value=previous;
-   return;
+// Native adapter. The scenario gallery swaps out the entire state and never calls the write queue.
+const api=window.draftAPI,versions=new Map(),pendingSelection=[],pendingStickers=new Set();
+const emptyPicture='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 32"><path fill="#e6e7ef" d="M0 0H48V32H0Z"/><path fill="#a5aec6" d="m7 26 10-13 8 10 6-8 9 11Z"/></svg>');
+const localKeys=['pinTags44','nav44','guide44','tagL44','tagR44','hideTL44','tagSort44','new43','bar43','image43','quick43','fmt43','pin43',...Object.keys(pref42),'splitOCR','theme','density','font','rw','left','right','manual','inline','sort','wrap','mono','thumb','md'];
+const prefKeys={lw:'draftListWidth',height:'draftBodyHeight',im:'draftImageHeight',limit:'draftBodyLimit',shortcuts:'draftLocalShortcuts',rem:'draftReminders',remember:'draftRememberWindow',ww:'draftWindowWidth',wh:'draftWindowHeight',after:'draftAfterTransfer',drop:'draftDropMode',preview:'draftPreviewMode',hot:'draftShortcut'};
+let pins=[],nativeBusy=false,closing=false,writeQueue=Promise.resolve(),lastPrefs={},initializing=true,externalSettings=null;
+const safeMessage=e=>String(e?.message||e).replace(/^Error invoking remote method .*?: Error: /,'');
+function nativeFailure(e){toast(safeMessage(e),'CircleAlert','',7500)}
+async function runNative(task,saveFirst=true){
+ if(nativeBusy||scene||initializing)return false;
+ nativeBusy=true;
+ const focused=document.activeElement;
+ document.body.inert=true;
+ try{
+  if(saveFirst&&!await flush()){if(conflict)showConflict();return false;}
+  await task();return true;
+ }catch(e){nativeFailure(e);return false;}
+ finally{
+  document.body.inert=false;nativeBusy=false;
+  if(document.activeElement===document.body){
+   const target=!$('veil').hidden?$('dialog'):focused?.isConnected?focused:q('#body .text');
+   target?.focus({preventScroll:true});
   }
-  renderItems([]);renderMapping(true);inputChanged();
- });
- function caption(draft){return draft.title.trim()||draft.summary.trim()||'未命名草稿';}
- function renderList(){
-  const buttons=summaries.map(draft=>{
-   const button=el('button',caption(draft));
-   button.type='button';button.dataset.draftId=draft.id;button.title=button.textContent;button.disabled=busy;
-   if(draft.id===current?.id)button.setAttribute('aria-current','true');
-   button.addEventListener('click',()=>{listFocusRequested=true;return run(async()=>showDraft(await api.read(draft.id)));});
-   return button;
-  });
-  $('drafts').replaceChildren(...buttons);
+  processEvents();
  }
- function remember(draft){
-  const {id,title,summary} = draft;
-  summaries=[{id,title,summary:summary??(draft.body.trim()||draft.items?.[0]?.label||'').slice(0,80)},...summaries.filter(item=>item.id!==id)];
-  renderList();
+}
+function panelPrefs(settings,initial=false){
+ let out=initial?{...defaults}:{...p};
+ for(const [k,name] of Object.entries(prefKeys))if(settings[name]!==undefined)out[k]=settings[name];
+ out.stickers=settings.desktopStickers?.sources?.draft!==false;
+ out.hot=out.hot.replace('CommandOrControl','Ctrl');
+ out.lw=Math.max(156,out.lw);
+ if(initial){
+  out.theme=settings.theme==='dark'?'dark':'light';out.font=clamp(+settings.fontSize||14,13,18);
+  try{
+   const pref=JSON.parse(localStorage.getItem('draft-view-214')||'{}');
+   for(const k of localKeys)if(typeof pref[k]===typeof defaults[k])out[k]=pref[k];
+   if(!Array.isArray(out.nav44))out.nav44=defaults.nav44.slice();else out.nav44=out.nav44.filter(k=>typeof k==='string'&&Object.hasOwn(pages44,k));
+   const choices={tagSort44:['use','name','scope','time'],new43:Object.keys(modes43),bar43:Object.keys(bars43),fmt43:Object.keys(fmt43),image43:['open','select'],face:Object.keys(fontList),weight:[400,500,600,700],alignText:['left','right','center'],
+    codeFace:['Consolas','Cascadia Code','Courier New','monospace'],tabSize:[2,4,8],thumbCols:['auto','1','2','3'],fitThumb:['cover','contain'],contentW:[0,760,920,1080,1320]};
+   for(const [k,options] of Object.entries(choices))if(!options.includes(out[k]))out[k]=defaults[k];
+   for(const [k,min,max] of [['quick43',1,10080],['size',12,32],['heightText',1.2,2.4],['spaceText',0,3],['para',4,32],['codeSize',11,28],['splitOCR',35,65]])out[k]=clamp(out[k],min,max);
+   if(pref.ask&&out.preview==='inline')out.preview='ask';
+   if(!Object.hasOwn(themes,out.theme))out.theme='light';
+   if(!Object.hasOwn(densities,out.density))out.density='normal';
+   out.rw=clamp(out.rw,275,640);out.font=clamp(out.font,13,18);
+  }catch{}
+ }else if(p.preview==='ask'&&out.preview==='inline')out.preview='ask';
+ return out;
+}
+async function storePrefs(next){
+ const patch={};
+ for(const [key,name] of Object.entries(prefKeys))if(lastPrefs[key]!==next[key])patch[name]=key==='preview'&&next.preview==='ask'?'inline':next[key];
+ if(lastPrefs.stickers!==next.stickers)patch.stickers=next.stickers;
+ if(Object.keys(patch).length){
+  if(Object.keys(patch).every(key=>['draftListWidth','draftBodyHeight'].includes(key)))await api.configure(patch);
+  else await api.setPanel(patch);
  }
- function applyStickerUpdate(){
-  if(!stickerUpdate||busy||writing||closing)return;
-  const update=stickerUpdate;stickerUpdate=null;
-  if(!current||current.id!==update.id||current.version>=update.version)return;
-  if(body.value!==current.body||current.version!==update.previousVersion){
-   clearTimeout(timer);$('reload-draft').hidden=false;
-   report(conflictMessage,true);
-   return;
-  }
-  current={...current,body:update.body,version:update.version};
-  if(update.attachments){
-   current.attachments=update.attachments;
-   renderAttachments();
-  }
-  body.value=update.body;
-  if(preferences.draftBodyLimit>0)body.maxLength=Math.max(preferences.draftBodyLimit,body.value.length);
-  updateCount();updateSend();
- }
- api.onStickerBodySaved?.(update=>{
-  if(!initialized)return;
-  if(update.id!==current?.id||update.version>current.version)remember(update);
-  if(update.id===current?.id){stickerUpdate=update;applyStickerUpdate();}
- });
- $('reload-draft').addEventListener('click',async()=>{
-  if(busy||writing||!current)return;
-  if(dirty()&&!window.confirm('載入最新草稿並放棄未儲存的修改？'))return;
-  setBusy(true);clearTimeout(timer);
-  try{showDraft(await api.read(current.id));report('已載入最新草稿');}
-  catch(error){report(message(error),true);}
-  finally{setBusy(false);applyStickerUpdate();openPendingSelection();}
- });
- function updateSticker(){
-  const button=$('pin-sticker'),pinned=stickerIds.has(current?.id);
-  button.hidden=preferences.desktopStickers?.sources.draft===false&&!pinned;
-  button.disabled=!current;
-  button.textContent=pinned?'取消便條釘選':'釘選便條';
-  button.setAttribute('aria-pressed',String(pinned));
- }
- function setStickerIds(ids){stickerIds=new Set(ids);updateSticker();}
- api.onStickerPins?.(setStickerIds);
- $('pin-sticker').addEventListener('click',()=>run(async()=>{
-  if(!current)return;
-  const pinned=!stickerIds.has(current.id);
-  setStickerIds(await api.pinSticker(current.id,current.version,pinned));
-  report(pinned?'已釘選桌面便條':'已取消便條釘選');
+ localStorage.setItem('draft-view-214',JSON.stringify({...Object.fromEntries(localKeys.map(k=>[k,next[k]])),ask:next.preview==='ask'}));
+ lastPrefs={...next};
+}
+const leaf=path=>path.split(/[\\/]/).pop();
+function fromStore(data){
+ const view=data.layout||{},files=data.attachments.map((a,i)=>({
+  id:a.key,name:view.names?.[i]||leaf(a.path),kind:a.type==='folder'?'folder':/\.(png|jpe?g|webp|gif|bmp)$/i.test(a.path)?'image':'file',
+  pasted:!!a.image,mode:a.image?'paste':a.mode||(a.managed?'copy':'link'),src:a.key,path:a.path,origin:a.originalPath,size:0
  }));
- function updateSend(){
-  $('send').disabled=!current||!sheet.value||(!$('master-field').hidden&&!master.value)||
-   (!title.value.trim()&&!body.value.trim()&&!draftItems().length&&!current.attachments.length);
+ const seen={},views={},restored={};
+ for(const item of view.boards||[])if(files[item.index]?.pasted)files[item.index].board=item.board;
+ for(const ref of view.refs||[]){
+  const f=files[ref.index];
+  if(!f||!isImg(f))continue;
+  const key=refKey(f.id,seen);
+  const {width=0,align='center',x,group,even,solo,fold,priorFold}=ref;
+  views[key]={w:width,align,x,group,even,solo,fold};
+  if(priorFold!==undefined)restored[key]=priorFold;
  }
- function renderAttachments(){
-  const target=$('attachments'),images=$('draft-images'),request=++attachmentsRequest;
-  target.replaceChildren();
-  images.replaceChildren();images.hidden=true;
-  $('send-attachments-field').hidden=!current?.attachments.length;
-  if(!current)return;
-  for(const [index,item] of current.attachments.entries()){
-   const numbered=item.image&&/(?:貼上的圖片 |[0-9a-f-]{36}-)([0-9]{1,6})\.png$/.exec(item.path);const name=item.image?(numbered?'貼上的圖片 '+Number(numbered[1]):'貼上的圖片 '+(images.children.length+1)):item.path;
-   const remove=el('button','移除');remove.type='button';remove.title='解除附件連結，保留檔案或資料夾';remove.setAttribute('aria-label','移除 '+name);
-   remove.addEventListener('click',()=>changeAttachments(()=>api.remove(current.id,current.version,index)));
-   if(item.image){
-    const figure=el('figure'),preview=el('img'),caption=el('figcaption'),zoom=el('button');
-    const label=el('span',name);preview.alt='';
-    zoom.className='draft-image-zoom';zoom.type='button';zoom.hidden=true;
-    zoom.title='放大查看 '+name;zoom.setAttribute('aria-label',zoom.title);zoom.setAttribute('aria-haspopup','dialog');
-    zoom.addEventListener('click',()=>showPreview({type:'image',name,data:preview.src}));
-    zoom.append(preview);caption.append(label,remove);figure.append(zoom,caption);images.append(figure);images.hidden=false;
-    api.image(current.id,index).then(source=>{if(request===attachmentsRequest){preview.src=source;zoom.hidden=false;}})
-     .catch(()=>{if(request===attachmentsRequest)label.textContent+='（無法預覽）';});
-    continue;
-   }
-   const row=el('li'),label=el('span',name),previewButton=el('button','預覽'),inline=el('img');
-   label.title=item.originalPath?'草稿儲存位置：'+item.path+'\n原位置：'+item.originalPath:name;if(item.managed)label.textContent='草稿附件 · '+item.path.split(/[\\/]/).pop();inline.hidden=true;inline.alt=name;
-   previewButton.type='button';previewButton.title='預覽 '+name;previewButton.setAttribute('aria-expanded','false');
-   previewButton.addEventListener('click',()=>run(async()=>{
-    if(!inline.hidden){
-     inline.hidden=true;inline.removeAttribute('src');
-     previewButton.textContent='預覽';previewButton.setAttribute('aria-expanded','false');return;
+ let body=data.body;
+ for(const r of [...(view.refs||[])].reverse())if(isImg(files[r.index]))body=body.slice(0,r.offset)+marker(files[r.index].id)+body.slice(r.offset);
+ const updated=Date.parse(data.updatedAt)||Date.now();
+ versions.set(data.id,{version:data.version,rev:1});
+ return blank({id:data.id,updated,views,rich:!!view.rich,marks:restoreStyles(view.marks),tagRefs:view.tagRefs||[],code:!!view.code,lang:view.lang||'auto',
+  beforeFold:Object.keys(restored).length?restored:null,picMode:view.picMode||'auto',packing:view.packing||'auto',gap:view.gap??14,
+  backupOf:view.backupOf||'',originTitle:view.originTitle||'',created:Date.parse(data.createdAt)||updated,title:data.title,body,tags:view.tags||[],md:!!view.md,files,type:data.type,pin:pins.includes(data.id),
+  items:data.items.map(item=>rowItem(item.label,item.status||(item.done?'done':'pending'),item.date||''))});
+}
+function toStore(d){
+ const refs=[],seen={};let removed=0;
+ const body=d.body.replace(refsFor(d),(token,key,at)=>{
+  const rid=refKey(key,seen);
+  const {w:width,align,x,group,even,solo,fold}=d.views?.[rid]||{};
+  refs.push({index:d.files.findIndex(f=>f.id===key),offset:at-removed,width,align,x,group,even,solo,fold,priorFold:d.beforeFold?.[rid]});
+  removed+=token.length;return '';});
+ return {title:d.title,body,type:d.type,keys:d.files.map(f=>f.id),layout:{refs,rich:!!d.rich,marks:storeStyles(d.marks),tagRefs:d.tagRefs||[],code:d.code,lang:d.lang,picMode:d.picMode,packing:d.packing,gap:d.gap,
+   boards:d.files.flatMap((f,index)=>f.board?[{index,board:f.board}]:[]),...(d.backupOf?{backupOf:d.backupOf,originTitle:d.originTitle}:{}),names:d.files.map(f=>f.name===leaf(f.path)?'':f.name),tags:d.tags,md:d.md},
+  items:d.items.filter(r=>r.name.trim()).map(r=>({label:r.name,done:r.status==='done',status:r.status,date:r.date}))};
+}
+const versionOf=d=>versions.get(d.id).version;
+function dirty(d){return versions.get(d.id)?.rev!==d.rev;}
+function persist(){
+ const token=++epoch;saveStatus='busy';status();
+ async function write(){
+  if(scene||conflict||!db)return false;
+  await writeTagLinks43();
+  for(const d of docs().filter(dirty)){
+   const rev=d.rev;
+   try{
+    const saved=await api.savePanel(d.id,versionOf(d),toStore(d));
+    versions.set(d.id,{version:saved.version,rev});
+    if(rev===d.rev&&saved.updatedAt){
+     d.updated=Date.parse(saved.updatedAt);
+     if(doc===d)updateMetaTime();
     }
-    const value=await api.preview(current.id,index);
-    if(value?.type==='image'&&!value.opened&&!value.canceled){
-     inline.src=value.data;inline.alt=value.name;inline.hidden=false;
-     previewButton.textContent='收合預覽';previewButton.setAttribute('aria-expanded','true');
-    }else await showPreview(value);
-   }));
-   row.append(label,previewButton,remove,inline);target.append(row);
-  }
- }
- function showDraft(draft){
-  current=draft;$('reload-draft').hidden=true;
-  type.value=draft?.type||'text';renderItems(draft?.items||[]);
-  $('send-reminder').checked=false;
-  title.value=draft?.title||'';body.value=draft?.body||'';if(preferences.draftBodyLimit>0)body.maxLength=Math.max(preferences.draftBodyLimit,body.value.length);updateCount();
-  $('empty').hidden=Boolean(draft);$('editor').hidden=!draft;
-  renderList();renderAttachments();renderMapping(true);updateSend();updateSticker();
- }
- function dirty(){return current&&(title.value!==current.title||body.value!==current.body||type.value!==(current.type||'text')||JSON.stringify(draftItems())!==JSON.stringify(current.items||[]));}
- function flush(){
-  clearTimeout(timer);
-  if(writing)return writing;
-  if(!dirty())return Promise.resolve();
-  if(!$('reload-draft').hidden)return Promise.reject(Error(conflictMessage));
-  writing=(async()=>{
-   while(dirty()){
-    report('正在儲存…');
-    current=await api.save(current.id,current.version,{title:title.value,body:body.value,type:type.value,items:draftItems()});
-    remember(current);
+   }catch(e){
+    if(safeMessage(e).includes('草稿已變更'))await compareRemote(d);
+    throw e;
    }
-   report('已自動儲存');
-  })().finally(()=>{writing=null;applyStickerUpdate();});
-  return writing;
- }
- function setBusy(value){
-  busy=value;
-  $('editor').disabled=value;
-  $('new-draft').disabled=value;
-  for(const button of $('drafts').querySelectorAll('button'))button.disabled=value;
- }
- async function run(task){
-  if(busy||closing)return;
-  setBusy(true);
-  try{await flush();await task();}
-  catch(error){report(message(error),true);}
-  finally{
-   setBusy(false);updateSend();applyStickerUpdate();
-   if(listFocusRequested){listFocusRequested=false;[...$('drafts').querySelectorAll('button')].find(button=>button.dataset.draftId===current?.id)?.focus();}
-   if(closeRequested)void closeEditor();else openPendingSelection();
   }
+  if(JSON.stringify(lastPrefs)!==JSON.stringify(p))await storePrefs({...p});
+  if(!scene)persistLocal43();
+  return true;
  }
- function openPendingSelection(){
-  if(!initialized||busy||closing||!pendingSelection)return;
-  const id=pendingSelection;pendingSelection=null;
-  if(id!==current?.id)void run(async()=>showDraft(await api.read(id)));
+ writeQueue=writeQueue.then(write).catch(e=>{nativeFailure(e);return false;}).then(ok=>{
+  if(epoch===token&&!scene){saveStatus=ok?'ok':'error';status();updateNotice();}
+  return ok;
+ });
+ return writeQueue;
+}
+async function loadThumbs(d){
+ const version=versionOf(d);
+ for(const [index,file] of d.files.entries()){
+  if(scene||doc!==d||versionOf(d)!==version)return;
+  if(pics[file.id]&&file.size)continue;
+  try{
+   const result=await api.inspect(d.id,version,index,isImg(file)?'thumb':'stat');
+   if(doc!==d||scene||version!==versionOf(d)||file!==d.files[index])return;
+   file.size=result.size;file.lost=false;
+   if(result.data){
+    pics[file.id]=result.data;
+    for(const img of qa('[data-file="'+file.id+'"] img,img[data-file="'+file.id+'"]'))if(img.id!=='pic')img.src=result.data;
+    const keys=Object.keys(pics).filter(key=>key.length===32);
+    if(keys.length>64)delete pics[keys[0]];
+   }
+  }catch(e){if(!safeMessage(e).includes('草稿已變更'))file.lost=true;}
  }
- async function closeEditor(){
-  if(closing)return;
-  if(busy){closeRequested=true;return;}
-  closeRequested=false;closing=true;setBusy(true);
-  try{await flush();await api.close();}
-  catch(error){
-   report('草稿尚未儲存。'+message(error),true);
-   closing=false;setBusy(false);
-   await api.cancelClose().catch(()=>{});
-  }
+ if(!scene&&doc===d&&versionOf(d)===version&&d.files.length){
+  const top=$('attachments')?.scrollTop||0;
+  rightPane();if($('attachments'))$('attachments').scrollTop=top;
  }
- api.onClose(()=>void closeEditor());
+}
+// New code always starts in a separate database row. File paths never travel
+// from the editor to a formatter, shell or write destination.
+async function openCodeCopy(text,lang,name){
+ if(!room()||conflict)return;
+ if(typeof text!=='string'||text.includes('\0')||text.length>(p.limit||10000000))return toast('檔案格式無效或內容超出文字上限。','Info');
+ const saved=await runNative(async()=>{
+  const d=fromStore(await api.newDraft());
+  Object.assign(d,{body:text,lang:lang||'auto',code:true,md:false,title:window.draftContent.cut(name,200),tags:['開發']});
+  d.rev++;closeDialog();addDoc(d);await flush();
+ });
+ if(saved&&doc?.code)locate(0);
+}
+function boardReady(){
+ if(boardState.items.some(o=>o.kind==='image'&&!boardMedia[o.src])){
+  toast('圖層圖片尚未完成載入，請稍候再試。','Info');return false;
+ }
+ return true;
+}
+async function canvasAttachment(file){
+ const owner=doc,b=boardState;
+ await runNative(async()=>{
+  const image=await api.inspect(owner.id,versionOf(owner),owner.files.indexOf(file),'source');
+  if(owner===doc&&b===boardState&&$('artCanvas'))await addArtPhoto(image.data,file.name);
+ });
+}
+async function exportCanvas(){
+ if(!boardReady())return;
+ return runNative(async()=>{
+  const canvas=new Uint8Array(await decode(boardDraw()).arrayBuffer());
+  const out=await api.output(doc.id,versionOf(doc),{kind:'pic',name:'自由畫布',canvas});
+  if(!out.canceled)toast('已儲存畫布 PNG','Download');
+ });
+}
+async function exportBatch(files){
+ return runNative(async()=>{
+  const selection=files.map(f=>doc.files.indexOf(f));
+  const out=await api.output(doc.id,versionOf(doc),{kind:'zip',name:'所選圖片',selection});
+  if(!out.canceled){batchSet=null;rightPane();toast('已匯出 '+selection.length+' 張圖片。','Download');}
+ });
+}
+// Stage the entire change without touching the live draft. The main process
+// owns the new PNG and commits the layout and the attachment together.
+async function applyCanvas(){
+ if(!boardReady())return;
+ const owner=doc,model=boardState,prior=att(artId);
+ await runNative(async()=>{
+  if(owner!==doc||boardState!==model||!$('artCanvas'))return;
+  const at=prior?doc.files.indexOf(prior):doc.files.length;
+  const pos=clamp(cursor,0,doc.body.length),d={...doc,files:doc.files.slice()};
+  const id=prior?.id||uid(),name=prior?.name||uniqueName('自由畫布.png',doc.files);
+  const data=boardDraw(model),png=new Uint8Array(await decode(data).arrayBuffer());
+  d.files[at]={id,kind:'image',path:'',name,board:model};
+  if(!prior&&canvas44){
+   const {rows}=canvas44,replace=val('out44')==='replace',ids=rows.filter(z=>z.file).map(z=>z.ix);
+   const index=replace?ids[0]:rows.at(-1).ix+1,parts=readParts().filter((z,i)=>!replace||!ids.includes(i));
+   parts.splice(index,0,{kind:'img',s:marker(id),file:id,view:{w:90,align:'center',solo:true}});
+   writeParts(d,parts);
+   if(lim(d.body))throw Error('已超過字數上限，原稿仍保留。');
+  }else if(!prior)d.body=d.body.slice(0,pos)+marker(id)+d.body.slice(pos);
+  const patch=toStore(d);patch.keys[at]=null;
+  const fresh=await api.savePanel(doc.id,versionOf(doc),{...patch,canvas:{at,png}});
+  checkpoint();
+  Object.assign(doc,fromStore(fresh));
+  pics[doc.files[at].id]=data;doc.files[at].size=png.length;
+  isMDPreview=false;closeDialog();canvas44=null;
+  cursor=prior?Math.min(cursor,doc.body.length):doc.body.indexOf(marker(doc.files[at].id))+marker(doc.files[at].id).length;
+  render(true);loadThumbs(doc);jump42(q('#body [data-pic="'+doc.files[at].id+'"]'));
+  toast(prior?'畫布已更新':'已插入自由畫布','Check',B('undo','Undo2','復原','tiny'));
+ });
+}
 
- async function loadMasters(){
-  const request=++mastersRequest,selected=sheets.find(item=>item.id===sheet.value);
-  const requiresMaster=Boolean(selected?.parentSheetId);
-  const previous=master.value;
-  $('master-field').hidden=!requiresMaster;
-  master.replaceChildren(option('',requiresMaster?'正在載入…':'請選擇主紀錄'));
-  updateSend();
-  if(!requiresMaster)return;
-  try{
-   const choices=await api.masters(selected.id);
-   if(request!==mastersRequest)return;
-   master.replaceChildren(option('',choices?.length?'請選擇主紀錄':'沒有可用主紀錄'),
-    ...(choices||[]).map(item=>option(item.id,item.title)));
-   if(choices?.some(item=>item.id===previous))master.value=previous;
-   updateSend();
-  }catch(error){
-   if(request===mastersRequest){master.replaceChildren(option('','請更新表格'));report(message(error),true);}
-  }
- }
- let extraInput;
- function targetFields(){return sheets.find(item=>item.id===sheet.value)?.fields||[];}
- function renderExtra(previous=''){
-  const host=$('draft-map-extra'),field=targetFields().find(item=>item.id===$('draft-map-extraField').value);
-  host.replaceChildren();host.hidden=!field;extraInput=null;if(!field)return;
-  const label=el('label','輸入值');
-  if(['select','checkbox'].includes(field.type)){
-   extraInput=el('select');
-   const choices=field.type==='checkbox'?[['true','是'],['false','否']]:field.options.map(value=>[value,value]);
-   extraInput.append(option('','留空'),...choices.map(([value,text])=>option(value,text)));
+
+async function newNative(){
+ if(!room())return;
+ await runNative(async()=>{
+  const d=fromStore(await api.newDraft());d.md=p.md||p.new43==='markdown';d.rich=!d.md&&p.new43==='rich';d.code=!d.md&&p.new43==='code';if(d.md||d.rich||d.code)d.rev++;
+  addDoc(d);
+  q('#body .text')?.focus();
+ });
+}
+async function makeCopy(d,label='副本',select=true,remoteVersion){
+ if(!room())return false;
+ return runNative(async()=>{
+  const data=toStore(d);
+  delete data.layout.backupOf;delete data.layout.originTitle;
+  if(label==='轉換前'){
+   const {title,backupOf,originTitle}=backupMeta(d);
+   data.title=title;Object.assign(data.layout,{backupOf,originTitle});
+  }else data.title=label==='還原'?window.draftContent.cut(d.originTitle||title(d),194)+' · 還原':cloneNote(d,label).title;
+  const clone=fromStore(await api.duplicate(d.id,remoteVersion??versionOf(d),data));
+  if(select){closeDialog();addDoc(clone);}else state.docs.push(clone);
+ },!remoteVersion);
+}
+function deleteNative(d){
+ return runNative(async()=>{
+  await api.deleteDraft(d.id,versionOf(d));deleteDoc(d);versions.delete(d.id);toast('已刪除草稿');
+ });
+}
+function importNative(set,pasted,method,choose='',replaceFile=null){
+ const d=doc,pos=cursor;
+ return runNative(async()=>{
+  const version=versionOf(d);
+  let result;
+  if(choose)result=await api.choose(d.id,version,choose==='folder',method,replaceFile?d.files.indexOf(replaceFile):undefined);
+  else if(pasted){
+   if(set[0].size>5*1024*1024)throw Error('請貼上 5 MB 以下的 PNG 圖片');
+   result=await api.paste(d.id,version,new Uint8Array(await set[0].arrayBuffer()));
   }else{
-   extraInput=el(field.type==='longtext'?'textarea':'input');
-   if(field.type!=='longtext')extraInput.type=field.type==='date'?'date':field.type==='number'?'number':'text';
-   if(field.type==='number')extraInput.step='any';
-   else if(field.type!=='date')extraInput.maxLength=field.type==='longtext'?20000:2000;
+   const paths=set.map(file=>api.pathForFile(file)).filter(Boolean);
+   if(!paths.length)throw Error('無法讀取拖入路徑，請按「加入附件」。');
+   result=await api.attach(d.id,version,paths,method);
   }
-  extraInput.value=previous;label.append(extraInput);host.append(label);
- }
- function renderMapping(reset=false){
-  const fields=targetFields(),extra=fields.filter(field=>!structured.isType(field.type));
-  const priorField=$('draft-map-extraField').value,priorValue=extraInput?.value;
-  const text=fields.filter(field=>['text','longtext'].includes(field.type));
-  const items=structured.isType(type.value)?fields.filter(field=>field.type===type.value):[];
-  $('draft-mapping').hidden=!extra.length&&!items.length;
-  for(const [key,choices,label] of [['title',text,'只保留在紀錄標題'],['body',text,'只保留在紀錄筆記'],['items',items,'附在紀錄筆記'],['extraField',extra,'不另填欄位']]){
-   const control=$('draft-map-'+key),previous=control.value;
-   $('draft-map-'+key+'-field').hidden=!choices.length;
-   control.replaceChildren(option('',label),...choices.map(field=>option(field.id,field.label)));
-   control.value=!reset&&(previous===''||choices.some(field=>field.id===previous))?previous:key==='items'&&choices.length===1?choices[0].id:'';
-  }
-  renderExtra(!reset&&priorField===$('draft-map-extraField').value?priorValue:undefined);
- }
- $('draft-map-extraField').addEventListener('change',()=>renderExtra());
- async function refreshTargets(data){
-  const previous=sheet.value;sheets=data.sheets;
-  sheet.replaceChildren(option('',sheets.length?'請選擇表格':'工作區尚無表格'),
-   ...sheets.map(item=>option(item.id,item.group?item.group+' ／ '+item.name:item.name)));
-  if(sheets.some(item=>item.id===previous))sheet.value=previous;
-  renderMapping(sheet.value!==previous);
-  await loadMasters();
- }
- async function nextDraft(removed){
-  summaries=summaries.filter(item=>item.id!==removed);
-  showDraft(null);
-  if(summaries.length)showDraft(await api.read(summaries[0].id));
- }
- function changeAttachments(task){
-  return run(async()=>{
-   report('正在處理附件…');current=await task();remember(current);renderAttachments();report(current.attachmentCanceled?'已取消加入附件':current.attachmentWarning||'附件已自動儲存',Boolean(current.attachmentWarning));
-  });
- }
- function inputChanged(){
-  clearTimeout(timer);updateCount();report('等候自動儲存…');updateSend();
-  timer=setTimeout(()=>flush().catch(error=>report('無法儲存。'+message(error),true)),350);
- }
- for(const input of [title,body])input.addEventListener('input',inputChanged);
- document.addEventListener('keydown',event=>{
-  if(event.defaultPrevented||event.isComposing||event.keyCode===229)return;
-  if(event.key==='Escape'){if(document.querySelector('dialog[open]'))return;event.preventDefault();void closeEditor();return;}
-  if(preferences.draftLocalShortcuts!==false&&!document.querySelector('dialog[open]')){
-   const command=(event.ctrlKey||event.metaKey)&&!event.altKey;
-   if(command&&event.key.toLowerCase()==='n'&&!event.shiftKey){event.preventDefault();$('new-draft').click();return;}
-   if(command&&event.shiftKey&&event.key.toLowerCase()==='s'){event.preventDefault();if(current)$('save-as').click();return;}
-   if(event.altKey&&!event.ctrlKey&&!event.metaKey&&event.key.toLowerCase()==='r'){event.preventDefault();if(preferences.draftReminders&&current){$('draft-reminder').open=true;$('reminder-at').focus();}return;}
-   if(event.key==='Delete'&&!event.ctrlKey&&!event.altKey&&!event.metaKey&&event.target.closest?.('#drafts')&&event.target.dataset.draftId===current?.id){event.preventDefault();$('delete').click();return;}
-  }
-  if((event.ctrlKey||event.metaKey)&&!event.shiftKey&&!event.altKey&&event.key.toLowerCase()==='s'){
-   event.preventDefault();void flush().catch(error=>report('無法儲存。'+message(error),true));
+  if(result.canceled||result.attachmentCanceled)return;
+  const previous=d.files.length,added=result.attachments.length-previous;
+  if(!added&&!replaceFile)return toast('已略過重複連結','Info');
+  const fresh=await api.panelRead(d.id);
+  checkpoint();
+  const next=fromStore(fresh);Object.assign(d,next);
+  let refs='';
+  if(p.inline&&!replaceFile)refs=d.files.slice(previous).filter(isImg).map(f=>marker(f.id)).join('');
+  if(refs){d.body=d.body.slice(0,pos)+refs+d.body.slice(pos);isMDPreview=false;changed();}
+  attFilter='all';render(true);if(refs)locate(pos+refs.length);else panel('right',true);loadThumbs(d);
+  if(result.attachmentWarning)problem('附件已儲存，部分來源未移除',result.attachmentWarning);
+  else toast(replaceFile?'已重新連結來源':'已加入 '+added+' 個附件。','Paperclip');
+ });
+}
+function inspectNative(f,how,confirmed=false){
+ if(!f)return;
+ if(folder(f)&&how!=='system')return fileInfo(f);
+ if(how==='system'&&!confirmed)return ask('使用預設程式開啟',meta([['檔案位置',E(f.path)]])+hint('外部程式可能修改原始檔案。原始碼維持唯讀預覽。','warn'),'開啟',()=>inspectNative(f,how,true));
+ return runNative(async()=>{
+  const r=await api.inspect(doc.id,versionOf(doc),doc.files.indexOf(f),how);
+  if(how!=='inline')return;
+  if(r?.type==='image'){
+   pics[f.id]=r.data;f.size=r.size;preview(f,'inline',true);
+  }else if(typeof r?.text==='string'){
+   f.text=r.text;f.partial=!!r.partial;
+   return codePreview(f,false,how);
   }
  });
- document.addEventListener('paste',event=>{
-  if(!current||busy||closing)return;
-  const items=[...event.clipboardData.items].filter(item=>item.kind==='file'&&item.type.startsWith('image/'));
-  if(!items.length)return;
-  event.preventDefault();
-  const image=items.find(item=>item.type==='image/png')?.getAsFile();
-  if(!image||image.size>5*1024*1024){report('請貼上 5 MB 以下的 PNG 圖片。',true);return;}
-  void changeAttachments(async()=>api.paste(current.id,current.version,new Uint8Array(await image.arrayBuffer())));
+}
+function nativeOCR(f,toNote){
+ if(!isImg(f)||!doc.files.includes(f))return;
+ const d=doc;
+ return runNative(async()=>{
+  const data=await api.inspect(d.id,versionOf(d),d.files.indexOf(f),'source');
+  if(doc!==d||!d.files.includes(f))throw Error('草稿已變更，請重新選擇圖片。');
+  runOCR(f,toNote,{source:data.data});
  });
- function updateDropHint(){
-  const mode=$('draft-drop-mode').value;
-  $('draft-drop-hint').textContent=(mode==='move'?'移入草稿儲存區；移除原位置前會先校驗並儲存附件，執行前會再確認。':mode==='copy'?'建立草稿內附件副本，保留原位置。':'保留原檔案，只儲存路徑。貼上的 PNG 圖片會存入草稿儲存區。')+(mode==='link'?' 此選項只影響之後拖入的附件。':' 同一份草稿共用一個附件資料夾，不分來源位置或拖放批次；同名項目自動加編號，資料夾保留內部結構。既有附件不會重新搬移。')+' 移除附件只會解除連結，檔案或資料夾仍保留。';
+}
+function outputNative(kind,file){
+ const f=file||att(val('oneImg')),name=file?file.name.replace(/\.[^.]+$/,''):val('outfile').trim();
+ const suffix=val('ext')==='other'?val('suffix'):val('ext')||kind;
+ if(!name)return toast('請輸入檔名。','CircleAlert');
+ const recovery=saveStatus==='error'&&dirty(doc)&&!conflict;
+ return runNative(async()=>{
+  const result=await api.output(doc.id,versionOf(doc),{kind:kind==='pic'||kind==='zip'?kind:suffix==='md'?'md':'txt',name,suffix,index:doc.files.indexOf(f),recovery:recovery?toStore(doc):undefined});
+  if(result.canceled)return;closeDialog();
+  toast(result.omitted?'已匯出，'+result.omitted+' 個項目只列入清單，請核對 ZIP。':'已儲存至 '+result.path,'Download','',6000);
+ },!recovery);
+}
+function syncPins(ids){
+ pins=ids;
+ const set=scene?orig?.state:state;
+ for(const d of set?.docs||[])d.pin=ids.includes(d.id);
+ if(!scene&&doc){list();toolbar();}
+}
+async function pinNative(on){
+ return runNative(async()=>{
+  syncPins(await api.pinSticker(doc.id,versionOf(doc),on));
+  if(on)sticky(doc);else {closeDialog();toast('已取消桌面便條釘選');}
+ });
+}
+async function compareRemote(d){
+ const remote=await api.panelRead(d.id);
+ if(remote.version<=versionOf(d))return;
+ if(!dirty(d)){
+  const pinned=d.pin;Object.assign(d,fromStore(remote),{pin:pinned});undoMap.delete(d.id);
+  if(d===doc){render(true);loadThumbs(d);}else list();return;
  }
- $('draft-drop-mode').addEventListener('change',updateDropHint);
- document.addEventListener('dragover',event=>{
-  if(!event.dataTransfer.types.includes('Files'))return;
-  event.preventDefault();
-  event.dataTransfer.dropEffect=current&&!busy&&!closing?$('draft-drop-mode').value:'none';
-  document.body.classList.toggle('dragging',Boolean(current&&!busy&&!closing));
+ if(doc!==d){state.id=d.id;live();mode='';}
+ conflict={id:d.id,body:remoteBody(remote.body),remote};render(true);showConflict();
+}
+async function resolveNative(choice){
+ if(choice==='remoteVersion')return ask('載入最新便條版本？','未儲存的正文會被取代。可先返回並選擇保留兩份。','載入最新版本',()=>resolveNative('confirmed'),true,showConflict);
+ const {remote}=conflict;
+ if(choice==='bothVersion'&&!await makeCopy(doc,'本機副本',false,remote.version))return;
+ if(choice==='localVersion'){
+  const previous=versions.get(doc.id);
+  for(const file of remote.attachments)if(!doc.files.some(x=>x.id===file.key)){
+   const extra=fromStore(remote).files.find(x=>x.id===file.key);doc.files.push(extra);
+  }
+  versions.set(doc.id,{version:remote.version,rev:previous.rev});
+ }else {Object.assign(doc,fromStore(remote));undoMap.delete(doc.id);}
+ conflict=null;closeDialog();render(true);loadThumbs(doc);await flush();
+}
+function readSchedule(items){
+ state.rem=items.map(r=>({id:r.id,doc:r.standalone.draftId,kind:'草稿',body:r.standalone.body,title:r.standalone.title,repeat:({daily:'day',weekly:'week'})[r.repeat]||'none',at:Date.parse(r.at)}));
+}
+function scheduleNative(r){
+ return runNative(async()=>{
+  const input={at:new Date(r.at).toISOString(),title:r.title,repeat:({day:'daily',week:'weekly'})[r.repeat]||'none',fromPanel:true};
+  if(state.rem.some(x=>x.id===r.id))await api.updateReminder(r.id,input);
+  else await api.remind(doc.id,versionOf(doc),input);
+  readSchedule(await api.schedule());closeDialog();render(true);toast('已儲存提醒。','Bell',B('remList','','檢視','on sm'));
  });
- document.addEventListener('dragleave',event=>{
-  if(!event.relatedTarget)document.body.classList.remove('dragging');
+}
+let workspaceRevision;
+function realTables(sheets){
+ tables=Object.fromEntries(sheets.map(t=>[t.id,{name:[t.group,t.name].filter(Boolean).join(' ／ '),fields:Object.fromEntries(t.fields.map(f=>[f.id,f.label])),spec:Object.fromEntries(t.fields.map(f=>[f.id,f])),parent:t.parentSheetId?{}:null}]));
+}
+function itemFields(key){
+ return Object.fromEntries(Object.values(tables[key]?.spec||{}).filter(f=>doc.type!=='text'&&f.type===doc.type).map(f=>[f.id,f.label]));
+}
+function defaultTarget(key){const ids=Object.keys(itemFields(key));return ids.length===1?ids[0]:'';}
+function nativeExtra(field,value){
+ if(!field)return html('extraWrap','');
+ const type=field.type,opts=type==='select'?field.options:type==='checkbox'?['是','否']:null;
+ const control=opts?S('extraVal',{'':'留空',...Object.fromEntries(opts.map(o=>[o,o]))},value):
+ type==='longtext'?'<textarea id="extraVal" rows="4" maxlength="20000">'+E(value)+'</textarea>':
+ '<input id="extraVal" type="'+(type==='date'?'date':type==='number'?'number" step="any':'text" maxlength="2000')+'" value="'+E(value)+'">';
+ html('extraWrap',F('輸入值',control));
+}
+async function loadTables(reload){
+ await runNative(async()=>{
+  const old=reload?val('table'):'';
+  const workspace=await api.data();workspaceRevision=workspace.revision;
+  realTables(workspace.sheets);
+  if(old&&!tables[old])toast('表格已移除，請重新選擇。','Info');
+  sendOpen(tables[old]?old:'');
+  if(tables[old])await loadParents(old);
  });
- document.addEventListener('drop',event=>{
-  if(!event.dataTransfer.types.includes('Files'))return;
-  event.preventDefault();document.body.classList.remove('dragging');
-  if(!current||busy||closing)return;
+}
+async function loadParents(key){
+ const target=tables[key];
+ if(!target?.parent)return;
+ try{
+  const list=await api.masters(key);
+  if(scene||sendData?.key!==key||!$('master'))return;
+  target.parent=Object.fromEntries(list.map(r=>[r.id,r.title]));
+  html('master',O({'':'請選擇主紀錄',...target.parent},sendData.master));
+ }catch(e){nativeFailure(e);}
+}
+async function nativeSend(){
+ const s=sendData;if(!s?.record||s.docId!==doc?.id||s.revision!==doc.rev||s.source!==sourceSignature(doc)||s.version!==versionOf(doc))return toast('內容已變更，請重新預覽。','CircleAlert');
+ return runNative(async()=>{
+  if(s!==sendData||s.version!==versionOf(doc)||s.revision!==doc.rev)throw Error('草稿已變更，請重新核對');
+  const saved=await api.send(doc.id,versionOf(doc),s.key,s.master,s.remind,{title:s.title,body:s.body,items:s.items,extraField:s.extra,extraValue:s.value,extra:s.extra43||[],carryTags:!!s.carry},s.attachments,s.after,
+   {title:s.record.title,notes:s.record.body,revision:workspaceRevision});
+  if(saved.record){
+   s.record.title=saved.record.title;s.record.body=saved.record.notes;
+   s.record.files.forEach((f,i)=>f.path=saved.record.files[i]||f.path);
+  }
+  state.records.unshift({...s.record,id:saved.id});sendData=null;closeDialog();
+  if(saved.draftDeleted)deleteDoc(doc);
+  toast(saved.draftWarning||'已建立「'+saved.sheet+'」紀錄。','CircleCheck',B('visit43:'+saved.id,'Table2','開啟紀錄','on sm'));
+ });
+}
+function dispatchNative(k,d,f,v){
+ switch(k){
+ case 'retryLoad':location.reload();break;
+ case 'new':newNative();break;
+ case 'clone':makeCopy(d);break;
+ case 'chooseFiles':case 'chooseFolder':{const method=val('dropChoice');closeDialog();importNative([],false,method,k==='chooseFolder'?'folder':'file');break;}
+ case 'relink':closeDialog();importNative([],false,'link',folder(f)?'folder':'file',f);break;
+ case 'openDir':inspectNative(f,'reveal');break;
+ case 'system':inspectNative(f,'system');break;
+ case 'savePic':outputNative('pic',f);break;
+ case 'copyPic':runNative(async()=>{const r=await api.inspect(doc.id,versionOf(doc),doc.files.indexOf(f),'inline');await clipboard(r.data,true);});break;
+ case 'pin':if(doc.pin)sticky(doc);else pinNative(true);break;
+ case 'unpin':pinNative(false);break;
+ case 'syncSticky':{const body=remoteBody(val('stBody'));if(lim(body))return toast('已超過正文上限。','CircleAlert')||true;closeDialog();edit(d=>d.body=body);flush();break;}
+ case 'send':case 'reloadTables':loadTables(k==='reloadTables');break;
+ case 'recordRem':runNative(async()=>{await api.recordReminder(v);closeDialog();});break;
+ case 'delRem':ask('取消這個提醒？','只會移除排程，原草稿仍保留。','確定取消提醒',()=>runNative(async()=>{readSchedule(await api.updateReminder(v,null));render(true);reminderList();}),true,reminderList);break;
+ case 'snooze':{const r=state.rem.find(r=>r.id===v);scheduleNative({...r,at:Date.now()+600000});break;}
+ case 'applyPrefs':if(captureSettings())runNative(async()=>{await storePrefs(tmpPrefs);p=state.p={...tmpPrefs};mode=overlay='';closeDialog();render(true);toast('已套用草稿設定');});break;
+ case 'tryOCR':prepareSamples().then(()=>{if(!scene)runOCR(newImage('time'),true,{sample:true});}).catch(nativeFailure);break;
+ case 'sample':case 'tryConflict':case 'resetAll':case 'sysDone':break;
+ default:return false;
+ }
+ return true;
+}
+let preparing;
+async function prepareSamples(){
+ if(preparing)return preparing;
+ return preparing=(async()=>{
+ if(!pics.light)[pics.light,pics.rail,pics.time]=await Promise.all([raster(drawCoast()),raster(drawCoast(true)),raster(scheduleArt())]);
+ await cacheMedia();
+ })();
+}
+async function go(sc){
+ if(nativeBusy)return;
+ if(!scene){
+  if(!await flush())return;
+  await prepareSamples();
+  if(scene||conflict||saveStatus!=='ok')return;
+  tables=demoTables;
+ }
+ enterScene(sc);
+ if(!sc){tables={};await writeQueue;processEvents();if(doc)loadThumbs(doc);}
+}
+async function closeNative(){
+ if(nativeBusy||initializing){api.cancelClose();return;}
+ if(!db){closing=true;api.close();return;}
+ if(!scene&&!$('veil').hidden&&(modeGuard||($('ocrText')&&ocrSession?.dirty))){
+  api.cancelClose();if(!$('exitGuard'))askClose();return;
+ }
+ if(scene)await go(null);
+ if(conflict||!await flush()||docs().some(dirty)||saveStatus!=='ok'){
+  api.cancelClose();if(conflict)showConflict();else problem('草稿尚未儲存','請保留視窗並重試。',B('export','Download','匯出備份')+primary('save','重試儲存'));return;
+ }
+ closing=true;api.close();
+}
+async function processEvents(){
+ if(initializing||scene||nativeBusy||closing||conflict)return;
+ if(pendingNav44){
+  Object.assign(p,pendingNav44);Object.assign(lastPrefs,pendingNav44);pendingNav44=null;topbar();
+ }
+ if(pendingSurface44&&$('veil').hidden){
+  const where=pendingSurface44;pendingSurface44=null;
+  inMain43=where!=='win';
+  if(where==='tags'){
+   if(surface!=='tags')await runNative(async()=>{
+    await refreshLinks43();t44.undo=null;chosen44=null;back44=null;tagLibrary();
+    if(surface==='tags'){returnTag44.page='ws';showTags44();}
+   });
+   return;
+  }
+  if(surface==='tags'){chosen44=null;back44=null;hide('tagPage44');hide('frame',false);surface='draft';layout();status();}
+  topbar();
+ }
+ if(externalSettings){
+  const settings=externalSettings;externalSettings=null;
+  const next=panelPrefs(settings);
+  for(const key of Object.keys(next))if(next[key]!==lastPrefs[key])p[key]=lastPrefs[key]=next[key];
+  mode='';render(true);
+ }
+ for(const id of pendingStickers){
+  pendingStickers.delete(id);
+  const d=docs().find(x=>x.id===id);
+  if(d){await writeQueue;await compareRemote(d).catch(nativeFailure);}
+  if(conflict)return;
+ }
+ if(pendingSelection.length){
+  const id=pendingSelection.pop();pendingSelection.length=0;
   try{
-   const paths=[...event.dataTransfer.files].map(file=>api.pathForFile(file)).filter(Boolean);
-   if(!paths.length)throw new Error('找不到檔案路徑，請從檔案總管拖入');
-   const mode=$('draft-drop-mode').value;
-   void changeAttachments(()=>api.attach(current.id,current.version,paths,mode));
-  }catch(error){report(message(error),true);}
- });
- $('new-draft').addEventListener('click',()=>run(async()=>{
-  const draft=await api.newDraft();showDraft(draft);remember(draft);report('新草稿已儲存');
-  setBusy(false);title.focus();
- }));
- $('delete').addEventListener('click',()=>{
-  if(!window.confirm('刪除此草稿？'))return;
-  void run(async()=>{const {id,version}=current;await api.deleteDraft(id,version);await nextDraft(id);report('已刪除草稿');});
- });
- $('refresh').addEventListener('click',()=>run(async()=>refreshTargets(await api.data())));
- sheet.addEventListener('change',()=>{master.value='';renderMapping(true);void loadMasters();});
- master.addEventListener('change',updateSend);
- $('send').addEventListener('click',()=>run(async()=>{
-  const {id,version}=current;
-  const withReminder=$('send-reminder').checked;
-  const mapping=Object.fromEntries(['title','body','items','extraField'].map(key=>[key,$('draft-map-'+key).value]));
-  if(extraInput)mapping.extraValue=extraInput.value;
-  const attachmentMode=current.attachments.length?$('send-attachments').value:'link';
-  const result=await api.send(id,version,sheet.value,master.value,withReminder,mapping,attachmentMode);
-  if(result.draftDeleted)await nextDraft(id);
-  report('已在「'+result.sheet+'」建立紀錄，'+(result.draftDeleted?'已刪除原草稿。':'已保留原草稿。')+
-   (result.copiedAttachments?'已複製 '+result.copiedAttachments+' 個附件。':'')+(result.draftWarning||'')+(result.reminderRequested?'請在主視窗設定提醒。':''),Boolean(result.draftWarning));
- }));
- function applyPreferences(settings){
-  const previous=preferences;preferences={...preferences,...settings};
-  if(settings.theme)document.documentElement.dataset.theme=settings.theme;
-  if(settings.fontSize)document.documentElement.style.fontSize=settings.fontSize+'px';
-  if(preferences.draftBodyLimit>0)body.maxLength=Math.max(preferences.draftBodyLimit,body.value.length);else body.removeAttribute('maxlength');
-  if(previous.draftBodyHeight!==preferences.draftBodyHeight)body.style.height=(preferences.draftBodyHeight||280)+'px';
-  if(previous.draftDropMode!==preferences.draftDropMode)$('draft-drop-mode').value=preferences.draftDropMode||'link';updateDropHint();
-  $('draft-images').style.setProperty('--draft-image-height',preferences.draftImageHeight+'px');
-  if(previous.draftListWidth!==preferences.draftListWidth)draftSplit?.set(preferences.draftListWidth||170);
-  $('draft-reminder').hidden=preferences.draftReminders===false;updateCount();updateSticker();
+   if(!await flush())return;
+   const fresh=fromStore(await api.panelRead(id)),i=docs().findIndex(d=>d.id===id);
+   if(i<0)state.docs.push(fresh);else state.docs[i]=fresh;
+   undoMap.delete(id);switchDraft(id,true);
+  }catch(e){nativeFailure(e);}
  }
- api.onSettings?.(applyPreferences);
- function updateCount(){const limit=preferences.draftBodyLimit||0;$('char-count').textContent=body.value.length.toLocaleString()+(limit?' / '+limit.toLocaleString()+' 字':' 字 · 不設字數上限');}
- async function showPreview(value){
-  if(!value||value.canceled)return;
-  if(value.opened){report('已開啟預覽：'+value.name);return;}
-  const root=$('attachment-preview-content'),dialog=$('attachment-preview'),size=$('preview-image-size');
-  root.replaceChildren();$('attachment-preview-title').textContent=value.name;
-  const image=value.type==='image';
-  size.hidden=!image;size.setAttribute('aria-pressed','false');size.textContent='原始大小';
-  dialog.classList.toggle('preview-image',image);
-  if(image){
-   const preview=el('img');preview.alt=value.name;preview.src=value.data;root.append(preview);
-  }else root.append(el('pre',value.text));
-  dialog.showModal();
+}
+api.onSelect(id=>{pendingSelection.push(id);processEvents();});
+api.onClose(closeNative);
+api.onSettings(s=>{externalSettings=s;processEvents();});
+api.onStickerPins(syncPins);
+api.onStickerBodySaved(({id})=>{pendingStickers.add(id);processEvents();});
+async function start(){
+ try{
+  await prepareSamples();
+  const data=await api.data();pins=data.stickerIds||[];
+  const drafts=[];
+  for(const item of data.drafts)drafts.push(fromStore(await api.panelRead(item.id)));
+  const preferences=panelPrefs(data.preferences,true);
+  if(!drafts.length){
+   const d=fromStore(await api.newDraft());
+   d.md=preferences.md||preferences.new43==='markdown';d.rich=!d.md&&preferences.new43==='rich';d.code=!d.md&&preferences.new43==='code';
+   drafts.push(d);
+  }
+  state={docs:drafts,p:preferences,rem:[],records:[],id:drafts[0].id};
+  readSchedule(await api.schedule());
+  await prepareNative43(data);
+  live();lastPrefs={...p};cursor=doc.body.length;db=true;saveStatus='ok';
+  split('sl','lw');split('sr','rw');render();window.addEventListener('resize',layout);window.addEventListener('resize',resize44);init44();
+  initializing=false;loadThumbs(doc);processEvents();
+ }catch(e){
+  initializing=false;saveStatus='error';db=false;
+  dialog('草稿無法載入',hint(E(safeMessage(e)),'warn'),primary('retryLoad','重新載入'),460,'CircleAlert');
  }
- $('preview-image-size').addEventListener('click',()=>{
-  const size=$('preview-image-size'),actual=size.getAttribute('aria-pressed')!=='true';
-  size.setAttribute('aria-pressed',String(actual));size.textContent=actual?'符合視窗':'原始大小';
-  $('attachment-preview-content').classList.toggle('preview-original',actual);
- });
- $('preview-close').addEventListener('click',()=>$('attachment-preview').close());
- $('attachment-preview').addEventListener('close',()=>{
-  const root=$('attachment-preview-content');root.replaceChildren();root.classList.remove('preview-original');
- });
- for(const type of window.draftExportTypes.TYPES)$('export-type').append(option(type.extension,type.label));$('export-type').append(option('custom','自訂副檔名…'));$('export-type').value='txt';$('export-type').addEventListener('change',()=>{$('export-custom').hidden=$('export-type').value!=='custom';});
- $('save-as').addEventListener('click',()=>{if(current&&!busy)$('export-dialog').showModal();});
- $('export-confirm').addEventListener('click',()=>{const extension=$('export-type').value==='custom'?$('export-extension').value:$('export-type').value;void run(async()=>{const result=await api.export(current.id,current.version,extension);if(!result.canceled){$('export-dialog').close();report('已另存：'+result.path);}});});
- $('reminder-save').addEventListener('click',()=>run(async()=>{const at=new Date($('reminder-at').value);if(!Number.isFinite(at.getTime()))throw new Error('請選擇提醒時間');await api.remind(current.id,current.version,{at:at.toISOString(),repeat:$('reminder-repeat').value});report('草稿提醒已建立；可在提醒排程中管理，送出或刪除草稿後仍會保留。');}));
- const bodyObserver=new ResizeObserver(()=>{clearTimeout(bodyResizeTimer);if(!current)return;bodyResizeTimer=setTimeout(()=>{const height=Math.round(body.getBoundingClientRect().height);if(height>=140&&height<=2000)api.configure({draftBodyHeight:height}).catch(error=>report('編輯高度未能儲存：'+message(error),true));},350);});bodyObserver.observe(body);
- void run(async()=>{
-  const data=await api.data();
-  document.documentElement.dataset.theme=data.theme;
-  document.documentElement.dataset.font=data.fontSize;
-  applyPreferences(data.preferences||{});setStickerIds(data.stickerIds||[]);
-  document.documentElement.style.fontSize=data.fontSize+'px';
-  body.style.height=(preferences.draftBodyHeight||280)+'px';
-  $('draft-reminder').hidden=preferences.draftReminders===false;
-  draftSplit=window.resizableSplit.attach($('draft-layout'),{width:preferences.draftListWidth||170,min:110,max:600,label:'調整草稿清單寬度',save:width=>api.configure({draftListWidth:width})});
-  const localDate=new Date(Date.now()+3600000);$('reminder-at').value=new Date(localDate.getTime()-localDate.getTimezoneOffset()*60000).toISOString().slice(0,16);
-  summaries=data.drafts;
-  const requested=pendingSelection;pendingSelection=null;
-  const draft=requested?await api.read(requested):summaries.length?await api.read(summaries[0].id):await api.newDraft();
-  showDraft(draft);remember(draft);
-  await refreshTargets(data);
-  initialized=true;
-  report('草稿儲存在本機');
-  setBusy(false);body.focus();
- });
-})();
+}
+if(api.gallery)openGallery43();else start();

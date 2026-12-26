@@ -30,7 +30,9 @@
     <script src="operation-ui.js" defer></script>
   <link rel="stylesheet" href="graphite-theme.css"><link rel="stylesheet" href="text-compare.css"><link rel="stylesheet" href="prompt-builder.css"><link rel="stylesheet" href="record-browser.css"><link rel="stylesheet" href="floating-workspace.css"></head>
   <body>
+    <div id="w-menu" popover="auto"></div><dialog id="w-reader-dialog" class="modal" aria-label="全文閱讀"><div class="ad-main"></div></dialog><dialog id="w-dialog" aria-label="工作區顯示設定"></dialog>
     <div class="app-shell">
+      <div id="w-header" hidden></div>
       <header class="app-header">
         <div class="brand-wrap">
           <div class="brand-icon">↗</div>
@@ -43,7 +45,7 @@
         <nav class="studio-tabs" aria-label="主要功能">
           <button id="tab-home" class="studio-tab" aria-pressed="false">⌂ 首頁</button>
           <button id="tab-notes" class="studio-tab" aria-pressed="false">▦ 資料工作區 <span id="share-update-badge" class="count-pill" hidden>有更新</span></button>
-          <button id="tab-favorites" class="studio-tab" aria-pressed="false">☆ 我的收藏 <span id="favorite-count" class="count-pill">0</span></button>
+          <button id="tab-favorites" class="studio-tab" aria-pressed="false">☆ 我的收藏 <span id="favorite-count" hidden title="檔案與資料夾收藏數" class="count-pill">0</span></button>
           <button id="tab-tracking" class="studio-tab" aria-pressed="false">⌕ Everything 追蹤</button>
           <button id="tab-planning" class="studio-tab" aria-pressed="false">日曆／看板</button>
           <button id="tab-snippets" class="studio-tab" type="button" aria-pressed="false">常用文字片段</button>
@@ -64,6 +66,8 @@
               </div>
             </div>
           </details>
+          <button id="draft-page-tab" type="button" class="studio-tab" title="草稿筆記">草稿筆記</button>
+          <button id="tags-page-tab" type="button" class="studio-tab" title="標籤管理">標籤管理</button>
         </nav>
         <div class="header-right">
           <button id="tab-settings" type="button" class="studio-tab" aria-pressed="false">⚙ 設定</button>
@@ -113,9 +117,9 @@
           </div></details>
 <details id="file-compare-sources" class="zip-update-setup" open><summary>左右比較來源與範本 <span id="file-compare-source-summary"></span></summary>
             <div class="file-compare-presets zip-update-actions"><label>最近比較<select id="file-compare-recent" aria-label="最近比較"></select></label><label>常用比較範本<select id="file-compare-profiles" aria-label="常用比較範本"></select></label><input type="text" id="file-compare-profile-name" placeholder="範本名稱" maxlength="80" aria-label="範本名稱"><button id="file-compare-save-profile" type="button" class="btn btn-ghost">儲存範本</button><button id="file-compare-remove-profile" type="button" class="btn btn-ghost">移除範本</button></div>
-            <p id="file-compare-archive-hint" class="notes-hint" hidden>至少一側選 ZIP。原檔唯讀，兩側 ZIP 合計上限 512 MiB、5,000 項。根目錄請填 ZIP 內資料夾，例如 release/src，範本記錄來源路徑、根目錄及排除規則，不儲存密碼。輸出請選獨立資料夾或匯出差異 ZIP。</p><div class="file-compare-sides">
-              <section id="file-compare-side-left" class="file-compare-side" aria-label="左側來源"><div id="file-compare-options-left" hidden><label>ZIP 內根目錄 <input id="file-compare-prefix-left" placeholder="留空保留完整路徑"></label><label>密碼 <input id="file-compare-secret-left" type="password" autocomplete="off" maxlength="1024" placeholder="只供本次比較"></label></div><div class="zip-update-section-heading"><h3>左側來源 A</h3><button type="button" hidden class="btn btn-ghost" id="file-compare-directory-left">選資料夾</button><button type="button" id="file-compare-choose-left" class="btn btn-secondary">選擇位置</button></div><div class="zip-normal-inline"><input id="file-compare-path-left" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="輸入完整路徑或拖放" aria-label="左側完整路徑"><button id="file-compare-use-left" type="button" class="btn btn-ghost">使用路徑</button></div><div class="zip-normal-inline"><select id="file-compare-location-left" aria-label="左側常用位置"><option value="">常用來源／目標位置</option></select><button id="file-compare-save-location-left" type="button" class="btn btn-ghost">儲存常用位置</button></div><p id="file-compare-current-left" class="zip-update-path">尚未選擇</p></section>
-              <section id="file-compare-side-right" class="file-compare-side" aria-label="右側來源"><div id="file-compare-options-right" hidden><label>ZIP 內根目錄 <input id="file-compare-prefix-right" placeholder="留空保留完整路徑"></label><label>密碼 <input id="file-compare-secret-right" type="password" autocomplete="off" maxlength="1024" placeholder="只供本次比較"></label></div><div class="zip-update-section-heading"><h3>右側來源 B</h3><button type="button" hidden class="btn btn-ghost" id="file-compare-directory-right">選資料夾</button><button type="button" id="file-compare-choose-right" class="btn btn-secondary">選擇位置</button></div><div class="zip-normal-inline"><input id="file-compare-path-right" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="輸入完整路徑或拖放" aria-label="右側完整路徑"><button id="file-compare-use-right" type="button" class="btn btn-ghost">使用路徑</button></div><div class="zip-normal-inline"><select id="file-compare-location-right" aria-label="右側常用位置"><option value="">常用來源／目標位置</option></select><button id="file-compare-save-location-right" type="button" class="btn btn-ghost">儲存常用位置</button></div><p id="file-compare-current-right" class="zip-update-path">尚未選擇</p></section>
+            <div id="file-compare-archive-hint" class="notes-hint" hidden><span>至少一側選擇 ZIP　·　原檔唯讀　·　合計上限 512 MiB／5,000 項</span><details><summary>使用說明</summary><p>根目錄請填 ZIP 內資料夾，例如 release/src。範本記錄來源路徑、根目錄及排除規則，不儲存密碼。請輸出至獨立資料夾或匯出差異 ZIP。</p></details></div><div class="file-compare-sides">
+              <section id="file-compare-side-left" class="file-compare-side" aria-label="左側來源"><div id="file-compare-options-left" hidden><label>ZIP 內根目錄 <input id="file-compare-prefix-left" placeholder="例如 release/src，留空保留完整路徑"></label><label>密碼 <input id="file-compare-secret-left" type="password" autocomplete="off" maxlength="1024" placeholder="只供本次比較"></label></div><div class="zip-update-section-heading"><h3>左側來源 A</h3><button type="button" hidden class="btn btn-ghost" id="file-compare-directory-left">選資料夾</button><button type="button" id="file-compare-choose-left" class="btn btn-secondary">選擇位置</button></div><div class="zip-normal-inline"><input id="file-compare-path-left" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="輸入完整路徑或拖放" aria-label="左側完整路徑"><button id="file-compare-use-left" type="button" class="btn btn-ghost">使用路徑</button></div><div class="zip-normal-inline"><select id="file-compare-location-left" aria-label="左側常用位置"><option value="">常用來源／目標位置</option></select><button id="file-compare-save-location-left" type="button" class="btn btn-ghost">儲存常用位置</button></div><p id="file-compare-current-left" class="zip-update-path">尚未選擇</p></section>
+              <section id="file-compare-side-right" class="file-compare-side" aria-label="右側來源"><div id="file-compare-options-right" hidden><label>ZIP 內根目錄 <input id="file-compare-prefix-right" placeholder="例如 release/src，留空保留完整路徑"></label><label>密碼 <input id="file-compare-secret-right" type="password" autocomplete="off" maxlength="1024" placeholder="只供本次比較"></label></div><div class="zip-update-section-heading"><h3>右側來源 B</h3><button type="button" hidden class="btn btn-ghost" id="file-compare-directory-right">選資料夾</button><button type="button" id="file-compare-choose-right" class="btn btn-secondary">選擇位置</button></div><div class="zip-normal-inline"><input id="file-compare-path-right" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="輸入完整路徑或拖放" aria-label="右側完整路徑"><button id="file-compare-use-right" type="button" class="btn btn-ghost">使用路徑</button></div><div class="zip-normal-inline"><select id="file-compare-location-right" aria-label="右側常用位置"><option value="">常用來源／目標位置</option></select><button id="file-compare-save-location-right" type="button" class="btn btn-ghost">儲存常用位置</button></div><p id="file-compare-current-right" class="zip-update-path">尚未選擇</p></section>
             </div><div class="file-compare-options"><label for="file-compare-exclude">排除規則（兩側一致，每行一條相對路徑或萬用字元）</label><textarea id="file-compare-exclude" rows="2" placeholder="例如 .git&#10;**/build" spellcheck="false"></textarea><div class="zip-update-actions"><button id="file-compare-exclude-flutter" type="button" class="btn btn-ghost">Flutter 排除範例</button><button id="file-compare-exclude-dotnet" type="button" class="btn btn-ghost">.NET 排除範例</button><button id="file-compare-swap" type="button" class="btn btn-ghost">交換左右</button><select id="file-compare-method" aria-label="比較方式"><option value="full">完整比較（SHA-256）</option><option value="quick">快速內容（唯讀）</option><option value="basic">大小及修改時間（未驗證）</option></select><button id="file-compare-duplicates" type="button" class="btn btn-secondary">尋找重複檔案</button><button id="file-compare-inspect" type="button" class="btn btn-secondary" hidden>圖片／Excel 檢視</button><button id="file-compare-run" type="button" class="btn btn-primary">比較內容</button></div></div>
           </details>
           <section class="file-compare-results" aria-labelledby="file-compare-result-title"><div class="zip-update-toolbar"><h3 id="file-compare-result-title">比較結果</h3><span id="file-compare-counts" tabindex="-1" class="notes-hint" aria-live="polite"></span><button id="file-compare-full" hidden type="button" class="btn btn-primary">改用完整比較</button><button id="file-compare-rerun" class="btn btn-secondary" type="button">重新比較</button></div>
@@ -135,10 +139,10 @@
         </div>
         <footer class="zip-update-footer file-compare-footer"><p id="file-compare-status" role="status" aria-live="polite">先選擇左右來源，不會自動寫入檔案。</p><div class="zip-update-actions zip-update-primary-actions"><label>輸出<select id="file-compare-output" aria-label="輸出位置"><option value="right">右側</option><option value="left">左側</option><option value="new">新資料夾（差異）</option></select></label><button id="file-compare-pick-output" type="button" class="btn btn-ghost" hidden>變更位置</button><button id="file-compare-preview" class="btn btn-secondary" type="button">預覽操作</button><button id="file-compare-apply" class="btn btn-primary" type="button" disabled>確認套用</button><button id="file-compare-cancel" class="btn btn-ghost" type="button" hidden>停止</button></div></footer>
       </section>
-      <section id="text-compare-page" class="text-compare-page zip-update-page hidden" aria-labelledby="text-compare-title">
-        <header class="zip-update-heading text-compare-heading">
+      <section id="text-compare-page" class="text-compare-page  hidden" aria-labelledby="text-compare-title">
+        <header class=" text-compare-heading">
           <h2 id="text-compare-title" tabindex="-1">檔案比較 · 文字模式</h2>
-          <div class="zip-update-actions" role="group" aria-label="比較操作">
+          <div class="tc-actions" role="group" aria-label="比較操作">
             <button id="text-compare-compare-home" class="btn btn-ghost" type="button">檔案比較</button>
             <label id="text-compare-memory" class="text-compare-memory" title="保留左右來源與上次開啟位置。取消勾選會清除記憶。"><input id="text-compare-remember" type="checkbox" checked>記住來源</label>
             <button id="text-compare-back" type="button" class="btn btn-ghost" hidden>返回 ZIP 工具</button>
@@ -149,75 +153,55 @@
             <button id="text-compare-run" type="button" class="btn btn-primary" disabled>比較</button>
           </div>
         </header>
-        <div class="zip-update-scroll text-compare-scroll">
-          <div id="text-compare-sources" class="zip-update-sources text-compare-sources">
+        <div class=" text-compare-scroll">
+          <div id="text-compare-sources" class=" text-compare-sources">
             <section id="text-compare-source-left" class="text-compare-source" aria-labelledby="text-compare-left-title" data-text-compare-side="0">
-              <div class="zip-update-section-heading">
-                <h3 id="text-compare-left-title">左側來源</h3>
-                <div class="zip-update-actions" role="group" aria-label="左側來源類型">
-                  <button id="text-compare-file-mode-left" type="button" class="btn btn-secondary" aria-controls="text-compare-file-left" aria-pressed="true">檔案</button>
-                  <button id="text-compare-paste-mode-left" type="button" class="btn btn-secondary" aria-controls="text-compare-paste-left" aria-pressed="false">貼上文字</button>
-                </div>
-                <div class="zip-update-actions" role="group" aria-label="左側快速操作">
-                  <button id="text-compare-clipboard-left" type="button" class="btn btn-ghost">貼上剪貼簿</button>
-                  <button id="text-compare-clear-left" type="button" class="btn btn-ghost" disabled>清除左側</button>
-                </div>
-              </div>
+              <header class="tc-file-title"><span>左側</span><h3 id="text-compare-left-title">尚未選擇</h3><button id="text-compare-clear-left" type="button" class="btn btn-ghost" disabled>清除左側</button></header>
+              <div class="tc-mode"><button id="text-compare-file-mode-left" type="button" class="btn btn-secondary" aria-controls="text-compare-file-left" aria-pressed="true">檔案</button><button id="text-compare-paste-mode-left" type="button" class="btn btn-secondary" aria-controls="text-compare-paste-left" aria-pressed="false">貼上文字</button><button id="text-compare-clipboard-left" type="button" class="btn btn-ghost">貼上剪貼簿</button></div>
               <div id="text-compare-file-left">
-                <form id="text-compare-location-form-left" class="text-compare-location">
-                  <label for="text-compare-location-left">檔案或資料夾路徑</label>
-                  <input id="text-compare-location-left" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="輸入或貼上本機完整路徑">
-                  <div class="zip-update-actions">
-                    <button id="text-compare-use-left" type="submit" class="btn btn-secondary" disabled>使用路徑</button>
-                    <button id="text-compare-pick-left" type="button" class="btn btn-ghost">選擇檔案</button>
-                    <select id="text-compare-common-left" aria-label="共用位置開啟資料夾選擇器" style="max-width:150px"><option value="">常用位置…</option></select><button id="text-compare-pick-folder-left" type="button" class="btn btn-ghost">選擇資料夾</button>
-                  </div>
-                </form>
+                <div class="tc-drop">
+                  <strong id="text-compare-left-name">尚未選擇</strong>
+                  <p id="text-compare-left-path" dir="ltr" hidden></p>
+                  <div class="tc-actions"><button id="text-compare-pick-left" type="button" class="btn btn-ghost">選擇檔案</button><button id="text-compare-pick-folder-left" type="button" class="btn btn-ghost">資料夾</button></div>
+                </div>
                 <div id="text-compare-folder-panel-left" class="text-compare-folder" hidden>
                   <label for="text-compare-folder-file-left">資料夾內的檔案</label>
                   <p id="text-compare-folder-status-left" class="notes-hint"></p>
                   <select id="text-compare-folder-file-left"></select>
                 </div>
-                <div class="zip-update-path text-compare-selected">
-                  <strong id="text-compare-left-name">可拖放檔案至此</strong>
-                  <p id="text-compare-left-path" dir="ltr" hidden></p>
-                </div>
+                <form id="text-compare-location-form-left" class="text-compare-location">
+                  <input id="text-compare-location-left" aria-label="左側檔案或資料夾路徑" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="輸入完整路徑">
+                  <button id="text-compare-use-left" type="submit" class="btn btn-secondary" disabled>使用路徑</button>
+                </form>
                 <p id="text-compare-remembered-left" class="notes-hint text-compare-remembered" hidden>上次開啟位置 <bdi dir="ltr"></bdi></p>
+                <div class="tc-actions tc-options"><select id="text-compare-common-left" aria-label="共用位置開啟資料夾選擇器"><option value="">常用位置…</option></select></div>
               </div>
               <div id="text-compare-paste-left" hidden>
                 <label for="text-compare-text-left">左側文字</label>
                 <textarea id="text-compare-text-left" class="text-compare-textarea" rows="5" spellcheck="false" placeholder="貼上或輸入要比較的文字"></textarea>
               </div>
             </section>
-            <div id="text-compare-source-resize" class="zip-panel-resize text-compare-resize-split" role="separator" tabindex="0" aria-orientation="vertical" aria-label="調整左側來源寬度" aria-controls="text-compare-source-left"></div>
+            <div id="text-compare-source-resize" class="tc-resize text-compare-resize-split" role="separator" tabindex="0" aria-orientation="vertical" aria-label="調整左側來源寬度" aria-controls="text-compare-source-left"></div>
             <section id="text-compare-source-right" class="text-compare-source" aria-labelledby="text-compare-right-title" data-text-compare-side="1">
-              <div class="zip-update-section-heading">
-                <h3 id="text-compare-right-title">右側來源</h3>
-                <div class="zip-update-actions" role="group" aria-label="右側來源類型">
-                  <button id="text-compare-file-mode-right" type="button" class="btn btn-secondary" aria-controls="text-compare-file-right" aria-pressed="true">檔案</button>
-                  <button id="text-compare-paste-mode-right" type="button" class="btn btn-secondary" aria-controls="text-compare-paste-right" aria-pressed="false">貼上文字</button>
-                </div>
-              </div>
+              <header class="tc-file-title"><span>右側</span><h3 id="text-compare-right-title">尚未選擇</h3></header>
+              <div class="tc-mode"><button id="text-compare-file-mode-right" type="button" class="btn btn-secondary" aria-controls="text-compare-file-right" aria-pressed="true">檔案</button><button id="text-compare-paste-mode-right" type="button" class="btn btn-secondary" aria-controls="text-compare-paste-right" aria-pressed="false">貼上文字</button></div>
               <div id="text-compare-file-right">
-                <form id="text-compare-location-form-right" class="text-compare-location">
-                  <label for="text-compare-location-right">檔案或資料夾路徑</label>
-                  <input id="text-compare-location-right" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="輸入或貼上本機完整路徑">
-                  <div class="zip-update-actions">
-                    <button id="text-compare-use-right" type="submit" class="btn btn-secondary" disabled>使用路徑</button>
-                    <button id="text-compare-pick-right" type="button" class="btn btn-ghost">選擇檔案</button>
-                    <select id="text-compare-common-right" aria-label="共用位置開啟資料夾選擇器" style="max-width:150px"><option value="">常用位置…</option></select><button id="text-compare-pick-folder-right" type="button" class="btn btn-ghost">選擇資料夾</button>
-                  </div>
-                </form>
+                <div class="tc-drop">
+                  <strong id="text-compare-right-name">尚未選擇</strong>
+                  <p id="text-compare-right-path" dir="ltr" hidden></p>
+                  <div class="tc-actions"><button id="text-compare-pick-right" type="button" class="btn btn-ghost">選擇檔案</button><button id="text-compare-pick-folder-right" type="button" class="btn btn-ghost">資料夾</button></div>
+                </div>
                 <div id="text-compare-folder-panel-right" class="text-compare-folder" hidden>
                   <label for="text-compare-folder-file-right">資料夾內的檔案</label>
                   <p id="text-compare-folder-status-right" class="notes-hint"></p>
                   <select id="text-compare-folder-file-right"></select>
                 </div>
-                <div class="zip-update-path text-compare-selected">
-                  <strong id="text-compare-right-name">可拖放檔案至此</strong>
-                  <p id="text-compare-right-path" dir="ltr" hidden></p>
-                </div>
+                <form id="text-compare-location-form-right" class="text-compare-location">
+                  <input id="text-compare-location-right" aria-label="右側檔案或資料夾路徑" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="輸入完整路徑">
+                  <button id="text-compare-use-right" type="submit" class="btn btn-secondary" disabled>使用路徑</button>
+                </form>
                 <p id="text-compare-remembered-right" class="notes-hint text-compare-remembered" hidden>上次開啟位置 <bdi dir="ltr"></bdi></p>
+                <div class="tc-actions tc-options"><select id="text-compare-common-right" aria-label="共用位置開啟資料夾選擇器"><option value="">常用位置…</option></select></div>
               </div>
               <div id="text-compare-paste-right" hidden>
                 <label for="text-compare-text-right">右側文字</label>
@@ -225,10 +209,10 @@
               </div>
             </section>
           </div>
-          <section id="text-compare-comparison" class="zip-update-comparison text-compare-comparison" aria-labelledby="text-compare-comparison-title">
-            <div class="zip-update-toolbar text-compare-toolbar">
+          <section id="text-compare-comparison" class=" text-compare-comparison" aria-labelledby="text-compare-comparison-title">
+            <div class=" text-compare-toolbar">
               <h3 id="text-compare-comparison-title" tabindex="-1">比較結果</h3>
-              <div id="text-compare-differences" class="zip-update-actions text-compare-navigation" role="group" aria-label="差異導覽" hidden>
+              <div id="text-compare-differences" class="tc-actions text-compare-navigation" role="group" aria-label="差異導覽" hidden>
                 <select id="text-compare-unit" aria-label="差異跳轉單位"><option value="line">逐行</option><option value="block">按區塊</option></select>
                 <button id="text-compare-first" type="button" class="btn btn-ghost" aria-label="第一個差異" title="第一個差異">首處</button>
                 <button id="text-compare-prev" type="button" class="btn btn-secondary">上一差異行</button>
@@ -237,7 +221,7 @@
                 <button id="text-compare-last" type="button" class="btn btn-ghost" aria-label="最後一個差異" title="最後一個差異">末處</button>
                 <button id="text-compare-current-detail" type="button" class="btn btn-ghost" disabled>目前差異明細</button>
               </div>
-              <div class="zip-update-actions text-compare-filters" role="group" aria-label="差異顯示">
+              <div class="tc-actions text-compare-filters" role="group" aria-label="差異顯示">
                 <select id="text-compare-display" aria-label="結果顯示範圍" disabled>
                   <option value="all">全部行</option>
                   <option value="context">差異＋上下文</option>
@@ -276,7 +260,7 @@
                   <p id="text-compare-review-source" class="notes-hint"></p>
                   <p id="text-compare-review-summary" role="status"></p>
                 </div>
-                <div class="zip-update-actions" role="group" aria-label="整份檔案">
+                <div class="tc-actions" role="group" aria-label="整份檔案">
                   <span class="review-scope">整份檔案</span>
                   <button id="text-compare-review-all-current" class="btn btn-ghost" type="button">全部保留現有</button>
                   <button id="text-compare-review-all-incoming" class="btn btn-secondary" type="button">全部採用 ZIP</button>
@@ -288,7 +272,7 @@
               </div>
               <div id="text-compare-review-block" class="text-compare-review-block">
                 <span id="text-compare-review-active" role="status"></span>
-                <div class="zip-update-actions" role="group" aria-label="目前區塊的處理方式">
+                <div class="tc-actions" role="group" aria-label="目前區塊的處理方式">
                   <span class="review-scope">目前區塊</span>
                   <button id="text-compare-review-current" class="btn btn-secondary" type="button" aria-pressed="false">保留現有</button>
                   <button id="text-compare-review-incoming" class="btn btn-secondary" type="button" aria-pressed="false">採用 ZIP</button>
@@ -303,6 +287,7 @@
               <div class="text-compare-find-side"><input id="text-compare-find-left" type="search" maxlength="256" aria-label="搜尋左側文字" placeholder="搜尋左側文字"><button id="text-compare-find-prev-left" class="btn btn-ghost" type="button" aria-label="左側上一筆搜尋結果">↑</button><button id="text-compare-find-next-left" class="btn btn-ghost" type="button" aria-label="左側下一筆搜尋結果">↓</button><span id="text-compare-find-count-left" role="status"></span></div>
               <div class="text-compare-find-side"><input id="text-compare-find-right" type="search" maxlength="256" aria-label="搜尋右側文字" placeholder="搜尋右側文字"><button id="text-compare-find-prev-right" class="btn btn-ghost" type="button" aria-label="右側上一筆搜尋結果">↑</button><button id="text-compare-find-next-right" class="btn btn-ghost" type="button" aria-label="右側下一筆搜尋結果">↓</button><span id="text-compare-find-count-right" role="status"></span></div>
             </div>
+            <section class="tc-welcome"><strong>選擇兩份內容開始比較</strong><p>可一次拖入兩份檔案，或混合使用檔案與貼上文字。</p><div class="tc-actions"><button type="button" id="text-compare-example" class="btn">載入 SQL 範例</button><button type="button" id="text-compare-quick" class="btn">快速貼上</button></div></section>
             <p id="text-compare-empty" class="text-compare-empty">比較後會在這裡顯示左右行號與差異。</p>
 <section id="text-compare-editor" class="text-compare-editor" aria-labelledby="text-compare-editor-title" hidden>
  <form id="text-compare-editor-form">
@@ -320,14 +305,16 @@
                 <div id="text-compare-map-window" class="text-compare-map-window" aria-hidden="true"></div>
               </div>
             <div id="text-compare-results" class="text-compare-results" tabindex="0" role="region" aria-label="逐行比較結果">
-              <table id="text-compare-table" class="text-compare-table" aria-label="左右文字差異">
-                <colgroup><col class="text-compare-gutter"><col><col class="text-compare-gutter"><col></colgroup>
-                <thead><tr><th scope="col">行</th><th scope="col" id="text-compare-left-column">左側</th><th scope="col">行</th><th scope="col" id="text-compare-right-column">右側</th></tr></thead>
-                <tbody id="text-compare-rows"></tbody>
-              </table>
+              <div id="text-compare-table" class="tc-diff" role="table" aria-label="左右文字差異" aria-colcount="5">
+                <div class="tc-heads" role="row" aria-rowindex="1">
+                  <div class="tc-head" role="columnheader" aria-colspan="2"><span id="text-compare-left-column"></span></div>
+                  <div class="tc-head" role="columnheader" aria-colspan="2"><span id="text-compare-right-column"></span></div>
+                </div>
+                <div id="text-compare-rows" role="rowgroup"></div>
+              </div>
             </div>
             </div>
-            <div id="text-compare-result-resize" class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整比較結果高度" aria-controls="text-compare-results" hidden></div>
+            <div id="text-compare-result-resize" class="tc-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整比較結果高度" aria-controls="text-compare-results" hidden></div>
           </section>
         </div>
       </section>
@@ -345,7 +332,7 @@
           <div class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="調整來源與目標寬度" aria-controls="zip-update-source-target-panels" data-zip-resize="split" title="調整來源與目標寬度，按兩下還原預設"></div>
           <section id="zip-update-target-panel"><div class="zip-update-section-heading"><h3>2. 目標資料夾</h3><div class="zip-update-actions"><button id="zip-update-target" class="btn btn-secondary">選擇目標資料夾</button><button id="zip-update-open-target" class="btn btn-ghost">開啟目標</button></div></div><div class="zip-update-location-row"><label>常用／最近目的地<select id="zip-update-targets"><option value="">選擇目的地</option></select></label><input id="zip-update-target-name" type="text" maxlength="80" placeholder="常用位置名稱（選填）" aria-label="常用位置名稱"><button id="zip-update-save-target" type="button" class="btn btn-ghost">☆ 儲存目前位置</button><button id="zip-update-forget-target" type="button" class="btn btn-ghost">移除所選位置</button></div><p id="zip-update-target-path" class="zip-update-path">尚未選擇目標</p><div class="zip-browser"><div class="zip-browser-heading"><strong>目標資料夾內容</strong><button id="zip-update-target-up" type="button" class="btn btn-ghost">上層</button></div><p id="zip-update-target-folder-path" class="zip-update-path"></p><input id="zip-update-target-browser-query" type="search" aria-label="搜尋目標資料夾內容" placeholder="篩選名稱…"><div class="zip-browser-scroll"><table><thead><tr><th scope="col" class="table-select-heading" aria-label="選取"></th><th><button type="button" data-zip-sort="target:name">名稱</button></th><th><button type="button" data-zip-sort="target:size">大小</button></th><th><button type="button" data-zip-sort="target:modified">修改時間</button></th></tr></thead><tbody id="zip-update-target-browser-rows"></tbody></table></div><div class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整目標資料夾清單高度" aria-controls="zip-update-target-panel" data-zip-resize="target" title="調整目標資料夾清單高度，按兩下還原預設"></div><div class="zip-browser-pager"><button id="zip-update-target-prev" type="button" class="btn btn-ghost">‹</button><span id="zip-update-target-browser-status"></span><button id="zip-update-target-next" type="button" class="btn btn-ghost">›</button></div></div><p class="notes-hint">只處理勾選的新增／覆寫檔案。目標內其餘檔案保留。</p></section>
         </div></details>
-        <section id="zip-update-comparison" class="zip-update-comparison"><div class="zip-update-toolbar"><h3>3. 比較與套用</h3><label>篩選<select id="zip-update-filter"><option value="changes">新增／不同／無法處理</option><option value="all">全部</option><option value="added">新增</option><option value="changed">內容不同</option><option value="same">內容相同</option><option value="blocked">無法處理</option></select></label><input id="zip-update-query" type="search" aria-label="搜尋 ZIP 路徑" placeholder="搜尋路徑…"><button id="zip-update-expand-all" type="button" class="btn btn-ghost">全部展開</button><button id="zip-update-collapse-all" type="button" class="btn btn-ghost">全部收合</button><button id="zip-update-select-all" class="btn btn-ghost">勾選可更新項目</button><button id="zip-update-select-none" class="btn btn-ghost">取消全選</button></div>
+        <section id="zip-update-comparison" class="zip-update-comparison"><div class="zip-update-toolbar"><h3>3. 比較與套用</h3><label>篩選<select id="zip-update-filter"><option value="changes">新增／不同／無法處理</option><option value="all">全部</option><option value="added">新增</option><option value="changed">內容不同</option><option value="same">內容相同</option><option value="blocked">無法處理</option><option value="checked">已勾選</option><option value="unreviewed">未審查</option></select></label><input id="zip-update-query" type="search" aria-label="搜尋 ZIP 路徑" placeholder="搜尋路徑…"><button id="zip-update-expand-all" type="button" class="btn btn-ghost">全部展開</button><button id="zip-update-collapse-all" type="button" class="btn btn-ghost">全部收合</button><button id="zip-update-select-all" class="btn btn-ghost">勾選可更新項目</button><button id="zip-update-select-none" class="btn btn-ghost">取消全選</button></div>
         <div class="zip-update-compare-location">
           <strong>目標資料夾</strong><span id="zip-update-compare-target" class="zip-update-path" dir="ltr">尚未選擇目標</span>
           <span id="zip-update-compare-root" class="notes-hint" hidden></span>
@@ -462,7 +449,7 @@
               <div class="zip-create-rules">
                 <div id="zip-create-include-panel">
                   <label for="zip-create-include">包含規則 <span id="zip-create-include-count" class="notes-hint"></span></label>
-                  <textarea id="zip-create-include" rows="4" maxlength="12000" spellcheck="false" aria-describedby="zip-create-rule-help" placeholder="lib/&#10;packages/&#10;web/"></textarea>
+                  <textarea id="zip-create-include" rows="4" maxlength="12000" spellcheck="false" aria-describedby="zip-create-rule-help" placeholder="範例（尚未套用）&#10;lib/&#10;packages/&#10;web/"></textarea>
                   <div class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="調整包含規則高度" aria-controls="zip-create-include" data-zip-resize="create-include" title="拖曳調整包含規則高度，按兩下還原"></div>
                 </div>
                 <div class="zip-panel-resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="調整包含與排除規則寬度" aria-controls="zip-create-include-panel" data-zip-resize="create-rule-split" title="拖曳調整規則欄寬，按兩下還原"></div>
@@ -562,12 +549,12 @@
         </div>
       </form>
     </dialog>
-      <section id="snippets-page" class="productivity-page snippets-page hidden" aria-labelledby="snippets-title">
+      <section id="snippets-page" class="productivity-page snippets-page hidden" aria-labelledby="snippets-title"><div id="sn-workspace"></div>
         <header class="productivity-heading snippets-heading">
           <h1 id="snippets-title">常用文字片段</h1>
           <div class="productivity-actions">
             <button id="snippet-parameters" type="button" class="btn btn-secondary" aria-haspopup="dialog">填寫參數</button>
-            <button id="snippets-overlay" type="button" class="btn btn-secondary">開啟浮動片段</button>
+            <button id="snippets-overlay" type="button" class="btn btn-secondary">開啟外部選擇窗</button>
             <button id="snippet-new" type="button" class="btn btn-primary">＋ 新增片段</button>
           </div>
         </header>
@@ -575,6 +562,7 @@
           <div id="snippets-split" class="tool-split snippets-split">
             <aside class="tool-master snippet-library" aria-label="文字片段清單">
               <div class="snippet-filters">
+                <strong class="sc-library-title">文字片段清單</strong>
                 <input id="snippet-query" type="search" maxlength="200" aria-label="搜尋片段" placeholder="搜尋名稱、分類或內容">
                 <label class="field"><span>分類</span><select id="snippet-filter-category"></select></label>
                 <label class="field"><span>片段排序</span><select id="snippet-sort">
@@ -612,7 +600,7 @@
                   <label class="field"><span>分類</span><input id="snippet-category" maxlength="60" list="snippet-categories" placeholder="未分類"></label>
                   <datalist id="snippet-categories"></datalist>
                 </div>
-                <label class="field"><span class="snippet-body-label">文字內容 <span id="snippet-body-count" class="notes-hint" aria-hidden="true"></span></span><textarea id="snippet-body" required maxlength="20000" rows="10" aria-describedby="snippet-variables"></textarea></label>
+                <label class="field"><span class="snippet-body-label">文字內容 <span id="snippet-body-count" class="notes-hint" aria-hidden="true"></span></span><textarea id="snippet-body" required maxlength="100000" rows="10" aria-describedby="snippet-variables"></textarea></label>
                 <p id="snippet-variables" class="notes-hint">支援日期、稱呼、工作區欄位及自訂參數，例如 <code>{{subject}}</code>。</p>
                 <details id="snippet-field-picker" class="snippet-field-picker">
                   <summary>插入範本變數</summary>
@@ -903,6 +891,7 @@
         <section id="logs-page" class="productivity-page tool-view hidden" aria-label="查看紀錄"></section>
       </section>
       <section id="notes-page" class="notes-page hidden" aria-labelledby="notes-title">
+        <div id="w-welcome" hidden></div>
         <div class="notes-top">
           <div>
             <h1 id="notes-title">資料工作區</h1>
@@ -918,6 +907,7 @@
             <details id="notes-tools-menu" class="notes-overflow">
               <summary class="btn btn-secondary">更多操作 ▾</summary>
               <div class="notes-overflow-menu">
+                <button id="w-preferences" class="btn btn-ghost">新版介面與顯示偏好</button>
                 <button id="notes-menu-preview" type="button" class="btn btn-ghost">選檔預覽</button>
                 <button id="notes-menu-ocr" type="button" class="btn btn-ghost" aria-haspopup="dialog">離線 OCR</button>
                 <button id="notes-template" class="btn btn-secondary">範本庫</button>
@@ -937,8 +927,8 @@
           <aside id="notes-sidebar" class="notes-sidebar">
             <div class="notes-sidebar-head"><strong>主表</strong><button id="notes-sidebar-new-master" class="btn btn-ghost" title="新增主表">＋</button><button id="notes-organize" class="btn btn-ghost" title="批次管理主表及明細表">批次</button><button id="notes-panel-view" class="btn btn-ghost" title="切換側欄清單／卡片" aria-pressed="false">▦</button></div>
             <div class="notes-nav-search"><input id="notes-nav-search" type="search" maxlength="120" placeholder="搜尋主表名稱…" aria-label="搜尋主表"><button id="notes-nav-clear" class="btn btn-ghost" aria-label="清除側欄搜尋" hidden>✕</button></div>
-            <div id="notes-sheets"></div>
-            <button id="notes-open-storage" class="btn btn-ghost">本機資料位置 ↗</button>
+            <div id="w-shortcuts" hidden></div><div id="notes-sheets"></div>
+            <div id="w-sidebar-bottom" hidden></div><button id="notes-open-storage" class="btn btn-ghost">本機資料位置 ↗</button>
             <div id="notes-legacy-group-controls" hidden aria-hidden="true">
               <button id="notes-new-area" hidden></button><button id="notes-edit-area" hidden></button><button id="notes-group-menu" hidden></button><button id="notes-nav-focus" hidden></button><button id="notes-nav-collapse-all" hidden></button><p id="notes-nav-current" hidden></p>
               <label id="notes-master-picker"><span id="notes-master-label"></span><select id="notes-master-select"></select></label><label id="notes-nav-category-field"><select id="notes-nav-category"></select></label><select id="notes-nav-layout"><option value="flat">主表</option><option value="masters">保留</option><option value="groups">保留</option></select><select id="notes-area-select"></select>
@@ -949,7 +939,7 @@
             <div id="notes-search-context" class="notes-search-context" hidden><strong id="notes-search-heading">全域搜尋</strong><small id="notes-search-context-help"></small></div>
             <div id="notes-master-context" class="notes-master-context" hidden>
               <div class="notes-master-title-row">
-                <div class="notes-master-leading">
+                <div class="notes-master-leading" role="navigation" aria-label="主檔導覽">
                   <button id="notes-master-back" class="btn btn-ghost" title="返回主檔清單">← 主檔清單</button>
                   <small id="notes-master-badge">目前主檔</small>
                   <div class="notes-master-identity">
@@ -968,18 +958,35 @@
             </div>
             <div id="notes-detail-tabs" class="notes-detail-tabs" role="tablist" aria-label="目前主紀錄的明細表" hidden></div>
             <div id="notes-panel-controls" class="notes-panel-controls">
-              <div class="notes-panel-header">
-                <button id="notes-panel-toggle" class="notes-panel-toggle" type="button" aria-expanded="true" aria-controls="notes-panel-tools"><span id="notes-panel-arrow" aria-hidden="true">▾</span><span class="notes-panel-toggle-label">搜尋與操作</span><span id="notes-panel-tools-summary"></span></button>
+              <div id="notes-panel-header" class="notes-panel-header">
+                <span id="notes-area-crumb" hidden></span>
+                <h2 id="notes-sheet-title">選取或新增表格</h2>
+                <span id="notes-count" class="notes-sub"></span>
+                <span id="notes-panel-tools-summary"></span>
                 <div id="notes-status-filter-wrap" class="notes-status-filter" role="group" aria-label="目前表格狀態篩選" hidden><label for="notes-status-filter" id="notes-status-filter-label">狀態</label><select id="notes-status-filter" aria-label="依目前表格狀態篩選"></select><button id="notes-status-clear" type="button" aria-label="清除此表狀態篩選" title="清除此表狀態篩選" hidden>×</button></div>
                 <button id="notes-bookmark-sheet" class="btn btn-ghost" type="button" hidden>☆ 收藏表格</button>
+              <div id="notes-table-actions-slot"><div id="notes-table-actions" class="notes-tools">
+                <button type="button" class="btn btn-ghost" popovertarget="notes-view-actions" title="載入、儲存或管理檢視">檢視 ▾</button>
+            <details id="notes-quickbar" class="notes-overflow"><summary class="btn btn-ghost" title="複製與匯出" aria-label="複製與匯出"><span class="notes-wide-icon">•••</span><span class="notes-menu-text">複製與匯出</span></summary><div class="notes-overflow-menu">
+              <button id="notes-copy-table" class="btn btn-ghost">複製篩選表格</button>
+              <button id="notes-export-excel" class="btn btn-ghost" disabled title="匯出目前表格的篩選結果，可用貼上／Excel／CSV 建立紀錄重新匯入">匯出篩選表格（Excel）</button>
+              <button id="notes-export-area" class="btn btn-ghost">匯出主表與明細</button>
+              <span class="notes-hint">可複製表格或匯出目前表格的 Excel 檔案。</span>
+            </div></details>
+                <label id="notes-grid-paste-label" hidden>儲存格貼上：<select id="notes-grid-paste-mode"><option value="create">建立新紀錄</option><option value="update">更新既有儲存格</option></select></label>
+                <button id="w-more" type="button" hidden aria-label="其他操作"></button>
+                <button type="button" class="btn btn-ghost" popovertarget="notes-sheet-options" title="表格設定" aria-label="表格設定"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 11-4 0 2 2 0 114 0M17 17a2 2 0 11-4 0 2 2 0 114 0"/></svg><span class="notes-menu-text">表格設定</span></button>
+                <button id="notes-new-record" class="btn btn-primary">＋ 紀錄</button>
+              </div></div>
                 <div id="notes-header-more-slot"><details id="notes-compact-more" class="notes-overflow" hidden>
                   <summary class="btn btn-ghost" aria-label="更多表格與批次操作">更多 ▾</summary>
                   <div id="notes-compact-actions" class="notes-overflow-menu"></div>
                 </details></div>
+                <button id="notes-panel-toggle" class="notes-panel-toggle" type="button" aria-expanded="true" aria-label="搜尋與操作" title="收合搜尋與操作" aria-controls="notes-panel-tools"><span id="notes-panel-arrow" aria-hidden="true">▾</span></button>
               </div>
             <div id="notes-panel-tools" class="notes-panel-tools" role="region" aria-labelledby="notes-panel-toggle">
             <div class="notes-searchbar">
-              <input id="notes-search" type="search" maxlength="256" placeholder="搜尋主檔、明細、欄位、筆記、標籤或位置…" aria-label="搜尋資料工作區">
+              <input id="notes-search" type="search" maxlength="256" placeholder="搜尋紀錄…" title="搜尋主檔、明細、欄位、筆記、標籤或位置" aria-label="搜尋資料工作區">
               <select id="notes-search-scope" aria-label="搜尋範圍">
                 <option value="sheet">目前表格</option>
                 <option id="notes-scope-master" value="master">目前主紀錄與明細</option>
@@ -987,11 +994,10 @@
                 <option value="all">全域：所有主表與明細</option>
                 <option value="masters">全域：只搜尋主檔</option><option value="details">全域：只搜尋明細</option>
               </select>
+
               <div id="notes-filters" class="notes-filters">
                 <label hidden><input id="notes-global-search" type="checkbox">跨表搜尋</label>
-                <select id="notes-tag-filter" aria-label="依標籤篩選">
-                  <option value="">全部標籤</option>
-                </select>
+                <button class="btn btn-ghost" id="notes-filter-trigger" type="button" popovertarget="notes-filter-menu">篩選<span id="notes-filter-count"></span></button>
                 <select id="notes-sort" aria-label="資料排序">
                   <option value="updated">最近修改</option>
                   <option value="title">名稱</option>
@@ -1002,17 +1008,19 @@
                 <button id="notes-view-list" class="btn btn-ghost" aria-pressed="true" title="清單檢視">☷ 清單</button>
                 <button id="notes-view-cards" class="btn btn-ghost" aria-pressed="false" title="卡片檢視">▦ 卡片</button>
                 <button id="notes-view-grid" class="btn btn-ghost" aria-pressed="false" title="儲存格編輯，支援多格貼上">▦ 儲存格</button>
-                <button id="notes-card-config" class="btn btn-ghost" title="調整卡片高度、顯示內容與各表格欄位">卡片設定</button>
               </div>
             </div>
-            <details id="notes-view-tools" class="notes-view-tools">
-              <summary>檢視、日期與狀態欄位 <span id="notes-view-tools-summary"></span></summary>
-              <div class="notes-workbar">
-                <label>狀態篩選欄位 <select id="notes-status-field" aria-label="指定此表格的狀態篩選欄位"></select></label>
-                <select id="notes-saved-views" aria-label="儲存檢視">
-                  <option value="">儲存檢視…</option>
+            <div id="notes-filter-menu" class="notes-action-popup" popover role="group" aria-label="篩選紀錄">
+              <strong>篩選紀錄</strong>
+              <div id="notes-status-slot"></div>
+              <label>標籤
+                <select id="notes-tag-filter" aria-label="依標籤篩選">
+                  <option value="">全部標籤</option>
                 </select>
-                <button id="notes-manage-tools" class="btn btn-ghost">儲存檢視／範本</button>
+              </label>
+            <details id="notes-view-tools" class="notes-view-tools">
+              <summary title="到期條件及更新日期範圍，括號為已套用的搜尋及篩選總數">進階篩選 <span id="notes-view-tools-summary"></span></summary>
+              <div class="notes-workbar">
                 <select id="notes-date-field" aria-label="日期篩選欄位">
                   <option value="">所有日期欄位</option>
                   <option value="updatedAt">修改日期</option>
@@ -1024,13 +1032,17 @@
                   <option value="30">未來 30 日</option>
                   <option value="90">未來 90 日</option>
                 </select>
+                <label>更新日期從<input id="notes-updated-from" type="date"></label>
+                <label>至（包含當日）<input id="notes-updated-to" type="date"></label>
+                <small id="notes-date-warning" role="alert" hidden>結束日期不可早於開始日期</small>
               </div>
             </details>
+                <button id="notes-clear-filters" hidden class="btn btn-ghost">清除篩選</button>
+                <button type="button" class="btn btn-primary" id="notes-filter-done" popovertarget="notes-filter-menu" popovertargetaction="hide">完成</button>
+            </div>
             <div class="notes-content-top">
               <div>
                 <p id="notes-context" class="notes-context"></p>
-                <h2 id="notes-sheet-title">選取或新增表格</h2>
-                <span id="notes-count" class="notes-sub"></span>
               <div class="notes-current-bar">
                 <strong id="notes-current-record">尚未選取紀錄</strong>
                 <div id="notes-current-actions-slot"><div id="notes-current-actions">
@@ -1040,32 +1052,35 @@
               </div>
 
               </div>
-              <div id="notes-table-actions-slot"><div id="notes-table-actions" class="notes-tools">
-            <details id="notes-quickbar" class="notes-overflow"><summary class="btn btn-ghost">資料操作 ▾</summary><div class="notes-overflow-menu">
-              <button id="notes-copy-table" class="btn btn-ghost">複製篩選表格</button>
-              <button id="notes-export-excel" class="btn btn-ghost" disabled title="匯出目前表格的篩選結果，可用貼上／Excel／CSV 建立紀錄重新匯入">匯出篩選表格（Excel）</button>
-              <button id="notes-export-area" class="btn btn-ghost">匯出主表與明細</button>
-              <button id="notes-clear-filters" class="btn btn-ghost">清除篩選</button>
-              <span class="notes-hint">可複製表格或匯出目前表格的 Excel 檔案。</span>
-            </div></details>
-                <button id="notes-edit-sheet" class="btn btn-ghost">欄位與表格</button>
-                <button id="notes-delete-sheet" class="btn btn-ghost">移至回收筒</button>
-                <label id="notes-grid-paste-label" hidden>儲存格貼上：<select id="notes-grid-paste-mode"><option value="create">建立新紀錄</option><option value="update">更新既有儲存格</option></select></label>
-                <button id="notes-open-drafts" type="button" class="btn btn-ghost">草稿筆記</button>
-                <button id="notes-tabular-open" class="btn btn-ghost" title="貼上 CSV 或 Excel 儲存格，也可選擇 .xlsx 檔案">貼上／Excel／CSV 建立</button>
-                <button id="notes-new-record" class="btn btn-primary">＋ 紀錄</button>
-              </div></div>
             </div>
             <div id="notes-selection-slot" class="notes-selection-top">
+              <div id="w-layout" hidden></div><small id="notes-layout-label" hidden></small>
               <div id="notes-selection-bar" class="notes-selection-bar">
                 <small id="notes-card-select-hint" hidden>單擊開啟 · 多選時單擊只保留該筆 · Shift 範圍／Ctrl 增減</small>
                 <span id="notes-selected-count">已選 0 筆</span>
-                <button id="notes-select-filtered" class="btn btn-ghost">選取全部篩選結果</button>
+                <label class="notes-select-all" title="跨頁選取或取消勾選全部篩選結果"><input type="checkbox" id="notes-select-filtered"><span id="notes-filtered-label">全選篩選結果</span></label>
                 <button id="notes-unselect" class="btn btn-ghost" disabled>取消選取</button>
                 <button id="notes-bulk-edit" class="btn btn-ghost" disabled>批次編輯欄位</button><button id="notes-batch-delete" class="btn btn-ghost" disabled>批次移至回收筒</button>
               </div>
             </div>
             </div>
+            </div>
+            <div id="notes-view-actions" class="notes-action-popup" popover role="group" aria-label="檢視管理">
+                <strong>檢視</strong>
+                <select id="notes-saved-views" aria-label="載入檢視">
+                  <option value="">載入檢視…</option>
+                </select>
+                <button id="notes-manage-tools" class="btn btn-ghost">儲存檢視／範本</button>
+            </div>
+            <div id="notes-sheet-options" class="notes-action-popup" popover aria-label="表格設定" role="group">
+                <label>狀態篩選欄位 <select id="notes-status-field" aria-label="指定此表格的狀態篩選欄位"></select></label>
+                <button id="notes-tabular-open" class="btn btn-ghost" title="貼上 CSV 或 Excel 儲存格，也可選擇 .xlsx 檔案">貼上／Excel／CSV 建立</button>
+                <button id="notes-open-drafts" type="button" class="btn btn-ghost">草稿筆記</button>
+                <button id="w-config" class="btn btn-ghost">排列、密度與單擊行為</button>
+                <button type="button" class="btn btn-ghost" id="notes-use-auto" title="只切換卡片寬度模式，保留欄位、高度和自訂寬度">套用自動排列</button>
+                <button id="notes-card-config" class="btn btn-ghost" title="調整卡片高度、顯示內容與各表格欄位">卡片設定</button>
+                <button id="notes-edit-sheet" class="btn btn-ghost">欄位與表格</button>
+                <button id="notes-delete-sheet" class="btn btn-ghost">將表格移至回收筒</button>
             </div>
             <div id="notes-table" class="notes-table" role="region" aria-label="紀錄列表"></div>
             <div id="notes-pagination" class="notes-pagination">
@@ -1081,7 +1096,7 @@
               <button id="notes-bookmark-record" type="button" class="btn btn-ghost" aria-haspopup="dialog">☆ 收藏</button>
               <button id="notes-detail-close" class="btn btn-ghost" aria-label="關閉紀錄總覽">✕</button>
             </div>
-            <div id="notes-detail-body"></div>
+            <div id="w-heading"></div><div id="w-tabs" hidden></div><div id="notes-detail-body"></div>
           </aside>
         </div>
       </section>
@@ -1235,7 +1250,34 @@
                   <p class="notes-hint">自訂顯示只影響這台電腦的偏好，不會刪除資料；小視窗會自動減少實際欄數。</p>
                 </section>
               </div>
-              <div id="settings-panel-appearance" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-appearance"><section class="settings-card navigation-settings-card"><h2>導覽列與更多選單</h2><p>選擇頁面直接顯示於導覽列，或收進「更多」。上下移動會同步調整兩處的排列；設定與資訊保留於右側固定入口。</p><div id="settings-navigation"></div></section><section class="settings-card"><h2>主視窗版面預設</h2><label class="check-row"><input id="settings-layout-editing" type="checkbox"><span>啟用首頁區塊與檔案側欄的拖曳版面編輯</span></label><label class="field"><span>檔案工具側欄位置</span><select id="settings-file-panel-side"><option value="source-left">來源在左、規則在右</option><option value="rules-left">規則在左、來源在右</option></select></label><button id="settings-layout-reset" class="btn btn-ghost">還原區塊順序與尺寸</button><p class="rule-hint">首頁可拖曳標題調整順序、拖曳右下角調整高度，並切換區塊寬度；檔案工具可將來源／規則標題互相拖放以交換側欄。工作區與收藏側欄仍用分隔線調寬，不提供任意疊放的自由座標版面。</p><p class="rule-hint">套用後仍可逐項調整密度、字體及各面板寬度；不改資料。</p><div class="notes-tools"><button id="layout-main-compact" class="btn btn-secondary">精簡</button><button id="layout-main-standard" class="btn btn-secondary">標準</button><button id="layout-main-readable" class="btn btn-secondary">大字易讀</button></div><div class="settings-inline"><label>視窗寬<input id="settings-main-width" type="number" min="800" max="8000" value="1400"></label><label>視窗高<input id="settings-main-height" type="number" min="500" max="8000" value="900"></label></div><button id="settings-main-size-apply" class="btn btn-secondary">套用視窗尺寸</button><p id="settings-main-size-status" class="rule-hint"></p>
+              <div id="settings-panel-appearance" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-appearance"><section id="workspace-appearance" class="settings-card">
+                <div class="row"><h2>介面樣式</h2><button type="button" id="workspace-back">返回工作區</button></div>
+                <p>選擇後立即套用。兩種介面各自記住側欄、卡片、檢視及明細版面。</p>
+                <div class="looks">
+                  <button type="button" id="workspace-look-0" class="look" data-option="look" data-choice="0" aria-label="現代介面">
+                    <div aria-hidden="true" class="thumb t0"><div class="th"><b>Bulk File Studio</b><em></em><em></em></div>
+                      <div class="tn"><div>客戶</div><div>專案</div><div>HR Document</div><div>備忘錄</div></div>
+                      <div class="tc"><strong>客戶</strong><i></i><div class="tf"></div><div class="tt"><div>Ligo<u></u></div><div>CSI<u></u></div><div>St John<u></u></div><div>Succeed<u></u></div><div>IFB<u></u></div><div>Daisy<u></u></div></div></div>
+                    </div>
+                    <div class="row"><b>現代介面</b><small>推薦</small><i></i></div>
+                    <small>無框按鈕、簡潔導覽與卡片</small>
+                  </button>
+                  <button type="button" id="workspace-look-1" class="look" data-option="look" data-choice="1" aria-label="經典介面">
+                    <div aria-hidden="true" class="thumb t1"><div class="th"><b>Bulk File Studio</b><em></em><em></em></div>
+                      <div class="tn"><div>客戶</div><div>專案</div><div>HR Document</div><div>備忘錄</div></div>
+                      <div class="tc"><strong>客戶</strong><i></i><div class="tf"></div><div class="tt"><div>Ligo<u></u></div><div>CSI<u></u></div><div>St John<u></u></div><div>Succeed<u></u></div><div>IFB<u></u></div><div>Daisy<u></u></div></div></div>
+                    </div>
+                    <div class="row"><b>經典介面</b><i></i></div>
+                    <small>分區導覽、傳統表格與清單</small>
+                  </button></div>
+                <h2 id="side-heading">側欄</h2>
+                <div class="zl"><div><b>項目密度</b><small>僅調整側欄高度，卡片密度保持不變。</small></div><div class="seg"><button type="button" id="workspace-density-0" data-option="density" data-choice="0">精簡</button><button type="button" id="workspace-density-1" data-option="density" data-choice="1">標準</button><button type="button" id="workspace-density-2" data-option="density" data-choice="2">舒適</button></div></div>
+                <div class="zsample">客戶<b>18</b></div>
+                <div class="zl"><div><b>長名稱</b><small>滑鼠停留可查看完整名稱及紀錄數量。</small></div><div class="seg"><button type="button" id="workspace-two-0" data-option="two" data-choice="0">單行</button><button type="button" id="workspace-two-1" data-option="two" data-choice="1">最多兩行</button></div></div>
+                <div class="zl"><div><b>側欄模式</b><small>收合時可按加號新增主表。</small></div><div class="seg"><button type="button" id="workspace-mini-0" data-option="mini" data-choice="0">展開</button><button type="button" id="workspace-mini-1" data-option="mini" data-choice="1">僅圖示</button></div></div>
+                <div class="zl"><small>兩種介面共用主題、字體、資料及快捷導覽。</small><button id="workspace-other" type="button">更多偏好</button></div>
+              </section>
+              <section class="settings-card navigation-settings-card"><h2>導覽列與更多選單</h2><p>選擇頁面直接顯示於導覽列，或收進「更多」。上下移動會同步調整兩處的排列；設定與資訊保留於右側固定入口。</p><div id="settings-navigation"></div></section><section class="settings-card"><h2>主視窗版面預設</h2><label class="check-row"><input id="settings-layout-editing" type="checkbox"><span>啟用首頁區塊與檔案側欄的拖曳版面編輯</span></label><label class="field"><span>檔案工具側欄位置</span><select id="settings-file-panel-side"><option value="source-left">來源在左、規則在右</option><option value="rules-left">規則在左、來源在右</option></select></label><button id="settings-layout-reset" class="btn btn-ghost">還原區塊順序與尺寸</button><p class="rule-hint">首頁可拖曳標題調整順序、拖曳右下角調整高度，並切換區塊寬度；檔案工具可將來源／規則標題互相拖放以交換側欄。工作區與收藏側欄仍用分隔線調寬，不提供任意疊放的自由座標版面。</p><p class="rule-hint">套用後仍可逐項調整密度、字體及各面板寬度；不改資料。</p><div class="notes-tools"><button id="layout-main-compact" class="btn btn-secondary">精簡</button><button id="layout-main-standard" class="btn btn-secondary">標準</button><button id="layout-main-readable" class="btn btn-secondary">大字易讀</button></div><div class="settings-inline"><label>視窗寬<input id="settings-main-width" type="number" min="800" max="8000" value="1400"></label><label>視窗高<input id="settings-main-height" type="number" min="500" max="8000" value="900"></label></div><button id="settings-main-size-apply" class="btn btn-secondary">套用視窗尺寸</button><p id="settings-main-size-status" class="rule-hint"></p>
                 <details id="settings-window-sizes" class="notes-disclosure">
                   <summary>對話框與浮動視窗尺寸</summary>
                   <p class="rule-hint">拖曳對話框右下角或浮動視窗邊緣，尺寸會按視窗類型儲存。這裡可直接修改或還原。</p>
@@ -1277,6 +1319,7 @@
                     <span>清單密度</span>
                     <select id="settings-density">
                       <option value="compact">精簡：同時顯示更多項目</option>
+                      <option value="standard">標準：平衡行距與內容</option>
                       <option value="comfortable">舒適：較大的行距</option>
                     </select>
                   </label>
@@ -1530,7 +1573,7 @@
                   </label>
                 </section>
                 <section class="settings-card">
-                  <h2>卡片顯示內容</h2><label class="field"><span>主表與明細卡片寬度</span><select id="settings-notes-card-width-mode"><option value="title">隨標題調整（有上限）</option><option value="uniform">整齊等寬</option></select></label><label class="field"><span>主表與明細卡片寬度上限（240–720 px）</span><input id="settings-notes-card-max-width" type="number" min="240" max="720" value="420"></label>
+                  <h2>卡片顯示內容</h2><label class="field"><span>主表與明細卡片寬度</span><select id="settings-notes-card-width-mode"><option value="auto">自動排列（依筆數與可用寬度）</option><option value="fixed">固定寬度</option><option value="title">隨標題調整（有上限）</option><option value="uniform">整齊等寬</option></select></label><label class="field"><span>主表與明細卡片寬度（自動排列不套用，240–720 px）</span><input id="settings-notes-card-max-width" type="number" min="240" max="720" value="420"></label>
                   <label class="field">
                     <span>卡片高度（px；0 為自動）</span>
                     <input id="settings-notes-card-height" type="number" min="0" max="600" step="1" value="0">
@@ -1652,7 +1695,7 @@
                   <h2>顯示項目</h2>
                   <label class="check-row">
                     <input id="settings-notes-quick" type="checkbox" checked>
-                    <span>顯示「資料操作」選單（複製、匯出與清除篩選）</span>
+                    <span>顯示「複製與匯出」選單</span>
                   </label>
                   <label class="check-row">
                     <input id="settings-notes-help" type="checkbox" checked>
@@ -2007,7 +2050,7 @@
                       <button type="button" id="btn-draft-shortcut-clear" class="btn btn-ghost">停用</button>
                       <button type="button" id="btn-draft-shortcut-default" class="btn btn-ghost">還原預設</button>
                     </span>
-                  </label><label class="field"><span>開啟常用文字分類面板（全域快捷鍵）</span><input id="settings-snippets-shortcut" type="text" readonly><span class="shortcut-buttons"><button type="button" class="btn btn-ghost" id="btn-snippets-shortcut-clear">停用</button><button type="button" class="btn btn-ghost" id="btn-snippets-shortcut-default">還原預設</button></span></label><label class="field"><span>新增常用文字片段（全域快捷鍵）</span><input id="settings-snippetNew-shortcut" type="text" readonly autocomplete="off"><span class="shortcut-buttons"><button type="button" class="btn btn-ghost" id="btn-snippetNew-shortcut-clear">停用</button><button type="button" class="btn btn-ghost" id="btn-snippetNew-shortcut-default">還原預設</button></span><small>預設未設定。在 Bulk File Studio 內選取文字後按快捷鍵，可帶入新增表單。從其他程式開啟時，可按 Ctrl+V 貼上文字。</small></label><label class="field"><span>開啟小月曆（全域快捷鍵）</span><input id="settings-calendar-shortcut" type="text" readonly><span class="shortcut-buttons"><button type="button" class="btn btn-ghost" id="btn-calendar-shortcut-clear">停用</button><button type="button" class="btn btn-ghost" id="btn-calendar-shortcut-default">還原預設</button></span></label><label class="field"><span>啟用／關閉專注模式（全域快捷鍵）</span><input id="settings-focus-shortcut" type="text" readonly autocomplete="off" aria-label="專注模式切換快捷鍵"><span class="shortcut-buttons"><button id="btn-focus-shortcut-clear" type="button" class="btn btn-ghost">停用</button><button id="btn-focus-shortcut-default" type="button" class="btn btn-ghost">還原預設</button></span><small>預設 Ctrl+Alt+Shift+F；專注模式中仍保留此切換鍵。</small></label><p id="shortcut-global-status" role="status"></p></section><section class="settings-card">
+                  </label><label class="field"><span>開啟片段外部選擇窗（全域快捷鍵）</span><input id="settings-snippets-shortcut" type="text" readonly><span class="shortcut-buttons"><button type="button" class="btn btn-ghost" id="btn-snippets-shortcut-clear">停用</button><button type="button" class="btn btn-ghost" id="btn-snippets-shortcut-default">還原預設</button></span></label><label class="field"><span>新增常用文字片段（全域快捷鍵）</span><input id="settings-snippetNew-shortcut" type="text" readonly autocomplete="off"><span class="shortcut-buttons"><button type="button" class="btn btn-ghost" id="btn-snippetNew-shortcut-clear">停用</button><button type="button" class="btn btn-ghost" id="btn-snippetNew-shortcut-default">還原預設</button></span><small>預設未設定。在 Bulk File Studio 內選取文字後按快捷鍵，可帶入新增表單。從其他程式開啟時，可按 Ctrl+V 貼上文字。</small></label><label class="field"><span>開啟小月曆（全域快捷鍵）</span><input id="settings-calendar-shortcut" type="text" readonly><span class="shortcut-buttons"><button type="button" class="btn btn-ghost" id="btn-calendar-shortcut-clear">停用</button><button type="button" class="btn btn-ghost" id="btn-calendar-shortcut-default">還原預設</button></span></label><label class="field"><span>啟用／關閉專注模式（全域快捷鍵）</span><input id="settings-focus-shortcut" type="text" readonly autocomplete="off" aria-label="專注模式切換快捷鍵"><span class="shortcut-buttons"><button id="btn-focus-shortcut-clear" type="button" class="btn btn-ghost">停用</button><button id="btn-focus-shortcut-default" type="button" class="btn btn-ghost">還原預設</button></span><small>預設 Ctrl+Alt+Shift+F；專注模式中仍保留此切換鍵。</small></label><p id="shortcut-global-status" role="status"></p></section><section class="settings-card">
                   <h2>收藏快捷鍵</h2>
                   <p>點選欄位後按新組合；Backspace 清除。只在收藏頁生效，輸入文字及開啟對話框時不攔截。</p>
                   <div id="shortcut-settings"></div>
@@ -2199,19 +2242,19 @@
             <div class="everything-tracking-actions everything-tracking-selection" aria-label="追蹤結果批次操作"><button id="everything-tracking-bulk-open" class="btn btn-secondary" title="Enter；先確認開啟目標">批次開啟檔案／資料夾</button><button id="everything-tracking-bulk-locations" class="btn btn-ghost" title="Ctrl+Enter；相同所在資料夾會去重">開啟所在資料夾</button><button id="everything-tracking-rename-item" class="btn btn-secondary" title="F2；只選取一個檔案或資料夾">重新命名…</button><button id="everything-tracking-copy" class="btn btn-ghost" title="Ctrl+C">複製路徑</button><button id="everything-tracking-copy-names" class="btn btn-ghost" title="Ctrl+Shift+C">複製檔名</button><button id="everything-tracking-copy-folders" class="btn btn-ghost">複製所在資料夾</button><button id="everything-tracking-copy-table" class="btn btn-ghost" title="依畫面排序及可見欄位複製，可貼到試算表">複製所選表格</button><button id="everything-tracking-favorite" class="btn btn-secondary">保留為一般收藏</button><button id="everything-tracking-rename" class="btn btn-secondary" title="選取多個檔案後開啟批次改名預覽">批次改名 →</button><button id="everything-tracking-trash" class="btn btn-ghost" title="Delete；確認後回收所選實際檔案／資料夾">移至資源回收筒…</button><button id="everything-tracking-move" class="btn btn-secondary" title="Ctrl+Shift+M；先開啟搬移預覽">批次搬移…</button></div>
             <details class="everything-syntax-help"><summary>結果快捷鍵</summary><p>在此分頁操作：Ctrl+F 聚焦結果篩選，Ctrl+A 全選、Ctrl+Shift+A 反向選取、Esc 取消選取、Ctrl+C 複製路徑、Ctrl+Shift+C 複製檔名、F2 重新命名單一項目、Delete 確認後移至資源回收筒、Enter 批次開啟、Ctrl+Enter 開啟所在資料夾、Ctrl+Shift+M 開啟搬移預覽、F5 立即更新。單擊任意資料欄可選取；雙擊檔案名稱開啟檔案／資料夾，雙擊所在位置開啟檔案位置。點擊欄位標題可切換升冪／降冪排序，各追蹤搜尋及各欄位方向會分別記住；收合狀態會記住，定時更新設定一併隱藏，仍可使用快捷鍵或「所選項目操作」。Ctrl 點擊增減選取、Shift 點擊選取範圍。輸入文字或開啟對話框時不會套用快捷鍵；改名、開啟及搬移須確認後才執行。批次開啟每次最多 20 個目標，所在資料夾會先去重。</p></details>
             </div>
-            <div class="everything-tracking-result-filter"><label for="everything-tracking-filter">篩選目前結果</label><span class="everything-filter-help"><button id="everything-tracking-filter-help" type="button" class="btn btn-ghost" aria-label="結果篩選說明" aria-describedby="everything-tracking-filter-hint" aria-expanded="false">ⓘ</button><small id="everything-tracking-filter-hint" role="tooltip" hidden>只篩選目前清單（最多 500 項），不修改搜尋命令。</small></span><input id="everything-tracking-filter" type="search" placeholder="檔名或路徑；多個關鍵字以空格分隔" maxlength="500" aria-describedby="everything-tracking-filter-hint"><button id="everything-tracking-filter-clear" type="button" class="btn btn-ghost">清除篩選</button><label class="everything-size-unit-label" for="everything-tracking-size-unit">大小單位<select id="everything-tracking-size-unit" aria-label="追蹤結果大小單位"><option value="auto">自動</option><option value="bytes">bytes</option><option value="KB">KB</option><option value="MB">MB</option><option value="GB">GB</option></select></label><span id="everything-tracking-filter-count" role="status" aria-live="polite"></span></div>
+            <div class="everything-tracking-result-filter"><label for="everything-tracking-filter">篩選目前結果</label><span class="everything-filter-help"><button id="everything-tracking-filter-help" type="button" class="btn btn-ghost" aria-label="結果篩選說明" aria-describedby="everything-tracking-filter-hint" aria-expanded="false">ⓘ</button><small id="everything-tracking-filter-hint" role="tooltip" hidden>跨頁篩選已載入的結果（每頁最多 500 項），不修改搜尋命令。</small></span><input id="everything-tracking-filter" type="search" placeholder="檔名或路徑；多個關鍵字以空格分隔" maxlength="500" aria-describedby="everything-tracking-filter-hint"><button id="everything-tracking-filter-clear" type="button" class="btn btn-ghost">清除篩選</button><label class="everything-size-unit-label" for="everything-tracking-size-unit">大小單位<select id="everything-tracking-size-unit" aria-label="追蹤結果大小單位"><option value="auto">自動</option><option value="bytes">bytes</option><option value="KB">KB</option><option value="MB">MB</option><option value="GB">GB</option></select></label><span id="everything-tracking-filter-count" role="status" aria-live="polite"></span></div>
             <div id="everything-tracking-results" class="everything-tracking-results" tabindex="0" role="group" aria-label="Everything 追蹤結果；Ctrl+A 全選" aria-keyshortcuts="Control+F Control+A Control+Shift+A Escape Control+C Control+Shift+C F2 Delete Control+Shift+M F5 Enter Control+Enter">
               <table class="everything-tracking-table" aria-label="Everything 追蹤結果"><colgroup><col class="tracking-check-col"><col class="tracking-name-col"><col class="tracking-location-col"><col class="tracking-size-col"><col class="tracking-date-col"><col class="tracking-extension-col" hidden><col class="tracking-type-col" hidden><col class="tracking-created-col" hidden><col class="tracking-accessed-col" hidden><col class="tracking-attributes-col" hidden><col class="tracking-recentlyChanged-col" hidden><col class="tracking-runCount-col" hidden><col class="tracking-dateRun-col" hidden><col class="tracking-fileList-col" hidden><col class="tracking-fullPath-col" hidden><col class="tracking-copy-col"></colgroup><thead><tr><th scope="col" aria-label="選取"></th><th scope="col" aria-sort="ascending"><button id="everything-tracking-sort-name" type="button">檔案名稱 ▲</button></th><th scope="col" aria-sort="none"><button id="everything-tracking-sort-location" type="button">所在位置</button></th><th scope="col" aria-sort="none"><button id="everything-tracking-sort-size" type="button">大小</button></th><th scope="col" aria-sort="none"><button id="everything-tracking-sort-modified" type="button">修改日期</button></th><th scope="col" aria-sort="none" hidden><button id="everything-tracking-sort-extension" type="button">副檔名</button></th><th scope="col" aria-sort="none" hidden><button id="everything-tracking-sort-type" type="button">類型</button></th><th scope="col" aria-sort="none" hidden><button id="everything-tracking-sort-created" type="button">建立日期</button></th><th scope="col" aria-sort="none" hidden><button id="everything-tracking-sort-accessed" type="button">存取日期</button></th><th scope="col" aria-sort="none" hidden><button id="everything-tracking-sort-attributes" type="button">屬性</button></th><th scope="col" aria-sort="none" hidden><button id="everything-tracking-sort-recentlyChanged" type="button">最近更改日期</button></th><th scope="col" aria-sort="none" hidden><button id="everything-tracking-sort-runCount" type="button">執行次數</button></th><th scope="col" aria-sort="none" hidden><button id="everything-tracking-sort-dateRun" type="button">執行日期</button></th><th scope="col" aria-sort="none" hidden><button id="everything-tracking-sort-fileList" type="button">檔案清單檔案名稱</button></th><th scope="col" aria-sort="none" hidden><button id="everything-tracking-sort-fullPath" type="button">完整路徑</button></th><th id="everything-tracking-copy-header" scope="col">複製</th></tr></thead><tbody id="everything-tracking-body"></tbody></table>
             </div>
-            <p class="rule-hint everything-tracking-footnote">清單反映上次成功查詢的結果，每個搜尋最多顯示 500 項。相對日期每次重新計算；移除追蹤或結果不再符合條件時，不會刪除實際檔案或一般收藏。</p>
+            <p class="rule-hint everything-tracking-footnote">清單反映上次成功查詢的結果，每批讀取 500 項，最多掃描 50,000 項。相對日期每次重新計算；移除追蹤或結果不再符合條件時，不會刪除實際檔案或一般收藏。</p>
           </section>
         </div>
 </section>
       <section id="favorites-page" class="favorites-page hidden" aria-labelledby="favorites-title">
         <h1 id="favorites-title" class="sr-only">我的收藏</h1>
         <div class="favorite-kind-tabs" role="tablist" aria-label="收藏來源">
-          <button id="favorite-kind-files" class="btn btn-ghost" type="button" role="tab" aria-controls="favorite-files-layout" aria-selected="true"><span class="favorite-source-icon" aria-hidden="true">▱</span><span><strong>檔案與資料夾</strong><small>位置收藏・開啟與檔案操作</small></span></button>
-          <button id="favorite-kind-workspace" class="btn btn-ghost" type="button" role="tab" aria-controls="workspace-favorites-panel" aria-selected="false" tabindex="-1"><span class="favorite-source-icon" aria-hidden="true">▤</span><span><strong>工作區紀錄與表格</strong><small>內容收藏・欄位與紀錄詳情</small></span></button>
+          <button id="favorite-kind-files" class="btn btn-ghost" type="button" role="tab" aria-controls="favorite-files-layout" aria-selected="true"><span class="favorite-source-icon" aria-hidden="true">▱</span><span><strong>檔案與資料夾</strong> <span id="favorite-total-files"></span><small>位置收藏・開啟與檔案操作</small></span></button>
+          <button id="favorite-kind-workspace" class="btn btn-ghost" type="button" role="tab" aria-controls="workspace-favorites-panel" aria-selected="false" tabindex="-1"><span class="favorite-source-icon" aria-hidden="true">▤</span><span><strong>工作區紀錄與表格</strong> <span id="favorite-total-workspace"></span><small>內容收藏・欄位與紀錄詳情</small></span></button>
         </div>
         <div id="favorite-files-layout" class="favorites-layout" role="tabpanel" aria-labelledby="favorite-kind-files">
           <aside id="favorite-tags-panel" class="panel favorites-sidebar">
@@ -2327,6 +2370,7 @@
           <section class="panel favorites-content workspace-favorites-content" aria-labelledby="workspace-favorite-title">
             <header class="favorites-filters workspace-favorite-filters">
               <h2 id="workspace-favorite-title">工作區收藏</h2>
+            <button class="btn btn-ghost" id="workspace-summary" type="button" aria-pressed="false" aria-controls="workspace-favorite-list">精簡清單</button>
               <input id="workspace-favorite-search" type="search" placeholder="搜尋紀錄、主紀錄、表格或標籤" aria-label="搜尋工作區收藏">
               <select id="workspace-favorite-state" aria-label="收藏與釘選狀態"><option value="all">收藏與釘選</option><option value="saved">已收藏</option><option value="pinned">僅釘選</option><option value="tracked">整表同步</option></select>
               <select id="workspace-favorite-type" aria-label="工作區收藏類型"><option value="all">全部類型</option><option value="record">紀錄</option><option value="master">主表</option><option value="detail">明細表</option><option value="table">一般表格</option></select>
@@ -3247,7 +3291,7 @@
     <dialog id="notes-card-dialog" class="modal notes-modal notes-small-modal" aria-labelledby="notes-card-dialog-title">
       <h2 id="notes-card-dialog-title">卡片版面與顯示欄位</h2>
       <details id="notes-card-display" open>
-        <summary>所有紀錄卡片的顯示設定</summary><label class="field"><span>主表與明細卡片寬度</span><select id="notes-card-width-mode"><option value="title">隨標題調整（有上限）</option><option value="uniform">整齊等寬</option></select></label><label class="field"><span>寬度上限（240–720 px）</span><input id="notes-card-max-width" type="number" min="240" max="720" value="420"></label><p class="notes-hint">短標題保留基本寬度，長標題可加寬至上限並換行。主表與明細均套用此設定。跨表搜尋維持等寬。</p>
+        <summary>所有紀錄卡片的顯示設定</summary><label class="field"><span>主表與明細卡片寬度</span><select id="notes-card-width-mode"><option value="auto">自動排列（依筆數與可用寬度）</option><option value="fixed">固定寬度</option><option value="title">隨標題調整（有上限）</option><option value="uniform">整齊等寬</option></select></label><label class="field"><span>寬度（自動排列不套用，240–720 px）</span><input id="notes-card-max-width" type="number" min="240" max="720" value="420"></label><p class="notes-hint">短標題保留基本寬度，長標題可加寬至上限並換行。主表與明細均套用此設定。跨表搜尋維持等寬。</p>
         <label class="field">
           <span>卡片高度（px；0 為自動）</span>
           <input id="notes-card-height" type="number" min="0" max="600" step="1" value="0">
@@ -3340,6 +3384,7 @@
         <label id="workspace-favorite-follow-wrap" class="check-row" hidden><input id="workspace-favorite-follow-records" type="checkbox"><span>同步收藏此表所有紀錄（含之後新增的紀錄）</span></label>
         <label id="workspace-favorite-reset-wrap" class="check-row" hidden><input id="workspace-favorite-reset-exclusions" type="checkbox"><span id="workspace-favorite-reset-label">重新納入已排除的紀錄</span></label>
         <p id="workspace-favorite-tag-help" class="notes-hint"></p>
+        <input id="workspace-favorite-tag-search" type="search" placeholder="搜尋標籤…" aria-label="搜尋標籤" hidden>
         <div id="workspace-favorite-tag-choices" class="bookmark-tag-choices" aria-label="現有標籤"></div>
         <label class="field"><span>新增標籤（以逗號分隔）</span><input id="workspace-favorite-tag-input" type="text" maxlength="700" autofocus></label>
         <p id="workspace-favorite-tag-error" role="status"></p>
@@ -3532,12 +3577,12 @@
       </div>
     </dialog>
 <dialog id="text-compare-log-dialog" class="modal text-compare-log-dialog" aria-labelledby="text-compare-log-title">
-  <h2 id="text-compare-log-title">日誌明細</h2>
+  <div class="tc-dialog-title"><h2 id="text-compare-log-title">完整行對照</h2><button type="button" id="text-compare-log-layout" class="btn btn-ghost">上下排列</button><button type="button" id="text-compare-log-x" class="btn btn-ghost" aria-label="關閉">✕</button></div>
   <div id="text-compare-log-detail" class="text-compare-log-detail"></div>
   <div class="modal-buttons"><button id="text-compare-log-close" type="button" class="btn btn-secondary">關閉</button></div>
 </dialog>
 <dialog id="text-compare-three-dialog" class="modal text-compare-review-dialog" aria-labelledby="text-compare-three-title">
-  <h2 id="text-compare-three-title">三方合併 · 目前區塊</h2>
+  <h2 id="text-compare-three-title">自訂區塊</h2>
   <label for="text-compare-three-base" id="text-compare-three-location">共同基準（唯讀）</label>
   <textarea id="text-compare-three-base" readonly spellcheck="false"></textarea>
   <label for="text-compare-three-text">自訂區塊（留空會移除此區塊）</label>
@@ -3573,7 +3618,8 @@
   <div class="modal-buttons"><button id="workflow-tool-close" type="button" class="btn btn-secondary">關閉</button></div>
 </dialog>
 <dialog id="document-preview-dialog" class="modal productivity-preview" aria-labelledby="document-preview-title"><h2 id="document-preview-title">文件預覽</h2><p id="document-preview-path" class="notes-hint"></p><div id="document-preview-content"></div><div class="modal-buttons"><button id="document-preview-ocr" type="button" class="btn btn-ghost" hidden>離線 OCR</button><button id="document-preview-close" class="btn btn-secondary">關閉</button></div></dialog>
-    <link rel="stylesheet" href="zip-update.css"><script src="location-options.js" defer></script><script src="zip-update-tree.js" defer></script><script src="zip-batch-ui.js" defer></script><script src="zip-create-ui.js" defer></script><script src="zip-update-ui.js" defer></script><link rel="stylesheet" href="file-compare.css"><script src="compare-content-ui.js" defer></script><script src="file-compare-ui.js" defer></script><script src="text-compare-scroll.js" defer></script><script src="text-compare-ui.js" defer></script>
+    <link rel="stylesheet" href="zip-update.css"><script src="location-options.js" defer></script><script src="zip-update-tree.js" defer></script><script src="zip-batch-ui.js" defer></script><script src="zip-create-ui.js" defer></script><link rel="stylesheet" href="zip-workspace.css"><script src="zip-jobs.js" defer></script><script src="zip-preferences.js" defer></script><script src="zip-runner.js" defer></script><script src="zip-history.js" defer></script><script src="zip-workspace.js" defer></script><script src="zip-update-ui.js" defer></script><link rel="stylesheet" href="file-compare.css">
+    <link rel="stylesheet" href="studio-layout.css"><script src="compare-content-ui.js" defer></script><script src="compare-rules-ui.js" defer></script><link rel="stylesheet" href="smart-preview.css"><script src="smart-preview-ui.js" defer></script><script src="file-compare-ui.js" defer></script><script src="text-compare-scroll.js" defer></script><link rel="stylesheet" href="text-workspace.css"><script src="text-workspace.js" defer></script><script src="text-compare-ui.js" defer></script>
     <div id="toast-container" aria-live="polite"></div>
     <script src="presets.js" defer></script>
     <script src="list-pagination.js" defer></script>
@@ -3595,7 +3641,7 @@
     <script src="everything.js" defer></script>
     <script src="structured-note-model.js" defer></script><script src="structured-note-ui.js" defer></script>
     <script src="web-link-model.js"></script>
-    <script src="prompt-builder-model.js" defer></script><script src="prompt-builder-view.js" defer></script><script src="prompt-builder-layout.js" defer></script><script src="prompt-builder-ui.js" defer></script><script src="notes-model.js" defer></script><script src="workspace-bookmark-model.js" defer></script>
+    <script src="prompt-builder-model.js" defer></script><script src="prompt-builder-view.js" defer></script><script src="prompt-builder-layout.js" defer></script><script src="prompt-library.js" defer></script><script src="prompt-builder-ui.js" defer></script><script src="notes-model.js" defer></script><script src="workspace-bookmark-model.js" defer></script>
     <script src="workspace-favorite-detail.js" defer></script>
     <aside id="record-reminder-banner" class="notes-share-status-card" hidden><span id="record-reminder-count"></span><button id="record-reminder-review" class="btn btn-secondary">查看提醒</button></aside>
     <dialog id="record-reminders-dialog" class="modal notes-modal" aria-labelledby="record-reminders-title"><h2 id="record-reminders-title">全部提醒排程</h2><p class="notes-hint">列出已設定的提醒；單次提醒完成後會移除，循環提醒會排下一次。程式結束時不通知。</p><div class="notes-tools"><input id="record-reminders-query" type="search" placeholder="搜尋提醒的紀錄或表格…"><select id="record-reminders-filter" aria-label="提醒狀態"><option value="all">全部排程</option><option value="pending">尚未到期</option><option value="fired">待處理</option><option value="unavailable">紀錄已回收／不存在</option></select><button id="record-reminders-add" class="btn btn-primary" type="button">＋ 新增提醒</button></div><p id="record-reminders-summary" class="notes-hint" role="status"></p><div id="record-reminders-list"></div><details id="record-reminder-editor"><summary>新增／編輯提醒</summary><form id="record-reminder-form"><input id="record-reminder-search" type="search" placeholder="搜尋紀錄與表格…"><label class="field"><span>紀錄</span><select id="record-reminder-record" required></select></label><label class="field"><span>提醒時間（本機時間）</span><input id="record-reminder-at" type="datetime-local" required></label><label class="field"><span>重複</span><select id="record-reminder-repeat"><option value="none">一次</option><option value="daily">每天（完成後排下一次）</option><option value="weekly">每週（完成後排下一次）</option></select></label><label class="field"><span>提醒方式</span><select id="record-reminder-delivery"><option value="default">依設定頁</option><option value="notification">系統通知</option><option value="overlay">程式內彈窗</option><option value="both">通知與彈窗</option><option value="attention">強提醒（獨立置頂視窗＋提示音）</option></select></label><label class="field"><span>自訂提醒訊息（選填）</span><textarea id="record-reminder-message" maxlength="1000" rows="3" placeholder="例如：請聯絡客戶確認交付日期"></textarea></label><label class="check-row"><input id="record-reminder-include-notes" type="checkbox"><span>包含紀錄筆記</span></label><details><summary>選擇要顯示的表格欄位（例如備註）</summary><div id="record-reminder-fields"></div></details><p class="notes-hint">最多選 20 個欄位。筆記與欄位使用當時最新內容，也會顯示在 Windows 通知。</p><details><summary>訊息預覽</summary><p id="record-reminder-message-preview" class="reminder-message"></p></details><button class="btn btn-primary" type="submit">儲存提醒</button><button id="record-reminder-new" class="btn btn-ghost" type="button">新增另一個</button></form><p id="record-reminder-status" role="status"></p></details><div class="modal-buttons"><button id="record-reminders-close" class="btn btn-secondary">關閉</button></div></dialog>
@@ -3603,9 +3649,17 @@
     <script src="share-view-model.js" defer></script>
     <script src="share-receive-ui.js" defer></script>
     <script src="menu-dismiss.js" defer></script><script src="workspace-images-ui.js"></script>
+    <link rel="stylesheet" href="workspace-206.css">
+    <script src="workspace-206.js" defer></script>
+    <link rel="stylesheet" href="favorites-208.css">
+    <script src="favorites-208.js" defer></script>
+    <link rel="stylesheet" href="everything-209.css">
+    <link rel="stylesheet" href="sidebar-divider.css">
+    <link rel="stylesheet" href="studio-ux.css"><script defer src="studio-find.js"></script>
+    <script src="everything-209.js" defer></script>
     <script src="notes.js" defer></script>
     <script src="app-search.js" defer></script>
-    <script src="workflow-model.js" defer></script><script src="organize-condition-editor.js" defer></script><script src="productivity-model.js" defer></script><script src="tool-views-ui.js" defer></script><script src="snippet-picker-model.js" defer></script><script src="snippet-picker-settings.js" defer></script><script src="calendar-scope.js" defer></script><script src="calendar-scope-settings.js" defer></script><script src="log-view-settings.js" defer></script><script src="dialog-sizes.js" defer></script><script src="planning-view.js" defer></script><script src="productivity.js" defer></script>
+    <script src="workflow-model.js" defer></script><script src="organize-condition-editor.js" defer></script><script src="productivity-model.js" defer></script><script src="tool-views-ui.js" defer></script><script src="snippet-picker-model.js" defer></script><script src="snippet-picker-settings.js" defer></script><script src="calendar-scope.js" defer></script><script src="calendar-scope-settings.js" defer></script><script src="log-view-settings.js" defer></script><script src="dialog-sizes.js" defer></script><script src="planning-view.js" defer></script><script src="snippet-workspace.js" defer></script><script src="productivity.js" defer></script>
     <script src="layout-editor.js" defer></script><script src="function-directory.js" defer></script><script src="home.js" defer></script><script src="user-guide-model.js" defer></script><script src="user-guide-ui.js" defer></script><script src="app-help.js" defer></script>
     <script src="search-table-presets-settings.js" defer></script><script src="floating-date-settings.js" defer></script><script src="search-criteria-settings.js" defer></script><script src="sticker-settings.js" defer></script><script src="renderer.js" defer></script>
   <dialog id="operation-dialog" class="operation-dialog" aria-labelledby="operation-title" aria-describedby="operation-detail"><span class="operation-spinner" aria-hidden="true"></span><h2 id="operation-title">正在處理…</h2><p id="operation-detail" role="status" aria-live="polite"></p><ul id="operation-list" hidden></ul><button id="operation-cancel-move" hidden type="button" class="btn btn-ghost">取消尚未套用的搬移</button><small>開始套用路徑後會完成整批；取消會在安全檢查點生效。</small></dialog>

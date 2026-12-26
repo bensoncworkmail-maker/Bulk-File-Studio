@@ -5,7 +5,16 @@
 .notes-file-name{font-weight:700;}.notes-file-link:hover{text-decoration:underline;}
 .notes-card-field-grip{cursor:grab;padding-inline:4px;color:var(--muted);user-select:none;}
 .notes-card-field-grip:active{cursor:grabbing;}
-@media(min-width:1450px){.notes-layout[data-detail="true"]{grid-template-columns:minmax(150px,min(var(--notes-panel-width,220px),32vw)) 6px minmax(0,1fr) 7px min(var(--notes-detail-width,400px),max(280px,calc(100% - min(var(--notes-panel-width,220px),32vw) - 577px)));}.notes-layout[data-detail=true] .notes-detail-resizer{position:static;}.notes-layout[data-detail="true"] .notes-detail{position:static;width:auto;box-shadow:none;}}
+/* Keep the inspector beside the cards while the center can still fit one column. */
+@media(min-width:1001px){
+ .notes-layout[data-detail=true]{
+  --sidebar:min(var(--notes-panel-width,220px),32vw);
+  --inspector:clamp(280px,var(--notes-detail-width,400px),calc(100% - var(--sidebar) - 360px));
+  grid-template-columns:minmax(150px,var(--sidebar)) 6px minmax(0,1fr) 7px var(--inspector);
+ }
+ .notes-layout[data-detail=true] .notes-detail-resizer{position:static}
+ .notes-layout[data-detail=true] .notes-detail{position:static;width:auto;box-shadow:none}
+}
 @media(max-width:1000px){.notes-layout{grid-template-columns:minmax(150px,min(var(--notes-panel-width,220px),32vw)) 6px minmax(0,1fr);}.notes-top{align-items:flex-start;}.notes-sub{font-size:11px;}.notes-record-fields{grid-template-columns:1fr;}.notes-field-row{grid-template-columns:1fr 110px;}.notes-field-row>div{grid-column:1/-1;}}
 
 .notes-record-fields input[type=checkbox]{width:18px;height:18px;}

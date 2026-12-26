@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('node:fs/promises');
+const fs=require('./physical-fs').promises;
 const {identity,safePath}=require('./file-compare-source');
 
 function verify(entry,stat){

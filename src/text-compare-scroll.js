@@ -6,7 +6,7 @@
   const frame=window.requestAnimationFrame?.bind(window)||(callback=>callback());
   let rows=[],indices=[],prefs=view.normalize(),width=0,geometry='',pending=null;
   let offsets=new Float64Array(1),measured=new Map(),first=-1,last=-1;
-  const headerHeight=()=>body.previousElementSibling?.getBoundingClientRect?.().height||30;
+  const headerHeight=()=>body.previousElementSibling?.getBoundingClientRect?.().height||44;
   const height=()=>Math.max(1,(viewport.clientHeight||prefs.layout.resultHeight)-headerHeight());
   const scroll=()=>viewport.scrollTop||0;
 
@@ -29,10 +29,10 @@
   }
 
   function spacer() {
-   const row=document.createElement('tr'),cell=document.createElement('td');
+   const row=document.createElement('div'),cell=document.createElement('div');
    row.className='text-compare-spacer';
    row.setAttribute('aria-hidden','true');
-   cell.colSpan=4;
+
    row.append(cell);
    return row;
   }
@@ -112,6 +112,7 @@
      const action=code.nextElementSibling;
      if(action)action.hidden=code.dataset.linePreview!=='truncated'&&code.scrollHeight<=code.clientHeight+1&&code.scrollWidth<=code.clientWidth+1;
     }
+    node.measureReading?.();
     const position=start+local,actual=node.getBoundingClientRect?.().height;
     if(actual>0&&Math.abs(actual-(offsets[position+1]-offsets[position]))>.25){
      measured.set(indices[position],actual);
@@ -155,6 +156,7 @@
   if(typeof window.ResizeObserver==='function')new window.ResizeObserver(schedule).observe(viewport);
   return {
    configure,
+   remeasure(){first=-1;render(scroll(),true);},
    set(source,visible,next,anchor){
     cancelPending();
     rows=source;indices=visible;geometry='';
@@ -165,10 +167,14 @@
     configure(next,Math.max(0,position));
     if(position>=0)schedule();
    },
-   jump(index,nearest=false){
+   jump(index,nearest=false,context=false){
+    const locate=position=>{
+     const margin=context?Math.min(height()*.3,8*(4+prefs.layout.fontSize*1.5)):0;
+     render(Math.max(0,offsets[position]-margin),true,position===indices.length-1);
+    };
     if(!nearest){
      const position=indices.indexOf(index);
-     if(position>=0)render(offsets[position],true,position===indices.length-1);
+     if(position>=0)locate(position);
      return;
     }
     if(!indices.length)return;
@@ -179,7 +185,7 @@
     }
     const preceding=indices[low-1];
     const position=preceding?.end>index?low-1:Math.min(low,indices.length-1);
-    render(offsets[position],true,position===indices.length-1);
+    locate(position);
    }
   };
  }

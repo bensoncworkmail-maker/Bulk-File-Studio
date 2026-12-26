@@ -1,6 +1,6 @@
 {
   "name": "bulk-rename-studio",
-  "version": "1.203.0",
+  "version": "1.214.4",
   "description": "離線收藏、標籤、自訂資料工作區、批次重新命名與檔案搬移工具",
   "main": "src/main.js",
   "author": "Bulk File Studio",
@@ -21,12 +21,36 @@
     "predist:portable": "node build/check-dependencies.js",
     "predist:setup": "node build/check-dependencies.js",
     "check:app": "node build/check-app-contracts.js",
+    "check:ui-docs": "node build/check-ui-docs.js",
     "audit:functions": "node build/check-app-contracts.js --write",
-    "guide:workflows": "node build/generate-workflow-guide.js"
+    "guide:workflows": "node build/generate-workflow-guide.js",
+    "pretest": "node build/build-draft-tools.js",
+    "precheck:app": "node build/build-draft-tools.js",
+    "preaudit:functions": "node build/build-draft-tools.js",
+    "build:draft": "node build/build-draft-tools.js"
   },
   "devDependencies": {
     "electron": "45.1.0",
-    "electron-builder": "^26.0.0"
+    "electron-builder": "^26.0.0",
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-css": "6.3.1",
+    "@codemirror/lang-html": "6.4.12",
+    "@codemirror/lang-javascript": "6.2.5",
+    "@codemirror/lang-json": "6.0.2",
+    "@codemirror/lang-python": "6.2.1",
+    "@codemirror/lang-sql": "6.10.0",
+    "@codemirror/lang-xml": "6.1.0",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/legacy-modes": "6.5.5",
+    "@codemirror/search": "6.7.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.5",
+    "@lezer/highlight": "1.2.5",
+    "esbuild": "0.25.11",
+    "markdown-it": "14.4.0",
+    "prettier": "3.5.3",
+    "sql-formatter": "15.10.1",
+    "style-mod": "4.1.5"
   },
   "build": {
     "appId": "app.bulkrenamestudio.desktop",
@@ -77,6 +101,8 @@
     ]
   },
   "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "tesseract.js-core": "7.0.0",
     "@zip.js/zip.js": "2.25.0",
     "diff": "9.0.0",
     "jszip": "3.10.1",

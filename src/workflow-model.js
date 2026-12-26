@@ -30,12 +30,13 @@
   return explain?{...value,actual,matched}:matched;
  }
  function legacyRule(rule){return {mode:'all',rules:[...(rule.extensions?[{field:'extension',op:'in',value:rule.extensions}]:[]),...(rule.contains?[{field:'name',op:'contains',value:rule.contains}]:[]),...(rule.after?[{field:'date',op:'gte',value:rule.after}]:[]),...(rule.before?[{field:'date',op:'lte',value:rule.before}]:[])]};}
- function parameters(body){text(body,20000);return [...new Set([...body.matchAll(/\{\{([a-zA-Z][\w.-]{0,49})\}\}/g)].map(match=>match[1]))];}
+ function parameters(body){text(body,100000);return [...new Set([...body.matchAll(/\{\{([a-zA-Z][\w.-]{0,49})\}\}/g)].map(match=>match[1]))];}
  function needsParameterForm(body){return parameters(body).some(key=>key!=='today');}
  function expand(body,values={},now=new Date()){
   const defaults={today:now.toLocaleDateString('sv-SE'),time:now.toLocaleTimeString('sv-SE'),year:String(now.getFullYear()),month:String(now.getMonth()+1).padStart(2,'0'),day:String(now.getDate()).padStart(2,'0')};
   const missing=parameters(body).filter(key=>!Object.hasOwn(values,key)&&!Object.hasOwn(defaults,key));if(missing.length)throw Error('請先填寫：'+missing.join('、'));
-  const result=body.replace(/\{\{([a-zA-Z][\w.-]{0,49})\}\}/g,(_,key)=>{const value=String(values[key]??defaults[key]??'');text(value,20000);return value;});if(result.length>100000)throw Error('範本產出超過 100,000 字');return result;
+  let remaining=100000;
+  const result=body.replace(/\{\{([a-zA-Z][\w.-]{0,49})\}\}/g,(_,key)=>{const value=String(values[key]??defaults[key]??'');text(value,20000);remaining-=value.length;if(remaining<0)throw Error('範本產出超過 100,000 字');return value;});if(result.length>100000)throw Error('範本產出超過 100,000 字');return result;
  }
  function definition(kind,input){
   if(!input||typeof input!=='object')throw Error('設定格式無效');const base={id:id(input.id),name:text(input.name,100)};if(!base.name)throw Error('請輸入名稱');

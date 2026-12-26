@@ -31,7 +31,7 @@ class ToolOverlay{
   return {opened:true,popup:true};
  }
  owner(event){return [...this.windows.values()].find(entry=>ownsPage(event,entry.window,entry.page))||null;}
- switchTab(entry,kind){if(!['planning','snippets'].includes(entry.config.kind)||!['planning','snippets'].includes(kind))throw Error('此浮動工具沒有該分頁');return this.open(configuration({kind}));}
+ switchTab(entry,kind){if(entry.config.kind!=='planning'||kind!=='planning')throw Error('此浮動工具沒有該分頁');return this.open(configuration({kind}));}
  desiredTopmost(entry){return (entry.config.kind==='logs'&&entry.pinned)||(this.layout(entry.config.kind)?.topmost??this.settings().floatingOnTop);}
  syncTopmost(options){for(const entry of this.windows.values())entry.window.pinController?.sync(options);}
  payload(entry){const {theme,fontSize}=this.settings(),{config,pinned}=entry;return {config,theme,fontSize,pinnedWindow:Boolean(pinned),topmost:this.desiredTopmost(entry),collapsed:Boolean(entry.state.collapsed),...(config.kind==='logs'?{logFilters:this.logFilters(config),logContext:logFilterKey(config)}:{})};}

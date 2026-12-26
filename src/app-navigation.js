@@ -41,6 +41,21 @@
   }
 
   const filters=document.getElementById('more-filters'),empty=document.getElementById('more-filter-empty');
+  const drafts=document.getElementById('draft-page-tab'),tags=document.getElementById('tags-page-tab');
+  function arrangeDrafts(){
+   if(!drafts||typeof localStorage==='undefined')return;
+   let prefs={};
+   try{prefs=JSON.parse(localStorage.getItem('draft-view-214')||'{}')||{};}catch{}
+   for(const [tab,pinned,min] of [[drafts,prefs.pin43!==false,1150],[tags,prefs.pinTags44===true,1300]]){
+    if(!tab)continue;
+    if(pinned&&innerWidth>=min)bar.insertBefore(tab,more);
+    else menu.append(tab);
+   }
+   more.hidden=!menu.children.length;
+  }
+  if(drafts&&typeof window!=='undefined'&&window.addEventListener){
+   window.addEventListener('bfs-pins',arrangeDrafts);window.addEventListener('storage',arrangeDrafts);window.addEventListener('resize',arrangeDrafts);
+  }
   function filterMore(group='全部'){
    const keys=model.categories[group];let shown=0;
    for(const [key,tab] of tabs){
@@ -48,6 +63,9 @@
     if(menu.contains(tab)&&!tab.hidden)shown++;
    }
    for(const button of filters.children)button.setAttribute('aria-pressed',String(button.textContent===group));
+   for(const entry of [drafts,tags])if(entry&&menu.contains(entry)){
+    entry.hidden=false;shown++;
+   }
    empty.hidden=shown>0;
   }
   for(const label of ['全部',...Object.keys(model.categories)]){
@@ -76,6 +94,9 @@
   function updateMore(){
    const active=menu.contains(tabs.get(current==='logs'?'search':current==='file-compare'?'text-compare':current));
    toggle.classList.toggle('active',active);
+   const label=active?(current==='logs'?'查看紀錄':current==='file-compare'?'檔案比較':model.PAGES[current]):'更多';
+   const text=toggle.querySelector?.('.nav-label')||toggle;
+   if(text.childNodes)for(const child of text.childNodes)if(child.nodeType===3&&child.textContent.trim()){child.textContent=label;break;}
    toggle.setAttribute('aria-label',active?'更多頁面，目前頁面：'+(current==='logs'?'查看紀錄':current==='file-compare'?'檔案比較':model.PAGES[current]):'更多頁面');
   }
   function configure(value){
@@ -91,7 +112,7 @@
      bar.insertBefore(tab,more);
     }
    }
-   filterMore();
+   arrangeDrafts();filterMore();
    more.hidden=!menu.children.length;
    if(more.hidden)closeMore();
    if(focused===toggle&&more.hidden)(tabs.get(current)||tabs.get('home')).focus();

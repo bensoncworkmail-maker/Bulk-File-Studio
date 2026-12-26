@@ -105,11 +105,38 @@ class EverythingTracking{
  }
  query(id){const query=this.read().queries.find(item=>item.id===id);if(!query)throw Error('追蹤搜尋已移除');return query;}
  configure(seconds){if(!INTERVALS.includes(seconds))throw Error('追蹤更新間隔無效');const data=this.favorites.read();data.everythingRefreshSeconds=seconds;this.favorites.write(data);return this.list();}
+ cancelRefresh(id){
+  if(this.pendingId!==id||!id)return;
+  this.cancelled=true;this.bridge.cancelTracking?.(id);
+ }
  async refresh(id){
+  if(this.pendingId)throw Error('已有追蹤搜尋執行中');
+  this.pendingId=id;this.cancelled=false;
+  try{return await this.runRefresh(id);}finally{this.pendingId=null;}
+ }
+ async runRefresh(id){
   const query=this.read().queries.find(item=>item.id===id);if(!query)throw Error('追蹤搜尋已移除');if(!query.enabled)throw Error('此追蹤搜尋已暫停');
   const previous=this.snapshot(query),epoch=this.epoch;
   try{
-   const found=await this.bridge.search(query,{publish:false,metadata:true}),rows=[],seen=new Set(),accepted=new Map(),groups=new Map(),skippedReasons=[...(found.skippedReasons||[])].slice(0,3);let skipped=found.skipped||0;
+   const found={rows:[],skipped:0,skippedReasons:[],truncated:false};
+   const pages=new Set();
+   for(let offset=0;;offset+=500){
+    const chunk=await this.bridge.search(query,{publish:false,metadata:true,trackingId:id,extended:!!previous?.error?.includes("逾時"),...(offset?{offset}:{})});
+    if(this.cancelled)return this.list();
+    if(epoch!==this.epoch)throw Error('追蹤搜尋已變更，請重新查詢');
+    const signature=JSON.stringify([chunk.rows[0]?.path,chunk.rows.at(-1)?.path]);
+    if(chunk.rows.length&&pages.has(signature))throw Error('ES 回傳重複分頁，請重新整理或更新 ES');
+    pages.add(signature);
+    found.rows.push(...chunk.rows);
+    found.metadataUnavailable ||= chunk.metadataUnavailable===true;
+    found.skipped+=chunk.skipped||0;
+    found.skippedReasons.push(...(chunk.skippedReasons||[]).slice(0,3));
+    if(!chunk.truncated)break;
+    // Keep a bounded snapshot. Never report a partial scan as a complete result.
+    if(offset>=49500){found.truncated=true;break;}
+    await new Promise(resolve=>setImmediate(resolve));
+   }
+   const rows=[],seen=new Set(),accepted=new Map(),groups=new Map(),skippedReasons=[...(found.skippedReasons||[])].slice(0,3);let skipped=found.skipped||0;
    const failed=(error,count=1)=>{skipped+=count;const reason=accessReason(error);if(skippedReasons.length<3&&!skippedReasons.includes(reason))skippedReasons.push(reason);};
    const inspectShared=this.inspectShared||sharedInspector();
    for(const [index,item] of found.rows.entries()){
@@ -119,6 +146,7 @@ class EverythingTracking{
    for(const entries of groups.values()){
     try{await this.withPaths(entries.map(({item})=>item.path),async()=>{
      for(const {index,item} of entries){
+      if(index%250===249)await new Promise(resolve=>setImmediate(resolve));
       try{const checked=network.isUNC(item.path)?await inspectShared(item.path):this.inspect(item.path);accepted.set(index,{...item,...checked});}catch(error){failed(error);}
      }
     });}catch(error){failed(error,entries.length);}
@@ -126,9 +154,11 @@ class EverythingTracking{
    for(const [index,item] of found.rows.entries()){
     if(!accepted.has(index))continue;const key=path.win32.isAbsolute(item.path)?path.win32.normalize(item.path).toLowerCase():path.normalize(item.path);if(seen.has(key))continue;seen.add(key);rows.push(accepted.get(index));
    }
+   if(this.cancelled)return this.list();
    if(epoch!==this.epoch||queryKey(this.read().queries.find(item=>item.id===id))!==queryKey(query))throw Error('追蹤搜尋已變更，請重新查詢');
    this.cache.set(id,{queryKey:queryKey(query),revision:query.revision,token:crypto.randomUUID(),rows,metadataUnavailable:found.metadataUnavailable===true,truncated:found.truncated,skipped,skippedReasons,checkedAt:new Date(this.now()).toISOString(),error:''});
   }catch(error){
+   if(this.cancelled)return this.list();
    if(epoch===this.epoch&&queryKey(this.read().queries.find(item=>item.id===id))===queryKey(query))this.cache.set(id,{queryKey:queryKey(query),revision:query.revision,token:previous?.token||crypto.randomUUID(),rows:previous?.rows||[],metadataUnavailable:previous?.metadataUnavailable===true,checkedAt:previous?.checkedAt||null,truncated:previous?.truncated||false,skipped:previous?.skipped||0,skippedReasons:previous?.skippedReasons||[],error:String(error.message||error)});
   }
   return this.list();

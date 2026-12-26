@@ -38,9 +38,16 @@
       const ready = !needed.length;
       $('include-count').textContent = includeCount + ' 條';
       $('exclude-count').textContent = lines('exclude').length + ' 條';
-      $('readiness').textContent = busy ? '' : !ready ? '待填寫：' + needed.join('、') :
+      $('readiness').textContent = busy ? '' : !ready ? '尚需填寫 ' + needed.length + ' 項 · ' + needed.join('、') :
         requiredMissing ? '修正找不到的指定路徑後再建立。' :
         preview && !preview.files.length ? '沒有符合規則的檔案。' : '';
+      const missing=!source?'source':!includeCount?'include':!target?'target':'filename';
+      const hint=$('readiness');
+      hint.tabIndex=busy||ready?-1:0;
+      hint.onclick=busy||ready?null:()=>{const field=$(missing);field.closest?.('details')?.setAttribute('open','');field.focus();};
+      hint.onkeydown=e=>{if(hint.onclick&&['Enter',' '].includes(e.key)){e.preventDefault();hint.onclick();}};
+      $('source').textContent=source?'更換來源':'選擇來源資料夾';
+      $('target').textContent=target?'更換輸出':'選擇輸出資料夾';
       $('save').disabled = busy || !ready || !$('name').value.trim();
       $('remove').disabled = busy || !id;
       $('quick-profile').disabled = busy || !profiles?.length;
@@ -146,7 +153,7 @@
           });
           sourceChecks.set(rule, { check, label });
           label.className = 'check-row';
-          const name = node('span', item.name);
+          const name = node('span', item.name);window.zipGlyph?.(name,item.name,item.directory);
           name.className = 'zip-create-source-name';
           const kind = node('span', item.directory ? '資料夾' : '檔案');
           kind.className = 'zip-create-source-kind';
@@ -183,7 +190,7 @@
         const tr = node('tr');
         const state = node('td', outcomes[outcome]);
         state.setAttribute('data-zip-outcome', outcome);
-        tr.append(node('td', path), state, node('td', detail));
+        tr.append(node('td', path), state, node('td', detail));window.zipGlyph?.(tr.querySelector('td'),path,path.endsWith('/'));
         return tr;
       });
       if (!tableRows.length) {
@@ -305,6 +312,7 @@
     on('run', async () => {
       clearPreview();
       result = await api.command('create-run', config());
+      if(!result.previewOnly)window.zipHistory?.record('建立 ZIP',[{relative:result.path,state:'成功',size:result.size}],result.path);
       $('result').hidden = false;
       $('result-path').textContent = result.path;
       $('result-summary').textContent = result.count + ' 個檔案 · ' + formatSize(result.size) +
@@ -313,12 +321,15 @@
       status('已建立 ' + result.filename + (result.renamed ? '。同名 ZIP 已保留。' : '。'));
     });
     on('locate', async () => {
-      await api.command('create-locate');
+      await api.command('create-locate', result.path);
       status('已在檔案總管顯示 ' + result.filename + '。');
     });
 
     return {
       controls,
+      capture:config,
+      loadJob:job=>select({...job,id:''}),
+      async useTarget(folder){target=(await api.command('create-remember-target',folder)).folder;clearPreview();renderPaths();},
       async activate() {
         const state=await api.command('target-state');
         if(state)locations=state;

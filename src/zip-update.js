@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('node:fs'),fsp=fs.promises,path=require('node:path'),crypto=require('node:crypto');
+const fs=require('./physical-fs'),fsp=fs.promises,path=require('node:path'),crypto=require('node:crypto');
 const {Transform,Writable}=require('node:stream'),{pipeline}=require('node:stream/promises');
 const {crc32}=require('node:zlib');
 const JSZip=require('jszip'),{assertLocalPath}=require('./offline-policy');
@@ -163,7 +163,7 @@ class ZipUpdate{
     this.emit('extract',files.length,fileCount,name);
    }
    check();
-   return {dir,files,directories,roots:[...roots].sort()};
+   return {dir,files,directories,identity,roots:[...roots].sort()};
   }catch(error){
    await fsp.rm(dir,{recursive:true,force:true});
    throw error;
@@ -174,7 +174,7 @@ class ZipUpdate{
   try{
    if(!staged.files.length)throw Error('ZIP 內沒有檔案');this.remember('sourceFolders',path.dirname(filename));
    if(this.sessionDir)await fsp.rm(this.sessionDir,{recursive:true,force:true}).catch(()=>{});
-   this.plan=null;this.sessionDir=staged.dir;this.files=staged.files;this.roots=staged.roots;this.selected.zipPath=filename;return this.state();
+   this.archiveStamp=staged.identity;this.plan=null;this.sessionDir=staged.dir;this.files=staged.files;this.roots=staged.roots;this.selected.zipPath=filename;return this.state();
   }catch(error){await fsp.rm(staged.dir,{recursive:true,force:true});throw error;}
  });}
  async previewBatch(paths,target,mode){return this.guard(async()=>{
@@ -330,11 +330,14 @@ class ZipUpdate{
   for(const row of selected){this.check();const relative=sourceRoot?row.name.slice(sourceRoot.length+1):row.name;let before=null,destination='',error='';try{destination=this.destination(relative);before=await fingerprint(destination,()=>this.check(),this.limits.file);}catch(e){if(e.code==='CANCELED')throw e;error=e.message;}
    rows.push({...row,relative,destination,before,status:error?'blocked':before===null?'added':same(before,row)?'same':'changed',error});this.emit('compare',rows.length,selected.length,relative);
   }
-  const structureWarning=await this.compareStructure(rows);this.check();if(directoryIdentity(this.selected.target)!==targetIdentity)throw Error('目標資料夾已變更，請重新比較');
-  this.plan={token:crypto.randomUUID(),revision:0,at:this.now(),sourceRoot,target:this.selected.target,targetIdentity,zipPath:this.selected.zipPath,structureWarning,rows};
-  const {targetIdentity:_identity,...summary}=this.plan;return {...summary,rows:rows.map(({stage,hash,before,...r})=>r)};
+  const structureWarning=await this.compareStructure(rows);
+  const checkTarget=rows.length>0&&rows.every(r=>r.status==='added')&&(await fsp.readdir(this.selected.target)).length>0;
+  this.check();if(directoryIdentity(this.selected.target)!==targetIdentity)throw Error('目標資料夾已變更，請重新比較');
+  this.plan={archiveStamp:this.archiveStamp,token:crypto.randomUUID(),revision:0,at:this.now(),sourceRoot,target:this.selected.target,targetIdentity,zipPath:this.selected.zipPath,structureWarning,rows};
+  const {targetIdentity:_identity,archiveStamp:_stamp,...summary}=this.plan;
+  return {...summary,checkTarget,rows:rows.map(({stage,hash,before,...r})=>({...r,targetSize:before?.size??null}))};
  });}
- async targetOnly(token,page=0,refresh=false){return this.guard(async()=>{
+ async targetOnly(token,page=0,refresh=false,options={}){return this.guard(async()=>{
   const plan=this.plan;if(!plan||plan.token!==token||this.now()-plan.at>30*60*1000)throw Error('預覽已失效，請重新比較');
   if(directoryIdentity(plan.target)!==plan.targetIdentity)throw Error('目標資料夾已變更，請重新比較');
   if(!plan.targetOnly||refresh){
@@ -344,8 +347,12 @@ class ZipUpdate{
    const extras=scanned.complete?[...scanned.entries.entries()].filter(([key,item])=>item.kind==='file'&&!known.has(key)).map(([,item])=>({relative:item.relative,size:item.size})):[];
    extras.sort((a,b)=>a.relative.localeCompare(b.relative,'zh-Hant',{numeric:true}));plan.targetOnly={complete:scanned.complete,errors:scanned.errors,rows:extras};
   }
-  const value=plan.targetOnly,last=Math.max(0,Math.ceil(value.rows.length/100)-1),index=Math.min(last,Math.max(0,Number.isInteger(page)?page:0));
-  return {complete:value.complete,errors:value.errors,total:value.rows.length,page:index,last,rows:value.rows.slice(index*100,index*100+100)};
+  const value=plan.targetOnly,q=String(options.query||'').trim().toLowerCase();
+  const rows=value.rows.filter(item=>item.relative.toLowerCase().includes(q));
+  if(options.sort==='size')rows.sort((a,b)=>b.size-a.size);
+  if(options.reverse)rows.reverse();
+  const last=Math.max(0,Math.ceil(rows.length/100)-1),index=Math.min(last,Math.max(0,Number.isInteger(page)?page:0));
+  return {complete:value.complete,errors:value.errors,total:value.rows.length,page:index,last,rows:rows.slice(index*100,index*100+100)};
  });}
  getPlan(token,ids,{allowKept=false}={}){const plan=this.plan;if(!plan||plan.token!==token||this.now()-plan.at>30*60*1000)throw Error('預覽已失效，請重新比較');if(!Array.isArray(ids)||!ids.length||ids.length>this.limits.entries||new Set(ids).size!==ids.length)throw Error('請選擇要套用的檔案');const rows=ids.map(id=>plan.rows.find(r=>r.id===id));if(rows.some(r=>!r||!['added','changed'].includes(r.status)||!allowKept&&r.review?.kind==='current'))throw Error('選取項目無效或不可套用');return {plan,rows};}
  async readTextSource(token,id,side){
@@ -385,6 +392,13 @@ class ZipUpdate{
    await removeReviewFile(previous?.stage);
    return {id,review:null,revision:++plan.revision};
   }
+  if(request.fileChoice==='incoming'||request.fileChoice==='current'){
+   const kind=request.fileChoice,bytes=kind==='incoming'?row:row.before;
+   if(!bytes)throw Error('目標已變更，請重新比較');
+   row.review={kind,choices:[],whole:kind,manual:false,size:bytes.size,hash:bytes.hash};
+   await removeReviewFile(previous?.stage);
+   return {id,review:{kind,size:bytes.size,manual:false},revision:++plan.revision};
+  }
   const {maxBytes,compareInWorker}=require('./text-compare-ipc');
   const {decode,encode}=require('./text-compare-engine');
   const [incoming,current]=await Promise.all([this.readTextSource(token,id,0),this.readTextSource(token,id,1)]);
@@ -419,6 +433,7 @@ class ZipUpdate{
  });}
  async apply(token,ids,revision){return this.guard(async()=>{
   const {plan,rows}=this.getPlan(token,ids);
+  if(plan.archiveStamp&&archiveIdentity(plan.zipPath)!==plan.archiveStamp)throw Error('來源 ZIP 已變更，請重新開啟 ZIP 並比較');
   if(revision!==undefined&&revision!==plan.revision)throw Error('審查結果已變更，請重新確認套用。');
   this.plan=null;const id=crypto.randomUUID(),dir=path.join(this.root,'runs',id),manifestPath=path.join(dir,'manifest.json');await fsp.mkdir(dir,{recursive:true});
   const output=row=>row.review?.kind==='merged'?row.review:row;
@@ -455,10 +470,46 @@ class ZipUpdate{
   return checked?'完整':'無需備份';
  }
  readRun(id){if(typeof id!=='string'||!ID.test(id)||!this.history.runs.some(r=>r.id===id))throw Error('更新記錄不存在');const dir=path.join(this.root,'runs',id),file=path.join(dir,'manifest.json'),run=readJSON(file,null);if(!run||run.id!==id||!Array.isArray(run.items)||run.items.length>this.limits.entries)throw Error('更新記錄損壞');assertLocalPath(run.target);const events=path.join(dir,'events.jsonl');if(fs.existsSync(events)){assertLocalPath(events);if(fs.statSync(events).size>32*1024*1024)throw Error('更新記錄過大');const rows=new Map(run.items.map(r=>[r.id,r])),lines=fs.readFileSync(events,'utf8').split('\n');for(let i=0;i<lines.length;i++){if(!lines[i])continue;let event;try{event=JSON.parse(lines[i]);}catch(e){if(i===lines.length-1)break;throw Error('更新記錄損壞');}const row=rows.get(event.id);if(row&&['backed-up','writing','applied','failed','restored'].includes(event.state)){row.state=event.state;row.error=String(event.error||'').slice(0,2000);}}}return {dir,file,run};}
+ historyDestination(run,item){
+  if(run.targetIdentity&&directoryIdentity(run.target)!==run.targetIdentity)throw Error('還原目標資料夾身分已變更');const relative=entryPath(item.relative),dest=path.resolve(run.target,...relative.split('/'));if(!within(run.target,dest)||within(this.protectedRoot,dest)||!ID.test(item.id))throw Error('還原路徑無效');assertLocalPath(dest);return dest;
+ }
+ async historyDiff(dir,item,dest){
+  return this.guard(async()=>{
+   const backup=path.join(dir,item.id+'.bak');
+   if(!item.before||!item.after||Math.max(item.before.size,item.after.size)>262144)throw Error('僅供比較 256 KB 以內的文字檔');
+   const read=async(file,expected)=>{
+    if(!same(await fingerprint(file,()=>this.check(),262144),expected))throw Error('檔案已變更，無法比對原始版本');
+    const bytes=await fsp.readFile(file);
+    if(bytes.includes(0)||crypto.createHash('sha256').update(bytes).digest('hex')!==expected.hash)throw Error('無法讀取文字版本');
+    return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+   };
+   return [await read(backup,item.before),await read(dest,item.after)];
+  });
+ }
+ async undoPreview(id){
+  return this.guard(async()=>{
+   const {dir,run}=this.readRun(id),rows=[];
+   for(const item of run.items){
+    this.check();
+    const row={relative:item.relative,state:'skipped'};rows.push(row);
+    if(!['applied','writing'].includes(item.state))continue;
+    try{
+     const dest=this.historyDestination(run,item);
+     const actual=await fingerprint(dest,()=>this.check(),this.limits.file);
+     if(run.kind==='local'&&actual&&(fs.lstatSync(dest).nlink>1||(actual.mode&0o222)===0))throw Error('硬連結或唯讀檔案');
+     if(same(actual,item.before))continue;
+     if(!same(actual,item.after))throw Error('更新後已變更或不存在');
+     if(item.before&&!same(await fingerprint(path.join(dir,item.id+'.bak'),()=>this.check(),this.limits.file),item.before))throw Error('備份遺失或已變更');
+     row.state=item.before?'recover':'remove';
+    }catch(e){this.check();row.state='conflict';row.error=e.message;}
+   }
+   return rows;
+  });
+ }
  async undo(id){return this.guard(async()=>{
   const {dir,file,run}=this.readRun(id);
   for(let i=run.items.length-1;i>=0;i--){if(this.canceled)break;const item=run.items[i];if(!['applied','writing'].includes(item.state))continue;let temp;
-   try{if(run.targetIdentity&&directoryIdentity(run.target)!==run.targetIdentity)throw Error('還原目標資料夾身分已變更');const relative=entryPath(item.relative),dest=path.resolve(run.target,...relative.split('/'));if(!within(run.target,dest)||within(this.protectedRoot,dest)||!ID.test(item.id))throw Error('還原路徑無效');assertLocalPath(dest);const actual=await fingerprint(dest,()=>this.check(),this.limits.file);if(run.kind==='local'&&actual&&(fs.lstatSync(dest).nlink>1||(actual.mode&0o222)===0))throw Error('還原目標為硬連結或唯讀檔案');if(same(actual,item.before)){item.state='restored';item.error='';continue;}if(!same(actual,item.after))throw Error('檔案在更新後已變更或不存在，已保留目前版本');
+   try{const dest=this.historyDestination(run,item);const actual=await fingerprint(dest,()=>this.check(),this.limits.file);if(run.kind==='local'&&actual&&(fs.lstatSync(dest).nlink>1||(actual.mode&0o222)===0))throw Error('還原目標為硬連結或唯讀檔案');if(same(actual,item.before)){item.state='restored';item.error='';continue;}if(!same(actual,item.after))throw Error('檔案在更新後已變更或不存在，已保留目前版本');
     if(item.before){const backup=path.join(dir,item.id+'.bak');if(!same(await fingerprint(backup,()=>this.check(),this.limits.file),item.before))throw Error('備份遺失或已變更');temp=path.join(path.dirname(dest),'.bfs-undo-'+crypto.randomUUID()+'.tmp');await fsp.copyFile(backup,temp,fs.constants.COPYFILE_EXCL);await fsp.chmod(temp,item.before.mode&0o777);if(!same(await fingerprint(temp,()=>this.check(),this.limits.file),item.before))throw Error('還原校驗不一致');}
     this.check();if(!same(await fingerprint(dest,()=>this.check(),this.limits.file),item.after))throw Error('檔案在還原期間變更');assertLocalPath(dest);if(temp){await fsp.rename(temp,dest);temp=null;}else await fsp.unlink(dest);item.state='restored';item.error='';
    }catch(e){if(e.code==='CANCELED')this.canceled=true;item.error=e.message;}finally{if(temp)await fsp.rm(temp,{force:true});logItem(dir,item);}this.emit('undo',run.items.length-i,run.items.length,item.relative);

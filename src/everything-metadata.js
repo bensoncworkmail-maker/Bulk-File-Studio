@@ -16,7 +16,7 @@ function parse(bytes){
  }
  if(quoted)throw Error('ES CSV 格式無效');if(field||row.length||closed)record();
  const rows=[],seen=new Set(),skippedReasons=[];let skipped=0;
- for(const [raw,created,accessed,attributes,recentlyChanged,runCount,dateRun,fileList] of records){
+ for(const [raw,created,accessed,attributes,recentlyChanged,runCount,dateRun,fileList] of records.slice(0,500)){
   let file;try{file=resultPath(raw);}catch(error){skipped++;const reason=accessReason(error);if(skippedReasons.length<3&&!skippedReasons.includes(reason))skippedReasons.push(reason);continue;}
   const key=path.win32.normalize(file).toLowerCase();if(seen.has(key))continue;seen.add(key);
   rows.push({path:file,name:path.win32.basename(file),createdMs:date(created),accessedMs:date(accessed),attributes:/^[a-z0-9 -]{1,64}$/i.test(attributes)?attributes:null,recentlyChangedMs:date(recentlyChanged),runCount:/^\d{1,15}$/.test(runCount)&&Number.isSafeInteger(Number(runCount))?Number(runCount):null,dateRunMs:date(dateRun),fileList:fileList.length<=32767&&!/[\x00-\x1f\x7f]/.test(fileList)?fileList:null});

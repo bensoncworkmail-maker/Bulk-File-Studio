@@ -1,6 +1,6 @@
 'use strict';
 const path=require('node:path');
-const fs=require('node:fs');
+const fs=process.versions.electron?require('original-fs'):require('node:fs');
 const {fileURLToPath}=require('node:url');
 function assertLocalPath(value) {
   if(typeof value!=='string'||!path.isAbsolute(value)||value.includes('\0')||/^[\\/]{2}/.test(value)||/^\\\\[?.]\\/.test(value))throw new Error('離線模式只允許本機完整路徑，不接受網路／裝置路徑');

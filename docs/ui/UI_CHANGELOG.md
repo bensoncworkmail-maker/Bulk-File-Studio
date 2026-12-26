@@ -1,0 +1,91 @@
+# UI 沿革
+
+DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncworkmail-maker/Bulk-File-Studio/pull/201)
+
+[實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
+
+按日期倒序記錄外觀、互動、影響頁面、DS 及證據。文件修訂獨立編號。發行紀錄仍由 [應用程式沿革](../../CHANGELOG.md) 管理。
+
+|日期|版本|畫面 ID|規範|決策與限制|證據|
+|---|---|---|---|---|---|
+|2026-12-26|v1.214.4|draft-notes.html|DS14、DS20、DS24、DS40、DS43、DS48、DS60、DS438、DS449|方案 C+ 延伸設計與 DS 方案 B。選取、拖曳、畫布及獨立標籤管理。保留 UI16 雙側單線。|Draft PR #201 · [450 項情境](DRAFT_2144.md)|
+|2026-12-26|v1.214.4|notes|DS18、DS26、DS41、DS48、DS65、DS101～150|依核准 v5 調整導覽、主表與明細工具群組、收合鍵、卡片排列及唯讀預覽。|Draft PR #201 · Windows Electron|
+|2026-12-26|v1.214.3|draft-notes.html|DS14、DS20、DS24、DS40、DS43、DS48、DS60、DS438、DS449|方案 C+ 延伸設計。單一編輯器、格式化文字、視覺表格、框選、智慧格式化、圖層群組、跨模組標籤及欄位摘要。|PR #201 · [DN01～DN60、UI16 與 330 情境](DRAFT_2143.md)|
+|2026-12-26|v1.214.3|notes|DS18、DS26、DS41、DS48、DS65、DS101～150|依核准原型延伸資料工作區附件頁籤、預覽、OCR 及標籤候選。維持表格密度、設定與原存檔流程。|PR #201 · [WV01～WV10](DRAFT_2143.md)|
+|2026-12-26|v1.214.2|draft-notes.html|DS14、DS20、DS24、DS40、DS43、DS48、DS60、DS438、DS449|方案 C+、DS 方案 B。正文圖組、相對定位、自由畫布、程式碼、閱讀設定、OCR 校對與單線分隔。同步檢查深色程式碼字級與圖片放大狀態。|PR #201 · [DN01～DN60、UI16 與 230 情境](DRAFT_2142.md)|
+|2026-12-25|v1.214.1|draft-notes.html|DS14、DS20、DS24、DS40、DS43、DS48、DS60、DS438、DS449|方案 C、DS 方案 B。調整圖片引用、OCR、備份、工作區核對、提醒邊界、工具列與鍵盤焦點。保留雙側單線分隔。|PR #201 · [DN01～DN26、UI16 與 130 情境](DRAFT_2141.md)|
+|2026-12-25|v1.214.0|draft-notes.html|DS14、DS20、DS48、DS60、DS438、DS449|草稿三欄、圖片與附件、清單轉換備份、桌面便條衝突、排程、工作區轉入及單線分隔。|PR #201 · [DN01～DN06 與 83 情境](DRAFT_2140.md)|
+|2026-12-25|v1.213.4|text-compare|DS438、DS449|明細調整高度時同步更新可讀值與範圍，還原後不保留舊讀值。|PR #201 · FE149、FE151、FE194|
+|2026-12-25|v1.213.4|favorites|DS401～420|收藏共用預覽字級及外開前來源核對，保留原開啟方式。|PR #201 · [共用預覽](PREVIEW_2134.md)|
+|2026-12-25|v1.213.4|file-compare、text-compare、notes、tracking|DS01～450|方案 C、DS 方案 B。保留快照限制及原版面。跨頁定位、字級校正、個人編輯器與縮放。|PR #201 · [驗收方法](PREVIEW_2134.md)|
+|2026-12-25|v1.213.3|favorites|DS401～420|提供共用智慧開啟，保留原收藏開啟及批次操作。|PR #201 · Windows 關聯程式待驗|
+|2026-12-25|v1.213.3|file-compare、text-compare、notes、tracking|DS401～450|方案 C 及 DS 方案 B，智慧預覽、文字比較、明細及來源失效保護。|PR #201 · Node 24 與 Linux Electron，Windows 實機待驗|
+|2026-12-25|v1.213.2|favorites|DS301～DS320、DS400|共用選單定位、鍵盤焦點與圖示，保留收藏設定。|PR #201 · S46，選單回歸與 Windows 待驗|
+|2026-12-25|v1.213.2|file-compare、text-compare、notes、tracking、snippets、zip-update-mode-compare、zip-update-mode-normal、zip-update-mode-create|DS301～320、DS351～395、DS400|方案 C 與 DS 方案 B。文字及檔案選單、唯讀預覽、比較設定與工作分組、ZIP 摘要及完整行檢閱。|PR #201 · Node 24 及 Linux Electron，Windows 待驗|
+|2026-12-25|v1.213.1|file-compare|DS56、DS385|FD15 · 拒絕相同及巢狀來源，同一 ZIP 可選不同根目錄。|PR #201 · S10，重試與失效檢查|
+|2026-12-25|v1.213.1|file-compare、text-compare、tracking、zip-update-mode-compare、zip-update-mode-normal、zip-update-mode-create、snippets、notes|DS01～DS400|方案 C · FD01～FD250，排除預覽、實體 ASAR、共用選單、導覽、側欄底列與單線分隔。保留 DS 方案 B。|PR #201 · S01～S50，Windows 待驗|
+|2026-12-25|v1.213.1|favorites|DS321～DS400|共用選單、導覽與側欄底列，設定入口完整顯示。|PR #201 · S46，Windows 待驗|
+|2026-12-25|v1.213.0|file-compare|DS01～DS300|方案 C · 工作、篩選、右鍵、方向與預覽。保留 DS 方案 B。|PR #201 · FC01～FC300，Windows 待驗|
+|2026-12-24|v1.212.6|text-compare|DS01～DS300|方案 C · 保留方案 A，加入原生右鍵選單、合併標記及來源定位。TH01～TH200。|PR #201 · TC01～TC200，Windows 待驗|
+|2026-12-24|v1.212.5|text-compare|DS01～DS300|方案 C · 保留方案 A，加入相似行配對、右鍵選單、合併核對及過期結果保護。TG01～TG200。|PR #201 · TC01～TC200，Windows 待驗|
+|2026-12-24|v1.212.4|text-compare|DS01～DS300|方案 A 差異定位、同步編輯、合併退出及明細調整。TF01～TF200。|PR #201 · TC01～TC200，Windows 待驗|
+|2026-12-24|v1.212.3|text-compare|DS01～DS300|方案 A 雙欄即時編輯、逐段合併、差異明細及輸出預覽。TM01～TM200。|PR #201 · TC01～TC200，Windows 待驗|
+|2026-12-24|v1.212.2|text-compare|DS01～DS300|雙欄結果、語法顏色、中央合併、差異導覽與來源分割。TR01～TR150。|PR #201 · TC01～TC200，Windows 待驗|
+|2026-12-24|v1.212.1|text-compare|DS01～DS300|雙欄來源與空白引導、預覽、設定及 ZIP 顯示方向。TA01～100、NR01～20。|PR #201 · TC01～TC200，Windows 待驗|
+|2026-12-24|v1.212.0|text-compare|DS01～DS300|工作側欄、逐段套用、搜尋、行內差異、比較條件、過濾後編輯保護及背景取消。|PR #201 · TC01～TC200，Windows 待驗|
+|2026-12-24|v1.211.4|notes|DS01～DS300|標題、卡片與選取列同軸。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.4|snippets|DS01～DS300|搜尋及分隔線。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.4|zip-update-mode-create|DS01～DS300|搜尋框、原生多選定位及獨立提示。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.4|zip-update-mode-normal|DS01～DS300|側欄與搜尋。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.4|zip-update-mode-compare|DS01～DS300|側欄與搜尋。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.4|favorites|DS01～DS300|側欄、結果、搜尋。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.4|tracking|DS01～DS300|搜尋與側欄邊線。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.3|notes|DS01～DS300|只統一工作區標題與搜尋入口，保留表格及密度。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.3|snippets|DS01～DS300|標題、內容摘要與參數頁籤。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.3|zip-update-mode-create|DS01～DS300|工作狀態、缺漏定位、結果搜尋與 Explorer。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.3|zip-update-mode-normal|DS01～DS300|查找清單及歷史。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.3|zip-update-mode-compare|DS01～DS300|查找比較結果及歷史。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.3|favorites|DS01～DS300|收藏搜尋及標題。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.3|tracking|DS01～DS300|搜尋狀態、退避、取消、標題。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.3|settings-tab-home|DS01～DS300|設定搜尋快捷鍵。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.2|snippets|DS01～DS300|快捷鍵、取消編輯、遮蔽與外部選擇窗。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.2|zip-update-mode-create|DS01～DS300|打包容量、工作儲存、定位及批次歷史。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.2|zip-update-mode-normal|DS01～DS300|臨時解壓與歷史。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.2|zip-update-mode-compare|DS01～DS300|臨時比較與歷史。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.2|favorites|DS01～DS300|側欄分隔線。|PR #201 · Windows 原生互動待驗|
+|2026-12-24|v1.211.2|tracking|DS01～DS300|側欄分隔線。|PR #201 · Windows 原生互動待驗|
+|2026-12-23|v1.211.1|snippets|DS01～DS300|共用面板寬度、編輯位置、長文字、F11 及 Markdown 預覽。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.211.1|zip-update-mode-compare|DS01～DS300|更新成功訊息間距與重比引導。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.211.1|zip-update-mode-create|DS01～DS300|批次定位、背景提示與狀態欄。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.211.0|snippets|DS01～DS300|分類、總覽、草稿、參數與合併複製。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.5|zip-update-mode-compare|DS01～DS300|歷史明細、還原預覽及表格重驗。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.5|zip-update-mode-normal|DS01～DS300|解壓結果紀錄。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.5|zip-update-mode-create|DS01～DS300|定位本次 ZIP 及分組目錄。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.4|zip-update-mode-compare|DS01～DS300|預設篩選、延遲進度及唯讀快取。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.4|zip-update-mode-normal|DS01～DS300|共用 ZIP 設定與圖示。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.4|zip-update-mode-create|DS01～DS300|記住輸出、結果統計及分割按鈕。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.3|zip-update-mode-compare|DS01～DS300|穩定切換與唯讀側欄。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.3|zip-update-mode-normal|DS01～DS300|檔案圖示。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.3|zip-update-mode-create|DS01～DS300|批次輸出及定位。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.2|zip-update-mode-compare|DS01～DS240|最新檔案、選列與空白引導。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.2|zip-update-mode-normal|DS01～DS240|清單引導。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.2|zip-update-mode-create|DS01～DS240|批次工作、草稿及結果。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.1|zip-update-mode-compare|DS01～DS200|最新 ZIP 分割按鈕、路徑折疊、勾選與焦點。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.1|zip-update-mode-normal|DS01～DS200|加入來源選單及解壓清單搜尋。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.1|zip-update-mode-create|DS01～DS200|分頁規則與獨立輸出摘要。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.0|tracking|DS151～DS165|側欄捲動區延伸至容器右側，保留項目內距。|PR #201 · Windows DPI 待驗|
+|2026-12-23|v1.210.0|zip-update-mode-compare|DS01～DS175|工作側欄、快速比較、樹狀清單、差異審查及套用前檢查。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.0|zip-update-mode-normal|DS01～DS175|儲存工作及 ZIP 清單，來源、追蹤、密碼、停止及批次解壓。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.210.0|zip-update-mode-create|DS01～DS175|工作與打包設定、來源規則及輸出位置分開處理。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.209.2|tracking|DS101～DS150|搜尋框伸展、側欄對齊、右鍵子選單獨立展開。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.209.2|favorites|DS101～DS150|側欄標題和搜尋框對齊，分類常用操作。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.209.2|notes|DS101～DS150|核准調整搜尋列、側欄及選單樣式。EX03 保留原生及對話框操作。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.209.2|snippets|DS131～DS150|EX04 僅調整片段清單標題和搜尋間距。|PR #201 · Linux Electron 抽驗，Windows 待驗|
+|2026-12-23|v1.209.1|tracking、notes|DS01～DS100|方案 B 固定清單、跨頁篩選及條件群組。工作區依核准 DS95 僅移動更多按鈕，保留既有表格、設定和功能。|PR #201 · [EU01～142](TRACKING_209_1.md)|
+|2026-12-23|v1.209.0|tracking|DS01～DS70|分離搜尋式與結果篩選，保留追蹤快照及既有設定。新增三密度、可固定總覽及分頁編輯。|PR #201 · [ET01～100](TRACKING_209.md)|
+|2026-12-23|DG 1.0|治理|DS61～DS70|導入雙基準、例外、逐項矩陣與 DV01～10，維持應用版本|PR #201 · DG01～24|
+|2026-12-22|v1.208.3|favorites|DS18、DS24、DS28、DS64|固定分頁錨點，無框固定及關閉操作，Esc 分層處理|1a6d2722 · Windows 待驗|
+|2026-12-22|v1.208.2|favorites|DS03、DS35、DS45|名稱字重、標籤溢出及清單密度|17a69c29 · FB01～80|
+|2026-12-22|v1.208.1|favorites|DS12、DS18、DS40|側欄分隔、總覽及頁尾|3eef322f · FA01～80|
+|2026-12-22|v1.208.0|favorites|DS14、DS34|導入分類與批次操作|PR #201 · FAV01～80|
+|2026-12-22|v1.207.5|notes|DS01～DS70|凍結資料工作區|bb5436645f · 工作區基準|

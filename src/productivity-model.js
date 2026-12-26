@@ -3,10 +3,31 @@
  const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  const text=(value,max,label,required=false)=>{if(typeof value!=='string'||value.length>max||/\0/.test(value)||required&&!value.trim())throw new Error(label+'無效');return value.trim();};
  const ids=value=>{if(!Array.isArray(value)||value.length>100||value.some(id=>!ID.test(id))||new Set(value).size!==value.length)throw new Error('選取項目無效');return [...value];};
+ function snippetDetails(input){
+  const fields={};
+  if(input.pin)fields.pin=true;
+  if(input.tags)fields.tags=text(input.tags,2000,'標籤');
+  if(Number.isSafeInteger(input.mod)&&input.mod>0)fields.mod=input.mod;
+  if(input.defs){
+   const definitions=Object.entries(input.defs);
+   if(definitions.length>500)throw Error('每筆最多 500 個參數');
+   const defs={};
+   for(const [key,d] of definitions){
+    if(!/^[a-zA-Z][\w.-]{0,49}$/.test(key)||['constructor','prototype'].includes(key)||!d||
+       !['單行','多行','日期','數值','是／否','選單'].includes(d.type||'單行'))throw Error('參數定義無效');
+    const value=d.value??'';
+    text(value,20000,'預設值');
+    defs[key]={type:d.type||'單行',label:text(d.label||'',200,'欄位名稱'),optional:d.optional===true,
+     choices:text(d.choices||'',20000,'選項'),value};
+   }
+   if(definitions.length)fields.defs=defs;
+  }
+  return fields;
+ }
  function entry(kind,input){
   if(!input||!ID.test(input.id))throw new Error('工具識別碼無效');
   const out={id:input.id,name:text(input.name,100,'名稱',true)};
-  if(kind==='snippets'){let shortcut=input.shortcut||'';if(shortcut){const S=typeof module!=='undefined'&&module.exports?require('./global-shortcuts'):globalThis.globalShortcutModel;shortcut=S.normalize(shortcut);if(!shortcut)throw new Error('文字片段快捷鍵無效');}return {...out,...(shortcut?{shortcut}:{}),category:text(input.category||'',60,'分類'),body:(text(input.body,20000,'文字內容',true),input.body)};}
+  if(kind==='snippets'){let shortcut=input.shortcut||'';if(shortcut){const S=typeof module!=='undefined'&&module.exports?require('./global-shortcuts'):globalThis.globalShortcutModel;shortcut=S.normalize(shortcut);if(!shortcut)throw new Error('文字片段快捷鍵無效');}return {...out,...snippetDetails(input),...(shortcut?{shortcut}:{}),category:text(input.category||'',60,'分類'),body:(text(input.body,100000,'文字內容',true),input.body)};}
   if(kind==='worksets'){const favoriteIds=ids(input.favoriteIds),recordIds=ids(input.recordIds);if(favoriteIds.length>20)throw new Error('工作集每次最多開啟 20 個收藏位置');const paths=input.paths||[];if(!Array.isArray(paths)||paths.length+favoriteIds.length>20||paths.some(p=>typeof p!=='string'||!p.trim()||p.length>4096||/[\x00-\x1f]/.test(p)))throw new Error('每個工作集最多 20 個檔案或資料夾位置');if(!favoriteIds.length&&!recordIds.length&&!paths.length)throw new Error('工作集至少需要一個位置或紀錄');return {...out,favoriteIds,recordIds,...(paths.length?{paths:[...new Set(paths)]}:{})};}
   if(kind!=='rules')throw new Error('工具類型無效');
   const extensions=text(input.extensions||'',200,'副檔名').toLowerCase().split(/[,，\s]+/).filter(Boolean).map(value=>value.replace(/^\./,''));

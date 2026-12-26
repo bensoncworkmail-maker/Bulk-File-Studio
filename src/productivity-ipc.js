@@ -21,6 +21,35 @@ function registerProductivity(options){
  }
  handle('productivity-save',(_,kind,input)=>{ensure();if(!['rules','snippets'].includes(kind))throw Error('此工具已停用');const before=store.get();if(kind==='snippets')options.validateShortcuts?.([...before.snippets.filter(value=>value.id!==input.id),{...input}]);const result=store.save(kind,input);try{if(kind==='snippets'){options.shortcutsChanged?.();options.overlayChanged?.();}}catch(error){store.replace(before);options.shortcutsChanged?.();throw error;}return result;});
  handle('productivity-remove',(_,kind,id)=>{ensure();if(!['rules','snippets'].includes(kind))throw Error('此工具已停用');const before=store.get(),result=store.remove(kind,id);try{if(kind==='snippets'){options.shortcutsChanged?.();options.overlayChanged?.();}}catch(error){store.replace(before);if(kind==='snippets')options.shortcutsChanged?.();throw error;}return result;});
+ handle('productivity-snippets-commit',(_,expected,items,backup)=>{
+  ensure();
+  const before=store.get();
+  if(JSON.stringify(expected)!==JSON.stringify(before.snippets))throw Error('片段已變更，請重新載入再儲存');
+  const next=require('./productivity-model').normalize({...before,snippets:items});
+  options.validateShortcuts?.(next.snippets);
+  if(backup===true){
+   const folder=path.join(root,'snippet-import-backups');
+   fs.mkdirSync(folder,{recursive:true});
+   writeJSON(path.join(folder,require('node:crypto').randomUUID()+'.json'),before);
+  }
+  store.replace(next);
+  try{options.shortcutsChanged?.();options.overlayChanged?.();}
+  catch(error){store.replace(before);options.shortcutsChanged?.();throw error;}
+  return store.get();
+ });
+ handle('productivity-snippets-export',async(_,name,input)=>{
+  ensure();
+  if(!/^Snippets(-template)?\.(xlsx|csv|json|md|txt)$/.test(name))throw Error('格式無效');
+  const ext=path.extname(name);
+  const data=ext==='.xlsx'?await require('./notes-xlsx').writeXlsx(input):input;
+  if(!(typeof data==='string'||Buffer.isBuffer(data))||data.length>50000000)throw Error('匯出資料無效');
+  const result=await dialog.showSaveDialog(parent(),{title:'匯出片段',defaultPath:name,filters:[{name:'文字片段',extensions:[ext.slice(1)]}]});
+  if(result.canceled)return false;
+  const file=assertLocalPath(result.filePath);
+  if(path.extname(file).toLowerCase()!==ext)throw Error('請保留副檔名 '+ext);
+  await fs.promises.writeFile(file,data,{flag:'wx'});
+  return true;
+ });
  handle('productivity-snippets-bulk',(_,ids,action,category)=>{ensure();if(!Array.isArray(ids)||!ids.length||ids.length>500||new Set(ids).size!==ids.length)throw new Error('請選取 1–500 個文字片段');const before=store.get();if(ids.some(id=>!before.snippets.some(item=>item.id===id)))throw new Error('文字片段已變更，請重新整理');if(!['delete','category'].includes(action))throw new Error('批次動作無效');const next=structuredClone(before);next.snippets=action==='delete'?next.snippets.filter(item=>!ids.includes(item.id)):next.snippets.map(item=>ids.includes(item.id)?{...item,category}:item);store.replace(next);try{options.shortcutsChanged?.();options.overlayChanged?.();}catch(error){store.replace(before);options.shortcutsChanged?.();throw error;}return store.get();});
  handle('productivity-folder',async(_,dropped)=>{const filepath=await openFileInput(dialog,parent(),{title:'選取本機／已對應磁碟資料夾',defaultPath:recent(),properties:['openDirectory']},dropped);if(filepath&&dropped!==undefined&&inspectPath(filepath).type!=='folder')throw new Error('請拖放一個資料夾');return !filepath?null:remember(assertLocalPath(filepath));});
  handle('productivity-repair-locations',(_,query,filters)=>{ensure();return repair.locations(query,filters);});
@@ -112,11 +141,15 @@ function registerProductivity(options){
   return model.logDetail(doc,model.logRecord(doc,config,desktop().settings.logView,id));
  });
 
- async function previewFile(filepath,mode=desktop().settings.workspacePreviewMode||'inline',owner=parent()){if(!['inline','window','system'].includes(mode))throw new Error('預覽方式無效');if(mode==='system'){const target=require('./notes-location-links').locationPath(filepath);await require('./notes-location-links').safeLocationOpen(target);const error=await openPath(target);if(error)throw new Error(error);return {type:'system',name:path.basename(target),path:target,opened:true};}return preview.show(filepath,mode,owner);}
- handle('productivity-preview-choose',async(_,dropped)=>{const filepath=await openFileInput(dialog,parent(),{title:'選取文件預覽',filters:[{name:'可預覽文件',extensions:['pdf','png','jpg','jpeg','gif','webp','bmp','txt','html','htm','md','csv','log','json','xml','yaml','yml','ini']}],properties:['openFile']},dropped);return !filepath?{canceled:true}:previewFile(filepath);});
+ async function previewFile(filepath,mode=desktop().settings.workspacePreviewMode||'inline',owner=parent()){if(!['inline','window','system'].includes(mode))throw new Error('預覽方式無效');if(mode==='system'){
+   const target=require('./notes-location-links').locationPath(filepath);
+   // Newly supported source formats are preview-only, even with an OS association.
+   if(require('./document-preview').isSourcePreview(target))return preview.show(target,'window',owner);
+   await require('./notes-location-links').safeLocationOpen(target);const error=await openPath(target);if(error)throw new Error(error);return {type:'system',name:path.basename(target),path:target,opened:true};}return preview.show(filepath,mode,owner);}
+ handle('productivity-preview-choose',async(_,dropped)=>{const filepath=await openFileInput(dialog,parent(),{title:'選取文件預覽',filters:[{name:'可預覽文件',extensions:[...require('./document-preview').previewExtensions]}],properties:['openFile']},dropped);return !filepath?{canceled:true}:previewFile(filepath);});
  handle('productivity-preview-link',(_,recordId,index)=>{const doc=notes().get().document,record=doc.records.find(value=>value.id===recordId&&M.live(doc,value));if(!record||!Number.isSafeInteger(index)||index<0||!record.fileLinks[index])throw new Error('文件連結已移除');const link=record.fileLinks[index],favorite=link.favoriteId?favorites.read().items.find(value=>value.id===link.favoriteId):null;return previewFile(favorite?favorites.get(favorite.id,true).path:link.path);});
  handle('productivity-board-move',(_,recordId,fieldId,value,revision)=>{ensure();const state=notes().get(),record=state.document.records.find(record=>record.id===recordId&&M.live(state.document,record)),field=state.document.sheets.find(sheet=>sheet.id===record?.sheetId)?.fields.find(field=>field.id===fieldId&&field.type==='select');if(!field||value!==''&&!field.options.includes(value)||state.revision!==revision)throw new Error('看板資料已變更，請重新整理');return changed(notes().updateCells([{recordId,fieldId,value}],revision));});
- return {close:()=>preview.close(),store,profile,repair,rules,viewData,copySnippet,previewFile,
+ return {showPDF:data=>preview.showData(data),close:()=>preview.close(),store,profile,repair,rules,viewData,copySnippet,previewFile,
   showImage:(data,owner,onClosed)=>preview.showContent(data,owner,onClosed),pasteSnippet,saveSnippet,recordSnippetUse};
 }
 module.exports={registerProductivity};
