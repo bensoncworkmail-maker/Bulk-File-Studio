@@ -44,8 +44,8 @@ let modeGuard=false,batchSet=null,ghostDown=null,splitWatch,codeViews=[],floatM,
 function resetGuard(){modeGuard=false}
 function about(){
  aboutDrafts()
- q('#dc .stack').insertAdjacentHTML('beforeend','<p>'+'方案 C+ 延伸設計。格式化文字、表格、圖片編排、畫布與跨模組預覽。按 F1 可開啟 '+guides.length+' 個獨立情境，涵蓋 30 項改善、原有 330 項、120 項新增情境、DN01～DN60 及第 16 項雙側單線分隔。</p>')
  q('#dc .stack').insertAdjacentHTML('beforeend','<p>程式碼以 CodeMirror 編輯，Prettier 與 SQL Formatter 提供排版建議，Markdown-it 產生靜態預覽。未執行程式或連線資料庫。請檢閱排版差異，SQL 僅作基本語法檢查。畫布可重新編輯，匯出圖片時按圖層順序合成。實際內容仍由使用者校對。</p>'+B('licenses','BookOpen','第三方授權','sm accent'))
+ q('#dc .stack').insertAdjacentHTML('beforeend',hint('轉入資料工作區前可預覽內容，逐項核對目標表格、欄位和附件處理方式。正文樣式保留在草稿內，純文字、Markdown 及工作區文字輸出保留文字與表格語法，不含局部字型樣式。'))
 }
 function vTools(){
  let n=(doc.body.match(refsFor(doc))||[]).length

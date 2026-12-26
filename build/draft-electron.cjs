@@ -319,7 +319,19 @@ async function run(win){
 
 
  // Validate the real header and the table toolbar as well as the isolated gallery.
- const mainCapture=async id=>fs.writeFileSync(dest+'-main-'+id+'.png',(await win.webContents.capturePage()).toPNG());
+ // A DOM assertion can finish before Chromium submits the next frame to the compositor.
+ const mainCapture=async (id,previous)=>{
+  const readFrame=async()=>{
+   await mainJS('new Promise(resolve=>{const done=()=>resolve(true);requestAnimationFrame(()=>requestAnimationFrame(done));setTimeout(done,300)})');
+   await delay(120);
+   return (await win.webContents.capturePage()).toPNG();
+  };
+  let frame=await readFrame();
+  if(previous&&frame.equals(previous))frame=await readFrame();
+  if(previous)test(!frame.equals(previous),'V26 expanded and collapsed views have distinct rendered frames');
+  fs.writeFileSync(dest+'-main-'+id+'.png',frame);
+  return frame;
+ };
  win.setContentSize(1366,860);
  await mainJS("settingsUI.update({notesWorkspace:{profile:'new'}});favoritesUI.show('notes')");
  await wait(()=>mainJS("document.body.classList.contains('w206')&&!!document.querySelector('#w-pins [data-page=\"draft-page-tab\"]')"));
@@ -329,7 +341,7 @@ async function run(win){
  await mainCapture('menu');
  await mainJS("[...document.querySelectorAll('#w-menu button')].find(e=>e.innerText.trim()==='標籤管理').click()");
  await wait(()=>js("surface==='tags'&&!nativeBusy"));
- await capture('tags');
+ await delay(180);await capture('tags');
  await js("act('nav43:draft');act('custom44');act('navChange44:tags');act('applyNav44');flush()");
  await wait(()=>mainJS("!!document.querySelector('#w-pins [data-page=\"tags-page-tab\"]')"));
  test(true,'V02/V27 synchronize pins with main header');
@@ -339,11 +351,11 @@ async function run(win){
  if(await mainJS("document.getElementById('notes-panel-toggle').getAttribute('aria-expanded')==='true'"))await fold();
  await wait(()=>mainJS("document.getElementById('notes-panel-toggle').parentElement.id==='w-fold'"));
  test(await mainJS("!!document.querySelector('#w-fold .notes-view-toggle')&&!!document.querySelector('#notes-table-actions #notes-new-record')"),'V24/V26 folded controls and add-record group');
- await mainCapture('fold');
+ const foldedFrame=await mainCapture('fold');
  await fold();
  await wait(()=>mainJS("document.getElementById('notes-panel-toggle').parentElement.classList.contains('notes-searchbar')"));
  test(await mainJS("document.querySelector('.notes-searchbar').lastElementChild.id==='notes-panel-toggle'"),'V26 expand restores toggle at end of search row');
- await mainCapture('open');
+ await mainCapture('open',foldedFrame);
 
 
  assert.deepEqual(errors,[]);
