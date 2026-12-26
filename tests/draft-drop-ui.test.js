@@ -14,9 +14,9 @@ function fixture(){
   onSettings:fn=>settings=fn,onStickerBodySaved:fn=>stickerUpdate=fn,inspect:async()=>({size:30}),
   attach:async(...args)=>{calls.push(args);draft.version++;draft.attachments=[{key:'a',path:'/managed/a.txt',type:'file',managed:true,originalPath:args[2][0]}];return structuredClone(draft);}};
  const window={draftContent:require('../src/draft-content'),draftAPI:api,addEventListener(){}};
- const context=vm.createContext({localStorage:{getItem(){},setItem(){}},structuredClone,window,document,ResizeObserver:class{observe(){}},pics:{},icons:{File:''},setTimeout,clearTimeout,console});
+ const context=vm.createContext({innerWidth:1366,innerHeight:860,localStorage:{getItem(){},setItem(){}},structuredClone,window,document,ResizeObserver:class{observe(){}},pics:{},icons:{File:''},setTimeout,clearTimeout,console});
  const run=script=>vm.runInContext(script,context);
- for(const f of ['ui-base','editor','attachments','flows','scenarios','actions','smart','ocr','extra','reading','layout','canvas','code','proof','tours','advanced','rich','grid','selection','controls','modules','examples','native-pages'])run(fs.readFileSync(require.resolve('../src/draft-'+f+'.js'),'utf8'));
+ for(const f of ['ui-base','editor','attachments','flows','scenarios','actions','smart','ocr','extra','reading','layout','canvas','code','proof','tours','advanced','rich','grid','selection','controls','modules','examples','native-pages','ui-2144','pick-2144','tag-2144','work-2144','gallery-2144','cases-2144'])run(fs.readFileSync(require.resolve('../src/draft-'+f+'.js'),'utf8'));
  context.drawCoast=context.scheduleArt=()=>'';context.raster=async()=>'';
  run('loadImage=async()=>({})');
  context.warn=(...m)=>warnings.push(m);

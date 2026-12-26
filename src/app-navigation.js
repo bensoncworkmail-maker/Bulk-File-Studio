@@ -41,17 +41,20 @@
   }
 
   const filters=document.getElementById('more-filters'),empty=document.getElementById('more-filter-empty');
-  const drafts=document.getElementById('draft-page-tab');
+  const drafts=document.getElementById('draft-page-tab'),tags=document.getElementById('tags-page-tab');
   function arrangeDrafts(){
    if(!drafts||typeof localStorage==='undefined')return;
-   let pinned=true;
-   try{pinned=JSON.parse(localStorage.getItem('draft-view-214')||'{}').pin43!==false;}catch{}
-   if(pinned&&innerWidth>=1150)bar.insertBefore(drafts,more);
-   else menu.append(drafts);
+   let prefs={};
+   try{prefs=JSON.parse(localStorage.getItem('draft-view-214')||'{}')||{};}catch{}
+   for(const [tab,pinned,min] of [[drafts,prefs.pin43!==false,1150],[tags,prefs.pinTags44===true,1300]]){
+    if(!tab)continue;
+    if(pinned&&innerWidth>=min)bar.insertBefore(tab,more);
+    else menu.append(tab);
+   }
    more.hidden=!menu.children.length;
   }
   if(drafts&&typeof window!=='undefined'&&window.addEventListener){
-   window.addEventListener('storage',arrangeDrafts);window.addEventListener('resize',arrangeDrafts);
+   window.addEventListener('bfs-pins',arrangeDrafts);window.addEventListener('storage',arrangeDrafts);window.addEventListener('resize',arrangeDrafts);
   }
   function filterMore(group='全部'){
    const keys=model.categories[group];let shown=0;
@@ -60,6 +63,9 @@
     if(menu.contains(tab)&&!tab.hidden)shown++;
    }
    for(const button of filters.children)button.setAttribute('aria-pressed',String(button.textContent===group));
+   for(const entry of [drafts,tags])if(entry&&menu.contains(entry)){
+    entry.hidden=false;shown++;
+   }
    empty.hidden=shown>0;
   }
   for(const label of ['全部',...Object.keys(model.categories)]){

@@ -1,12 +1,12 @@
 'use strict';
 
 const wsRows=()=>[...state.records,...state.library43],sheetRows=()=>wsRows().filter(r=>r.sheet===wsSheet),wsCurrent=()=>sheetRows().find(r=>r.id===wsItem)||sheetRows()[0]
-function showWorkspace(id){if(!scene)return navigateNative43('ws',id);
+function base44_showWorkspace(id){if(!scene)return navigateNative43('ws',id);
  if(surface==='draft'&&conflict)return showConflict()
  if(id){let r=wsRows().find(x=>x.id===id);if(r){wsSheet=r.sheet;wsItem=id;wsDetails=true;wsQuery='';wsTab='all'}}
  surface='ws';p.win43=false;overlay='';wsFiles=null;floatM?.remove();hide('frame');hide('ws43',false);topbar();wsDraw()
 }
-function wsDraw(){if(!scene)return;
+function base44_wsDraw(){if(!scene)return;
  wsFiles=null;status()
  let row=wsCurrent();if(row)wsItem=row.id
  let rows=sheetRows(),media=row?.media||[],cnt=media.filter(isImg).length
@@ -29,13 +29,7 @@ function wsSplit(id,k,df,lo,hi){
  el.onkeydown=e=>{if(['Enter','Home'].includes(e.key))el.ondblclick();if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();p[k]=set((p[k]||df)+(k==='wl'?1:-1)*(e.key==='ArrowRight'?12:-12));save()}}
  el.onpointerdown=e=>{if(e.button)return;el.setPointerCapture(e.pointerId);let before=p[k]||df;el.classList.add('drag');el.onpointermove=ev=>p[k]=set(before+(ev.clientX-e.clientX)*(k==='wl'?1:-1));el.onlostpointercapture=()=>{el.onpointermove=null;el.classList.remove('drag');save()}}
 }
-function wsCards(){
- let parent=$('cards43');parent.classList.toggle('list',p.card43===false)
- let rows=sheetRows().filter(r=>[r.title,r.body,...(r.tags||[]),...Object.values(r.values)].join(' ').toLowerCase().includes(wsQuery.trim().toLowerCase())).sort((a,b)=>(a.when-b.when)*(wsSort?1:-1))
- parent.innerHTML=rows.map(r=>{
- let img=r.media?.filter(isImg)[0]
- return B('visit43:'+r.id,'',(img?'<img src="'+getSrc(img)+'" alt="">':'<div class="leadWs">'+I('FileText',32)+'</div>')+'<span class="innerCard"><strong class="ellipsis">'+E(r.title)+'</strong><span class="ellipsis muted">'+E(r.body||Object.values(r.values)[0]||'尚無紀錄筆記')+'</span><span class="row">'+(r.tags||[]).slice(0,2).map(t=>tag(t,tagFor(t,'workspace',r)?.color||0)).join('')+'<span class="grow"></span><small>'+I('Paperclip',14)+' '+(r.media?.length||0)+'</small></span></span>','wsCard '+(wsDetails&&r.id===wsItem?'current':''))}).join('')||empty('Folder',wsQuery?'找不到相符紀錄':'這張資料表還沒有紀錄',wsQuery?'換個搜尋條件試試。':'從草稿送往工作區，可在這裡查看預覽結果。',B(wsQuery?'clearWS43':'nav43:draft',wsQuery?'RotateCcw':'NotebookPen',wsQuery?'清除搜尋':'開啟草稿筆記','sm on'))
-}
+
 function wView(i){
  wsFiles=wsCurrent().media;let f=wsFiles[i];if(!f)return
  if(f.lost||folder(f))return wInfo(i)
@@ -54,38 +48,30 @@ function tagFor(name,scope,who){
  return matches.find(z=>who?.tagRefs?.includes(z.id))||matches.find(z=>z.scope==='global')||matches[0]
 }
 function tagEnsure(){
- for(let {scope,item} of tagTargets())for(let name of item.tags||[])if(!tagFor(name,scope,item))state.tags43.push({id:uid(),name,scope,color:0})
+ for(let {scope,item} of tagTargets())for(let name of item.tags||[])if(!tagFor(name,scope,item))state.tags43.push({id:uid(),name,scope,color:0,last:item.updated||item.when||Date.now()})
 }
 function uses(t){return tagTargets().filter(o=>(o.item.tags||[]).some(name=>tagFor(name,o.scope,o.item)?.id===t.id))}
-function tagLibrary(reset=true){
- tagEnsure();if(reset){tagScope='all';tagQuery=''}
- dialog('標籤管理','<div class="stack"><div class="row"><div class="searchbox grow">'+I('Search')+T('tagsQ',tagQuery,'搜尋標籤或關聯內容','aria-label="跨模組搜尋"')+'</div>'+S('scope43',{all:'所有範圍',...scopes43},tagScope,'aria-label="適用範圍"')+'</div><div class="tagTbl" id="tagsTbl"></div><small>同名標籤依範圍各自保留。點使用次數查看關聯內容。</small></div>',B('merge43','ArrowRightLeft','合併標籤','sm')+'<span class="grow"></span>'+cancel('close','關閉')+primary('newTag43','新增標籤','Plus'),770,'Tags','library43')
- $('tagsQ').oninput=()=>{tagQuery=val('tagsQ');tagDraw()};$('scope43').onchange=()=>{tagScope=val('scope43');tagDraw()};tagDraw()
-}
-function tagDraw(){
- let h=state.tags43.filter(t=>(tagScope==='all'||t.scope===tagScope)&&[t.name,scopes43[t.scope],...uses(t).map(({item})=>item.name||item.title)].join(' ').toLowerCase().includes(tagQuery.toLowerCase()))
- html('tagsTbl',h.length?'<div class="tagLine tagHead"><span>標籤</span><span>適用範圍</span><span>使用次數</span><span></span></div>'+h.map(t=>'<div class="tagLine"><span>'+tag(t.name,t.color)+'</span><span>'+scopes43[t.scope]+'</span>'+B('usage43:'+t.id,'',uses(t).length+' 筆 '+I('ChevronRight',13),'sm accent')+B('editTag43:'+t.id,'Pencil','','tiny','編輯標籤 '+t.name)+'</div>').join(''):empty('Search','找不到標籤','可建立新標籤或改用其他搜尋詞。'))
-}
+
 function tagEditor(){
  tagEnsure();assignTag(doc,'draft')
 }
-function assignTag(item,scope){
+function base44_assignTag(item,scope){
  tagPick={item,scope,ids:(item.tags||[]).map(n=>tagFor(n,scope,item)?.id).filter(Boolean)}
  let choices=state.tags43.filter(t=>[scope,'global'].includes(t.scope))
  dialog('管理標籤','<div class="stack">'+F('標籤',T('tagInput',(item.tags||[]).join('，'),'旅行，攝影','maxlength="240"'),'以逗號分隔。新標籤預設只用於'+scopes43[scope]+'。')+['global',scope].map(group=>'<strong>'+scopes43[group]+'</strong><div class="quick">'+choices.filter(t=>t.scope===group).map(t=>B('pick43:'+t.id,'',E(t.name),'sm '+(tagPick.ids.includes(t.id)?'on':'outline'))).join('')+'</div>').join('')+'</div>',B('library43','Tags','標籤管理','sm accent')+'<span class="grow"></span>'+cancel()+primary('saveTags','完成','Check'),490,'Tags')
  $('tagInput').focus()
 }
-function tagForm(t=null){
+function base44_tagForm(t=null){
  tagFocus=t
  dialog(t?'編輯標籤':'新增標籤','<div class="stack">'+F('標籤名稱',T('tagName43',t?.name||'','','maxlength="32"'))+F('適用範圍',S('tagRange43',scopes43,t?.scope||(tagScope==='all'?'global':tagScope),t&&uses(t).length?'disabled':''),t&&uses(t).length?'使用中的標籤可透過合併調整範圍。':'全域標籤可由不同模組選用。')+'<strong>顏色</strong><div class="quick">'+['紫藤','青綠','海藍','琥珀','珊瑚'].map((n,i)=>B('tagColor43:'+i,'',n,'sm tag tone'+i+(i===(t?.color||0)?' colorPick':''))).join('')+'</div><div id="tagErr" class="err"></div></div>',cancel()+primary('tagSave43','儲存','Check'),460,'Tags','',()=>tagLibrary(false))
 }
-function mergeTags(){if(state.tags43.length<2)return toast('至少要有兩個標籤才能合併。','Info');
+function base44_mergeTags(){if(state.tags43.length<2)return toast('至少要有兩個標籤才能合併。','Info');
  let sel=Object.fromEntries(state.tags43.map(t=>[t.id,t.name+' · '+scopes43[t.scope]]))
  dialog('合併標籤','<div class="stack">'+F('來源標籤',S('from43',sel,state.tags43.at(-2)?.id))+F('合併至',S('to43',sel,state.tags43[0].id))+'<div id="mergeSummary"></div></div>',cancel()+primary('mergeNow43','確認合併','ArrowRightLeft'),480,'Tags','',()=>tagLibrary(false))
  $('from43').onchange=$('to43').onchange=checkMerge;checkMerge()
 }
 const byTag=id=>state.tags43.find(t=>t.id===id)
-function checkMerge(){
+function base44_checkMerge(){
  let a=byTag(val('from43')),b=byTag(val('to43')),bad=a===b||b.scope!=='global'&&b.scope!==a.scope
  html('mergeSummary',hint(bad?'請選擇另一個同範圍或全域標籤。':'將更新 '+uses(a).length+' 筆關聯，移除來源標籤並保留「'+E(b.name)+'」的顏色及範圍。',bad?'warn':''))
  q('[data-a=mergeNow43]').disabled=bad;return !bad
@@ -94,7 +80,7 @@ function tagUses(t){
  let list=uses(t)
  dialog('使用「'+E(t.name)+'」的內容','<div class="stack">'+(list.map(({scope,item})=>B('use43:'+scope+':'+(item.id||scope),'',tag(scopes43[scope],t.color)+'<span class="grow ellipsis">'+E(item.name||item.title||'未命名草稿')+'</span>'+I('ChevronRight'),'option')).join('')||hint('這個標籤尚未使用。'))+'</div>',primary('close','返回'),520,'Tags','',()=>tagLibrary(false))
 }
-function tagFinish(){if(!scene)commitTagEdits43();wsFiles=null;save();render(true);if(surface==='ws')wsDraw();tagLibrary(false)}
+
 function workspaceAction(k,v,a,f){
  let item=wsCurrent(),t=byTag(v)
  if(surface==='ws'){
@@ -124,17 +110,7 @@ function workspaceAction(k,v,a,f){
  case 'usage43':tagUses(t);break
  case 'use43':{let [type,id]=v.split(':');if(type==='draft'){closeDialog();act('nav43:draft');switchDraft(id,true)}else if(type==='workspace')act('visit43:'+id);else{let data=state.other43.find(z=>z.scope===type);dialog(scopes43[type],'<div class="stack"><strong>'+E(data.name)+'</strong><div class="row">'+data.tags.map(t=>tag(t)).join('')+'</div>'+hint('原型只顯示此模組的標籤關聯。')+'</div>',primary('close','返回'),425,'Tags','',()=>tagLibrary(false))}break}
  case 'tagColor43':qa('#dc .quick button').forEach((b,j)=>b.classList.toggle('colorPick',j===+v));modeGuard=true;break
- case 'tagSave43':{
- let name=val('tagName43').trim(),scope=val('tagRange43'),color=qa('#dc .quick button').findIndex(b=>b.classList.contains('colorPick'))
- if(!name||/[,，、]/.test(name)||state.tags43.some(z=>z!==tagFocus&&z.scope===scope&&z.name===name)){html('tagErr','請填寫單一名稱，避免同範圍重複。');break}
- if(tagFocus){for(let {item} of uses(tagFocus))item.tags=[...new Set(item.tags.map(n=>n===tagFocus.name?name:n))];Object.assign(tagFocus,{name,scope,color})}
- else state.tags43.push({name,scope,color,id:uid()})
- tagQuery='';tagScope='all';tagFinish();break}
  case 'merge43':mergeTags();break
- case 'mergeNow43':if(checkMerge()){
- let x=byTag(val('from43')),y=byTag(val('to43'));for(let {item} of uses(x)){item.tags=[...new Set(item.tags.map(n=>n===x.name?y.name:n))];item.tagRefs=[...(item.tagRefs||[]).filter(i=>i!==x.id),y.id]}
- state.tags43=state.tags43.filter(z=>z!==x);tagFinish()
- }break
  case 'pick43':{let names=tagInput(),on=tagPick.ids.includes(t.id)&&names.includes(t.name)
  tagPick.ids=tagPick.ids.filter(id=>byTag(id)?.name!==t.name)
  if(!on)tagPick.ids.push(t.id);$('tagInput').value=[...names.filter(n=>n!==t.name),...(!on?[t.name]:[])].join('，')

@@ -60,8 +60,10 @@ async function run(win){
  const scale=await js('devicePixelRatio');
  const capture=async id=>fs.writeFileSync(dest+'-'+id+'.png',(await panel.webContents.capturePage()).toPNG());
  test((await js("typeof require==='undefined' && !!window.draftAPI")),'sandboxed draft window');
- test(await js("prior43.size===230&&originalIDs.size===130&&originalIDs.has('UI16')&&guides.length===330&&new Set(guides.map(x=>x.id)).size===330"),'330 unique scenarios');
+ test(await js("prior43.size===230&&prior44.size===330&&originalIDs.size===130&&originalIDs.has('UI16')&&guides.length===450&&new Set(guides.map(x=>x.id)).size===450"),'450 unique scenarios');
  const first=await js('doc.id');
+ test(await js("doc.rich&&p.new43==='rich'&&!q('#top .guide43')"),"V10/V09 standalone controls and rich default");
+ await js("p.new43='plain';doc.rich=false;render(true)");
  await js("edit(d=>{d.title='草稿資料測試';d.body='確認本機儲存';d.tags=['測試'];d.md=true;})");
  await wait(()=>js("saveStatus==='ok'"));
  test(await js("(async()=>{const d=await api.read(doc.id);return d.body==='確認本機儲存'&&d.layout.tags[0]==='測試'&&d.layout.md})()"),'autosave and metadata');
@@ -155,6 +157,11 @@ async function run(win){
     console.log('OCR '+width,scan);
     test(scan[0].includes('08:40')&&scan[0].includes('17:15'),'O08 offline OCR '+width);
    }
+   const waiting=id==='V03C'||id==='V15A';
+   if(waiting){
+    await wait(()=>js("!!$('loading44')&&!!decoding44"));
+    test(await js("currentPic===imgs()[0]&&aim44===imgs()[1]"),id+' keeps first frame while loading '+width);
+   }else if(await js('!!decoding44'))await wait(()=>js('!decoding44'));
    await delay(30);
    const result=await js("({id:scene?.id,heading:$('heading')?.innerText||'',width:innerWidth,height:innerHeight,overflow:qa('#dialog,#df,#dc,#bar,#left,#right,#status,#top,#sheet,#frame,#scenario,#menu,#meta,#attachments,#dh,#paper,#find,#tasks').filter(e=>e.clientWidth&&e.scrollWidth>e.clientWidth+3).map(e=>e.id)})");
    assert.equal(result.id,id);assert.deepEqual(result.overflow,[],id+' overflow '+result.overflow);
@@ -162,9 +169,17 @@ async function run(win){
    evidence.push({...item,...result,semantics});
    if(width===1366||width===460){
     await delay(40);await capture(width+'-'+id);
+    if(id==='V15A'){
+     await js("act('cancelLoad44')");
+     test(await js("!decoding44&&!$('loading44')&&currentPic===imgs()[0]"),'V15A cancel leaves first frame '+width);
+    }
+    if(id==='V03C'){
+     await wait(()=>js("!decoding44&&currentPic===imgs()[1]"));
+     test(await js("!!$('pic').naturalWidth"),'V03C replacement decoded '+width);
+    }
    }
   }
-  test(true,'330 scenarios at '+width);
+  test(true,'450 scenarios at '+width);
  }
  await js('go(null)');
  test(before===await js("JSON.stringify(state.docs.map(d=>[d.id,d.body,versionOf(d)]))"),'guide restores active drafts');
@@ -253,12 +268,46 @@ async function run(win){
  const previousPanel=panel;previousPanel.close();await wait(()=>previousPanel.isDestroyed());await open();
  await js("switchDraft("+JSON.stringify(richId)+");flush()");
  test(await js("q('.rt43 span')?.style.fontSize==='22px'&&q('.grid43 td')?.textContent==='海岸'&&p.new43==='rich'"),'RT/TB round trip after native close and reopen');
+
+ const mainJS=script=>win.webContents.executeJavaScript(script,true);
+ test(await mainJS("['draft-page-tab','tags-page-tab'].every(k=>document.getElementById(k)?.classList.contains('studio-tab'))&&typeof workspaceAPI.tagsPage==='function'"),'V01/V18 main menu entries');
+ await js("guide()");
+ test(await js("qa('.ixEntry44').length===30&&guideTab==='index'"),'V11 30 guide groups');
+ await js("act('ix44:G16')");
+ test(await js("qa('#guideList button').length===4&&q('#guideList button').dataset.a==='go:V16A'"),'V16 divider examples');
+ await js('closeDialog()');
+ await mainJS("workspaceAPI.tagsPage()");
+ await wait(()=>js("inMain43&&surface==='tags'&&!nativeBusy&&!$('tagPage44').hidden"));
+ test(await js("!!$('tagsQ')&&!!q('[data-a=newTag43]')&&!!$('tl44')&&!!$('tr44')"),'V17 native tag page and splitters');
+ await js("act('newTag43');$('tagName43').value='海岸交通';$('tagRange43').value='global';act('tagSave43');flush()");
+ test(await js("state.tags43.some(t=>t.name==='海岸交通'&&t.scope==='global')"),'V19 scoped catalogue write');
+ await js("act('nav43:draft')");
+ await wait(()=>js("surface==='draft'&&!nativeBusy"));
+ test(await js("doc.id")==richId,'V20 draft selection preserved across tags');
+ await js("act('nav43:win')");
+ await wait(()=>js("!inMain43&&!nativeBusy"));
+ await js("newNative()");
+ await js("edit(d=>{d.title='畫布驗收';d.body='第一段\\n\\n第二段'});flush()");
+ await js("setSelect(true);bulk43('all')");
+ test(await js("picks.size===2&&!!q('.spacer44')"),'V05 excludes placeholder paragraphs');
+ await js("setSelect(false);cursor=doc.body.length;importNative([decode(pics.time)],true,'paste')");
+ await js("setSelect(true,readParts().flatMap((x,i)=>x.file?[i]:[]));act('take44')");
+ await wait(()=>js("!!$('out44')&&!nativeBusy"));
+ test(await js("boardState.items.length===1&&boardState.items[0].src.startsWith('data:image/webp;base64,')"),'V07 original image converted to bounded editable layer');
+ await js("act('artPlace44:grid');$('out44').value='replace';act('artApply')");
+ await wait(()=>js("doc.files.length===2&&!nativeBusy"));
+ test(await js("doc.files[1].board.items.length===1&&doc.body.includes(marker(doc.files[1].id))&&!doc.body.includes(marker(doc.files[0].id))"),'V08 replace only the selected reference');
+ await js("undo(false);flush()");
+ test(await js("doc.body.includes(marker(doc.files[0].id))&&doc.body.includes('第二段')"),'V07 undo restores original reference and text');
+ await js("switchDraft("+JSON.stringify(richId)+");flush()");
+
  const input=await js("pics.time");
  await win.webContents.executeJavaScript('workspaceAPI.gallery('+JSON.stringify([{name:'海岸時刻.png',source:input},{name:'圖二.png',source:input}])+',0,false)');
  await wait(()=>gallery&&gallery.executeJavaScript("!!document.getElementById('pic')?.naturalWidth"));
  const read=expr=>gallery.executeJavaScript(expr,true);
  test(await read("!api.savePanel&&!api.send&&!api.newDraft&&imgs().length===2"),'WV04 isolated read-only image gallery');
  await read("act('nextPic');act('full')");
+ await wait(()=>read("!decoding44"));
  test(await read("currentPic.name==='圖二.png'&&$('dialog').classList.contains('full')"),'WV05/06 next image and full screen');
  await read("act('full');act('ocr:'+currentPic.id)");
  await wait(()=>read("!!$('ocrText')&&!ocrSession.busy"));
@@ -266,6 +315,35 @@ async function run(win){
  await read("closeDialog(true);act('close')");
  await wait(()=>gallery.isDestroyed());
  test(await js('doc.id')===richId,'WV07 underlying draft remains available');
+
+
+
+ // Validate the real header and the table toolbar as well as the isolated gallery.
+ const mainCapture=async id=>fs.writeFileSync(dest+'-main-'+id+'.png',(await win.webContents.capturePage()).toPNG());
+ win.setContentSize(1366,860);
+ await mainJS("settingsUI.update({notesWorkspace:{profile:'new'}});favoritesUI.show('notes')");
+ await wait(()=>mainJS("document.body.classList.contains('w206')&&!!document.querySelector('#w-pins [data-page=\"draft-page-tab\"]')"));
+ await mainJS("document.getElementById('w-pages').click()");
+ await wait(()=>mainJS("document.getElementById('w-menu').innerText.includes('標籤管理')"));
+ test(await mainJS("['草稿筆記','標籤管理','獨立開啟草稿'].every(t=>document.getElementById('w-menu').innerText.includes(t))"),'V01/V18 actual workspace menu');
+ await mainCapture('menu');
+ await mainJS("[...document.querySelectorAll('#w-menu button')].find(e=>e.innerText.trim()==='標籤管理').click()");
+ await wait(()=>js("surface==='tags'&&!nativeBusy"));
+ await capture('tags');
+ await js("act('nav43:draft');act('custom44');act('navChange44:tags');act('applyNav44');flush()");
+ await wait(()=>mainJS("!!document.querySelector('#w-pins [data-page=\"tags-page-tab\"]')"));
+ test(true,'V02/V27 synchronize pins with main header');
+ await js("act('nav43:ws')");
+ await delay(280);
+ const fold=()=>mainJS("document.getElementById('notes-panel-toggle').click()");
+ if(await mainJS("document.getElementById('notes-panel-toggle').getAttribute('aria-expanded')==='true'"))await fold();
+ await wait(()=>mainJS("document.getElementById('notes-panel-toggle').parentElement.id==='w-fold'"));
+ test(await mainJS("!!document.querySelector('#w-fold .notes-view-toggle')&&!!document.querySelector('#notes-table-actions #notes-new-record')"),'V24/V26 folded controls and add-record group');
+ await mainCapture('fold');
+ await fold();
+ await wait(()=>mainJS("document.getElementById('notes-panel-toggle').parentElement.classList.contains('notes-searchbar')"));
+ test(await mainJS("document.querySelector('.notes-searchbar').lastElementChild.id==='notes-panel-toggle'"),'V26 expand restores toggle at end of search row');
+ await mainCapture('open');
 
 
  assert.deepEqual(errors,[]);

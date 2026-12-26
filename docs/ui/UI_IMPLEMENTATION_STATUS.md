@@ -4,7 +4,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
 
-應用版本 v1.214.3
+應用版本 v1.214.4
 
 本表是頁面進度的唯一登記處。版本欄只記錄已導入的設計基準。規劃中的版本放在下一步。批次沿用差距報告，0 代表凍結。待遷移的項目仍有既有功能，未取得新版驗收證據。各列的版本和提交只在該頁改動時更新。
 
@@ -14,7 +14,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |rename|批次改名與搬移|1|—|待遷移|DS14、DS34、DS46、DS59|實測 · 舊基準|加入同名檔案，核對衝突、預覽、取消和復原。|
 |tracking|Everything 追蹤|1|v1.213.4|待驗收|DS09、DS12、DS15、DS16、DS18、DS24、DS45、DS64、DS68、DS101～165、DS321、DS336、DS346、DS400、DS301～320、DS401～420|共用預覽保留追蹤流程|PR #201 · 真實程式關聯與讀屏須實機確認|
 |favorites|我的收藏|1|v1.213.4|待驗收|DS09、DS12、DS14、DS18、DS24、DS28、DS34、DS45、DS64、DS65、DS68、DS101～150、DS321、DS336、DS346、DS400、DS301～320、DS401～420|共用預覽保留收藏流程|PR #201 · 真實程式關聯與讀屏須實機確認|
-|notes|資料工作區|0|v1.214.3|凍結|DS18、DS26、DS41、DS48、DS65、DS101～150、DS321、DS336、DS346、DS400、DS301～320、DS401～420|凍結，依 v4 延伸附件預覽、標籤與草稿入口|PR #201 · 真實程式關聯與讀屏須實機確認|
+|notes|資料工作區|0|v1.214.4|凍結|DS18、DS26、DS41、DS48、DS65、DS101～150、DS321、DS336、DS346、DS400、DS301～320、DS401～420|凍結，依核准 v5 調整導覽、工具列、預覽及卡片排列|PR #201 · 真實程式關聯與讀屏須實機確認|
 |search|全域搜尋|1|—|待遷移|DS15、DS17、DS50|實測 · 舊基準|查無結果後清除，開啟結果再返回，保留原查詢。|
 |zip-update-mode-compare|ZIP 比較更新|1|v1.213.2|待驗收|DS16、DS46、DS58、DS59、DS101～300、DS321、DS336、DS346、DS400、DS301～320|沿用原操作，共用選單樣式與鍵盤|PR #201 · Windows 實機、縮放及讀屏待驗|
 |zip-update-mode-normal|ZIP 一般解壓|1|v1.213.2|待驗收|DS34、DS45、DS58、DS101～300、DS321、DS336、DS346、DS400、DS301～320|沿用原操作，共用選單樣式與鍵盤|PR #201 · Windows 實機、縮放及讀屏待驗|
@@ -47,7 +47,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |settings-tab-draft|設定 ／ 草稿筆記|2|—|待遷移|DS55、DS60、DS65|實測 · 舊基準|重開確認未丟失草稿。|
 |settings-tab-system|設定 ／ 啟動與系統|2|—|待遷移|DS55、DS60、DS65|實測 · 舊基準|更換啟動頁後重開確認。|
 |settings-tab-data|設定 ／ 資料與備份|1|—|待遷移|DS36、DS59、DS65|實測 · 舊基準|隔離副本測無效備份及取消。|
-|draft-notes.html|草稿筆記|3|v1.214.3|待驗收|DS14、DS20、DS24、DS40、DS43、DS48、DS60、DS101～150、DS438、DS449|[草稿驗收](DRAFT_2143.md) · DN01～DN60、UI16、330 情境及跨模組切換|實機覆核 Windows 中文語言套件、外部程式、實體移動與熱鍵。|
+|draft-notes.html|草稿筆記|3|v1.214.4|待驗收|DS14、DS20、DS24、DS40、DS43、DS48、DS60、DS101～150、DS438、DS449|[草稿驗收](DRAFT_2144.md) · DN01～DN60、UI16、450 情境及跨模組切換|實機覆核 Windows 中文語言套件、外部程式、實體移動與熱鍵。|
 |floating-capture.html|浮動快捷表單|3|—|待遷移|DS31、DS55、DS56|靜態 · 舊基準|以鍵盤貼多行，取消不新增。|
 |floating-search.html|浮動搜尋|3|—|待遷移|DS15、DS45、DS64|靜態 · 舊基準|方向鍵選擇及 Esc 返回。|
 |floating-tool-panel.html|獨立工具面板|3|—|待遷移|DS12、DS19、DS65|靜態 · 舊基準|同時開兩個面板，分別縮放。|

@@ -753,3 +753,34 @@ body.w206 #notes-record-dialog .notes-form-footer .dialog-size-grip{flex:none}
 body.w206 #notes-record-dialog .notes-form-footer .ad-extra{min-width:110px}
 body.w206 #notes-detail-body .ad-long-toggle{overflow-wrap:anywhere;white-space:normal}
 @media(max-height:480px){body.w206 #w-reader-dialog[open]{padding:10px}body.w206 #w-reader-dialog .ad-main{gap:5px}}
+
+/* v1.214.4 · Keep view controls with search in either toolbar state. */
+body.w206 #notes-page #notes-panel-tools #w-fold:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;min-height:38px;width:100%;flex:1 0 100%}
+body.w206 #notes-page #notes-panel-tools #w-fold #w-mode{display:none}
+body.w206 #notes-page #notes-panel-tools #w-fold #w-find{margin-right:auto!important}
+body.w206 #notes-page #notes-panel-tools #w-fold #notes-filter-trigger[hidden]{display:none}
+body.w206 #notes-page #notes-panel-tools #w-fold .notes-view-toggle{margin-left:0}
+body.w206 #notes-page #notes-panel-tools #notes-panel-toggle{order:10;flex:none;position:relative;margin:0 0 0 8px;width:34px;height:34px;padding:0;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--text)}
+body.w206 #notes-page #notes-panel-tools #notes-panel-toggle::before{content:"";position:absolute;inset:6px auto 6px -9px;width:1px;background:var(--line)}
+body.w206 #notes-page #notes-master-context .notes-master-actions{display:flex;align-items:center;gap:3px;flex-wrap:nowrap;margin-inline-start:auto}
+body.w206 #notes-page #notes-master-context .notes-master-actions #notes-master-edit{order:2}
+body.w206 #notes-page #notes-master-context .notes-master-actions #notes-master-more-slot{order:3}
+body.w206 #notes-page #notes-master-context .notes-master-actions #notes-master-more-slot:empty{display:none}
+body.w206 #notes-page #notes-panel-header #notes-table-actions{display:flex;align-items:center;gap:6px}
+body.w206 #notes-page #notes-panel-tools #notes-panel-toggle:hover,body.w206 #notes-page :is(.notes-master-actions,#notes-table-actions) button:not(:disabled,.btn-primary):hover{color:var(--accent);background:var(--w-tint)}
+body.w206 :is(#w-header,#notes-page .notes-master-actions,#notes-page #notes-panel-tools,#notes-page #notes-table-actions) button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body.w206 #notes-page :is(.notes-master-actions,#notes-table-actions) button:disabled{opacity:.48;cursor:not-allowed}
+body.w206 #notes-page #notes-panel-header:has(#notes-detail-tabs:not([hidden])){flex-wrap:wrap}
+body.w206 #notes-page #notes-panel-header #notes-detail-tabs:not([hidden]){flex:1 1 275px;min-width:min(100%,210px);overflow-x:auto}
+body.w206 #notes-page #notes-panel-header #notes-table-actions-slot{margin-left:auto}
+.w-ghost44{position:fixed;z-index:100000;left:0;top:0;padding:10px 16px;max-width:320px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;background:var(--panel);color:var(--text);border:1px solid var(--accent);border-radius:8px;box-shadow:0 3px 12px #16123924;pointer-events:none}
+#w-header .w-moving44,#w-dialog .w-moving44{opacity:.6}
+#w-header .w-target.w-down44{box-shadow:inset -3px 0 var(--w-accent)}
+#w-dialog .w-target{box-shadow:inset 0 3px var(--w-accent)}
+#w-dialog .w-target.w-down44{box-shadow:inset 0 -3px var(--w-accent)}
+@container (max-width:550px){
+ body.w206 #notes-page #notes-panel-tools #w-fold #w-mode:not([hidden]){display:inline-flex}
+ body.w206 #notes-page #notes-panel-tools #w-fold .notes-view-toggle{display:none}
+ body.w206 #notes-page #notes-panel-header #notes-detail-tabs:not([hidden]){flex-basis:100%}
+ body.w206 #notes-page #notes-panel-tools .notes-searchbar{flex-wrap:wrap}
+}

@@ -2,7 +2,7 @@
 // Native adapter. The scenario gallery swaps out the entire state and never calls the write queue.
 const api=window.draftAPI,versions=new Map(),pendingSelection=[],pendingStickers=new Set();
 const emptyPicture='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 32"><path fill="#e6e7ef" d="M0 0H48V32H0Z"/><path fill="#a5aec6" d="m7 26 10-13 8 10 6-8 9 11Z"/></svg>');
-const localKeys=['new43','bar43','image43','quick43','fmt43','pin43',...Object.keys(pref42),'splitOCR','theme','density','font','rw','left','right','manual','inline','sort','wrap','mono','thumb','md'];
+const localKeys=['pinTags44','nav44','guide44','tagL44','tagR44','hideTL44','tagSort44','new43','bar43','image43','quick43','fmt43','pin43',...Object.keys(pref42),'splitOCR','theme','density','font','rw','left','right','manual','inline','sort','wrap','mono','thumb','md'];
 const prefKeys={lw:'draftListWidth',height:'draftBodyHeight',im:'draftImageHeight',limit:'draftBodyLimit',shortcuts:'draftLocalShortcuts',rem:'draftReminders',remember:'draftRememberWindow',ww:'draftWindowWidth',wh:'draftWindowHeight',after:'draftAfterTransfer',drop:'draftDropMode',preview:'draftPreviewMode',hot:'draftShortcut'};
 let pins=[],nativeBusy=false,closing=false,writeQueue=Promise.resolve(),lastPrefs={},initializing=true,externalSettings=null;
 const safeMessage=e=>String(e?.message||e).replace(/^Error invoking remote method .*?: Error: /,'');
@@ -36,7 +36,8 @@ function panelPrefs(settings,initial=false){
   try{
    const pref=JSON.parse(localStorage.getItem('draft-view-214')||'{}');
    for(const k of localKeys)if(typeof pref[k]===typeof defaults[k])out[k]=pref[k];
-   const choices={new43:Object.keys(modes43),bar43:Object.keys(bars43),fmt43:Object.keys(fmt43),image43:['open','select'],face:Object.keys(fontList),weight:[400,500,600,700],alignText:['left','right','center'],
+   if(!Array.isArray(out.nav44))out.nav44=defaults.nav44.slice();else out.nav44=out.nav44.filter(k=>typeof k==='string'&&Object.hasOwn(pages44,k));
+   const choices={tagSort44:['use','name','scope','time'],new43:Object.keys(modes43),bar43:Object.keys(bars43),fmt43:Object.keys(fmt43),image43:['open','select'],face:Object.keys(fontList),weight:[400,500,600,700],alignText:['left','right','center'],
     codeFace:['Consolas','Cascadia Code','Courier New','monospace'],tabSize:[2,4,8],thumbCols:['auto','1','2','3'],fitThumb:['cover','contain'],contentW:[0,760,920,1080,1320]};
    for(const [k,options] of Object.entries(choices))if(!options.includes(out[k]))out[k]=defaults[k];
    for(const [k,min,max] of [['quick43',1,10080],['size',12,32],['heightText',1.2,2.4],['spaceText',0,3],['para',4,32],['codeSize',11,28],['splitOCR',35,65]])out[k]=clamp(out[k],min,max);
@@ -200,14 +201,20 @@ async function applyCanvas(){
   const id=prior?.id||uid(),name=prior?.name||uniqueName('自由畫布.png',doc.files);
   const data=boardDraw(model),png=new Uint8Array(await decode(data).arrayBuffer());
   d.files[at]={id,kind:'image',path:'',name,board:model};
-  if(!prior)d.body=d.body.slice(0,pos)+marker(id)+d.body.slice(pos);
+  if(!prior&&canvas44){
+   const {rows}=canvas44,replace=val('out44')==='replace',ids=rows.filter(z=>z.file).map(z=>z.ix);
+   const index=replace?ids[0]:rows.at(-1).ix+1,parts=readParts().filter((z,i)=>!replace||!ids.includes(i));
+   parts.splice(index,0,{kind:'img',s:marker(id),file:id,view:{w:90,align:'center',solo:true}});
+   writeParts(d,parts);
+   if(lim(d.body))throw Error('已超過字數上限，原稿仍保留。');
+  }else if(!prior)d.body=d.body.slice(0,pos)+marker(id)+d.body.slice(pos);
   const patch=toStore(d);patch.keys[at]=null;
   const fresh=await api.savePanel(doc.id,versionOf(doc),{...patch,canvas:{at,png}});
   checkpoint();
   Object.assign(doc,fromStore(fresh));
   pics[doc.files[at].id]=data;doc.files[at].size=png.length;
-  isMDPreview=false;closeDialog();
-  cursor=prior?Math.min(cursor,doc.body.length):pos+marker(doc.files[at].id).length;
+  isMDPreview=false;closeDialog();canvas44=null;
+  cursor=prior?Math.min(cursor,doc.body.length):doc.body.indexOf(marker(doc.files[at].id))+marker(doc.files[at].id).length;
   render(true);loadThumbs(doc);jump42(q('#body [data-pic="'+doc.files[at].id+'"]'));
   toast(prior?'畫布已更新':'已插入自由畫布','Check',B('undo','Undo2','復原','tiny'));
  });
@@ -458,6 +465,22 @@ async function closeNative(){
 }
 async function processEvents(){
  if(initializing||scene||nativeBusy||closing||conflict)return;
+ if(pendingNav44){
+  Object.assign(p,pendingNav44);Object.assign(lastPrefs,pendingNav44);pendingNav44=null;topbar();
+ }
+ if(pendingSurface44&&$('veil').hidden){
+  const where=pendingSurface44;pendingSurface44=null;
+  inMain43=where!=='win';
+  if(where==='tags'){
+   if(surface!=='tags')await runNative(async()=>{
+    await refreshLinks43();t44.undo=null;chosen44=null;back44=null;tagLibrary();
+    if(surface==='tags'){returnTag44.page='ws';showTags44();}
+   });
+   return;
+  }
+  if(surface==='tags'){chosen44=null;back44=null;hide('tagPage44');hide('frame',false);surface='draft';layout();status();}
+  topbar();
+ }
  if(externalSettings){
   const settings=externalSettings;externalSettings=null;
   const next=panelPrefs(settings);
@@ -491,12 +514,17 @@ async function start(){
   const data=await api.data();pins=data.stickerIds||[];
   const drafts=[];
   for(const item of data.drafts)drafts.push(fromStore(await api.panelRead(item.id)));
-  if(!drafts.length)drafts.push(fromStore(await api.newDraft()));
-  state={docs:drafts,p:panelPrefs(data.preferences,true),rem:[],records:[],id:drafts[0].id};
+  const preferences=panelPrefs(data.preferences,true);
+  if(!drafts.length){
+   const d=fromStore(await api.newDraft());
+   d.md=preferences.md||preferences.new43==='markdown';d.rich=!d.md&&preferences.new43==='rich';d.code=!d.md&&preferences.new43==='code';
+   drafts.push(d);
+  }
+  state={docs:drafts,p:preferences,rem:[],records:[],id:drafts[0].id};
   readSchedule(await api.schedule());
   await prepareNative43(data);
   live();lastPrefs={...p};cursor=doc.body.length;db=true;saveStatus='ok';
-  split('sl','lw');split('sr','rw');render();window.addEventListener('resize',layout);
+  split('sl','lw');split('sr','rw');render();window.addEventListener('resize',layout);window.addEventListener('resize',resize44);init44();
   initializing=false;loadThumbs(doc);processEvents();
  }catch(e){
   initializing=false;saveStatus='error';db=false;

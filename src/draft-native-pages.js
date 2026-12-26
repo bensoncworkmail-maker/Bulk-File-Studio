@@ -63,6 +63,13 @@ function captureTags43(){
 async function refreshLinks43(){
  const data=await api.tagSnapshot();
  state.library43=data.records.filter(r=>!state.records.some(s=>s.id===r.id));state.other43=data.others;
+ try{
+  const refs=new Map(JSON.parse(localStorage.getItem('bfs-tag-refs-2144')||'[]'));
+  for(const o of tagTargets()){
+   const ids=refs.get(linkKey43(o));
+   if(o.scope!=='draft'&&Array.isArray(ids))o.item.tagRefs=ids.filter(id=>o.item.tags?.includes(byTag(id)?.name));
+  }
+ }catch{}
  tagEnsure();captureTags43();
 }
 async function prepareNative43(data){
@@ -70,12 +77,14 @@ async function prepareNative43(data){
  state.tags43=[];state.other43=[];state.library43=[];
  try{
   const saved=JSON.parse(localStorage.getItem('bfs-tag-library')||'[]');
-  if(Array.isArray(saved))state.tags43=saved.filter(t=>t&&/^[a-z0-9_-]{1,48}$/i.test(t.id)&&typeof t.name==='string'&&t.name.length<=64&&Object.hasOwn(scopes43,t.scope)&&[0,1,2,3].includes(t.color));
+  if(Array.isArray(saved))state.tags43=saved.filter(t=>t&&/^[a-z0-9_-]{1,48}$/i.test(t.id)&&typeof t.name==='string'&&t.name.length<=64&&Object.hasOwn(scopes43,t.scope)&&[0,1,2,3,4].includes(t.color));
  }catch{}
  await refreshLinks43();
 }
 function persistLocal43(){
  localStorage.setItem('bfs-tag-library',JSON.stringify(state.tags43));
+ const refs=tagTargets().filter(o=>o.scope!=='draft'&&o.item.tagRefs?.length).map(o=>[linkKey43(o),o.item.tagRefs]);
+ localStorage.setItem('bfs-tag-refs-2144',JSON.stringify(refs));
 }
 function commitTagEdits43(){
  for(const entry of tagTargets()){
@@ -107,10 +116,19 @@ function navigateNative43(where,id=''){
 }
 function nativeAction43(k,v,a){
  if(api.gallery)return galleryAction43(k,v,att(v),a);
- if(k==='nav43'&&v!=='more'){navigateNative43(v);return true;}
+ if(k==='nav43'&&v!=='more'){
+  if(v==='draft'&&surface==='tags'&&inMain43){nav44('draft');chosen44=null;back44=null;}
+  else navigateNative43(v);
+  return true;
+ }
  if(k==='visit43'){closeDialog();navigateNative43('ws',v);return true;}
  if(k==='snips43'){navigateNative43('snips');return true;}
- if(k==='library43'){runNative(async()=>{await refreshLinks43();tagLibrary();});return true;}
+ if(k==='linked44'){navigateNative43(v.split(':')[0]);return true;}
+ if(k==='library43'){runNative(async()=>{
+  if(surface==='tags')return;
+  if($('tagInput'))chosen44={...tagPick,entry:val('tagInput')};
+  await refreshLinks43();t44.undo=null;tagLibrary();
+ });return true;}
  if(k==='use43'){
   const [scope,id]=v.split(':');closeDialog();
   if(scope==='draft')switchDraft(id,true);else navigateNative43(scope==='workspace'?'ws':scope,id);
@@ -118,11 +136,24 @@ function nativeAction43(k,v,a){
  }
  return false;
 }
-window.draftAPI.onSurface(where=>{
- inMain43=where==='draft';
- if(!scene&&state?.p&&!initializing)topbar();
+// Changes to the shared header flow in both directions. Keep non-navigation
+// preferences in the renderer that owns them, even with a scenario active.
+window.addEventListener('storage',e=>{
+ if(api.gallery||initializing||e.key!=='draft-view-214'||!e.newValue)return;
+ try{
+  const next=JSON.parse(e.newValue);
+  if(!Array.isArray(next.nav44))return;
+  const nav=next.nav44.filter(k=>typeof k==='string'&&Object.hasOwn(pages44,k));
+  const config={nav44:nav,pin43:next.pin43!==false,pinTags44:!!next.pinTags44};
+  if(scene){pendingNav44=config;return;}
+  Object.assign(p,config);Object.assign(lastPrefs,config);topbar();
+ }catch{}
 });
-
+let pendingNav44=null,pendingSurface44=null;
+window.draftAPI.onSurface(where=>{
+ pendingSurface44=where;
+ processEvents();
+});
 
 async function openGallery43(){
  try{
@@ -139,7 +170,10 @@ async function openGallery43(){
   document.documentElement.style.setProperty('--fs',p.font+'px');
   versions.set(doc.id,{version:1,rev:1});
   surface='ws';wsFiles=files;initializing=false;
-  preview(files[payload.index],'inline',true);
+  await preview(files[payload.index],'inline',true);
+  if(!$('pic'))return;
+  await new Promise(resolve=>{requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()));setTimeout(resolve,80);});
+  await api.ready();
   if(payload.scan)act('ocr:'+files[payload.index].id);
  }catch(e){console.error(safeMessage(e));api.dismiss();}
 }

@@ -176,7 +176,7 @@ function mdTools(){
  prev_mdTools();m.classList.remove('rtTools','plainBar','isPinned')
  let vt=q('#meta .vtools');if(vt&&!q('[data-a="multi43"]',vt))vt.insertAdjacentHTML('afterbegin',B('multi43','SelectBox','<span class="showLarge">'+(selectMode?'結束':'多選')+'</span>','sm '+(selectMode?'on':''),'框選正文元件'))
  if(!q('[data-a="tool43"]',$('meta')))$('meta').insertAdjacentHTML('beforeend',B('tool43','SlidersHorizontal','','tiny muted','編輯工具列與新草稿'))
- if(selectMode){m.hidden=false;m.className='selectionBar';paintPicks();return}
+ if(selectMode){q('[data-a=multi43]',vt)?.remove();m.hidden=false;m.className='selectionBar';paintPicks();return}
  if(doc.code){
  m.className='codeBar'
  let a=$('formatNow');if(a){a.title='格式化 · '+fmt43[p.fmt43];a.insertAdjacentHTML('afterend',B('formatMenu43','ChevronDown','','sm','格式化選項'))}

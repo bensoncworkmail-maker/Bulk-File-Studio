@@ -291,10 +291,10 @@ function draftNotes(){
    else show();
  },quit:()=>app.quit()});
 }
-function openDrafts(page=false){
+function openDrafts(page=false,tags=false){
  if(fs.existsSync(path.join(app.getPath('userData'),'profile-transaction.json')))throw new Error('上次更新未能完成，請重新啟動程式以復原原有資料');
  closeFloatingMenu();
- return draftNotes().open(page===true);
+ return draftNotes().open(page===true,tags===true);
 }
 let promptBuilder,workspaceImageService;
 function workspaceImages(){
@@ -512,7 +512,8 @@ app.whenReady().then(() => {
     if(!shortcutRecording&&desktopShell.recoverableShortcuts.length)diagnostics.record('floating','snippet-shortcut-registration',{code:'recording',message:'錄製快捷鍵期間暫停全域快捷鍵'},{level:'info'});
     shortcutRecording=true;closeSnippetPicker();globalShortcut.unregisterAll();return {capturing:true};
   });
-  handle('draft-open',openDrafts);
+  handle('draft-open',()=>openDrafts());
+  handle('draft-tags-page',()=>openDrafts(true,true));
   handle('draft-page',()=>openDrafts(true));
   function draftNavigate(where,id){
    if(!['win','draft','ws','fav','track','snips'].includes(where)||typeof id!=='string'||id.length>128)throw Error('無效的頁面');
@@ -521,7 +522,7 @@ app.whenReady().then(() => {
    if(where==='draft')return drafts.window.mount(true);
    drafts.window.leave();
    if(where==='ws'&&id)navigateWorkspace(id);
-   else if(where==='fav')send(win,'studio-search-target',{kind:'favorite',id});
+   else if(where==='fav')send(win,'studio-search-target',id?{kind:'favorite',id}:{page:'favorites'});
    else if(where==='track')send(win,'open-app-page',{everything:id});
    else send(win,'open-app-page',where==='snips'?'snippets':'notes');
   }

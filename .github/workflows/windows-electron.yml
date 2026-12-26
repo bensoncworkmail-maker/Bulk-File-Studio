@@ -30,10 +30,10 @@ jobs:
       - name: Comparison and preview contracts
         run: node --test tests/compare-2133.test.js tests/compare-2134.test.js
       - name: Draft persistence, transfer, security and attachment contracts
-        run: node --test tests/draft-214.test.js tests/draft-2141.test.js tests/draft-2142.test.js tests/draft-2143.test.js tests/draft-drop-ui.test.js
+        run: node --test tests/draft-214.test.js tests/draft-2141.test.js tests/draft-2142.test.js tests/draft-2143.test.js tests/draft-2144.test.js tests/draft-drop-ui.test.js
       - name: Launch Electron and check settings, focus, preview and DPI
         run: node build/run-preview-ci.js
-      - name: Draft notes, attachments, native persistence and 330 scenarios
+      - name: Draft notes, attachments, native persistence and 450 scenarios
         run: node build/run-draft-ci.js
       - name: Save isolated test evidence
         if: always()

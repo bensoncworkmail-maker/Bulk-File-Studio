@@ -4,7 +4,7 @@ function inlinePhoto(f,r){
  let s=prev_inlinePhoto(f,r)
  return p.image43==='open'||isMDPreview?s:s.replace('class="imagefull" data-a="preview:'+f.id+'"','class="imagefull" data-a="choose43:'+r+'"')
 }
-function highlightPhoto(r){
+function base44_highlightPhoto(r){
  activeImg=r
  for(let el of figures()){
  el.classList.toggle('selected43',el.dataset.rid===r);q('.imagefull',el)?.setAttribute('aria-pressed',el.dataset.rid===r)
@@ -15,14 +15,14 @@ function setSelect(on=true,ids=[]){
  if(on){isMDPreview=false;hide('find')}
  render(true)
 }
-function paintPicks(){
+function base44_paintPicks(){
  let b=$('body');if(!b||!selectMode)return
  for(let u of qa('[data-unit]',b)){let selected=picks.has(+u.dataset.unit);u.classList.toggle('sel43',selected);u.tabIndex=0;u.setAttribute('role','option');u.setAttribute('aria-selected',selected);u.querySelectorAll('button,input,textarea,[data-rc]').forEach(x=>x.tabIndex=-1)}
  const actions=[['up','ArrowUp','往前移動'],['down','ArrowDown','往後移動'],['copy','Copy','複製 Ctrl+C'],['dup','CopyPlus','建立副本 Ctrl+D'],['cut','Delete','剪下 Ctrl+X'],['paste','Clipboard','貼上 Ctrl+V'],['arrange','AlignLeft','對齊與排列'],['del','Trash2','從正文移除，保留附件']]
  let n=picks.size
- html('mdTools','<strong>'+(n?'已選取 '+n+' 項':'拖曳框選')+'</strong>'+B('bulk43:all','',n&&n===parts43.length?'取消全選':'全選','tiny')+sep+actions.map(([id,ic,t])=>B('bulk43:'+id,id==='paste'?'FileInput':ic,'','sm '+(id==='del'?'danger':''),t,(id==='paste'?!stash.length:!n)?'disabled':'')).join('')+'<span class="grow"></span>'+B('multi43','X','結束','sm'))
+ html('mdTools','<strong>'+(n?'已選取 '+n+' 項':'拖曳框選')+'</strong>'+B('bulk43:all','',n&&n===valid44().length?'取消全選':'全選','tiny')+sep+actions.map(([id,ic,t])=>B('bulk43:'+id,id==='paste'?'FileInput':ic,'','sm '+(id==='del'?'danger':''),t,(id==='paste'?!stash.length:!n)?'disabled':'')).join('')+'<span class="grow"></span>'+B('multi43','X','結束','sm'))
 }
-function bulk43(k,a){
+function base44_bulk43(k,a){
  let ids=[...picks].sort((a,b)=>a-b),s=parts43.filter((z,i)=>picks.has(i)),out=parts43.filter((z,i)=>!picks.has(i)),at=ids[0]??out.length
  if(k==='all'){picks=new Set(ids.length===parts43.length?[]:parts43.map((_,i)=>i));paintPicks();return}
  if(k==='arrange')return menu(a,'套用至選取內容',[['bulk43:left','AlignLeft','靠左'],['bulk43:center','AlignCenter','置中'],['bulk43:right','AlignRight','靠右'],['bulk43:pair','Columns2','並排連續圖片'],['bulk43:fold','ChevronsDownUp','收合圖片'],['bulk43:unfold','UnfoldVertical','展開圖片']])
@@ -63,7 +63,7 @@ function drawBox(e,items,cb,done){
  function finish(ev){window.removeEventListener('pointermove',move,true);window.removeEventListener('pointerup',finish,true);window.removeEventListener('pointercancel',finish,true);box.remove();if(moved)suppressClick();done?.(moved,ev)}
  window.addEventListener('pointermove',move,true);window.addEventListener('pointerup',finish,true);window.addEventListener('pointercancel',finish,true)
 }
-function multiPick(e,i){
+function multiPick(e,i){if(!available44(parts43[i]))return;
  if(e.shiftKey&&lead>=0){let start=Math.min(lead,i);picks=new Set(Array.from({length:Math.abs(i-lead)+1},(_,j)=>start+j))}
  else{picks.has(i)?picks.delete(i):picks.add(i);lead=i}
  paintPicks()
@@ -71,26 +71,10 @@ function multiPick(e,i){
 document.addEventListener('pointerdown',e=>{
  if(e.button||!$('veil').hidden||surface==='ws'||!doc||!$('body'))return
  let t=e.target,u=t.closest('#body>[data-unit]'),body=$('body').getBoundingClientRect()
- if(activeImg&&!t.closest('.inlinepic,#menu,#mdTools'))highlightPhoto('')
+ if(activeImg&&!t.closest('.inlinepic,#menu,#mdTools,[data-a=board],[data-a=take44]'))highlightPhoto('')
  let edge=t.closest('#sheet,#paper')&&!t.closest('input,button,textarea,select,#tasks,#meta,#mdTools')&&e.clientY>=body.top&&e.clientY<=body.bottom&&(e.clientX<body.left||e.clientX>body.right)
- if(!selectMode&&!edge||!edge&&!t.closest('#body'))return
- e.preventDefault();e.stopImmediatePropagation()
- let prev=e.ctrlKey||e.metaKey?[...picks]:[]
- if(u&&u.classList.contains('sel43')&&!e.ctrlKey&&!e.shiftKey){
- let i=+u.dataset.unit,x=e.clientX,y=e.clientY
- window.addEventListener('pointerup',ev=>{
- if(Math.hypot(x-ev.clientX,y-ev.clientY)<6)return multiPick(e,i)
- let others=qa('#body>[data-unit]:not(.sel43)'),at=others.findIndex(t=>{let r=t.getBoundingClientRect();return ev.clientY<r.top+r.height/2})
- bulk43('drop',at<0?others.length:at);suppressClick()
- },{once:true,capture:true});return
- }
- drawBox(e,()=>qa('#body>[data-unit]'),ids=>{
- if(!selectMode){setSelect();return}
- picks=new Set([...prev,...ids]);paintPicks()
- },(moved,ev)=>{
- if(moved&&selectMode){let r={x:Math.min(e.clientX,ev.clientX),y:Math.min(e.clientY,ev.clientY),x2:Math.max(e.clientX,ev.clientX),y2:Math.max(e.clientY,ev.clientY)};picks=new Set([...prev,...qa('#body>[data-unit]').flatMap((b,i)=>{let rect=b.getBoundingClientRect();return r.x2>=rect.left&&r.x<=rect.right&&r.y2>=rect.top&&r.y<=rect.bottom?[i]:[]})]);paintPicks()}
- else if(u)multiPick(e,+u.dataset.unit)
- })
+ if(surface!=='draft')return
+ pickDown44(e,t,u,edge)
 },true)
 document.addEventListener('click',e=>{
  if(selectMode&&e.target.closest('#body')){e.preventDefault();e.stopImmediatePropagation();return}
@@ -101,8 +85,8 @@ document.addEventListener('click',e=>{
  }
  if(b&&b.dataset.a?.startsWith('choose43:')&&e.detail>1){e.preventDefault();e.stopImmediatePropagation();preview(att(b.closest('figure').dataset.pic),'inline')}
 },true)
-function openBoard(f=null,demo=false){artMany.clear();prev_openBoard(f,demo);q('#dc .artbar')?.insertAdjacentHTML('beforeend',B('many43:all','SelectBox','全選','sm','從空白處框選，或 Ctrl 點選多個圖層'))}
-function artRefresh(){prev_artRefresh();if(!$('artCanvas'))return;artMany=new Set([...artMany].filter(i=>boardState.items[i]));paintArt()}
+function openBoard(f=null,demo=false){canvas44=null;artMany.clear();prev_openBoard(f,demo);q('#dc .artbar')?.insertAdjacentHTML('beforeend',B('many43:all','SelectBox','全選','sm','從空白處框選，或 Ctrl 點選多個圖層'))}
+function base44_artRefresh(){prev_artRefresh();if(!$('artCanvas'))return;artMany=new Set([...artMany].filter(i=>boardState.items[i]));paintArt()}
 function paintArt(){
  let a=qa('.artObj');a.forEach((el,i)=>{el.classList.toggle('multiArt',artMany.has(i));el.classList.toggle('picked',artMany.size?artMany.has(i):i===artPick)})
  $('group43')?.remove()
@@ -149,7 +133,7 @@ document.addEventListener('pointerdown',e=>{
  el.onlostpointercapture=()=>{el.onpointermove=null;artRefresh()}
 },true)
 window.addEventListener('keydown',e=>{
- if(e.isComposing||!$('menu').hidden||!p)return
+ if(e.key==='Escape'&&cancelDrag44){e.preventDefault();e.stopImmediatePropagation();cancelDrag44();return}if(e.key==='Escape'&&decoding44){e.preventDefault();e.stopImmediatePropagation();cancelLoad44();return}if(e.isComposing||!$('menu').hidden||!p)return
  let k=e.key.toLowerCase(),cmd=e.ctrlKey||e.metaKey,run=fn=>{e.preventDefault();e.stopImmediatePropagation();fn()}
  if($('artCanvas')&&!$('exitGuard')&&!e.target.matches('textarea,input,select')){
  if(cmd&&k==='a')return run(()=>artBatch('all'))
@@ -158,10 +142,11 @@ window.addEventListener('keydown',e=>{
  if(op)return run(()=>artBatch(op))
  }}
  if(!$('veil').hidden)return
- if(surface==='ws'){if(e.target.matches('#lw43,#rw43')&&['arrowleft','arrowright','home','enter'].includes(k))return;if(k==='escape')return run(()=>act('nav43:draft'));if(k!=='f1'&&!(cmd&&k==='s'))e.stopPropagation();return}
+ if(surface==='tags'){if(e.target.matches('#tl44,#tr44')&&['arrowleft','arrowright','home','enter','end'].includes(k))return;if(k==='escape')return run(()=>{if(t44.open&&$('tagPage44').classList.contains('overlay44'))act('tClose44');else if(t44.ids.size)act('noneT44');else backTag44()});if(k==='f1')return run(()=>guide());if(cmd&&k==='s')return run(()=>flush());e.stopPropagation();return}
+ if(surface==='ws'){if(e.target.matches('#lw43,#rw43')&&['arrowleft','arrowright','home','enter'].includes(k))return;if(k==='escape')return run(escWs44);if(k==='f9')return run(()=>act('focus'));if(k!=='f1'&&!(cmd&&k==='s'))e.stopPropagation();return}
  if(!doc)return
  if(selectMode&&!e.target.matches('input,textarea,select')){
- if(k==='escape')return run(()=>setSelect(false))
+ if(k==='escape')return run(()=>{setSelect(false);locate(cursor)})
  if(e.target.dataset.unit&&[' ','enter'].includes(k))return run(()=>multiPick(e,+e.target.dataset.unit))
  let op=cmd?({a:'all',c:'copy',d:'dup',x:'cut',v:'paste'})[k]:({delete:'del',backspace:'del',arrowup:'up',arrowdown:'down'})[k]
  if(op)return run(()=>bulk43(op))

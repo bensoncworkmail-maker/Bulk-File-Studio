@@ -42,9 +42,9 @@ function listMeta(d){
 }
 let modeGuard=false,batchSet=null,ghostDown=null,splitWatch,codeViews=[],floatM,docPop
 function resetGuard(){modeGuard=false}
-function prev_about(){
+function about(){
  aboutDrafts()
- q('#dc .stack').insertAdjacentHTML('beforeend','<p>'+'方案 C+ 延伸設計。格式化文字、表格、圖片編排、畫布與跨模組預覽。按 F1 可開啟 '+guides.length+' 個獨立情境，包含原有 230 項、DN01～DN60 及第 16 項分隔線。</p>')
+ q('#dc .stack').insertAdjacentHTML('beforeend','<p>'+'方案 C+ 延伸設計。格式化文字、表格、圖片編排、畫布與跨模組預覽。按 F1 可開啟 '+guides.length+' 個獨立情境，涵蓋 30 項改善、原有 330 項、120 項新增情境、DN01～DN60 及第 16 項雙側單線分隔。</p>')
  q('#dc .stack').insertAdjacentHTML('beforeend','<p>程式碼以 CodeMirror 編輯，Prettier 與 SQL Formatter 提供排版建議，Markdown-it 產生靜態預覽。未執行程式或連線資料庫。請檢閱排版差異，SQL 僅作基本語法檢查。畫布可重新編輯，匯出圖片時按圖層順序合成。實際內容仍由使用者校對。</p>'+B('licenses','BookOpen','第三方授權','sm accent'))
 }
 function vTools(){
@@ -72,7 +72,7 @@ function prev_bodyView(){
  splitWatch?.disconnect();splitWatch=new ResizeObserver(([entry])=>{let b=$('body');if(!b||b!==entry.target)return;let w=Math.round(entry.contentRect.width);if(w!==b._wid){b._wid=w;queueMeasure()}})
  splitWatch.observe($('body'));autoHeight()
 }
-function tasks(){renderTaskList();qa('.itemtext').forEach(x=>x.spellcheck=!!p.spell)}
+function base44_tasks(){renderTaskList();qa('.itemtext').forEach(x=>x.spellcheck=!!p.spell)}
 function autoHeight(){if(!$('body'))return;reflow();measureTextBlocks()}
 function inputText(t){syncTextBlock(t);if(!t.cm&&t.isConnected)reflow()}
 function prev_locate(n,len=0){

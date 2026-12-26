@@ -174,7 +174,7 @@ function diagnostics(){
  show('辨認失效的預覽',sourceSignature(test)!==sourceSignature({...test,body:'新版本'}))
  show('同圖多次引用',new Set(Array.from((test.body+marker('foo')).matchAll(refsFor(test)),(m,i)=>refKey(m[1],{foo:i}))).size===2)
  if(scene?.id==='DN60'||!scene){
- show('情境覆蓋與編號',guides.length===330&&prior43.size===230&&originalIDs.size===130&&new Set(guides.map(s=>s.id)).size===guides.length&&guides.filter(x=>x.id.startsWith('DN')).length===60&&originalIDs.has('UI16'))
+ show('情境覆蓋與編號',guides.length===450&&prior44.size===330&&prior43.size===230&&originalIDs.size===130&&new Set(guides.map(s=>s.id)).size===guides.length&&guides.filter(x=>x.id.startsWith('DN')).length===60&&originalIDs.has('UI16'))
  show('舊版引用欄位相容',refsFor(test).test(test.body)&&test.views.foo_1.w===50)
  show('副檔名與語言識別',detectLang('','f.pks')==='plsql'&&detectLang('','t.ts')==='ts')
  show('畫布重疊圖層複製',copy(boardDemo()).items[1].kind==='image')

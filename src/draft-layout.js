@@ -168,9 +168,9 @@ function bindPhotos(){
  let node=e.currentTarget,b=n.getBoundingClientRect(),bb=$('body').getBoundingClientRect(),v=viewStyle(r)
  if(kind==='x'&&v.x==null&&!e.altKey)return
  e.preventDefault();node.focus({preventScroll:true});node.setPointerCapture(e.pointerId)
- let clean=()=>{n.classList.remove('moving');drag?.line.remove();drag=null;node.onpointermove=node.onpointerup=node.onpointercancel=null}
+ let ghost;let clean=()=>{if(cancelDrag44===abort44)cancelDrag44=null;ghost?.remove();n.classList.remove('moving');drag?.line.remove();drag=null;node.onpointermove=node.onpointerup=node.onpointercancel=null}
  let line=document.createElement('div');line.className='dropLine';line.hidden=true;document.body.append(line)
- drag={line};node.onpointercancel=()=>{n.style.transform='';clean()}
+ drag={line};const abort44=()=>{n.style.transform='';clean()};node.onpointercancel=abort44;cancelDrag44=abort44
  node.onpointermove=ev=>{
  let dx=ev.clientX-e.clientX,dy=ev.clientY-e.clientY
  if(!drag||!drag.moved&&Math.hypot(dx,dy)<5)return
@@ -181,7 +181,13 @@ function bindPhotos(){
  n.style.transform='translateX('+(bb.left+x*bb.width/100-b.left)+'px)'
  drag.target={l:bb.left+x*bb.width/100,t:b.top-8,w:2,h:b.height+12,msg:x+'%'}
  }else{let paper=$('paper'),rect=paper.getBoundingClientRect();if(ev.clientY<rect.top+30)paper.scrollTop-=15;if(ev.clientY>rect.bottom-30)paper.scrollTop+=15;drag.target=dropTarget(ev,n)}
- let z=drag.target;line.hidden=!z;if(z){Object.assign(line.style,{left:z.l+'px',top:z.t+'px',width:z.w+'px',height:z.h+'px'});line.dataset.info=z.msg}}
+ let z=drag.target;
+ if(kind==='order'){
+ if(!ghost){ghost=document.createElement('div');ghost.className='dragGhost44';ghost.innerHTML=I('GripVertical',15)+I('Image',16)+'<span class="grow ellipsis">'+E(n.querySelector('figcaption .ellipsis')?.textContent||'圖片')+'</span><small></small>';document.body.append(ghost)}
+ q('small',ghost).textContent=z?.msg||'移動圖片'
+ Object.assign(ghost.style,{left:clamp(ev.clientX+12,6,innerWidth-ghost.offsetWidth-8)+'px',top:(ev.clientY+78<innerHeight?ev.clientY+18:ev.clientY-71)+'px'})
+ }
+ line.hidden=!z;if(z){Object.assign(line.style,{left:z.l+'px',top:z.t+'px',width:z.w+'px',height:z.h+'px'});line.dataset.info=z.msg}}
  node.onpointerup=ev=>{let z=drag.target,moved=drag.moved,t=drag.view;clean();n.style.transform='';if(!moved)return;ev.preventDefault();suppressClick();if(t)setView(r,t);else if(z)moveTo(r,z.pos,z.sideKey)}
  node.onlostpointercapture=()=>{if(drag){n.style.transform='';clean()}}
  }

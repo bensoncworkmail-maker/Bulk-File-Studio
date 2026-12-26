@@ -26,8 +26,8 @@ const stExample=()=>{doc.pin=true;separate()}
 const preselected=ids=>()=>setSelect(true,ids)
 suite43('nav43','NV','入口與視窗','P1',[
  ['主程式草稿筆記頁','切換至資料工作區，再回到這篇海岸散策，確認兩側面板保留。'],
- ['獨立視窗接續','試著編輯正文，再按返回主程式。兩個入口共用同一份內容。',act43('nav43:win')],
- ['快速返回草稿','在工作區按返回草稿，檢查編輯位置。',()=>{locate(6);openWork()}],
+ ['獨立視窗接續','試著編輯正文，再按右上的「移回主程式編輯」。兩個入口共用同一份內容。',act43('nav43:win')],
+ ['快速返回草稿','在工作區按草稿筆記，檢查編輯位置。',()=>{locate(6);openWork()}],
  ['取消固定導覽','由更多選單重新固定草稿筆記，觀察導覽列。',()=>{openWork();act('nav43:more',q('.compact43'))},()=>{p.pin43=false}],
  ['保留搜尋與排序','保留「攝影」篩選，切換模組後返回。',openWork,()=>{query='攝影';p.sort='alpha'}],
  ['專注編輯','按 F9 進入或離開專注模式，檢查新工具列。',act43('focus')],
@@ -62,7 +62,7 @@ suite43('tables43','TB','視覺表格','P0',[
 ],richTable)
 suite43('multi43','MS','正文框選','P1',[
  ['從左右留白框選','從正文側邊拉出選取框，避免影響一般文字選取。'],
- ['多選模式','從段落拖過兩張圖，再點一下個別元件切換選取。',preselected([])],
+ ['多選模式','從段落拖過兩張圖，按 Ctrl 點選個別元件，或點空白處結束。',preselected([])],
  ['加選與連續選取','按 Ctrl 加選、Shift 連選，按 Esc 返回編輯。',preselected([1])],
  ['圖片與段落整組移動','拖曳已選區塊或按上下鍵，一次移動三個元件。',preselected([0,1,2])],
  ['跨類型複製貼上','複製表格和小標，再選取目的位置並按 Ctrl+V。',preselected([3,4])],
@@ -102,9 +102,9 @@ suite43('tags43','TG','標籤管理','P1',[
  ['建立全域標籤','填寫名稱，選擇顏色及適用範圍。',()=>tagForm()],
  ['新增草稿專屬標籤','檢查草稿專屬分類不會出現在其他模組候選清單。',()=>{tagScope='draft';tagForm()}],
  ['重新命名與顏色','編輯全域攝影標籤，檢查已關聯的內容。',()=>tagForm(state.tags43[1])],
- ['跨模組搜尋','輸入標籤或關聯內容名稱，點使用次數查看來源。',()=>{tagQuery='攝影';tagLibrary(false)}],
+ ['跨模組搜尋','輸入標籤或關聯內容名稱，點使用次數查看來源。',()=>{t44.q=tagQuery='攝影';tagLibrary(false)}],
  ['從標籤開啟內容','查看草稿、工作區及其他模組的關聯。',()=>tagUses(state.tags43[1])],
- ['同名標籤合併','核對來源範圍，確認後才合併至全域標籤。',()=>{let row=state.library43[0];row.tagRefs=[state.tags43.at(-2).id];mergeTags()}],
+ ['同名標籤合併','核對來源範圍，確認後才合併至全域標籤。',()=>{let row=state.library43[0];row.tagRefs=[state.tags43[7].id];mergeTags()}],
  ['不相容的範圍','將全域標籤合併至專屬標籤時會阻止確認。',()=>{mergeTags();$('from43').value=state.tags43[1].id;$('to43').value=state.tags43[3].id;checkMerge()}],
  ['工作區紀錄標籤','在紀錄上套用全域或工作區標籤，不影響原草稿。',()=>{openWork();act('wsTag43')}]
 ])

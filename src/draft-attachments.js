@@ -86,7 +86,7 @@ function systemOpen(f){
  dialog('使用預設程式開啟','<div class="stack"><strong>'+E(f.name)+'</strong>'+meta([['檔案位置',E(f.path)],['開啟方式',folder(f)?'檔案總管':'系統檔案關聯']])+hint('原型只示範交接流程，不會啟動外部程式。外部程式可能修改原始檔案。','warn')+'</div>',cancel()+(isImg(f)||f.text?B('inline:'+f.id,'Eye','內建預覽'):'')+primary('sysDone','模擬開啟','ExternalLink'),455,'ExternalLink')
 }
 function missing(f){problem('找不到來源檔案',f.path+' 已移動或無法存取。請檢查原始位置，或重新選取檔案。',B('remove:'+f.id,'','移除連結','danger')+primary('relink:'+f.id,'重新連結'))}
-function preview(f,how=p.preview,restricted=false){
+function base44_preview(f,how=p.preview,restricted=false){
  if(!f)return
  if(f.lost)return missing(f)
  if(!scene&&!api.gallery&&how!=='ask'&&!restricted)return inspectNative(f,how)
@@ -104,7 +104,7 @@ function preview(f,how=p.preview,restricted=false){
  currentPic=f
  const all=imgs(),index=all.indexOf(f),ctrl=(a,ic,t)=>B(a,ic,'','',t)
  dialog('<span class="ellipsis">'+E(photoName(f))+'</span><small data-look="s5">'+(how==='window'?'獨立視窗模擬 · ':'')+(index+1)+' / '+all.length+'　<span id="picDim"></span></small>',
- '<div class="previewArea" id="canvas"><img draggable="false" data-file="'+f.id+'" id="pic" alt="'+E(f.name)+'" src="'+getSrc(f)+'"></div>'+(all.length>1?'<div class="film">'+all.map(x=>B('inline:'+x.id,'','<img src="'+getSrc(x)+'" alt="'+E(x.name)+'">',x===f?'on':'',x.name)).join('')+'</div>':''),
+ '<div class="previewArea" id="canvas"><img draggable="false" data-file="'+f.id+'" id="pic" alt="'+E(f.name)+'" decoding="sync" src="'+getSrc(f)+'"></div>'+(all.length>1?'<div class="film">'+all.map(x=>B('inline:'+x.id,'','<img src="'+getSrc(x)+'" alt="'+E(x.name)+'">',x===f?'on':'',x.name)).join('')+'</div>':''),
  (all.length>1?ctrl('prevPic','ChevronLeft','上一張')+ctrl('nextPic','ChevronRight','下一張')+sep:'')+ctrl('zoomOut','Minus','縮小')+B('actual','','100%','sm','原始大小','id="scale"')+ctrl('zoomIn','Plus','放大')+B('fit','Scan','<span class="hideS">符合視窗</span>','','符合視窗')+ctrl('full','Maximize','切換全螢幕檢視')+B('ocr:'+f.id,'ScanText','<span class="hideXS">文字辨識</span>','on','文字辨識')+B('am:'+f.id,'Ellipsis','','','圖片操作'),1160,'Image','viewer')
  let area=$('canvas'),img=$('pic'),drag=null
  img.onload=()=>{if(img!==$('pic'))return;html('picDim',img.naturalWidth+' × '+img.naturalHeight+' px　'+mb(f.size));resizePic('fit')}

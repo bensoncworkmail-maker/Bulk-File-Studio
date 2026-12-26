@@ -5,6 +5,7 @@ const paths={file:'M5 3h9l5 5v13H5zM14 3v6h5M8 13h8M8 17h6',
 save:'M4 3h13l4 4v14H3V3z M8 3v6h8V3 M7 21v-8h10v8',logo:'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5',menu:'M3 5h18M3 12h18M3 19h18',stack:'M3 3h18v18H3zM9 3v18M3 8h18',folder:'M2 6a2 2 0 012-2h5l3 3h8a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2z',star:'M12 2l3.1 6.4 7 .9-5.1 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5.1-5 7-.9z',sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4L19 5M17 12a5 5 0 11-10 0 5 5 0 1110 0',moon:'M20 15A9 9 0 019 3a9 9 0 1011 12z',plus:'M5 12h14M12 5v14',x:'M6 6l12 12M18 6L6 18',down:'M6 9l6 6 6-6',up:'M6 15l6-6 6 6',next:'M9 6l6 6-6 6',back:'M15 6l-6 6 6 6',search:'M17 10a7 7 0 11-14 0 7 7 0 1114 0M15 15l6 6',filter:'M3 5h18M6 12h12M10 19h4',sort:'M4 6h11M4 12h8M4 18h5M18 5v15l-3-3m3 3 3-3',card:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',list:'M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5',grid:'M3 3h18v18H3zM3 9h18M3 15h18M10 3v18M16 3v18',edit:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',tag:'M3 3h9l10 10-9 9L3 12zM7 7h1',cal:'M3 5h18v16H3zM3 10h18M7 3v4m10-4v4',branch:'M5 3v14q0 2 2 2h12M5 7h14m-3-3 3 3-3 3m0 6 3 3-3 3',save:'M4 3h13l4 4v14H3V3zM8 3v6h8V3M7 21v-7h10v7',view:'M2 12q10-15 20 0-10 15-20 0zM15 12a3 3 0 11-6 0 3 3 0 116 0',settings:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 11-4 0 2 2 0 114 0M17 17a2 2 0 11-4 0 2 2 0 114 0',copy:'M9 9h12v12H9zM5 15H3V3h12v2',check:'M4 12l5 5L20 5',more:'M4 12h1m6 0h1m6 0h1',reset:'M4 10a8 8 0 118 10M4 4v6h6',help:'M22 12a10 10 0 11-20 0 10 10 0 1120 0M9 9a3 3 0 116 0c0 2-3 2-3 5m0 3h.1',play:'M6 4l13 8-13 8z',file:'M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6'};
 Object.assign(paths,{sync:'M20 8a9 9 0 0 0-15-2L3 9m0-6v6h6M4 16a9 9 0 0 0 15 2l2-3m0 6v-6h-6',download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',clip:'M21 11 12 20a6 6 0 0 1-9-8L13 2a4 4 0 0 1 6 6L9 18a2 2 0 0 1-3-3l9-9',people:'M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M9 11a4 4 0 1 0 0-8 4 4 0 1 0 0 8M17 4a4 4 0 0 1 0 7m1 4q4 1 4 6',box:'M3 7h18v14H3zM8 7V3h8v4M3 12h18m-10 0v2h2v-2',pin:'M15 3l6 6-4 1-4 5-1 5-8-8 5-1 5-4zM8 16l-5 5',trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',clock:'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0'})
 Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h18v16H3zM9 4v16M14 9l3 3-3 3',gear:'M9 3h6l.5 2.5 2 1.2 2.4-.8 2.1 4-2 1.6v2l2 1.6-2.1 4-2.4-.8-2 1.2L15 22H9l-.5-2.5-2-1.2-2.4.8-2.1-4 2-1.6v-2L2 9.9l2.1-4 2.4.8 2-1.2ZM15.5 12.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0'});
+ paths.tune='M3 6h7m4 0h7M3 12h12m4 0h2M3 18h3m4 0h11M10 4h4v4h-4zM15 10h4v4h-4zM6 16h4v4H6z';
  const $=id=>document.getElementById(id),prefs=()=>window.settingsUI.get(),config=()=>prefs().notesWorkspace||{};
  const modern=()=>config().profile==='new';
  const active=()=>modern()||config().profile==='classic';
@@ -192,11 +193,25 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
   dlg.showModal();
  }
  const pageIcons={notes:'stack',favorites:'star',tracking:'search',zip:'box',snippets:'file',planning:'cal','prompt-builder':'edit','text-compare':'copy',rename:'tag',rules:'folder',search:'search',settings:'settings',home:'grid',repair:'branch'};
- const pages=()=>Object.keys(pageIcons).map(key=>'tab-'+key).filter(id=>$(id)?.classList.contains('studio-tab'));
+ const header44={ws:'tab-notes',draft:'draft-page-tab',tags:'tags-page-tab',fav:'tab-favorites',track:'tab-tracking',snip:'tab-snippets',calendar:'tab-planning'};
+ const names44=new Map(Object.entries(header44).map(([key,id])=>[id,key]));
+ const readNav44=()=>{try{return JSON.parse(localStorage.getItem('draft-view-214')||'{}')||{};}catch{return {};}};
+ const pages=()=>[...Object.keys(pageIcons).map(key=>'tab-'+key),'draft-page-tab','tags-page-tab'].filter(id=>$(id)?.classList.contains('studio-tab'));
  const titleOf=id=>$(id).firstChild.textContent.trim().replace(/^[⌂▦☆⌕↗⚙]\s*/u,'');
- const iconOf=id=>pageIcons[id.slice(4)];
+ const iconOf=id=>id==='draft-page-tab'?'file':id==='tags-page-tab'?'tag':pageIcons[id.slice(4)];
  const pressed=id=>$(id).getAttribute('aria-pressed')==='true';
- const pins=()=>window.notesTableState.headerPins(config(),pages());
+ function pins(){
+  const saved=readNav44(),order=window.notesTableState.headerPins(config(),pages());
+  if(Array.isArray(saved.nav44)){
+   const chosen=saved.nav44.filter(k=>Object.hasOwn(header44,k)).map(k=>header44[k]);
+   for(let i=0;i<order.length;i++)if(names44.has(order[i]))order[i]=chosen.shift();
+   order.push(...chosen);
+  }
+  if(saved.pin43!==false&&!order.includes(header44.draft))order.splice(1,0,header44.draft);
+  if(saved.pinTags44&&!order.includes(header44.tags))order.push(header44.tags);
+  return [...new Set(order)].filter(id=>id&&$(id)&&(id!==header44.draft||saved.pin43!==false)&&(id!==header44.tags||!!saved.pinTags44));
+ }
+ window.addEventListener('storage',e=>{if(e.key==='draft-view-214'&&context&&active())renderPins();});
  function reorder(list,from,to){
   const result=list.slice();
   if(from>=0&&to>=0&&from<result.length&&to<result.length)result.splice(to,0,...result.splice(from,1));
@@ -204,17 +219,27 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
  }
  function draggable(node,group,index,move){
   const type='application/x-bfs-'+group;
+  const reset=()=>{for(const row of document.querySelectorAll('.w-target,.w-moving44'))row.classList.remove('w-target','w-moving44','w-down44');};
+  node.ondragend=reset;
   node.draggable=true;
-  node.ondragstart=e=>{e.dataTransfer.setData(type,String(index));e.dataTransfer.effectAllowed='move';};
-  node.ondragover=e=>{if(e.dataTransfer.types.includes(type)){e.preventDefault();node.classList.add('w-target');}};
+  node.ondragstart=e=>{e.dataTransfer.setData(type,String(index));e.dataTransfer.effectAllowed='move';
+   const ghost=el('div','w-ghost44','⠿  '+(node.querySelector('b,.w-label')?.textContent||node.title||node.innerText).trim().slice(0,60));
+   document.body.append(ghost);e.dataTransfer.setDragImage(ghost,14,16);requestAnimationFrame(()=>ghost.remove());
+   node.classList.add('w-moving44');
+  };
+  node.ondragover=e=>{if(e.dataTransfer.types.includes(type)){e.preventDefault();const source=document.querySelector('.w-moving44');
+   if(source&&source!==node){node.classList.add('w-target');node.classList.toggle('w-down44',!!(source.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING));}}};
   node.ondragleave=()=>node.classList.remove('w-target');
   node.ondrop=e=>{
-   node.classList.remove('w-target');
+   reset();
    const from=e.dataTransfer.getData(type);
    if(from!==''){e.preventDefault();e.stopPropagation();move(+from,index);}
   };
  }
  function savePins(order,hidden){
+  const next={...readNav44(),pin43:order.includes(header44.draft),pinTags44:order.includes(header44.tags),nav44:order.map(id=>names44.get(id)).filter(Boolean)};
+  localStorage.setItem('draft-view-214',JSON.stringify(next));
+  window.dispatchEvent(new Event('bfs-pins'));
   update({pins:order,pinsConfigured:true,hideQuick:hidden});
   renderPins();
  }
@@ -249,7 +274,7 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
   head.append(el('h2','','自訂快捷導覽'),button('x','',()=>dlg.close(),'關閉'));
   end.append(button(null,'取消',()=>dlg.close()),button(null,'套用',()=>{dlg.close();savePins(order,!show.checked);},'套用','w-primary'));
   dlg.replaceChildren(head,el('p','','拖曳常用頁面調整順序，或使用上下箭頭。空間不足時，後面的項目會移入「更多」。'),label,list,
-   button('reset','還原預設排列',()=>{order=window.notesTableState.headerPins({},pages());show.checked=true;render();}),end);
+   button('reset','還原預設排列',()=>{order=window.notesTableState.headerPins({},pages());order.splice(1,0,header44.draft);show.checked=true;render();}),end);
   render();dlg.showModal();list.scrollTop=0;
  }
  function fitPins(){
@@ -290,8 +315,10 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
   const visible=trigger.id==='w-pages'?Array.from($('w-pins').children).filter(b=>!b.hidden).map(b=>b.dataset.page):[];
   const pinned=pins(),extra=pinned.filter(id=>!visible.includes(id));
   const entry=id=>{const b=item(iconOf(id),titleOf(id),fire(id));b.classList.toggle('w-active',pressed(id));return b;};
-  menu(trigger,[item('pin','自訂快捷導覽',customize),extra.length&&el('small','','常用頁面'),...extra.map(entry),
+  menu(trigger,[item('tune','自訂快捷導覽',customize),extra.length&&el('small','','常用頁面'),...extra.map(entry),
    el('small','','其他頁面'),...pages().filter(id=>!pinned.includes(id)).map(entry),
+   ...visible.filter(id=>names44.has(id)&&id.endsWith('-page-tab')).map(entry),
+   item('file','獨立開啟草稿',fire('notes-open-drafts')),
    item('stack',document.body.classList.contains('w-expanded')?'收合原有功能列':'展開原有功能列',()=>document.body.classList.toggle('w-expanded'))]);
  }
  function foldedMenu(more){
@@ -319,12 +346,13 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
   const oldest=new Option('最早修改','oldest'),reverse=new Option('標題 Z–A','reverse');
   title.before(oldest);title.after(reverse);
   const group=el('div','w-row');group.id='w-fold';group.hidden=true;
+  const toggle=$('notes-panel-toggle'),original=toggle.parentNode,host=$('notes-panel-tools').querySelector('.notes-searchbar');
   const search=button('search','',()=>{
    $('notes-panel-toggle').click();
    requestAnimationFrame(()=>$('notes-search').focus());
   },'展開並搜尋');
   search.id='w-find';group.append(search);
-  $('notes-table-actions-slot').before(group);
+  host.before(group);
   const modes=document.querySelector('.notes-view-toggle');
   const compact=button('card','',b=>menu(b,['cards','list','grid'].map((id,j)=>item(['card','list','grid'][j],['卡片','清單','儲存格'][j],fire('notes-view-'+id)))),'切換檢視模式');
   compact.id='w-mode';group.append(compact);
@@ -346,6 +374,8 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
    }else if(modes.parentElement===group){
     $('notes-filters').prepend(filter);filter.hidden=false;home.append(modes);
    }
+   const dest=active()?(folded?group:host):original;
+   if(toggle.parentNode!==dest||toggle!==dest.lastElementChild)dest.append(toggle);
   };
  }
  let toolbar;
@@ -370,7 +400,7 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
    version.textContent=$('app-version').textContent;
   };
   const more=button('down','更多',nav,'更多頁面與自訂快捷導覽');more.id='w-pages';
-  const pin=button('pin','',customize,'自訂快捷導覽 · 釘選及排序常用頁面');pin.id='w-custom';
+  const pin=button('tune','',customize,'自訂快捷導覽 · 固定及排序常用頁面');pin.id='w-custom';
   h.append(menuButton,logo,brand,version,divider,pins,more,pin,el('i','w-divider'),notes,button('gear','',openAppearance,'設定'),button('stack','',fire('btn-floating'),'浮動工具'));
   new ResizeObserver(fitPins).observe(pins);
   new MutationObserver(page).observe(document.querySelector('.app-header'),{subtree:true,attributes:true,attributeFilter:['aria-pressed'],childList:true});
