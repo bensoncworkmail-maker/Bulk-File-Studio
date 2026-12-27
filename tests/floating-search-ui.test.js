@@ -1,7 +1,10 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{documentFromHTML}=require('./helpers/dom');
 const flush=()=>new Promise(setImmediate);
-async function setup(initial={}){const document=documentFromHTML(fs.readFileSync(require.resolve('../src/floating-search.html'),'utf8')),$=id=>document.getElementById(id),calls=[],savedStates=[];let rejectSave=false,changed,query,theme,pending,tick,next={total:1,limit:25,token:'one',sections:[{kind:'records',label:'工作區紀錄',total:1,offset:0,items:[{kind:'record',title:'<script>literal</script>',context:'Tasks',id:'record',summary:'Draft'}]}]};const api={saveState:async value=>{if(rejectSave)throw new Error('Storage unavailable');savedStates.push(value===null?null:JSON.parse(JSON.stringify(value)));return {saved:true};},get:async()=>({query:'Initial',theme:'light',fontSize:'13',...initial}),search:async(...args)=>{calls.push(['search',...args]);return typeof next==='function'?next(...args):next;},action:async(...args)=>{calls.push(['action',...args]);return {message:'已要求主視窗開啟'};},close:async()=>calls.push(['close']),onChanged:fn=>changed=fn,onQuery:fn=>query=fn,onPending:fn=>pending=fn,onTheme:fn=>theme=fn};vm.runInNewContext(fs.readFileSync(require.resolve('../src/floating-search-ui'),'utf8'),{window:{searchStudio:{ic:()=>document.createElement("svg"),mark:t=>{const e=document.createElement("span");e.textContent=t;return e;}},floatingSearchAPI:api,searchCriteriaModel:require('../src/search-criteria'),searchDatePresets:require('../src/search-date-presets'),floatingSearchState:require('../src/floating-search-state')},document,setTimeout:fn=>{tick=fn;return 1;},clearTimeout(){}});await flush();return {savedStates,rejectSave:value=>rejectSave=value,pending:value=>pending(value),$,document,calls,set:value=>next=value,changed:()=>changed(),query:value=>query(value),theme:value=>theme(value),tick:()=>tick()};}
+async function setup(initial={},surface={}){const document=documentFromHTML(fs.readFileSync(require.resolve('../src/floating-search.html'),'utf8')),$=id=>document.getElementById(id),calls=[],savedStates=[];let rejectSave=false,changed,query,theme,pending,tick,next={total:1,limit:25,token:'one',sections:[{kind:'records',label:'工作區紀錄',total:1,offset:0,items:[{kind:'record',title:'<script>literal</script>',context:'Tasks',id:'record',summary:'Draft'}]}]};const api={saveState:async value=>{if(rejectSave)throw new Error('Storage unavailable');savedStates.push(value===null?null:JSON.parse(JSON.stringify(value)));return {saved:true};},get:async()=>({query:'Initial',theme:'light',fontSize:'13',...initial}),search:async(...args)=>{calls.push(['search',...args]);return typeof next==='function'?next(...args):next;},action:async(...args)=>{calls.push(['action',...args]);return {message:'已要求主視窗開啟'};},close:async()=>calls.push(['close']),onChanged:fn=>changed=fn,onQuery:fn=>query=fn,onPending:fn=>pending=fn,onTheme:fn=>theme=fn};document.createElementNS=(_,tag)=>document.createElement(tag);
+ document.createTextNode=text=>{const n=document.createElement('text');n.textContent=text;return n;};
+ const code=['search-215-ui','floating-search-detail','floating-search-ui'].map(name=>fs.readFileSync(require.resolve('../src/'+name),'utf8')).join('\n');
+ vm.runInNewContext(code,{localStorage:surface.store,window:{innerWidth:surface.width||640,addEventListener(){},floatingSearchAPI:api,searchCriteriaModel:require('../src/search-criteria'),searchDatePresets:require('../src/search-date-presets'),floatingSearchState:require('../src/floating-search-state')},document,setTimeout:fn=>{tick=fn;return 1;},clearTimeout(){}});await flush();return {savedStates,rejectSave:value=>rejectSave=value,pending:value=>pending(value),$,document,calls,set:value=>next=value,changed:()=>changed(),query:value=>query(value),theme:value=>theme(value),tick:()=>tick()};}
 test('search overlay renders literal results and actions are scoped to their returned token',async()=>{const h=await setup();assert.equal(h.$('floating-search-query').value,'Initial');assert.equal(h.$('floating-search-results').querySelector('h3').textContent,'<script>literal</script>');await h.$('q-actions').querySelector('.visit').dispatch('click');assert.deepEqual(h.calls.at(-1),['action','one','records',0,'visit']);h.changed();assert.equal(h.$('floating-search-results').children.length,0);h.tick();await flush();h.theme({theme:'dark',fontSize:'15'});assert.equal(h.document.documentElement.dataset.theme,'dark');await h.document.body.dispatch('keydown',{key:'Escape'});assert.deepEqual(h.calls.at(-1),['close']);});
 test('filters and paging retain disabled boundaries, and late results do not overwrite a new query',async()=>{const h=await setup();h.set({total:30,limit:25,token:'paged',sections:[{kind:'records',label:'Records',total:30,offset:0,items:[]}]});h.$('floating-search-kind').value='records';await h.$('floating-search-kind').dispatch('change');let buttons=h.$('floating-search-results').querySelectorAll('button');assert.equal(buttons[0].disabled,true);await buttons[1].dispatch('click');assert.equal(h.calls.at(-1)[2].offset,25);buttons=h.$('floating-search-results').querySelectorAll('button');assert.equal(buttons[0].disabled,true);let resolve;h.set(()=>new Promise(done=>resolve=done));const pending=h.$('floating-search-form').dispatch('submit');await flush();h.set({total:0,limit:25,token:'new',sections:[]});h.query('Latest');await flush();resolve({total:1,limit:25,token:'old',sections:[{kind:'records',label:'Records',total:1,items:[{kind:'record',title:'Stale'}]}]});await pending;assert.doesNotMatch(h.$('floating-search-results').textContent,/Stale/);assert.equal(h.$('floating-search-query').value,'Latest');});
 test('search preload exposes fixed panel operations and never passes the native IPC event into the renderer',()=>{const exposed={},calls=[],events=new Map();vm.runInNewContext(fs.readFileSync(require.resolve('../src/floating-search-preload'),'utf8'),{require:name=>{assert.equal(name,'electron');return {contextBridge:{exposeInMainWorld:(name,value)=>exposed[name]=value},ipcRenderer:{invoke:(...args)=>calls.push(args),on:(name,fn)=>events.set(name,fn),removeListener:(name,fn)=>{assert.equal(events.get(name),fn);events.delete(name);}}};}});assert.deepEqual(Object.keys(exposed.floatingSearchAPI),['get','saveState','search','action','close','settings','onQuery','onChanged','onTheme']);exposed.floatingSearchAPI.action('token','favorites',0,'show');assert.deepEqual(calls,[['floating-search-action','token','favorites',0,'show']]);let query;const stop=exposed.floatingSearchAPI.onQuery(value=>query=value);events.get('floating-search-query')({sender:'private'},'Work');assert.equal(query,'Work');stop();assert.equal(events.size,0);});
@@ -35,4 +38,47 @@ test('table quick selections keep dates and save chosen checkboxes; relative dat
 test('custom table quick buttons are visible outside collapsed conditions and keep date filters when selected',async()=>{
  const id='00000000-0000-4000-8000-000000000001',h=await setup({criteria:{modifiedFrom:'2026-11-01'},tables:[{id,name:'Logs'}],tablePresets:[{id:'logs',label:'Logs',enabled:true,tableMode:'selected',sheetIds:[id]}]});
  assert.equal(h.$('floating-search-filters').open,false);assert.equal(h.$('floating-search-filters').contains(h.$('floating-table-presets')),false);assert.equal(h.$('floating-table-presets').hidden,false);await h.$('floating-table-presets').children[0].dispatch('click');assert.equal(h.$('floating-search-filters').open,false);assert.equal(h.calls.at(-1)[2].criteria.modifiedFrom,'2026-11-01');assert.deepEqual([...h.calls.at(-1)[2].criteria.sheetIds],[id]);assert.equal(h.$('floating-table-presets').children[0].getAttribute('aria-pressed'),'true');
+});
+
+test('floating layout rejects unknown state, restores sizing and only writes the layout allowlist', async () => {
+  let saved;
+  const store = {
+    getItem: () => '{"width":99999,"pin":"yes","query":"old","wide":false}',
+    setItem: (k,v) => { saved = [k,JSON.parse(v)]; }
+  };
+  const h=await setup({}, {width:1040,store});
+  const item={kind:'record',title:'Initial',id:'id1',masters:['Name'],fields:[
+    {label:'相關客戶',value:'Name'},{label:'電話',value:'123-4455'}],notes:'Details\n\n\nNext line'};
+  h.set({token:'next',limit:25,total:1,sections:[{kind:'records',label:'Records',total:1,offset:0,items:[item]}]});
+  await h.query('Initial');
+  const pane=h.$('q-detail');
+  assert.equal(pane.hidden,true);
+  assert.equal(h.$('q-grip').getAttribute('aria-valuenow'),'520');
+  await h.$('q-preview').dispatch('click');
+  assert.equal(pane.hidden,false);
+  assert.deepEqual(saved,['bfs-floating-search-layout-v1',{width:520,pin:false,wide:true}]);
+  assert.doesNotMatch(pane.textContent,/相關客戶|\n\n/);
+  assert.match(pane.textContent,/所屬Name電話123-4455/);
+  await h.$('q-pin').dispatch('click');
+  assert.equal(saved[1].pin,true);
+  h.changed();
+  assert.equal(h.$('q-detail-body').children.length,0);
+  assert.equal(pane.hidden,true);
+});
+test('corrupt or unavailable floating preferences leave search usable without revealing actions on text paths', async () => {
+  const store={getItem:()=>'{invalid',setItem:()=>{throw Error('readonly')}};
+  const h=await setup({}, {width:981,store});
+  h.set({token:'p',total:1,limit:25,sections:[{kind:'paths',label:'Paths',total:1,offset:0,items:[
+    {kind:'path',title:'demo.pdf',path:'C:\\demo.pdf',recordCount:0,masterCount:0}
+  ]}]});
+  h.$('q-order').value='relevance';
+  await h.$('q-order').dispatch('change');
+  await flush();
+  assert.equal(h.calls.at(-1)[2].sort,'relevance');
+  assert.equal(h.$('q-grip').getAttribute('aria-valuenow'),'360');
+  assert.deepEqual(h.$('q-actions').children.map(b=>b.textContent),['複製路徑']);
+  await h.$('q-dismiss').dispatch('click');
+  assert.equal(h.$('q-detail').hidden,true);
+  await h.$('q-actions').children[0].dispatch('click');
+  assert.deepEqual(h.calls.at(-1),['action','p','paths',0,'copy']);
 });

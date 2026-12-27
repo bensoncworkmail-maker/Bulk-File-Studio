@@ -132,6 +132,20 @@ async function check(c) {
   );
   await ready();
   await until("q('#app-search-results .rowlink')?.textContent.includes('合約')");
+  const navCheck = (mode, width) =>
+    verify(
+      'both tabs painted and reachable in ' + mode + ' at ' + width,
+      `q('#search-view-${mode}').getAttribute('aria-pressed')==='true'&&all('#gs-nav [aria-pressed=true]').length===1&&
+    all('#gs-nav > button').length===2&&all('#gs-nav > button').every(b=>{
+      const r=b.getBoundingClientRect();
+      return r.width>50&&r.height>=28&&r.right<=innerWidth&&b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+    })`
+    );
+  await navCheck('global', 1440);
+  await verify(
+    'no shortcut overlap for a non-empty field',
+    "!q('#gs-field kbd').getClientRects().length&&!q('#app-search-clear').hidden"
+  );
   await verify('eight sources and all', 'all("#app-search-types button").length===9');
   await verify(
     'group limit and highlights',
@@ -152,6 +166,16 @@ async function check(c) {
   await cmd("key('article.selected','ArrowDown')");
   await verify('keyboard selection', "q('#gs-right .detHeading').innerText.includes('年度維護合約')");
   await cmd("key('article.selected','Home')");
+  await cmd("key('article.selected',' ')");
+  await verify(
+    'keyboard peek without leaving the search',
+    "!!q('article.selected .gs-inline:not([hidden])')&&q('article.selected .rowPeek').getAttribute('aria-expanded')==='true'"
+  );
+  await cmd("key('article.selected','Escape')");
+  await verify(
+    'escape restores selection before closing overview',
+    "!!q('article.selected .gs-inline[hidden]')&&!q('#gs-right').hidden"
+  );
   await cmd("key('article.selected','F10',{shiftKey:true})");
   await verify('keyboard menu', "!q('#gs-pop').hidden&&q('#gs-pop').textContent.includes('查看總覽')");
   await cmd("key('#gs-pop button','Escape')");
@@ -225,6 +249,7 @@ async function check(c) {
   await until("!q('#logs-page').classList.contains('hidden')");
   const logsReady = () => until("q('.rb-rows')?.getAttribute('aria-busy')==='false'&&!!q('.rb-sheets .cat')");
   await logsReady();
+  await navCheck('logs', 1440);
   await verify('record area metadata', "q('.rb-group').textContent.includes('客戶管理')");
   await cmd("key('.rb-sheets .cat','ArrowDown')");
   await logsReady();
@@ -318,6 +343,7 @@ async function check(c) {
   micro.close();
   win.setContentSize(760, 630);
   await delay(220);
+  await navCheck('logs', 760);
   await cmd("click('.rb-row')");
   await verify('record narrow drawer', "!q('.rb-cover').hidden&&!q('.rb-right').hidden&&q('.rb-list').inert");
   await snap('record-drawer');
@@ -360,6 +386,7 @@ async function check(c) {
     'narrow sidebar and font scale',
     "q('#gs-left').hidden&&q('#gs-main').scrollWidth<=q('#gs-main').clientWidth+1"
   );
+  await navCheck('global', 760);
   await cmd("click('#gs-actions .showTypes')");
   await verify('drawer', "!q('#gs-left').hidden&&q('#gs-main').inert");
   await cmd("click('#gs-collapse')");
@@ -374,7 +401,7 @@ async function check(c) {
   await ev("key('#floating-search-query','ArrowDown')", floating);
   test(await ev("document.activeElement.tagName==='ARTICLE'", floating), 'floating keyboard');
   const panel = BrowserWindow.fromWebContents(floating);
-  if (process.platform === 'linux' && panel.getContentSize()[0] < 320) panel.setContentSize(640, 640);
+  panel.setContentSize(640, 640);
   await delay(250);
   await snap('floating', floating);
   await ev("key('article','F10',{shiftKey:true})", floating);
@@ -384,6 +411,84 @@ async function check(c) {
   await ev("key('article',' ')", floating);
   test(await ev("!!q('.inside:not([hidden])')", floating), 'expand floating row');
   await ev("key('article','Escape')", floating);
+  const resize = async (width, height = 628) => {
+    panel.setContentSize(width, height);
+    await delay(190);
+    const result = await ev(
+      `({w:innerWidth,layout:q('#q-split').dataset.layout,
+      fits:[document.body,q('footer'),q('#q-split'),q('#floating-search-results'),q('.status')].every(n=>n.scrollWidth<=n.clientWidth+1),
+      selected:q('article[aria-current=true] h3')?.innerText})`,
+      floating
+    );
+    test(
+      Math.abs(result.w - width) < 3 &&
+        result.fits &&
+        result.layout === (result.w < 720 ? 'inline' : result.w < 960 ? 'drawer' : 'wide') &&
+        result.selected?.includes('品牌設計'),
+      'adaptive layout ' + width + ' / ' + JSON.stringify(result)
+    );
+  };
+  await resize(360, 530);
+  await ev("click('article button[aria-expanded]')", floating);
+  await snap('floating-inline', floating);
+  await ev("click('.inside .soft')", floating);
+  test(await ev("q('#q-split').dataset.full==='true'&&q('main').inert", floating), 'inline reader');
+  await ev("key('#q-zoom','Escape')", floating);
+  test(
+    await ev("!q('main').inert&&q('#q-detail').hidden&&!q('article .inside').hidden", floating),
+    'reader escape returns to inline'
+  );
+  await ev("key('article','Escape')", floating);
+  for (const w of [719, 720, 800]) await resize(w);
+  test(await ev("q('#q-detail').hidden", floating), 'drawer stays closed until requested');
+  await ev("click('article')", floating);
+  test(
+    await ev("!q('#q-detail').hidden&&q('#q-grip').hidden&&q('#q-detail').innerText.includes('星河設計')", floating),
+    'drawer on record selection'
+  );
+  await snap('floating-drawer', floating);
+  await ev("click('#q-pin')", floating);
+  await resize(959);
+  await resize(960);
+  await resize(1100);
+  test(
+    await ev(
+      "!q('#q-detail').hidden&&!q('#q-grip').hidden&&q('#q-pin').getAttribute('aria-pressed')==='true'",
+      floating
+    ),
+    'pin survives mode changes'
+  );
+  await ev("key('#q-grip','ArrowLeft')", floating);
+  test(
+    await ev(
+      `(()=>{const p=JSON.parse(localStorage.getItem('bfs-floating-search-layout-v1'));
+      return p.width===372 && p.pin && p.wide && Object.keys(p).length===3 && q('#q-detail').offsetWidth===372})()`,
+      floating
+    ),
+    'floating width and layout-only storage'
+  );
+  await ev("key('article','ArrowDown')", floating);
+  test(
+    await ev(
+      "q('#q-detail h3').innerText.includes('年度維護合約')&&!q('#q-detail h3').innerText.includes('品牌設計')",
+      floating
+    ),
+    'detail follows keyboard selection'
+  );
+  await ev("key('article[aria-current=true]','Home')", floating);
+  await ev("document.documentElement.dataset.theme='light'", floating);
+  await resize(1200);
+  await snap('floating-wide', floating);
+  await ev("click('#q-zoom')", floating);
+  await ev("key('#q-zoom','Escape')", floating);
+  test(await ev("!q('#q-grip').hidden&&q('#q-split').dataset.full==='false'", floating), 'wide zoom escape');
+  await ev("click('#q-dismiss')", floating);
+  test(await ev("q('#q-detail').hidden&&document.activeElement===q('article')", floating), 'pane close focus');
+  await ev("click('#q-preview')", floating);
+  await resize(640);
+  await ev("key('article','Escape')", floating);
+  await ev("(q('#q-order').value='relevance',q('#q-order').dispatchEvent(new Event('change')))", floating);
+  await until("!!q('article')&&q('#q-order').value==='relevance'", floating);
   await ev("click('#q-date')", floating);
   await ev("button('#floating-date-presets','最近 7 天').click()", floating);
   await until("!!q('#floating-search-results article')", floating);
@@ -408,7 +513,13 @@ async function check(c) {
   );
   await ev("click('#q-none')", floating);
   await until("!!q('.empty')&&q('#floating-search-status').innerText.includes('0 項')", floating);
-  test(await ev("!q('article')&&!q('#q-actions button')", floating), 'floating paging and empty restricted tables');
+  test(
+    await ev(
+      "!q('article')&&!q('#q-actions button')&&q('#q-unavailable').disabled&&q('#q-detail').hidden&&!q('#q-detail-body').childElementCount",
+      floating
+    ),
+    'floating paging and empty restricted tables'
+  );
   await ev("key('body','Escape')", floating);
   await ev("click('#q-settings')", floating);
   await until("!!q('dialog[open] [aria-label=搜尋設定分類]')");

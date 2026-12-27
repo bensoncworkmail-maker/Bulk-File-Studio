@@ -33,7 +33,7 @@
     root = $('app-search-results'),
     page = $('search-content'),
     status = $('app-search-status');
-  const orders = { default: '預設排序', az: '名稱 A → Z', za: '名稱 Z → A', recent: '最近修改' };
+  const orders = { default: '預設排序', relevance: '相關程度', az: '名稱 A → Z', za: '名稱 Z → A', recent: '最近修改' };
   const densities = { compact: '精簡', standard: '標準', detail: '詳細' };
   const layout = layoutPrefs(),
     collapsed = new Set(),
@@ -74,7 +74,8 @@
     const box = $('feedback');
     box.hidden = !text;
     box.replaceChildren();
-    if (text) box.append(ic('warn'), el('span', '', text), action || btn('重新整理', 'refresh', () => run(), 'flat link'));
+    if (text)
+      box.append(ic('warn'), el('span', '', text), action || btn('重新整理', 'refresh', () => run(), 'flat link'));
   }
   function syncLayout() {
     const left = small() ? leftOverlay : layout.left,
@@ -124,8 +125,9 @@
     current()?.article.focus({ preventScroll: true });
   }
   function syncSelection() {
-    for (const { t, article } of rows) {
+    for (const { t, article, collapse } of rows) {
       const chosen = selected === key(t);
+      if (!chosen) collapse();
       article.classList.toggle('selected', chosen);
       article.setAttribute('aria-current', String(chosen));
       article.tabIndex = chosen ? 0 : -1;
@@ -172,7 +174,11 @@
     executing = true;
     try {
       const target =
-        t.kind !== 'path' ? t : fileId(t) ? { kind: 'favorite', id: fileId(t) } : { kind: 'record', id: t.records[0].id };
+        t.kind !== 'path'
+          ? t
+          : fileId(t)
+            ? { kind: 'favorite', id: fileId(t) }
+            : { kind: 'record', id: t.records[0].id };
       const opened = await open(target);
       if (opened === false) feedback('無法前往目標，請確認項目仍然存在。');
       return opened;
@@ -307,7 +313,9 @@
         )
       );
     }
-    togglePreview = icon('顯示或收合結果總覽', 'right', () => (!$('right').hidden ? close() : select(current()?.t, true)));
+    togglePreview = icon('顯示或收合結果總覽', 'right', () =>
+      !$('right').hidden ? close() : select(current()?.t, true)
+    );
     box.append(
       label(
         btn('搜尋設定', 'settings', () => settings(), 'flat headPrefs'),
@@ -347,7 +355,10 @@
         }
       );
     if (c.modifiedFrom || c.modifiedTo)
-      chip((c.modifiedFrom || '不限') + ' ～ ' + (c.modifiedTo || '不限'), (o) => (o.c.modifiedFrom = o.c.modifiedTo = ''));
+      chip(
+        (c.modifiedFrom || '不限') + ' ～ ' + (c.modifiedTo || '不限'),
+        (o) => (o.c.modifiedFrom = o.c.modifiedTo = '')
+      );
     if (allowed.length !== C.SOURCES.length) {
       n++;
       chips.append(btn(allowed.length + ' / 8 種來源', 'filter', () => settings(true, 'sources'), 'chip'));
@@ -648,7 +659,8 @@
         .filter(Boolean)
         .join(' · ');
     feedback(result?.warnings?.join('；'));
-    if (!pending) accepted = { sort, category, selected, temporary, collapsed: [...collapsed], expanded: [...expanded] };
+    if (!pending)
+      accepted = { sort, category, selected, temporary, collapsed: [...collapsed], expanded: [...expanded] };
   }
 
   function invalidate() {
@@ -793,6 +805,12 @@
         toggleSide();
         return;
       }
+      if (current()?.expanded()) {
+        e.preventDefault();
+        current().collapse();
+        current().article.focus({ preventScroll: true });
+        return;
+      }
       if (!$('right').hidden && (!layout.pin || overlay())) {
         e.preventDefault();
         close();
@@ -806,9 +824,9 @@
     }
     if (!$('cover').hidden && keyName === 'Tab') {
       const box = leftOverlay ? $('left') : $('right');
-      const items = Array.from(box.querySelectorAll('button:not(:disabled),input:not(:disabled),[tabindex="0"]')).filter(
-        (b) => b.tabIndex >= 0 && b.getClientRects().length
-      );
+      const items = Array.from(
+        box.querySelectorAll('button:not(:disabled),input:not(:disabled),[tabindex="0"]')
+      ).filter((b) => b.tabIndex >= 0 && b.getClientRects().length);
       if (!box.contains(focus) || focus === (e.shiftKey ? items[0] : items.at(-1))) {
         e.preventDefault();
         (e.shiftKey ? items.at(-1) : items[0])?.focus();
@@ -849,13 +867,17 @@
       return;
     }
     if (row.more === focus) return;
-    const next = { ArrowUp: Math.max(0, i - 1), ArrowDown: Math.min(rows.length - 1, i + 1), Home: 0, End: rows.length - 1 }[
-      keyName
-    ];
+    const next = {
+      ArrowUp: Math.max(0, i - 1),
+      ArrowDown: Math.min(rows.length - 1, i + 1),
+      Home: 0,
+      End: rows.length - 1
+    }[keyName];
     if (next !== undefined) {
       e.preventDefault();
       select(rows[next].t);
     }
+    if (e.repeat && (keyName === 'Enter' || keyName === ' ')) return;
     if (keyName === 'Enter') {
       e.preventDefault();
       select(row.t, row.t.kind === 'path');
@@ -863,7 +885,7 @@
     }
     if (keyName === ' ') {
       e.preventDefault();
-      select(row.t, true);
+      row.toggle();
     }
   }
   function init(config) {
@@ -889,10 +911,11 @@
         return;
       }
       if (item.kind === 'log-settings') {
-        if (!document.querySelector('dialog[open]') && window.favoritesUI.show('logs')) window.productivityUI.openLogSettings();
+        if (!document.querySelector('dialog[open]') && window.favoritesUI.show('logs'))
+          window.productivityUI.openLogSettings();
         return;
       }
-      if (item.kind === 'search-settings' && ['float','presets'].includes(item.tab)) {
+      if (item.kind === 'search-settings' && ['float', 'presets'].includes(item.tab)) {
         if (document.querySelector('dialog[open]') || !window.favoritesUI.show('search')) return;
         settings(false, item.tab);
         return;
@@ -991,5 +1014,16 @@
     category = 'all';
     changed();
   }
-  window.appSearchUI = Object.freeze({ init, searchFor, activate, deactivate, settingsChanged, file, showFileActions: () => panels.prefs().searchFileActions !== false, openFloating: () => { if (!guarded()) return api.openFloating(''); } });
+  window.appSearchUI = Object.freeze({
+    init,
+    searchFor,
+    activate,
+    deactivate,
+    settingsChanged,
+    file,
+    showFileActions: () => panels.prefs().searchFileActions !== false,
+    openFloating: () => {
+      if (!guarded()) return api.openFloating('');
+    }
+  });
 })();

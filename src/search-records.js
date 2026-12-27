@@ -501,7 +501,7 @@
         ['Ctrl + F', '聚焦搜尋框'],
         ['↓ ↑', '選取下一筆或上一筆紀錄'],
         ['Home / End', '跳到本頁第一筆或最後一筆'],
-        ['Enter', '查看選取紀錄'],
+        ['Enter', '前往工作區'],
         ['Space', '原地展開或收合'],
         ['Shift + F10', '開啟紀錄操作'],
         ['Esc', '收合操作選單、詳情或總覽']
@@ -524,7 +524,7 @@
     input.placeholder = mini ? '搜尋標題或內容' : '搜尋標題、筆記、欄位或標籤…';
     input.value = filters.query || '';
     clear.hidden = !input.value;
-    const inputBox = el('div', 'line rb-input', ic('search'), input, clear, mini ? null : el('kbd', '', 'Ctrl F'));
+    const inputBox = el('div', 'line rb-input', ic('search'), input, clear, mini ? null : el('kbd', '', 'Ctrl + F'));
     const firstLine = el('div', 'line rb-line', inputBox, mini ? miniSelect : run);
     form.append(firstLine, tools);
     const live = attr(el('span', 'sr'), { role: 'status', 'aria-live': 'polite' });
@@ -690,7 +690,7 @@
               : '以修改日期篩選'
         ),
         grow(),
-        el('span', 'rb-hints', '↑ ↓ 選取　Space 展開　Enter 查看　Esc 收合')
+        el('span', 'rb-hints', '↑ ↓ 選取　Space 展開　Enter 前往　Esc 收合')
       );
     }
     tables.addEventListener('keydown', (e) => {
@@ -869,8 +869,7 @@
       return rows.querySelector('.rb-row[aria-current=true]');
     }
     const hl = (text) => mark(text, filters.query || '', false);
-    const tile = (row) =>
-      el('span', 'tile ' + (row.context ? 'purple' : 'blue'), ic(row.context ? 'mail' : 'sheet', 18));
+    const tile = (row) => window.searchStudio.tile({ kind: 'record', sheet: row.sheet });
     async function action(kind, row) {
       if (!mini) await detail(row.id);
       if (!disposed) return api.action(kind, row.id);
@@ -1038,7 +1037,7 @@
         const yes = item.dataset.id === id;
         item.setAttribute('aria-current', yes);
         item.tabIndex = yes ? 0 : -1;
-        for (const b of item.querySelectorAll('.rb-title,.rb-more')) b.tabIndex = item.tabIndex;
+        for (const b of item.querySelectorAll('.rb-title,.rb-more,.rb-peek')) b.tabIndex = item.tabIndex;
       }
       if (open && !mini) {
         view.detail = true;
@@ -1149,7 +1148,11 @@
             pinned
           )
         );
-      body.append(more);
+      const peek = attr(
+        icon('切換詳情 · ' + row.title, open ? 'down' : 'next', () => toggle(row), 'rb-peek'),
+        { 'aria-expanded': open, tabindex: item.tabIndex }
+      );
+      body.append(peek, more);
       item.append(body);
       if (open) {
         const contents = el('div', 'rb-details'),
@@ -1173,6 +1176,11 @@
         if (mini) toggle(row);
         else choose(row.id, true, true);
       });
+      if (!mini)
+        item.addEventListener('dblclick', (e) => {
+          if (!e.target.closest('button,.rb-inline') && !getSelection()?.toString())
+            action('visit', row).catch((e) => notify(e.message));
+        });
       item.addEventListener('contextmenu', (e) => {
         if (e.target.closest('.rb-inline') || getSelection()?.toString()) return;
         e.preventDefault();
@@ -1195,10 +1203,11 @@
         } else if (e.key === 'F10' && e.shiftKey) {
           e.preventDefault();
           options(more);
-        } else if (item === e.target && ['Enter', ' '].includes(e.key)) {
+        } else if (item === e.target && !e.ctrlKey && !e.metaKey && !e.altKey && ['Enter', ' '].includes(e.key)) {
           e.preventDefault();
-          if (e.key === ' ' || mini) toggle(row);
-          else choose(row.id, true, true);
+          if (e.repeat) return;
+          if (e.key === ' ') toggle(row);
+          else action('visit', row).catch((e) => notify(e.message));
         }
       });
       return item;

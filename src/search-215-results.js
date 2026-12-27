@@ -1,6 +1,24 @@
 'use strict';
 (() => {
-  const { $, el, attr, ic, grow, count, hint, label, btn, icon, pressed, mark, menu, modal } = window.searchStudio;
+  const {
+    $,
+    el,
+    attr,
+    ic,
+    tile,
+    detailPairs,
+    matchLabel,
+    grow,
+    count,
+    hint,
+    label,
+    btn,
+    icon,
+    pressed,
+    mark,
+    menu,
+    modal
+  } = window.searchStudio;
   const key = (item) => item.kind + '|' + (item.id ?? item.path);
   const fileId = (item) => (item.kind === 'favorite' ? item.id : item.favoriteId);
   const pathItem = (t) => t.kind === 'path' || t.kind === 'favorite';
@@ -42,26 +60,6 @@
     if (!full && d.toDateString() === yesterday.toDateString()) return '昨天 ' + clock;
     return [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join('/') + (full ? ' ' + clock : '');
   }
-  function tile(t, big = false) {
-    let type = {
-      tag: ['tag', 'green'],
-      sheet: ['sheet', 'cyan'],
-      template: ['stack', 'purple'],
-      view: ['view', 'purple'],
-      preset: ['preset', 'pink'],
-      area: ['layers', 'purple']
-    }[t.kind] || ['file', 'blue'];
-    if (t.type === 'folder') type = ['folder', 'amber'];
-    else if (/\.pdf$/i.test(t.path)) type = ['pdf', 'red'];
-    else if (/\.xlsx?$/i.test(t.path)) type = ['sheet', 'green'];
-    else if (t.kind === 'record') {
-      const sheet = t.context?.split(' ／ ').at(-1) || '';
-      if (/聯絡人|人員|contact/i.test(sheet)) type = ['user', 'green'];
-      else if (/客戶|公司|client/i.test(sheet)) type = ['building', 'purple'];
-      else if (/日誌|跟進|會議/.test(sheet)) type = ['calendar', 'cyan'];
-    }
-    return el('span', 'tile ' + type[1] + (big ? ' big' : ''), ic(type[0], big ? 25 : 19));
-  }
   function badge(t) {
     if (t.kind === 'path' && !t.favoriteId) return el('span', 'badge amber', '尚未連結');
     if (!t.match) return null;
@@ -85,7 +83,11 @@
     }
   }
   function describe(t) {
-    return t.kind === 'tag' ? '收藏 ' + t.favoriteCount + ' 項 · 紀錄 ' + t.recordCount + ' 筆' : t.path || t.summary || '';
+    const reason = matchLabel(t);
+    if (reason && t.excerpt && t.excerpt !== t.title) return reason + ' · ' + t.excerpt;
+    return t.kind === 'tag'
+      ? '收藏 ' + t.favoriteCount + ' 項 · 紀錄 ' + t.recordCount + ' 筆'
+      : t.path || t.summary || '';
   }
   function create({ select, visit, file, search, close, pin, layout, query, options }) {
     const highlight = (text) => mark(text, query(), options().p.searchCaseSensitive);
@@ -134,25 +136,76 @@
         icon('更多操作 · ' + t.title, 'more', (b) => rowMenu(b, t)),
         { 'aria-haspopup': 'menu' }
       );
+      const inline = el('div', 'gs-inline');
+      inline.hidden = true;
+      const facts = detailPairs(t, options().c);
+      function collapse() {
+        if (inline.hidden) return;
+        inline.hidden = true;
+        inline.replaceChildren();
+        peek.setAttribute('aria-expanded', 'false');
+      }
+      function toggle() {
+        if (!facts.length) return select(t, true);
+        select(t);
+        if (!inline.hidden) return collapse();
+        inline.hidden = false;
+        peek.setAttribute('aria-expanded', 'true');
+        for (const [k, v] of facts) inline.append(el('span', '', k), el('div', '', highlight(v)));
+        article.scrollIntoView({ block: 'nearest' });
+      }
+      const peek = facts.length
+        ? attr(icon('切換詳情 · ' + t.title, 'next', toggle, 'rowPeek'), { 'aria-expanded': false })
+        : null;
       const end = el(
         'div',
         'endcell',
         t.updatedAt ? el('time', '', stamp(t.updatedAt)) : null,
         pathItem(t) ? icon('複製路徑', 'copy', () => file(t, 'copy'), 'inlineCopy') : null,
+        peek,
         more
       );
-      article.append(tile(t), el('div', 'rowText', el('div', 'rTitle', title, badge(t)), line), end);
+      article.append(
+        tile(t),
+        el(
+          'div',
+          'rowText',
+          el('div', 'rTitle', title, query().trim() || t.kind === 'path' ? badge(t) : null),
+          line,
+          inline
+        ),
+        end
+      );
       article.addEventListener('click', (e) => {
-        if (!e.target.closest('button') && !window.getSelection()?.toString()) select(t, true);
+        if (!(e.detail > 1) && !e.target.closest('button,.gs-inline') && !window.getSelection()?.toString())
+          select(t, true);
       });
+      if (t.kind === 'record')
+        article.addEventListener('dblclick', (e) => {
+          if (!e.target.closest('button,.gs-inline') && !window.getSelection()?.toString()) visit(t);
+        });
       article.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         rowMenu(more, t, e);
       });
-      return { t, article, title, more, menu: () => rowMenu(more, t) };
+      return {
+        t,
+        article,
+        title,
+        more,
+        collapse,
+        toggle,
+        expanded: () => !inline.hidden,
+        menu: () => rowMenu(more, t)
+      };
     }
     function related(r) {
-      const b = btn((r.sheet ? r.sheet + '：' : '') + r.title, 'file', () => visit({ kind: 'record', id: r.id }), 'related');
+      const b = btn(
+        (r.sheet ? r.sheet + '：' : '') + r.title,
+        'file',
+        () => visit({ kind: 'record', id: r.id }),
+        'related'
+      );
       b.lastElementChild.className = 'cut';
       b.title = r.title;
       b.append(ic('next', 14));
@@ -177,7 +230,8 @@
       function references(title, list, total = list?.length) {
         if (!list?.length) return;
         const children = list.map(related);
-        if (total > list.length) children.push(hint('僅列出前 ' + list.length + ' 筆，請縮小範圍或前往資料工作區查看。'));
+        if (total > list.length)
+          children.push(hint('僅列出前 ' + list.length + ' 筆，請縮小範圍或前往資料工作區查看。'));
         section(title, children, total);
       }
       function files(items, total = items?.length) {
@@ -230,7 +284,12 @@
         facts.append(...fields());
         if (t.updatedAt) facts.append(fact('最後修改', stamp(t.updatedAt, true)));
         body.append(facts);
-        const text = full && t.notes ? t.notes : t.summary;
+        const text =
+          full && t.notes
+            ? t.notes
+            : t.matchedField && !['標題', '筆記'].includes(t.matchedField) && t.notes
+              ? t.notes.slice(0, 180)
+              : t.summary;
         if (text)
           section(
             full ? '紀錄內容' : '紀錄摘要',
@@ -240,7 +299,8 @@
         files(t.files, t.fileCount);
         tags();
         references('明細紀錄', t.children, t.childCount);
-        if (t.match === '主紀錄欄位符合') body.append(hint('關鍵字符合所屬主檔的欄位，日期與表格範圍仍適用於這筆明細。'));
+        if (t.match === '主紀錄欄位符合')
+          body.append(hint('關鍵字符合所屬主檔的欄位，日期與表格範圍仍適用於這筆明細。'));
       } else if (pathItem(t)) {
         section('完整路徑', [
           el('p', 'path', highlight(t.path)),
@@ -287,7 +347,8 @@
             el('div', 'facts', fields())
           );
         references('最近紀錄', t.records);
-        if (['source', 'preset'].includes(t.kind)) body.append(hint('只會前往改名工作台，不會執行重新命名。', 'shield'));
+        if (['source', 'preset'].includes(t.kind))
+          body.append(hint('只會前往改名工作台，不會執行重新命名。', 'shield'));
       }
       return body;
     }

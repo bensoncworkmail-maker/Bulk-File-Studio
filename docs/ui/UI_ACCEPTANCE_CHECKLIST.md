@@ -5,6 +5,8 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 原始基準 · v1.207.5 · 2026-12-22 · bb5436645f
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
+[搜尋一致性及自適應詳情 v1.215.2](SEARCH_2152.md) · 檢查兩個分頁的可見範圍、點擊位置、選取與焦點。跨越 719／720、959／960 px，測試釘選、調寬、放大、Esc、空結果、受限來源、排序後分頁及未連結位置。
+
 [紀錄瀏覽與浮動全域搜尋 v1.215.1](SEARCH_2151.md) · 切換模式及閱讀位置、單表分頁、跟進日期、主從關聯、釘選去重、浮窗來源範圍、符合短句、鍵盤操作與受保護的檔案操作。在實機確認多螢幕、系統快捷及中文組字。
 
 [全域搜尋 v1.215.0 · 分類、總覽、來源交集、日期篩選與浮動小窗驗收](SEARCH_2150.md) · 另核對中文輸入法、Windows 外殼定位與真實多螢幕。

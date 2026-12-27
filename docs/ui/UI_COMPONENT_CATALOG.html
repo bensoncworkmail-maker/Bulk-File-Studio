@@ -12,6 +12,32 @@ header,.row,.line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{
 <div id="center"><div id="heading"><b>我的收藏</b><div><button aria-pressed="true">檔案與資料夾</button><button aria-pressed="false">工作區收藏</button></div></div>
 <div id="bulk"></div><div id="files"></div></div>
 <div id="peek" hidden><div id="bar"><b>收藏總覽</b><button title="固定詳情" aria-label="固定詳情" id="pin" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M5 2h6l-1 5 3 3H3l3-3ZM8 10v5"/></svg></button><button aria-label="關閉詳情" title="關閉詳情（Esc）" id="closeDG">×</button></div><p id="object"></p></div></div>
+<details id="search2152"><summary>v1.215.2 · DS15、DS16、DS45、DS50、DS65 · 雙分頁與自適應詳情</summary>
+<p>切換模式或調整浮動搜尋的內容寬度，觀察詳情位置和選取項目。</p>
+<div class="row" role="group" aria-label="搜尋模式範例"><button type="button" aria-pressed="true">全域搜尋</button><button type="button" aria-pressed="false">紀錄瀏覽</button></div>
+<label>浮動搜尋寬度 <input type="range" min="360" max="1200" value="640"></label>
+<output aria-live="polite"></output>
+<div class="row"><button type="button" aria-expanded="false">合約確認 · 檢視詳情</button><span hidden>客戶管理 ／ 文件 · 已確認合約日期</span></div>
+</details>
+<script>
+(()=>{
+ const root=document.getElementById('search2152'),mode=[...root.querySelectorAll('button[aria-pressed]')];
+ const width=root.querySelector('input'),text=root.querySelector('output'),toggle=root.querySelector('button[aria-expanded]'),info=toggle.nextElementSibling;
+ let logs=false,show=false;
+ function draw(){
+  const n=Number(width.value);
+  mode.forEach((b,i)=>{b.setAttribute('aria-pressed',String(i===Number(logs)));b.style.textDecoration=(i===Number(logs)?'underline':'none')});
+  width.disabled=logs;
+  text.textContent=logs?'紀錄瀏覽 · 紀錄總覽':n+' px · '+(n<720?'原地展開':n<960?'右側抽屜':'雙欄詳情');
+  info.hidden=!show;toggle.setAttribute('aria-expanded',String(show));
+  toggle.textContent='合約確認 · '+(show?'收合詳情':'檢視詳情');
+  toggle.parentElement.style.display=!logs&&n<720?'block':'flex';
+  info.style.display=show?'block':'none';
+ }
+ mode.forEach((b,i)=>b.onclick=()=>{logs=!!i;draw()});
+ width.oninput=draw;toggle.onclick=()=>{show=!show;draw()};draw();
+})();
+</script>
 <details id="search2151"><summary>v1.215.1 · DS15、DS16、DS20、DS45 · 紀錄瀏覽與浮動搜尋</summary>
 <p>切換模式會保留各自的查詢。浮動搜尋顯示符合的短句。點選標題可展開或收合。</p>
 <div class="row"><label>模式 <select><option>紀錄瀏覽</option><option>浮動搜尋</option></select></label>

@@ -162,6 +162,97 @@
     box.append(...buttons);
     return box;
   }
+  function tile(t, big = false) {
+    let type = {
+      tag: ['tag', 'green'],
+      favorite: ['star', 'amber'],
+      sheet: ['sheet', 'cyan'],
+      template: ['stack', 'purple'],
+      view: ['view', 'purple'],
+      preset: ['preset', 'pink'],
+      area: ['layers', 'purple']
+    }[t.kind] || ['file', 'blue'];
+    if (t.type === 'folder') type = ['folder', 'amber'];
+    else if (/\.pdf$/i.test(t.path)) type = ['pdf', 'red'];
+    else if (/\.xlsx?$/i.test(t.path)) type = ['sheet', 'green'];
+    else if (t.kind === 'record') {
+      const sheet = t.sheet || t.context?.split(' ／ ').at(-1) || '';
+      if (/聯絡人|人員|contact/i.test(sheet)) type = ['user', 'green'];
+      else if (/客戶|公司|client/i.test(sheet)) type = ['building', 'purple'];
+      else if (/日誌|跟進|會議/.test(sheet)) type = ['calendar', 'cyan'];
+    }
+    return el('span', 'tile ' + type[1] + (big ? ' big' : ''), ic(type[0], big ? 25 : 19));
+  }
+
+  // Read-only presentation. References are never action targets in a quick preview.
+  function detailPairs(t, options = {}) {
+    const pairs = [],
+      parents = new Set(),
+      title = (x) => x.title || x;
+    const clean = (x) =>
+      String(x ?? '')
+        .trim()
+        .replace(/\n\s*\n+/g, '\n');
+    const add = (k, v) => {
+      const value = clean(v);
+      if (value) pairs.push([k, value]);
+    };
+    const names = (t.masters || []).map(title);
+    if (names.length) {
+      add('所屬', names.join('、'));
+      for (const s of names) parents.add(clean(s));
+      parents.add(clean(names.join('、')));
+    }
+    const fieldTypes = {
+      text: '文字',
+      longtext: '多行文字',
+      number: '數字',
+      date: '日期',
+      relation: '關聯',
+      select: '選項',
+      checkbox: '核取',
+      url: '網址',
+      email: '電子郵件',
+      phone: '電話',
+      textarea: '多行文字'
+    };
+    for (const f of t.fields || []) {
+      if (t.kind === 'sheet') add(f.label, fieldTypes[f.value] || f.value);
+      else if (!parents.has(clean(f.value)) || !/所屬|關聯|相關|客戶|主檔|主表|parent|client/i.test(f.label))
+        add(f.label, f.value);
+    }
+    if (t.path && (options.includePaths !== false || t.kind === 'path')) add('完整路徑', t.path);
+    if (t.kind === 'path') add('引用', t.masterCount + ' 個主檔 · ' + t.recordCount + ' 筆紀錄');
+    if (options.includeTags !== false) add('標籤', t.tags?.join('、'));
+    if (options.includeNotes !== false && t.notes) add('筆記', t.notes + (t.truncated ? '…（已節錄）' : ''));
+    if (t.files?.length)
+      add(
+        t.kind === 'tag' ? '相關收藏' : '相關位置',
+        t.files
+          .map((f) => (options.includePaths !== false && f.path) || f.title)
+          .filter(Boolean)
+          .join('\n')
+      );
+    if (t.records?.length)
+      add(
+        t.kind === 'sheet' ? '最近紀錄' : '相關紀錄',
+        t.records.map((r) => [r.sheet, r.title].filter(Boolean).join(' · ')).join('\n')
+      );
+    if (
+      (t.files?.length && (t.fileCount || t.favoriteCount) > t.files.length) ||
+      (t.records?.length && t.recordCount > t.records.length)
+    )
+      add('更多', '僅列出部分項目，請至主視窗查看。');
+    if (t.updatedAt && !Number.isNaN(Date.parse(t.updatedAt)))
+      add('最後修改', new Date(t.updatedAt).toLocaleString('zh-TW', { hour12: false }));
+    return pairs;
+  }
+  function matchLabel(t) {
+    if (t.match && t.match !== '直接符合') return t.match;
+    if (!t.matchedField) return '';
+    if (t.matchedField === '路徑') return '路徑符合';
+    return ['標題', '名稱', '收藏名稱'].includes(t.matchedField) ? t.matchedField + '符合' : t.matchedField;
+  }
   function mark(text, query, sensitive) {
     const span = el('span'),
       raw = String(text ?? '');
@@ -170,7 +261,10 @@
       span.textContent = raw;
       return span;
     }
-    const rx = new RegExp(parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), sensitive ? 'gu' : 'giu');
+    const rx = new RegExp(
+      parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'),
+      sensitive ? 'gu' : 'giu'
+    );
     let at = 0;
     for (const m of raw.matchAll(rx)) {
       span.append(document.createTextNode(raw.slice(at, m.index)), el('mark', '', m[0]));
@@ -222,7 +316,8 @@
     }
     box.hidden = false;
     const x = point?.clientX ?? r.left,
-      y = point?.clientY ?? (r.bottom + box.offsetHeight > innerHeight - 8 ? r.top - box.offsetHeight - 5 : r.bottom + 5);
+      y =
+        point?.clientY ?? (r.bottom + box.offsetHeight > innerHeight - 8 ? r.top - box.offsetHeight - 5 : r.bottom + 5);
     box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, x)) + 'px';
     box.style.top = Math.max(8, Math.min(innerHeight - box.offsetHeight - 8, y)) + 'px';
     box.querySelector('button')?.focus({ preventScroll: true });
@@ -311,7 +406,8 @@
       density: ['compact', 'standard', 'detail'].includes(p.density) ? p.density : 'standard'
     };
   }
-  const validWidth = (n, min, max, initial) => (Number.isFinite(n) ? Math.round(Math.min(max, Math.max(min, n))) : initial);
+  const validWidth = (n, min, max, initial) =>
+    Number.isFinite(n) ? Math.round(Math.min(max, Math.max(min, n))) : initial;
   function saveLayout({ side, wide, left, pin, mode, density }, key = prefName, report = toast) {
     // Explicit allowlist: no query, result, file path, or temporary filter reaches storage.
     try {
@@ -320,7 +416,17 @@
       report('版面僅於本次使用生效');
     }
   }
-  function resizer(handle, layout, key, min, max, initial, sign, update, {persist = saveLayout, step = 10, home = initial} = {}) {
+  function resizer(
+    handle,
+    layout,
+    key,
+    min,
+    max,
+    initial,
+    sign,
+    update,
+    { persist = saveLayout, step = 10, home = initial } = {}
+  ) {
     let drag = null;
     attr(handle, { 'aria-valuemin': min, 'aria-valuemax': max, 'aria-valuenow': layout[key] });
     const adjust = (n, save = true) => {
@@ -330,9 +436,12 @@
       if (save) persist(layout);
     };
     handle.addEventListener('keydown', (e) => {
-      const next = { Home: home, End: max, ArrowRight: layout[key] + sign * step, ArrowLeft: layout[key] - sign * step }[
-        e.key
-      ];
+      const next = {
+        Home: home,
+        End: max,
+        ArrowRight: layout[key] + sign * step,
+        ArrowLeft: layout[key] - sign * step
+      }[e.key];
       if (next !== undefined) {
         e.preventDefault();
         adjust(next);
@@ -375,6 +484,9 @@
     pressed,
     check,
     choices,
+    tile,
+    detailPairs,
+    matchLabel,
     mark,
     menu,
     hideMenu,

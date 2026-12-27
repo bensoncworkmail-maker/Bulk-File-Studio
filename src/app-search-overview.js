@@ -7,15 +7,33 @@ function sorter(order) {
   return (a, b) => names.compare(a.title, b.title) * (order === 'az' ? 1 : -1);
 }
 
-// Main window only. Enrich the current page, never the full match set or floating tokens.
-function create({ live, records, sheets, catalog, owners, allowedRecords, paths, tags, tools, criteria, cell, pathKey }) {
+// Only enrich the current page. The floating window receives read-only descriptions
+// of related items. Nested items never grant an extra action target.
+function create({
+  live,
+  records,
+  sheets,
+  catalog,
+  owners,
+  allowedRecords,
+  paths,
+  tags,
+  tools,
+  criteria,
+  cell,
+  pathKey,
+  pathText,
+  floating
+}) {
+  const showRecords = !floating || criteria.sources.includes('records');
+  const showFiles = criteria.includePaths && (!floating || criteria.sources.includes('paths'));
   const details = new Map(),
     recent = new Map();
   const push = (map, key, value) => {
     if (!map.has(key)) map.set(key, []);
     map.get(key).push(value);
   };
-  const ref = (r) => ({ id: r.id, title: r.title, sheet: sheets.get(r.sheetId).name });
+  const ref = (r) => ({ ...(floating ? {} : { id: r.id }), title: r.title, sheet: sheets.get(r.sheetId).name });
   const file = (f) => ({
     path: f.path,
     favoriteId: f.id,
@@ -28,25 +46,37 @@ function create({ live, records, sheets, catalog, owners, allowedRecords, paths,
       .slice(0, 30)
       .map((id) => ref(records.get(id)));
   for (const r of live) {
-    for (const id of owners(r)) if (r.id !== id && allowedRecords.has(id)) push(details, id, r.id);
-    push(recent, r.sheetId, r);
+    if (!floating) for (const id of owners(r)) if (r.id !== id && allowedRecords.has(id)) push(details, id, r.id);
+    if (showRecords && criteria.sources.includes('structure')) push(recent, r.sheetId, r);
   }
   function record(item) {
     const r = records.get(item.id),
       s = sheets.get(r.sheetId),
       children = details.get(r.id) || [];
-    const ownersOfRecord = [...owners(r)].filter((id) => id !== r.id);
     const fields = [];
     for (const field of s.fields) {
-      if (field.type === 'relation') continue;
+      if (field.type === 'relation' && !floating) continue;
       const value = cell(field, r.values[field.id]);
-      if (value) fields.push({ label: field.label, value: String(value).slice(0, 400) });
+      if (value && (criteria.includePaths || !pathText(value)))
+        fields.push({ label: field.label, value: String(value).slice(0, 400) });
       if (fields.length === 24) break;
+    }
+    if (floating) {
+      return {
+        ...item,
+        fields,
+        tags: criteria.includeTags ? r.tags.slice(0, 30) : [],
+        notes: criteria.includeNotes ? r.notes.slice(0, 4000) : '',
+        truncated: criteria.includeNotes && r.notes.length > 4000,
+        files: showFiles ? r.fileLinks.slice(0, 30).map((f) => ({ title: f.label, path: f.path })) : [],
+        fileCount: showFiles ? r.fileLinks.length : 0
+      };
     }
     return {
       ...item,
       fields,
-      parents: ownersOfRecord
+      parents: [...owners(r)]
+        .filter((id) => id !== r.id)
         .slice(0, 30)
         .map((id) => (allowedRecords.has(id) ? ref(records.get(id)) : null))
         .filter(Boolean),
@@ -55,7 +85,7 @@ function create({ live, records, sheets, catalog, owners, allowedRecords, paths,
       tags: criteria.includeTags ? r.tags : [],
       notes: criteria.includeNotes ? r.notes.slice(0, 4000) : '',
       truncated: criteria.includeNotes && r.notes.length > 4000,
-      fileCount: criteria.includePaths ? r.fileLinks.length : 0,
+      fileCount: showFiles ? r.fileLinks.length : 0,
       files: criteria.includePaths
         ? r.fileLinks.slice(0, 30).map((link) => {
             const favorite = catalog.get(link.favoriteId);
@@ -70,17 +100,40 @@ function create({ live, records, sheets, catalog, owners, allowedRecords, paths,
     switch (item.kind) {
       case 'record':
         return record(item);
+      case 'path':
+        return showRecords ? item : { ...item, records: [], masters: [] };
       case 'favorite': {
         const refs = paths.get(pathKey(item.path))?.records || [];
-        return { ...item, records: links(refs), recordCount: refs.size || 0 };
+        return {
+          ...item,
+          tags: criteria.includeTags ? item.tags : [],
+          records: showRecords ? links(refs) : [],
+          recordCount: showRecords ? refs.size || 0 : 0
+        };
       }
       case 'tag':
         return {
           ...item,
-          files: tags
-            .get(item.id)
-            .favorites.slice(0, 30)
-            .map((id) => file(catalog.get(id)))
+          ...(!showRecords ? { records: [] } : {}),
+          files:
+            floating && !criteria.sources.includes('favorites')
+              ? []
+              : tags
+                  .get(item.id)
+                  .favorites.slice(0, 30)
+                  .map((id) => {
+                    const f = catalog.get(id);
+                    return floating
+                      ? {
+                          title:
+                            f.label && f.label !== f.path && (criteria.includePaths || !pathText(f.label))
+                              ? f.label
+                              : criteria.includePaths
+                                ? file(f).title
+                                : '未命名收藏'
+                        }
+                      : file(f);
+                  })
         };
       case 'sheet':
         return {

@@ -30,8 +30,11 @@ function search({document:doc,favorites=[],tools={views:[],templates:[]},transie
   for(const item of matchedPaths)for(const id of item.records){expanded.add(id);via.set(id,'位置引用');for(const owner of owners(records.get(id)))if(allowedRecords.has(owner))expanded.add(owner);}for(const id of direct)expanded.add(id);const queue=[...expanded];for(let i=0;i<queue.length;i++){const id=queue[i],record=records.get(id);if(!record)continue;for(const target of relations.get(id)||[]){const other=records.get(target);if(!other||!allowedRecords.has(target)||expanded.has(target))continue;/* Expand a master to its details, or a detail to its owning master. */if(masters.has(record.sheetId)||owners(record).has(target)){expanded.add(target);queue.push(target);if(!direct.has(target))via.set(target,'主從關聯');}}}}
  const foundRecords=live.filter(record=>direct.has(record.id)||expanded.has(record.id)).sort((a,b)=>Number(direct.has(b.id))-Number(direct.has(a.id))||b.updatedAt.localeCompare(a.updatedAt)||a.title.localeCompare(b.title,'zh-Hant',{numeric:true}));
  const recordItem=record=>{const sheet=sheets.get(record.sheetId),parentNames=[...owners(record)].filter(id=>id!==record.id).map(id=>records.get(id)?.title).filter(Boolean);return {id:record.id,kind:'record',title:record.title,context:(areas.get(sheet.areaId)?.name||'未分組')+' ／ '+sheet.name,masters:parentNames,match:direct.has(record.id)?'直接符合':via.get(record.id)||'關聯資料',summary:(record.notes||sheet.fields.filter(field=>field.type!=='relation').map(field=>{const value=cell(field,record.values[field.id]);return value?field.label+'：'+value:'';}).filter(Boolean).join(' · ')).slice(0,snippet),updatedAt:record.updatedAt};};
- const preview=overview?require('./app-search-overview').create({doc,live,records,sheets,catalog,owners,allowedRecords,paths,tags,tools,criteria,cell,pathKey}):null;
- const floating=options.floating?require('./search-excerpt').create({records,sheets,cell,criteria,fold,tokens,pathText,snippet}):null;
+ const floating=options.floating===true;
+ const describe=overview||floating||options.sort==='relevance'
+   ?require('./search-excerpt').create({records,sheets,areas,cell,criteria,fold,tokens,pathText,snippet,query,category:group=>M.areaCategory(doc,group)})
+   :null;
+ const preview=overview||floating?require('./app-search-overview').create({live,records,sheets,catalog,owners,allowedRecords,paths,tags,tools,criteria,cell,pathKey,pathText,floating}):null;
  const sorter=require('./app-search-overview').sorter(options.sort);
  if(overview){
   const available={records:allLive.length,paths:paths.size,favorites:favorites.length,tags:tags.size,structure:sheets.size,
@@ -40,9 +43,10 @@ function search({document:doc,favorites=[],tools={views:[],templates:[]},transie
  }
  const sections=[],addSection=(kind,label,items)=>{if(!selected.includes(kind)||!criteria.sources.includes(kind)||!criteria.includePaths&&['paths','sources'].includes(kind)||!criteria.includeTags&&kind==='tags')return;
   // Sort the entire category before paging. Equal or missing timestamps keep their original order.
-  if(sorter)items.sort(sorter);
+  if(options.sort==='relevance')describe.order(items);
+  else if(sorter)items.sort(sorter);
   const raw=Number(options.offsets?.[kind])||0,offset=Math.max(0,Math.floor(raw/limit)*limit),pageOffset=items.length?Math.min(offset,Math.floor((items.length-1)/limit)*limit):0;const page=items.slice(pageOffset,pageOffset+limit);
-  sections.push({kind,label,total:items.length,offset:pageOffset,items:preview?page.map(preview):floating?page.map(floating):page});};
+  sections.push({kind,label,total:items.length,offset:pageOffset,items:preview?page.map(item=>describe.decorate(preview(item))):page});};
  addSection('records','工作區紀錄',foundRecords.map(recordItem));
  addSection('paths','檔案／資料夾位置',[...paths.values()].filter(item=>matchedPathKeys.has(item.key)||options.includeRelated!==false&&[...item.records].some(id=>direct.has(id)||expanded.has(id))).sort((a,b)=>Number(matchedPathKeys.has(b.key))-Number(matchedPathKeys.has(a.key))||a.path.localeCompare(b.path,'zh-Hant',{numeric:true})).map(item=>{const ownerIds=new Set([...item.records].flatMap(id=>[...owners(records.get(id))]));return {kind:'path',match:matchedPathKeys.has(item.key)?'直接符合':'關聯位置',id:item.key,title:displayName(item),path:item.path,favoriteId:[...item.favorites][0]||null,type:catalog.get([...item.favorites][0])?.type||'file',recordCount:item.records.size,masterCount:ownerIds.size,clientCount:[...ownerIds].filter(id=>/客戶|客户|client/i.test(sheets.get(records.get(id).sheetId).name)).length,masters:[...ownerIds].slice(0,30).map(id=>({id,title:records.get(id).title,sheet:sheets.get(records.get(id).sheetId).name})),records:[...item.records].slice(0,30).map(id=>({id,title:records.get(id).title,sheet:sheets.get(records.get(id).sheetId).name})),pending:item.pending,...(overview||options.sort==='recent'?{updatedAt:catalog.get([...item.favorites][0])?.updatedAt}:{})};}));
  addSection('favorites','收藏',favorites.filter(item=>C.inRange(item.updatedAt,criteria)&&matches([item.label,criteria.includePaths?item.path:'',...(criteria.includeTags?item.tags:[])].join(' '))).map(item=>({kind:'favorite',id:item.id,title:displayName(item),path:item.path,type:item.type,tags:item.tags,...(overview||options.sort==='recent'?{updatedAt:item.updatedAt}:{})})));

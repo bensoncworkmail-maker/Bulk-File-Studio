@@ -222,7 +222,7 @@
     padding: 0 7px 0 12px;
     gap: 8px;
     height: 37px;
-    border: 1px solid var(--line);
+    border: 1px solid color-mix(in srgb, var(--line) 74%, var(--muted));
     border-radius: 8px;
     color: var(--muted);
     background: var(--panel);
@@ -256,23 +256,19 @@
     min-height: 25px;
     width: 26px;
   }
-  .rb-input kbd {
-    font-size: 11px;
-    white-space: nowrap;
-  }
   .rb-tools select,
   .rb-miniSelect select {
     width: clamp(110px, 15cqw, 180px);
     max-width: 100%;
     font-size: calc(13px * var(--font-scale, 1));
-    height: 36px;
+    height: 37px;
   }
   .rb-run,
   .rb-tools > button {
-    min-height: 36px;
+    min-height: 37px;
   }
   .rb-run {
-    padding: 5px 14px;
+    padding: 5px 16px;
   }
   .rb-tools .icon {
     min-height: 29px;

@@ -14,6 +14,7 @@
     <script src="search-date-presets.js"></script>
     <script src="floating-search-state.js"></script>
     <script src="search-215-ui.js" defer></script>
+    <script src="floating-search-detail.js" defer></script>
     <script src="floating-search-ui.js" defer></script>
     <link rel="stylesheet" href="graphite-theme.css" />
   </head>
@@ -33,7 +34,8 @@
             autocomplete="off"
             placeholder="搜尋紀錄、電話、標籤或收藏位置…"
             aria-label="全域搜尋文字"
-        /></label>
+          /><kbd>Ctrl + F</kbd></label
+        >
         <button type="submit" id="q-run" class="primary" aria-label="搜尋"><span>搜尋</span></button>
       </form>
       <div id="q-picks">
@@ -102,14 +104,48 @@
         <strong id="floating-search-status" role="status" aria-live="polite"></strong
         ><button id="q-rel" hidden>含主從關聯 ×</button><button id="q-scope"></button
         ><button id="q-reset" hidden aria-label="恢復搜尋預設" title="恢復搜尋預設"></button>
+        <select id="q-order" aria-label="各類別排序" title="各類別排序">
+          <option value="default">預設排序</option>
+          <option value="relevance">相關程度</option>
+        </select>
+        <button
+          id="q-preview"
+          type="button"
+          aria-label="切換詳情面板"
+          title="切換詳情面板"
+          aria-controls="q-detail"
+          hidden
+        ></button>
       </div>
-      <main id="floating-search-results" aria-label="搜尋結果"></main>
+      <div id="q-split">
+        <main id="floating-search-results" aria-label="搜尋結果"></main>
+        <div
+          id="q-grip"
+          role="separator"
+          tabindex="0"
+          aria-label="詳情寬度"
+          aria-controls="q-detail"
+          aria-orientation="vertical"
+          title="拖曳或以左右鍵調整寬度，按兩下還原"
+          hidden
+        ></div>
+        <aside id="q-detail" aria-label="結果詳情" hidden>
+          <div class="line q-tools">
+            <strong>結果詳情</strong>
+            <button id="q-pin" type="button"></button>
+            <button id="q-zoom" type="button"></button>
+            <button id="q-dismiss" aria-label="收合詳情" title="收合詳情" type="button"></button>
+          </div>
+          <div id="q-detail-body" tabindex="0" role="region" aria-label="選取項目內容"></div>
+        </aside>
+      </div>
     </div>
     <small id="floating-search-save-status" role="status"></small>
     <footer>
       <small id="q-keys">不掃描磁碟，不啟用 Everything</small>
+      <button id="floating-search-close" type="button" title="關閉（Esc）">關閉</button>
+      <button id="q-unavailable" type="button" class="soft" disabled>在主視窗開啟</button>
       <div id="q-actions"></div>
-      <button id="floating-search-close" type="button">關閉</button>
     </footer>
   </body>
 </html>

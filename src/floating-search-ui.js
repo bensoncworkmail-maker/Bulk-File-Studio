@@ -318,9 +318,14 @@
   const panes = { date: $('date-panel'), table: $('table-panel'), advanced };
   let list = [],
     active,
-    opened,
     pendingAction = 0,
     menu;
+  const detail = window.createFloatingSearchDetail({ root, query, criteria: () => criteria });
+  function expand(entry, open) {
+    if (!detail.available(entry)) return;
+    if (entry !== active) select(entry);
+    detail.expand(entry, open);
+  }
   function closeMenu(restore = false) {
     if (!menu) return;
     menu.remove();
@@ -336,14 +341,14 @@
     box.setAttribute('role', 'menu');
     box.setAttribute('aria-label', '結果操作');
     const details = makeControl(
-      opened === entry ? '收合詳情' : '展開詳情',
+      detail.visible() ? '收合詳情' : '展開詳情',
       () => {
         closeMenu(true);
-        expand(entry, opened !== entry);
+        expand(entry, !detail.visible());
       },
       'list'
     );
-    box.append(details);
+    if (detail.available(entry)) box.append(details);
     for (const action of bar.querySelectorAll('button')) {
       box.append(
         makeControl(action.textContent, () => {
@@ -357,7 +362,7 @@
     const rect = entry.card.getBoundingClientRect();
     box.style.left = Math.max(4, Math.min(event?.clientX || rect.left + 38, innerWidth - box.offsetWidth - 5)) + 'px';
     box.style.top = Math.max(4, Math.min(event?.clientY || rect.top + 10, innerHeight - box.offsetHeight - 5)) + 'px';
-    details.focus({ preventScroll: true });
+    box.children[0]?.focus({ preventScroll: true });
     box.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
         closeMenu(true);
@@ -393,7 +398,7 @@
       else box.hidden = name !== key;
       $('q-' + key).setAttribute('aria-expanded', String(name === key));
     }
-    root.inert = bar.inert = Boolean(name);
+    $('q-split').inert = bar.inert = Boolean(name);
     if (!focus) return;
     if (!name) query.focus();
     else panes[name].querySelector('.fly-body')?.querySelector('input,select,button')?.focus();
@@ -451,7 +456,7 @@
   $('q-settings').append(ic('settings'));
   $('q-settings').addEventListener('click', () => api.settings('float').catch(showMessage));
   $('q-local').prepend(ic('shield', 14));
-  $('q-heading').prepend(ic('file', 17));
+  $('q-heading').prepend(ic('search', 17));
   $('q-box').prepend(ic('search'));
   $('q-run').prepend(ic('search'));
   $('q-reset').append(ic('refresh', 14));
@@ -526,10 +531,13 @@
   function invalidate() {
     closeMenu();
     list = [];
-    opened = active = null;
+    active = null;
+    detail.select(null);
+    $('q-unavailable').hidden = false;
     root.replaceChildren();
     bar.replaceChildren();
     $('q-keys').textContent = '不掃描磁碟，不啟用 Everything';
+    $('q-keys').title = '';
   }
   function clear() {
     query.value = '';
@@ -537,9 +545,10 @@
     offset = 0;
     return run();
   }
-  function select(entry, focus = false) {
+  function select(entry, focus = false, explicit = false) {
     if (!entry) return;
-    if (opened && opened !== entry) expand(opened, false);
+    detail.select(entry, explicit);
+    $('q-unavailable').hidden = true;
     if (active) {
       active.card.setAttribute('aria-current', 'false');
       active.card.tabIndex = -1;
@@ -547,13 +556,15 @@
     }
     active = entry;
     const { card, item, more, act } = entry;
-    card.tabIndex = more.tabIndex = 0;
+    card.tabIndex = 0;
+    more.tabIndex = more.hidden ? -1 : 0;
     card.setAttribute('aria-current', 'true');
     if (focus) {
       card.focus({ preventScroll: true });
       card.scrollIntoView({ block: 'nearest' });
     }
-    $('q-keys').textContent = '↑ ↓ 選取　Space 詳情';
+    $('q-keys').textContent = '↑ ↓ 選取' + (detail.available(entry) ? '　Space 詳情' : '');
+    $('q-keys').title = 'Ctrl + F 搜尋　↑ ↓ 選取　Space 詳情　Shift + F10 操作　Esc 收合或關閉';
     bar.replaceChildren();
     const file = ['favorite', 'path'].includes(item.kind);
     if (file) {
@@ -565,36 +576,20 @@
         bar.append(button('開啟', act('open')), button('定位', act('show')));
     }
     if (item.kind !== 'path') {
-      const visit = button('主視窗查看', act('visit'));
+      const visit = button('在主視窗開啟', act('visit'));
       visit.className = 'soft visit';
       visit.prepend(ic('external', 15));
-      visit.title = '主視窗查看（Enter）';
+      visit.title = '在主視窗開啟（Enter）';
       bar.append(visit);
     }
   }
-  function expand(entry, show) {
-    const { card, item, more, body } = entry;
-    if (show && active !== entry) select(entry);
-    opened = show ? entry : null;
-    body.hidden = !show;
-    more.setAttribute('aria-expanded', String(show));
-    if (!show) {
-      body.replaceChildren();
-      return;
-    }
-    const value = (t) => mark(t, query.value, false);
-    if (item.match) body.append(node('strong', item.match));
-    if (item.masters?.length)
-      body.append(row(node('small', '所屬'), value(item.masters.map((m) => m.title || m).join('、'))));
-    for (const f of item.fields || []) body.append(row(node('small', f.label), value(f.value)));
-    if (item.path && (item.kind === 'path' || criteria.includePaths)) body.append(value(item.path));
-    if (item.kind === 'path')
-      body.append(node('small', item.masterCount + ' 個主檔 · ' + item.recordCount + ' 筆引用'));
-    if (item.tags?.length && criteria.includeTags) body.append(value(item.tags.join(' · ')));
-    const text = item.notes || (item.kind === 'record' && !criteria.includeNotes ? '' : item.summary);
-    if (text) body.append(value(text));
-    if (item.truncated) body.append(node('small', '已節錄筆記，請在主視窗查看完整內容。'));
-    card.scrollIntoView({ block: 'nearest' });
+  function entrySummaryRepeated(item, summary) {
+    // Only suppress an inline excerpt if the full text also appears below it.
+    const excerpt = summary.replace(/^…|…$/g, '').trim();
+    if (!excerpt) return false;
+    return [item.notes, item.path, ...(item.fields || []).map((f) => f.value)].some(
+      (text) => text && String(text).replace(/\s+/gu, ' ').includes(excerpt)
+    );
   }
   function resultRow(result, section, item, index, ticket) {
     const card = node('article'),
@@ -607,8 +602,13 @@
       related = item.match && item.match !== '直接符合';
     const hit = (t) => mark(t, query.value, false);
     title.append(hit(item.title));
+    title.title = item.title;
     const titleLine = row(title);
-    if (file && !item.favoriteId) titleLine.append(node('small', '僅複製'));
+    if (file && !item.favoriteId) {
+      const badge = node('small', '僅複製');
+      badge.className = 'q-copy-only';
+      titleLine.append(badge);
+    }
     const context =
       item.context ||
       (file
@@ -618,21 +618,18 @@
             ? '資料夾'
             : '檔案'
           : '');
-    if (context) titleLine.append(node('small', context));
-    if (related) sub.append(node('b', item.match + ' · '));
-    else if (item.matchedField) sub.append(node('b', item.matchedField + ' · '));
+    if (context && (!file || item.favoriteId)) titleLine.append(node('small', context));
+    const reason = window.searchStudio.matchLabel(item);
     let summary = item.summary || context;
     if (item.kind === 'tag') summary = '收藏 ' + item.favoriteCount + ' 項 · 紀錄 ' + item.recordCount + ' 筆';
-    if (
-      item.kind === 'favorite' &&
-      criteria.includeTags &&
-      item.tags?.some((t) => query.value.trim() && t.toLowerCase().includes(query.value.toLowerCase()))
-    )
-      summary = '標籤 · ' + item.tags.join('、');
-    else if (item.path) summary = criteria.includePaths ? item.path : context;
+    if (item.path) summary = criteria.includePaths ? item.path : context;
     if (related && item.masters?.length) summary = '所屬 ' + item.masters.map((m) => m.title || m).join('、');
-    sub.append(related ? node('span', summary) : hit(summary));
-    const entry = { card, item, body };
+    if (item.excerpt && item.excerpt !== item.title) summary = item.excerpt;
+    if (reason) sub.append(node('b', reason));
+    if (summary) sub.append(related ? node('span', summary) : hit(summary));
+    if (summary && entrySummaryRepeated(item, summary)) sub.className = 'q-repeated';
+    sub.title = summary;
+    const entry = { card, item, body, facts: detail.facts(item) };
     entry.act = (method) => async () => {
       if (ticket !== request || !list.includes(entry)) return;
       const current = ++pendingAction;
@@ -645,18 +642,16 @@
     };
     const more = (entry.more = button('', () => {
       if (ticket !== request) return;
-      expand(entry, opened !== entry);
+      expand(entry, active !== entry || !detail.visible());
       card.focus({ preventScroll: true });
     }));
     more.setAttribute('aria-expanded', 'false');
     more.setAttribute('aria-label', '查看詳情 · ' + item.title);
     more.append(ic('next', 15));
     more.tabIndex = -1;
-    const tile = node('span');
-    tile.className = 'q-icon ' + section.kind;
-    tile.append(
-      ic({ records: 'mail', paths: 'folder', favorites: 'star', tags: 'tag', structure: 'sheet' }[section.kind], 16)
-    );
+    more.hidden = !detail.available(entry);
+    const tile = window.searchStudio.tile(item);
+    tile.classList.add('q-icon');
     const text = node('div');
     text.className = 'text';
     text.append(titleLine, sub);
@@ -664,12 +659,17 @@
     body.hidden = true;
     card.append(row(tile, text, more), body);
     card.addEventListener('focus', () => {
-      if (entry !== active) select(entry);
+      if (!busy && entry !== active) select(entry);
     });
     card.addEventListener('click', (e) => {
       if (body.contains(e.target) || more.contains(e.target) || window.getSelection()?.toString()) return;
-      select(entry, true);
+      if (!busy && e.detail !== 2) select(entry, true, true);
     });
+    if (item.kind === 'record')
+      card.addEventListener('dblclick', (e) => {
+        if (entry !== active || busy || e.target.closest('button,.inside') || window.getSelection()?.toString()) return;
+        bar.querySelector('.visit')?.click();
+      });
     card.addEventListener('contextmenu', (e) => {
       if (body.contains(e.target)) return;
       e.preventDefault();
@@ -722,7 +722,11 @@
           items.hidden = !items.hidden;
           fold.setAttribute('aria-expanded', String(!items.hidden));
           if (items.hidden && active && items.contains(active.card)) {
+            active.card.setAttribute('aria-current', 'false');
+            active.card.tabIndex = active.more.tabIndex = -1;
             active = null;
+            detail.select(null);
+            $('q-unavailable').hidden = false;
             bar.replaceChildren();
             select(list.find((x) => !x.card.parentElement.hidden));
           } else if (!active) select(list.find((x) => !x.card.parentElement.hidden));
@@ -783,6 +787,7 @@
       criteria = readFilters();
       const result = await api.search(query.value, {
         criteria,
+        sort: $('q-order').value === 'relevance' ? 'relevance' : 'default',
         kind: kind.value,
         offset,
         version,
@@ -832,6 +837,11 @@
     showPanel('', false);
     return filterChanged();
   });
+  $('q-order').addEventListener('change', () => {
+    offset = 0;
+    closePanels();
+    run();
+  });
   related.addEventListener('change', filterChanged);
   const close = () => api.close().catch(showMessage);
   $('floating-search-close').addEventListener('click', close);
@@ -842,10 +852,8 @@
       e.preventDefault();
       if (menu) closeMenu(true);
       else if (panel) closePanels();
-      else if (opened) {
-        expand(opened, false);
-        select(active, true);
-      } else return close();
+      else if (detail.visible()) detail.dismiss();
+      else return close();
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
@@ -854,12 +862,14 @@
       query.select();
       return;
     }
-    if (panel || busy) return;
+    if (panel || busy || menu || e.target?.closest?.('.inside')) return;
     const card = e.target?.closest?.('article');
     const entry = list.find((t) => t.card === card);
-    if (entry && card === e.target) {
+    if (entry && card === e.target && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.repeat && ['Enter', ' '].includes(e.key)) return;
       if (e.key === 'Enter') {
         e.preventDefault();
+        if (active !== entry) select(entry);
         const visit = bar.querySelector('.visit');
         if (visit) visit.click();
         else bar.querySelector('.copy')?.focus();
@@ -867,7 +877,7 @@
       }
       if (e.key === ' ') {
         e.preventDefault();
-        expand(entry, entry !== opened);
+        expand(entry, !detail.visible());
         return;
       }
       if (e.key === 'F10' && e.shiftKey) {

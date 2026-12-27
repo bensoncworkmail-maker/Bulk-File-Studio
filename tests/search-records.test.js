@@ -108,3 +108,115 @@ test('floating decoration preserves page-relative action targets and does not ex
   assert.equal(bare.items[0].fields, undefined);
   assert.equal(decorated.items[0].notes, 'number 26');
 });
+
+test('relevance is optional and stable across all pages, including path-only hits and case-sensitive search', () => {
+  const { add, sheet, run } = example();
+  for (let i = 0; i < 28; i++)
+    add('A ' + i, { fileLinks: [{ path: 'C:\\Users\\Benson\\' + i + '.pdf', label: i + '.pdf' }] });
+  const note = add('Z note', { notes: 'Ask Benson to call back.' });
+  const field = add('Z field', { values: { [sheet.fields[0].id]: 'Benson' } });
+  const partial = add('Benson Group'),
+    exact = add('Benson');
+  const normal = run('Benson').items;
+  assert.equal(normal[0].matchedField, '路徑');
+  assert.ok(!normal.some((r) => r.id === exact.id));
+  for (const floating of [false, true]) {
+    const options = { floating, overview: !floating, sort: 'relevance' };
+    const first = run('Benson', {}, options);
+    assert.equal(first.total, 32);
+    assert.deepEqual(
+      first.items.slice(0, 4).map((r) => r.id),
+      [exact, partial, field, note].map((r) => r.id)
+    );
+    assert.equal(first.items[2].matchedField, sheet.fields[0].label);
+    const next = run('Benson', {}, { ...options, offsets: { records: 25 } });
+    assert.equal(next.items.length, 7);
+    assert.equal(new Set([...first.items, ...next.items].map((r) => r.id)).size, 32);
+    assert.deepEqual(
+      first.items.slice(4).map((r) => r.id),
+      normal.slice(0, 21).map((r) => r.id)
+    );
+    assert.equal(run('benson', {}, { ...options, caseSensitive: true }).total, 0);
+    assert.equal(run('Benson', { includePaths: false, includeNotes: false }, options).total, 3);
+  }
+});
+test('reasons distinguish a filename from a path and ignore disabled fields', () => {
+  const { doc, add } = example();
+  add('Repeat', {
+    notes: 'No sharing',
+    tags: ['HiddenTag'],
+    fileLinks: [{ label: 'Report', path: 'C:\\Users\\Benson\\Report.pdf' }]
+  });
+  const paths = (term) =>
+    search({ document: doc }, term, { sources: ['paths'], overview: true, sort: 'relevance' }).sections[0].items;
+  assert.equal(paths('Benson')[0].matchedField, '路徑');
+  assert.match(paths('Benson')[0].excerpt, /Benson/);
+  assert.equal(paths('Report.pdf')[0].matchedField, '檔案名稱');
+  for (const text of ['Repeat', '']) {
+    const r = search({ document: doc }, text, {
+      showEmpty: true,
+      sources: ['records'],
+      overview: true,
+      sort: 'relevance',
+      criteria: { includePaths: false, includeNotes: false, includeTags: false }
+    });
+    assert.doesNotMatch(JSON.stringify(r.sections), /sharing|Users|HiddenTag|Report/);
+    if (!text) assert.equal(r.sections[0].items[0].matchedField, '');
+  }
+});
+test('floating table details contain field types and scoped recent titles without off-page notes', () => {
+  const { doc, add, sheet } = example();
+  add('New', { notes: 'Private text' });
+  add('Old', { updatedAt: '2024-10-01T01:00:00Z' });
+  const result = search({ document: doc }, sheet.name, {
+    floating: true,
+    includeAreas: false,
+    sources: ['structure'],
+    criteria: { modifiedFrom: '2026-10-01' }
+  }).sections[0].items.find((r) => r.id === sheet.id);
+  assert.equal(result.fields[0].value, sheet.fields[0].type);
+  assert.deepEqual(
+    result.records.map((r) => r.title),
+    ['New']
+  );
+  assert.doesNotMatch(JSON.stringify(result), /Private text/);
+});
+
+test('disabled floating sources do not contribute extra related previews or action identifiers', () => {
+  const { sheet, add, doc } = example();
+  const row = add('Private title', {
+    tags: ['DX'],
+    fileLinks: [{ path: 'C:\\demo\\only-in-path.txt', label: 'Link' }]
+  });
+  const favorites = [
+    {
+      id: randomUUID(),
+      path: 'C:\\demo\\only-in-path.txt',
+      type: 'file',
+      label: 'Private bookmark',
+      tags: ['DX'],
+      updatedAt: row.updatedAt
+    }
+  ];
+  const results = (sources) =>
+    search({ document: doc, favorites }, '', {
+      showEmpty: true,
+      floating: true,
+      includeAreas: false,
+      criteria: { sources }
+    }).sections;
+  const [schema] = results(['structure']);
+  assert.deepEqual(schema.items.find((t) => t.id === sheet.id).records, []);
+  const [tags] = results(['tags']);
+  assert.deepEqual(tags.items[0].files, []);
+  assert.deepEqual(tags.items[0].records, []);
+  assert.doesNotMatch(JSON.stringify(tags), /Private|only-in-path/);
+  const [records] = results(['records']);
+  assert.deepEqual(records.items[0].files, []);
+  const [paths] = results(['paths']);
+  assert.deepEqual(paths.items[0].records, []);
+  const all = results(['records', 'structure']);
+  const ref = all.find((t) => t.kind === 'structure').items.find((t) => t.id === sheet.id).records[0];
+  assert.equal(ref.title, row.title);
+  assert.equal('id' in ref, false);
+});

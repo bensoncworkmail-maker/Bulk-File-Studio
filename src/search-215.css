@@ -24,7 +24,7 @@
   --accent: #6441c4;
   --tint: #f0ebff;
   --primary: #6943cf;
-  --focus: #2067c8;
+  --focus: var(--accent);
   --mark: #ffedb9;
   --markText: #5c4104;
   --ok: #117653;
@@ -52,7 +52,7 @@
     --faint: #1c2842;
     --accent: #b99eff;
     --tint: #322956;
-    --focus: #8cc3ff;
+    --focus: var(--accent);
   }
   :root[data-theme='graphite'] & {
     color-scheme: dark;
@@ -66,7 +66,7 @@
     --accent: #b4d6ff;
     --tint: #273951;
     --primary: #36567e;
-    --focus: #93c3ed;
+    --focus: var(--accent);
   }
   :root:not([data-theme='light']) & {
     --ok: #82dfbd;
@@ -565,8 +565,8 @@
     padding: 0 var(--pad) 14px;
   }
   #gs-title {
-    min-height: 34px;
-    margin: 13px 0 8px;
+    min-height: 36px;
+    margin: 12px 0 11px;
     gap: 4px;
   }
   .pages {
@@ -591,13 +591,13 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 0 3px 0 12px;
+    padding: 0 7px 0 12px;
     border-color: color-mix(in srgb, var(--line) 74%, var(--muted));
     color: var(--muted);
   }
   #gs-field:focus-within {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
+    box-shadow: 0 0 0 2px var(--tint);
   }
   #app-search-query {
     min-width: 0;
@@ -625,9 +625,10 @@
     color: var(--muted);
     white-space: nowrap;
   }
+  #gs-field,
   #app-search-run,
   #gs-filterTools > button {
-    height: 36px;
+    height: 37px;
   }
   #gs-filterTools > button {
     padding-inline: 12px;
@@ -802,7 +803,7 @@
     background: var(--faint);
   }
   .row.selected {
-    background: color-mix(in srgb, var(--tint) 82%, var(--panel));
+    background: color-mix(in srgb, var(--tint) 65%, var(--panel));
     box-shadow: inset 3px 0 var(--accent);
   }
   .tile {
@@ -850,6 +851,28 @@
   .row.selected .tile {
     background: var(--panel);
     color: var(--accent);
+  }
+  :is(#gs-field, .rb-input):is(:focus-within, :has(input:not(:placeholder-shown))) kbd {
+    display: none;
+  }
+  .gs-inline:not([hidden]) {
+    margin-top: 9px;
+    padding: 10px 4px;
+    border-top: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: minmax(70px, 23%) minmax(0, 1fr);
+    gap: 6px 12px;
+    overflow: auto;
+    max-height: min(32vh, 260px);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    cursor: text;
+  }
+  .gs-inline > span {
+    color: var(--muted);
+  }
+  .rowPeek[aria-expanded='true'] svg {
+    transform: rotate(90deg);
   }
   .rowText {
     flex: 1;
@@ -1892,28 +1915,6 @@
     }
   }
 
-  #gs-navSlot .search-view-navigation {
-    margin: 0;
-    display: flex;
-  }
-  #gs-navSlot #search-view-global {
-    display: none;
-  }
-  #gs-navSlot #search-view-logs {
-    background: none;
-    border: 0;
-    box-shadow: none;
-    color: var(--muted);
-    font-size: calc(14px * var(--font-scale, 1));
-    gap: 7px;
-    font-weight: 500;
-    margin: 0;
-    padding: 4px 5px;
-  }
-  #gs-navSlot #search-view-logs:hover {
-    color: var(--accent);
-    background: var(--soft);
-  }
   #gs-actions {
     gap: 4px;
   }
@@ -2049,9 +2050,6 @@
   @media (max-width: 900px) {
     .pages .bar {
       margin-inline: 0;
-    }
-    #gs-navSlot #search-view-logs {
-      font-size: 13px;
     }
   }
   :root:is([data-font-size='17'], [data-font-size='19']) & {
