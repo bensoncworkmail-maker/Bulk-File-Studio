@@ -5,7 +5,7 @@ function prev_inlinePhoto(f,r){
  let grip=B('moveHelp:'+r,'GripVertical','','tiny movePic','拖曳移動或並排 · Alt + 方向鍵移動，按一下開啟排版')
  let code=inlineImageFrame(f,r),v=viewStyle(r)
  if(folded.has(r))return code.replace('<button',grip+'<button')
- return code.replace('<figcaption>'+I('Image',14),'<figcaption>'+grip+(f.board?B('editBoard:'+f.id,'Pencil','編輯畫布','tiny accent','編輯這幅畫布'):'')).replace('</figcaption>',B('imageOpts:'+r,'Ellipsis','','tiny extraPhoto','移動、靠齊與排版')+'</figcaption>').replace('title="'+E(f.name)+'"','title="'+E(f.name)+'"')
+ if(f.board)code=code.replace('class="inlinepic','class="inlinepic assembled45');return code.replace('<figcaption>'+I('Image',14),'<figcaption>'+grip+(f.board?B('editBoard:'+f.id,'Pencil','編輯畫布','tiny accent','編輯這幅畫布'):'')).replace('</figcaption>',B('imageOpts:'+r,'Ellipsis','','tiny extraPhoto','移動、靠齊與排版')+'</figcaption>').replace('title="'+E(f.name)+'"','title="'+E(f.name)+'"')
 }
 function reflow(){
  const body=$('body');if(!body||!doc)return

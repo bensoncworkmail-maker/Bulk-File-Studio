@@ -111,7 +111,7 @@ function bodyView(){
  let check=q('.bullet43 input',row);if(check)check.onchange=()=>{z.mark.done=check.checked;applyParts(parts43,false)}
  }
  }
- pictureSummary();splitWatch?.disconnect();splitWatch=new ResizeObserver(()=>{if(a.isConnected&&a._prev!==a.clientWidth){a._prev=a.clientWidth;autoHeight()}});splitWatch.observe(a);autoHeight()
+ pictureSummary();splitWatch?.disconnect();splitWatch=new ResizeObserver(()=>{if(a.isConnected&&a._prev!==a.clientWidth){a._prev=a.clientWidth;requestAnimationFrame(()=>{if(a.isConnected)autoHeight()})}});splitWatch.observe(a);autoHeight()
 }
 function getOff(el){
  let s=window.getSelection();if(!s.rangeCount||!el.contains(s.anchorNode))return 0
@@ -188,10 +188,10 @@ function mdTools(){
  if(doc.rich){
  m.className='rtTools'
  let pick=(id,d,v,title)=>S(id,d,v,'title="'+title+'" aria-label="'+title+'"')
- m.innerHTML=pick('block43',rtOptions,'p','段落樣式')+pick('face43',{ui:'系統黑體',serif:'宋體',mono:'等寬'},'ui','字型')+pick('size43',Object.fromEntries(rtSizes.map(x=>[x,x])),p.size,'字級')+pick('weight43',{400:'一般',500:'中等',600:'半粗',700:'粗體'},p.weight,'字重')+sep+rtButtons(['bold','italic','underline','strikeThrough','fore','mark'])+sep+rtButtons(['align','li','num','task'])+sep+rtButtons(['image','table','link','more'])
+ m.innerHTML=pick('block43',rtOptions,'p','段落樣式')+pick('face43',{ui:'系統黑體',serif:'宋體',mono:'等寬'},'ui','字型')+pick('size43',Object.fromEntries(rtSizes.map(x=>[x,x])),p.size,'字級')+pick('weight43',{400:'一般',500:'中等',600:'半粗',700:'粗體'},p.weight,'字重')+sep+rtButtons(['bold','italic','underline','strikeThrough'])+sep+rtButtons(['fore','mark'])+sep+rtButtons(['align','li','num','task'])+sep+rtButtons(['image','table','link'])+sep+rtButtons(['more'])
  for(let el of qa('select',m))el.onchange=()=>richCommand(el.id,el.value)
  }else if(!doc.md){
- m.className='plainBar';m.innerHTML=B('rich43','NotebookPen','格式化文字','sm accent','切換後可調整選取文字的字型與大小')+B('markdown','FileCode','Markdown','sm')+sep+B('insertGrid43','Table2','表格','sm')+B('addFile','ImagePlus','圖片','sm')+'<span class="grow"></span>'+B('reading','CaseSensitive',p.size+' px','sm','快速調整閱讀字級')+B('tool43','Ellipsis','','sm','工具列顯示偏好')
+ m.className='plainBar';m.innerHTML=B('rich43','NotebookPen','切換至格式化文字','sm accent','切換後可調整選取文字的字型與大小')+sep+B('addFile','ImagePlus','圖片','sm','加入圖片')+'<span class="grow"></span>'+B('reading','CaseSensitive',p.size+' px','sm','快速調整閱讀字級')+B('plainMore45','Ellipsis','','sm','純文字工具')
  }else if(/\|[- :|]+\|/.test(doc.body))m.insertAdjacentHTML('beforeend',B('source43',doc.raw43?'Table2':'Code',doc.raw43?'格線':'原始語法','sm muted'))
  m.classList.toggle('isPinned',p.bar43==='pin')
 }

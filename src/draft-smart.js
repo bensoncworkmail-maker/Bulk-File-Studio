@@ -112,7 +112,7 @@ function backups(){
  dialog('轉換前備份','<div class="stack">'+hint('備份保留原清單、正文、圖片顯示方式及附件。還原會建立新草稿，保留目前版本。')+(b.length?b.map(o=>'<div class="box stack tight"><div class="row">'+tag(types[o.type])+ '<strong class="ellipsis grow">'+E(o.originTitle)+'</strong></div><small>'+E(o.title)+'　·　'+dt(o.created,true)+'</small><div class="row">'+B('open:'+o.id,'Eye','查看','sm')+B('recover:'+o.id,'CopyPlus','還原成新稿','sm on')+'</div></div>').join(''):empty('History','目前沒有轉換前備份','轉換清單類型時，可勾選保留副本。'))+'</div>',cancel('close','關閉'),500,'History')
 }
 function more(a){
- menu(a,title(doc),[['clone','CopyPlus','複製草稿'],['tags','Tags','管理標籤'],['save','Save','立即儲存','Ctrl+S'],['export','FileDown','另存與匯出','Ctrl+Shift+S'],'-',['moreSub:editor','SquarePen','編輯與顯示','›'],['moreSub:manage','CalendarClock','便條、提醒與附件','›'],['moreSub:data','Archive','備份與紀錄','›'],['settings','SlidersHorizontal','草稿設定'],'-',['delete','Trash2','刪除草稿','','danger']])
+ menu(a,title(doc),[['clone','CopyPlus','複製草稿'],['tags','Tags','管理標籤'],['save','Save','立即儲存','Ctrl+S'],['export','FileDown','另存與匯出','Ctrl+Shift+S'],'-',['moreSub:editor','SquarePen','編輯與顯示','›'],['moreSub:manage','CalendarClock','便條、提醒與附件','›'],['moreSub:data','Archive','備份與紀錄','›'],'-',(scene?!p.win43:inMain43)&&['nav43:win','ExternalLink','獨立開啟草稿'],['pinNav43',p.pin43?'PinOff':'Pin',p.pin43?'取消固定草稿筆記':'固定草稿筆記'],['settings','SlidersHorizontal','草稿設定'],'-',['delete','Trash2','刪除草稿','','danger']])
 }
 function moreSub(a,kind){
  const sets={editor:[['new','Plus','新草稿','Ctrl+N'],['find','Search','搜尋及取代','Ctrl+F'],['undo','Undo2','復原','Ctrl+Z','',!historyOf().back.length],['redo','Redo2','重做','Ctrl+Y','',!historyOf().next.length],['format','Type','編輯格式與顯示','›'],['focus',focus?'Minimize':'Maximize',focus?'離開專注模式':'專注模式','F9']],manage:[(p.stickers||doc.pin)&&['pin','Pin',doc.pin?'桌面便條管理':'釘選為桌面便條'],p.rem&&['remind','Bell','草稿提醒','Alt+R'],['remList','CalendarClock','提醒排程'],['addFile','Paperclip','加入附件'],['pickScan','ScanText','文字辨識']],data:[['backups','History','轉換前備份'],['records','Table2','已建工作區紀錄'],['tryOCR','ScanText','試用時刻表辨識'],['diagnostics','FileCheck2','草稿資料檢查']]}
@@ -174,7 +174,7 @@ function diagnostics(){
  show('辨認失效的預覽',sourceSignature(test)!==sourceSignature({...test,body:'新版本'}))
  show('同圖多次引用',new Set(Array.from((test.body+marker('foo')).matchAll(refsFor(test)),(m,i)=>refKey(m[1],{foo:i}))).size===2)
  if(scene?.id==='DN60'||!scene){
- show('情境覆蓋與編號',guides.length===450&&prior44.size===330&&prior43.size===230&&originalIDs.size===130&&new Set(guides.map(s=>s.id)).size===guides.length&&guides.filter(x=>x.id.startsWith('DN')).length===60&&originalIDs.has('UI16'))
+ show('情境覆蓋與編號',guides.length===550&&prior45.size===450&&prior44.size===330&&prior43.size===230&&originalIDs.size===130&&new Set(guides.map(s=>s.id)).size===guides.length&&guides.filter(x=>x.id.startsWith('DN')).length===60&&originalIDs.has('UI16'))
  show('舊版引用欄位相容',refsFor(test).test(test.body)&&test.views.foo_1.w===50)
  show('副檔名與語言識別',detectLang('','f.pks')==='plsql'&&detectLang('','t.ts')==='ts')
  show('畫布重疊圖層複製',copy(boardDemo()).items[1].kind==='image')

@@ -14,10 +14,11 @@ function boardDemo(){
 async function cacheMedia(){
  await Promise.all(['light','rail','time'].map(async k=>{boardMedia[k]=await loadImage(pics[k])}))
 }
-function boardDraw(b=boardState,canvas=null){
+function boardDraw(b=boardState,canvas=null,raw=false,padX=0,padY=0){
+ if(!canvas)return output45(b).canvas.toDataURL('image/png')
  const dest=canvas||document.createElement('canvas'),g=dest.getContext('2d')
- dest.width=1500;dest.height=840;g.scale(1.5,1.5);g.fillStyle=b.bg;g.fillRect(0,0,1000,560)
- if(canvas&&b.grid){g.fillStyle='#6a7a8f55';for(let y=0;y<560;y+=20)for(let x=0;x<1000;x+=20)g.fillRect(x,y,1.7,1.7)}
+ dest.width=1500+padX*2;dest.height=840+padY*2;g.translate(padX,padY);g.scale(1.5,1.5);if(!raw){g.fillStyle=b.bg;g.fillRect(0,0,1000,560)}
+ if(!raw&&b.grid){g.fillStyle='#6a7a8f55';for(let y=0;y<560;y+=20)for(let x=0;x<1000;x+=20)g.fillRect(x,y,1.7,1.7)}
  for(let z of b.items){
  let {kind,x,y,w,h,color}=z
  g.save();g.translate(x+w/2,y+h/2);g.rotate((z.rot||0)*Math.PI/180);g.translate(-w/2,-h/2)
@@ -36,7 +37,7 @@ function boardDraw(b=boardState,canvas=null){
  for(let line of (z.text||'').split('\n')){let part='';for(let ch of line){if(part&&g.measureText(part+ch).width>w-2*m){g.fillText(part,m,y);part='';y+=size*1.35}part+=ch}g.fillText(part,m,y);y+=size*1.35}}
  g.restore()
  }
- if(!canvas)return dest.toDataURL('image/png')
+
 }
 function makeBoardFile(b,name,id=uid()){
  const data=boardDraw(b)
@@ -44,7 +45,7 @@ function makeBoardFile(b,name,id=uid()){
 }
 function prev_openBoard(f=null,demo=false){
  artId=f?.id||'';boardState=f?copy(f.board):demo?boardDemo():{bg:'#f5f6fa',snap:true,grid:true,items:[]}
- artPick=boardState.items.length-1;artHistory=[];artRedo=[];artScale=1
+ initCanvas45(f);artPick=boardState.items.length-1;artHistory=[];artRedo=[];artScale=1
  for(let o of boardState.items)if(o.kind==='image'&&!boardMedia[o.src]){let b=boardState;loadImage(pics[o.src]||o.src).then(i=>{boardMedia[o.src]=i;if(b===boardState&&$('artCanvas'))boardPaint()}).catch(()=>toast('無法載入畫布圖層。','Info'))}
  dialog('自由畫布 <small>· 1000 × 560</small>','<div class="artbar">'+B('artAdd:image','ImagePlus','圖片','sm outline')+B('artAdd:text','Type','文字','sm')+B('artAdd:note','StickyNote','便箋','sm')+B('artAdd:arrow','MoveUpRight','箭頭','sm')+B('artAdd:ring','Circle','','sm','圈選')+B('artAdd:box','Square','','sm','矩形')+sep+B('artUndo','Undo2','','sm','復原（Ctrl+Z）')+B('artRedo','Redo2','','sm','重做（Ctrl+Y）')+'<span class="grow"></span>'+B('artDemo','LayoutTemplate','載入範例','sm accent')+B('artZoom','ZoomIn','','sm','切換縮放')+B('artPNG','Download','','sm','匯出 PNG')+'</div><div class="artColumns"><div id="artWrap"><div id="artSheet"><canvas id="artCanvas"></canvas><div id="hitArea"></div><div id="artBlank">'+I('PanelsTopLeft',33)+'<strong>從一張圖開始</strong><div class="row">'+B('artAdd:image','ImagePlus','選擇圖片','on')+B('artDemo','LayoutTemplate','海岸範例','outline')+'</div></div></div></div><div id="props"></div></div><div class="artbar bottom">'+C('artGrid','格線',boardState.grid)+C('artSnap','吸附',boardState.snap)+'<label class="row">背景 <input type="color" id="artBG" value="'+boardState.bg+'"></label><span class="grow"></span><small>拖曳移動，右下角縮放。方向鍵微調，Shift 加速。</small></div><input type="file" accept="image/png,image/jpeg,image/webp" hidden id="artFile">','<small class="grow">畫布可重疊圖層，原始附件會保留。</small>'+cancel()+primary('artApply',f?'儲存畫布':'插入正文','Check'),1170,'PanelsTopLeft','artDialog')
  $('artGrid').onchange=$('artSnap').onchange=$('artBG').onchange=()=>{snapshotArt();Object.assign(boardState,{grid:checked('artGrid'),snap:checked('artSnap'),bg:val('artBG')});boardPaint()}
@@ -52,7 +53,7 @@ function prev_openBoard(f=null,demo=false){
  try{let src=await dataURL(f);if($('artFile')&&boardState===b)await addArtPhoto(src,f.name)}catch{toast('無法讀取圖片。','Info')}}
  artRefresh()
 }
-function boardPaint(){if(!$('artCanvas'))return;boardDraw(boardState,$('artCanvas'));hide('artBlank',!!boardState.items.length)
+function boardPaint(){if(!$('artCanvas'))return;queuePreview45();boardDraw(boardState,$('artCanvas'));hide('artBlank',!!boardState.items.length)
  q('[data-a=artUndo]').disabled=!artHistory.length;q('[data-a=artRedo]').disabled=!artRedo.length
  $('artGrid').checked=boardState.grid;$('artSnap').checked=boardState.snap;$('artBG').value=boardState.bg
 }
@@ -116,7 +117,12 @@ function artAction(k,v,a,f){
  case 'artClone':if(z){let t=copy(z);t.x+=25;t.y+=20;addArt(z.kind,t)}break
  case 'artCenter':snapshotArt();z.x=Math.round((1000-z.w)/2);artRefresh();break
  case 'artDel':snapshotArt();ar.splice(artPick,1);artPick=ar.length-1;artRefresh();break
- case 'artDemo':snapshotArt();boardState=boardDemo();artPick=boardState.items.length-1;artRefresh();break
+ case 'artDemo':{
+ if(!boardMedia.light||!boardMedia.rail){
+  const original=boardState;
+  prepareSamples().then(()=>{if($('artCanvas')&&original===boardState)act('artDemo')},nativeFailure);return true
+ }
+ snapshotArt();boardState={...boardDemo(),output45:copy(boardState.output45)};artPick=boardState.items.length-1;artRefresh();break}
  case 'artUndo':case 'artRedo':{let [from,to]=k==='artUndo'?[artHistory,artRedo]:[artRedo,artHistory];if(!from.length)break;to.push(copy(boardState));boardState=from.pop();artPick=boardState.items.length-1;artRefresh();break}
  case 'artZoom':artScale=artScale===1?1.5:1;$('artSheet').style.width=artScale*100+'%';break
  case 'artPNG':if(!scene)exportCanvas();else toast('情境模擬不會寫入檔案。');break

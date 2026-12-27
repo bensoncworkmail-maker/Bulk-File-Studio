@@ -784,3 +784,14 @@ body.w206 #notes-page #notes-panel-header #notes-table-actions-slot{margin-left:
  body.w206 #notes-page #notes-panel-header #notes-detail-tabs:not([hidden]){flex-basis:100%}
  body.w206 #notes-page #notes-panel-tools .notes-searchbar{flex-wrap:wrap}
 }
+
+/* Shared page list. Keep controls accessible below the fold. */
+#w-menu.nav45{width:min(273px,calc(100vw - 16px));overflow:auto;overscroll-behavior:contain}
+#w-menu.nav45>small{font-size:13px;font-weight:600;padding:6px 9px}
+#w-menu.nav45>.w-btn{min-height:35px;font-size:14px}
+#w-menu.nav45>hr{margin:4px 0}
+#w-menu.nav45>.w-btn:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+
+.studio-transition{position:fixed;z-index:100000;top:68px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:6px 10px 6px 16px;border:1px solid var(--line,#dddfe9);border-radius:10px;background:var(--panel,#fff);color:var(--text,#243047);box-shadow:0 6px 20px #19275014;font-size:14px;max-width:96vw}
+.studio-transition span{white-space:nowrap}
+.studio-transition button{color:var(--accent,#6243bd)}

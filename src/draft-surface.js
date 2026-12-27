@@ -23,6 +23,7 @@ class DraftSurface extends EventEmitter {
    if(!this.webContents.isDestroyed())this.webContents.close();
    this.emit('closed');
   });
+  this.view.setVisible(false);
   this.mount(page);
  }
  detach(){
@@ -36,19 +37,21 @@ class DraftSurface extends EventEmitter {
   const host=page?this.main():this.popup;
   if(!host||host.isDestroyed())throw Error('請先開啟主程式');
   if(host!==this.host){
-   this.detach();this.host=host;this.inMain=page;
+   this.view.setVisible(false);this.detach();this.host=host;this.inMain=page;
    host.contentView.addChildView(this.view);
    host.on('resize',this.fit);this.fit();
    if(page)this.popup.hide();
-   if(this.webContents.getURL())this.webContents.send('draft-surface',page?'draft':'win');
   }
-  this.show();this.focus();
+ }
+ reveal(){
+  if(!this.host)return;
+  this.view.setVisible(true);this.show();this.focus();
  }
  leave(){
-  this.detach();this.popup.hide();this.inMain=false;
+  this.view.setVisible(false);this.detach();this.popup.hide();this.inMain=false;
  }
  show(){
-  if(!this.host)return this.mount(false);
+  if(!this.host)this.mount(false);
   if(this.host.isMinimized())this.host.restore();
   this.host.show();this.fit();
  }

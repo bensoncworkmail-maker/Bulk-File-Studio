@@ -15,15 +15,23 @@ function list(){
  if(!$('list'))return
  let a=docs().filter(d=>({all:true,pinned:d.pin,rem:!!remindOf(d),file:d.files.length>0,image:d.files.some(f=>f.kind==='image'),md:d.md,code:d.code,board:d.files.some(f=>f.board),backup:!!d.backupOf})[filter]||d.type===filter||filter[0]==='#'&&d.tags.includes(filter.slice(1)))
  let words=query.toLowerCase().trim().split(/\s+/)
- a=a.filter(d=>{const text=[title(d),docText(d),...d.items.map(r=>r.name),...d.files.flatMap(f=>[f.name,photoName(f)]),...d.tags.map(t=>'#'+t)].join(' ').toLowerCase();return words.every(k=>text.includes(k))})
+ if(query.trim())a=a.filter(d=>{const text=[title(d),docText(d),...d.items.map(r=>r.name),...d.files.flatMap(f=>[f.name,photoName(f)]),...d.tags.map(t=>'#'+t)].join(' ').toLowerCase();return words.every(k=>text.includes(k))})
  a.sort((d,e)=>p.sort==='alpha'?title(d).localeCompare(title(e),'zh-Hant'):p.sort==='old'?d.updated-e.updated:p.sort==='created'?e.created-d.created:e.updated-d.updated)
  hide('clearSearch',!query)
  html('filters',B('scope','','<span class="ellipsis">'+E(scopeOpts()[filter]||'篩選')+(query||filter!=='all'?' '+a.length:'')+'</span>'+I('ChevronDown',14),'sm '+(filter==='all'?'':'on'),'篩選草稿')+'<span class="grow"></span>'+B('sort','ArrowDownWideNarrow','','sm oth','排序方式')+B('density','ListFilter','','sm','清單密度'))
  let prev=''
+ let lazy=a.length>24&&!query&&filter==='all',total=a.length
+ if(lazy)a=a.slice(0,Math.max(16,Math.ceil(($('list').clientHeight||700)/42)+4,listLimit45.get(state)||0,a.indexOf(doc)+1))
  html('list',a.map(d=>{let time=tstamp(d.updated),date=time.includes(':')?'今天':time==='昨天'?'昨天':'較早',group=p.sort==='updated'&&prev!==date?'<div class="group">'+date+'</div>':''
  prev=date
  const onlyImage=!d.title&&!docText(d)&&d.files.some(f=>f.kind==='image')
  return group+'<button class="note '+(doc===d?'active':'')+'" data-note="'+d.id+'" data-a="open:'+d.id+'" title="'+E(title(d))+' · '+dt(d.updated,true)+'" aria-current="'+(doc===d)+'"><span class="symbol tone'+(onlyImage?3:tones[d.type])+'">'+I(onlyImage?'Image':d.md||d.code?'FileCode':typeIc[d.type],18)+'</span><span class="grow"><span class="between"><span class="name ellipsis">'+E(rowTitle(d))+'</span><span class="mini">'+(d.pin?I('Pin',13):'')+(remindOf(d)?I('Bell',13):'')+'<span class="small">'+time+'</span><span data-a="noteMenu:'+d.id+'" title="草稿選單（Shift+F10）" class="notemore">'+I('Ellipsis')+'</span></span></span><span class="summary ellipsis">'+listMeta(d)+'</span>'+(p.density==='detail'?'<span class="minor ellipsis">'+E(d.tags.map(t=>'#'+t).join('  ')||types[d.type])+'</span>':'')+'</span></button>'}).join('')||empty('SearchX',docs().length?'找不到草稿':'尚無草稿',docs().length?'試試其他關鍵字或清除篩選。':'開始記下第一個想法。',B(docs().length?'clearFilter':'new',docs().length?'RotateCcw':'Plus',docs().length?'清除篩選':'新增草稿','on sm')))
+ let container=$('list')
+ container.onscroll=null
+ if(lazy&&total>a.length){
+ container.insertAdjacentHTML('beforeend',B('nextRows45','ChevronDown','顯示更多 · '+a.length+' / '+total,'row sm muted moreRows45'))
+ container.onscroll=()=>{if(container.scrollTop+container.clientHeight+42>=container.scrollHeight)moreRows45()}
+ }
 }
 function toolbar(){
  let h=B('left','PanelLeft','','','展開或收合草稿清單（Ctrl+B）')+sep

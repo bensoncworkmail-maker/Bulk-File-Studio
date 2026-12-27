@@ -36,12 +36,18 @@ class DraftNotes{
   return ownsPage(event,this.window,'draft-notes.html');
  }
  open(page=false,tags=false){
-  const present=win=>{
-   const notify=()=>{if(this.active&&win===this.window)win.webContents.send('draft-surface',tags?'tags':page?'draft':'win');};
-   if(win.webContents.isLoadingMainFrame?.())win.webContents.once('did-finish-load',notify);
-   else notify();
-  };
-  if(this.active){this.window.mount?.(page);present(this.window);this.window.show();this.window.focus();return {opened:true,popup:true};}
+  const serial=this.serial=(this.serial||0)+1;
+  this.pending=serial;
+  this.target={where:tags?'tags':page?'draft':'win',serial};
+  if(this.active){
+   const win=this.window;
+   if(win.mount){
+    win.mount(page);
+    if(!win.webContents.isLoadingMainFrame?.())win.webContents.send('draft-surface',this.target);
+    else win.webContents.once('did-finish-load',()=>{if(this.active&&win===this.window&&this.serial===serial)win.webContents.send('draft-surface',this.target);});
+   }else{win.show();win.focus();}
+   return {opened:true,popup:true};
+  }
   this.ready=false;this.allowClose=false;this.quitAfterClose=false;
   const {draftWindowWidth:width,draftWindowHeight:height}=this.settings();
   const bounds=this.desktop.bounds('draft',this.screen.getAllDisplays(),{width,height,minWidth:460,minHeight:460});
@@ -55,8 +61,7 @@ class DraftNotes{
   win.on('closed',()=>{if(this.window!==win)return;const quit=this.quitAfterClose;this.window=null;this.ready=false;this.quitAfterClose=false;if(quit)setImmediate(this.quit);});
   win.webContents.on('render-process-gone',()=>{this.ready=false;});
   Promise.resolve(win.loadURL(html)).catch(error=>{this.onError(error);if(!win.isDestroyed())win.destroy();});
-  if(tags)present(win);
-  win.focus();
+  if(!win.mount)win.focus();
   return {opened:true,popup:true};
  }
  requestClose(quit=false){

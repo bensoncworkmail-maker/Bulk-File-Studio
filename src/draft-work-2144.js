@@ -19,7 +19,7 @@ function workSeed44(s){
  return s
 }
 demoTables.client={name:'客戶管理 ／ 客戶',fields:{topic:'客戶名稱',name:'客戶代號',summary:'備註',address:'地址'}}
-function showWorkspace(id){
+function showWorkspace(id){hide('hub45');
  if(surface==='draft'&&conflict)return showConflict()
  hide('tagPage44')
  if(id){w44.parent='';w44.status='';w44.sel.clear()}
@@ -149,5 +149,5 @@ window.addEventListener('keydown',e=>{
  if(!p||surface!=='ws'||!$('veil').hidden||!$('menu').hidden||e.isComposing)return
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'){e.preventDefault();e.stopImmediatePropagation();act('wsOpen44')}
 },true)
-const observer44=new ResizeObserver(()=>{if(surface==='ws')measure44();fit44()})
+const observer44=new ResizeObserver(()=>requestAnimationFrame(()=>{if(surface==='ws')measure44();fit44()}))
 observer44.observe($('ws43'));observer44.observe($('top'))

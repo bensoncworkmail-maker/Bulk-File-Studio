@@ -14,11 +14,15 @@ function allowedRequest(url,root) {
     const relative=path.relative(root,fileURLToPath(parsed));return relative!== '..'&&!relative.startsWith('..'+path.sep)&&!path.isAbsolute(relative);
   }catch{return false;}
 }
+const downloadGuards=new WeakSet();
 function installOfflinePolicy(session,root,alias=root) {
   session.webRequest.onBeforeRequest((details,callback)=>callback({cancel:!allowedRequest(details.url,root)&&(alias===root||!allowedRequest(details.url,alias))}));
   session.setPermissionRequestHandler((contents,permission,callback)=>callback(false));
   session.setPermissionCheckHandler(()=>false);
-  session.on('will-download',event=>event.preventDefault());
+  if(!downloadGuards.has(session)){
+    session.on('will-download',event=>event.preventDefault());
+    downloadGuards.add(session);
+  }
 }
 function assertSafeOpen(filepath) {
   assertLocalPath(filepath);

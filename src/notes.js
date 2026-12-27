@@ -10,6 +10,28 @@
  let focusedRecordId=null,recordRows=new Map(),selectedFavoriteTags=new Set(),pendingFavoriteTags=[],favoriteTagPicker=null,linkMode='paths',refreshPromise=null,searchReturn=null,formTab='basic',saveAndNew=false,cardChecks=[];
  let recordImages=null;
  const droppedRecordPaths=new Set();
+ // The outgoing page stays usable until the requested surface is ready.
+ let transition=null;
+ function dismissTransition(cancel=false){
+  if(!transition)return;
+  const {serial,timer,banner}=transition;
+  transition=null;clearTimeout(timer);banner.remove();
+  if(cancel)api.cancelDraftTransition(serial).catch(e=>status(e.message));
+ }
+ api.onDraftTransition?.(({name,serial,done})=>{
+  if(done){if(transition?.serial<=serial)dismissTransition();return;}
+  dismissTransition();
+  const banner=el('div',undefined,'studio-transition');
+  banner.setAttribute('role','status');
+  banner.append(el('span','正在開啟'+name+'…'),button('取消',()=>dismissTransition(true)));
+  transition={serial,banner,timer:setTimeout(()=>document.body.append(banner),180)};
+ });
+ document.addEventListener?.('keydown',e=>{
+  if(transition&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();dismissTransition(true);}
+ },true);
+ document.addEventListener?.('click',e=>{
+  if(transition&&e.target.closest?.('.studio-tab,#w-pins button,#w-menu button'))dismissTransition(true);
+ },true);
  let shareState=null,previewTransfer,scopeDirty=false,scopeChecks={publish:[],receive:[]},inspectedShare=null;
  const shareView=window.shareViewModel;
  let searchUsesDefault=true;

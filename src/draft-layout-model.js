@@ -10,7 +10,13 @@ function text(v,n){requireValue(typeof v==='string'&&!v.includes('\0')&&v.length
 function drawing(value,budget){
  const {bg,items,snap,grid}=value;
  requireValue(Array.isArray(items)&&items.length>=1&&items.length<=32&&typeof snap==='boolean'&&typeof grid==='boolean');
- return {bg:colour(bg),grid,snap,items:items.map(o=>{
+ const output={};
+ if(value.output45!==undefined){
+  const o=value.output45;
+  requireValue(o&&typeof o==='object'&&!Array.isArray(o)&&['smart','trim','full'].includes(o.mode)&&['board','white','clear'].includes(o.bg));
+  output.output45={mode:o.mode,pad:whole(o.pad,0,160),bg:o.bg};
+ }
+ return {bg:colour(bg),grid,snap,...output,items:items.map(o=>{
   const {kind}=o;
   requireValue(['image','text','note','arrow','box','ring'].includes(kind));
   const w=whole(o.w,44,1000),h=whole(o.h,32,560);

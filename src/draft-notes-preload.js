@@ -4,6 +4,8 @@ const invoke=(name,...args)=>ipcRenderer.invoke('draft-'+name,...args);
 contextBridge.exposeInMainWorld('draftAPI',{
  tagSnapshot:()=>invoke('tagSnapshot'),
  linkTags:changes=>invoke('linkTags',changes),
+ present:serial=>invoke('present',serial),
+ sampleArchive:entries=>invoke('sample-archive',entries),
  navigate:(where,id)=>invoke('navigate',where,id),
  onSurface:callback=>ipcRenderer.on('draft-surface',(_,where)=>callback(where)),
  captureSnippet:text=>invoke('captureSnippet',text),

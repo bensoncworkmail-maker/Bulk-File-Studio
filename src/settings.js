@@ -123,6 +123,11 @@
   }
   function init(options) {
     callbacks=options;navigationSettings=window.navigationSettings?.mount($('settings-navigation'),{get:()=>settings,update:patch=>update(patch)});window.studioLayoutEditor?.main();window.desktopAPI.onOpenPage?.(target=>{
+      if(target?.tableSettings===true){
+        window.favoritesUI.show('notes');
+        requestAnimationFrame(()=>document.querySelector('[popovertarget="notes-sheet-options"]')?.click());
+        return;
+      }
       if(tabs.includes(target?.settingsTab))return window.settingsUI.openCategory(target.settingsTab);
       if(typeof target?.snippetParameters==='string'&&window.workflowModel.ID.test(target.snippetParameters)){
         if(!window.productivityUI.openSection('parameters',{snippetId:target.snippetParameters,external:true,pasteToken:target.pasteToken}))

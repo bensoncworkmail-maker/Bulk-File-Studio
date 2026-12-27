@@ -24,7 +24,7 @@ function base44_seed(){
 function guide(keep=false){
  prev_guide(keep)
  q('#guideList').setAttribute('aria-label','可實際操作的獨立範例')
- q('#heading small').textContent=' · v5　'+guides.length+' 個情境 · 方案 C+ 延伸設計 · DS 方案 B'
+ q('#heading small').textContent=' · v6　'+guides.length+' 個情境 · 方案 C+ 延伸設計 · DS 方案 B'
 }
 function keys(){prev_keys();q('#dc').insertAdjacentHTML('afterbegin','<div class="box stack tight"><strong>進階編輯</strong>'+meta([['選取元件','Ctrl 點選／Shift 範圍'],['顯示圖片','選取後按空白鍵'],['複製選取元件','Ctrl + D'],['選取文字粗體','Ctrl + B（格式化文字）'],['表格切換儲存格','Tab／Shift + Tab'],['格式化程式碼','Ctrl + Shift + F']])+'</div>')}
 function resetLocal(){
@@ -52,7 +52,7 @@ function toolOptions(){
 }
 function v4Action(k,v,i,a,f){
  if(!scene&&nativeAction43(k,v,a))return true
- if(action44(k,v,i,a,f))return true
+ if(action45(k,v,i,a,f)||action44(k,v,i,a,f))return true
  switch(k){
  case 'tool43':toolOptions();break
  case 'apply43':Object.assign(p,{new43:val('new43'),md:false,bar43:val('bar43'),image43:val('image43'),fmt43:val('fmt43'),pin43:checked('pinnav43'),readClose:checked('read43')});closeDialog();render(true);save();toast('已更新編輯偏好');break

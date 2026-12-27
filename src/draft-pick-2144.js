@@ -116,7 +116,7 @@ function tasks(){
  })
 }
 function artRefresh(){
- base44_artRefresh()
+ base44_artRefresh();canvasControls45()
  if(!$('layers'))return
  let rows=()=>qa('#layers [data-a^="artPick:"]')
  rows().forEach((x,i)=>{
@@ -222,7 +222,7 @@ function select44(k,v,a,f){
  let {rows}=canvas44,replace=val('out44')==='replace',ids=rows.filter(z=>z.file).map(z=>z.ix)
  let pos=replace?ids[0]:rows.at(-1).ix+1,parts=readParts().filter((z,i)=>!replace||!ids.includes(i))
  let file=makeBoardFile(boardState,uniqueName('自由畫布.png',doc.files))
- parts.splice(pos,0,{kind:'img',s:marker(file.id),file:file.id,view:{w:90,align:'center',solo:true}})
+ parts.splice(pos,0,{kind:'img',s:marker(file.id),file:file.id,view:{w:0,align:'center',solo:true}})
  let o={};writeParts(o,parts)
  if(lim(o.body)){toast('已超過字數上限，原稿仍保留。','Info');return true}
  closeDialog();edit(d=>{Object.assign(d,o);d.files.push(file)});jump42(q('#body [data-pic="'+file.id+'"]'));toast(replace?'已取代圖片引用，原附件仍保留。':'已插入自由畫布','Check',B('undo','Undo2','復原','tiny'));canvas44=null;return true

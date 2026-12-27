@@ -85,7 +85,11 @@ document.addEventListener('click',e=>{
  }
  if(b&&b.dataset.a?.startsWith('choose43:')&&e.detail>1){e.preventDefault();e.stopImmediatePropagation();preview(att(b.closest('figure').dataset.pic),'inline')}
 },true)
-function openBoard(f=null,demo=false){canvas44=null;artMany.clear();prev_openBoard(f,demo);q('#dc .artbar')?.insertAdjacentHTML('beforeend',B('many43:all','SelectBox','全選','sm','從空白處框選，或 Ctrl 點選多個圖層'))}
+function openBoard(f=null,demo=false){
+ if(!scene&&!boardMedia.light&&(demo||f?.board?.items.some(z=>['light','rail','time'].includes(z.src)))){
+  const owner=doc;prepareSamples().then(()=>{if(owner===doc&&!scene)openBoard(f,demo);},nativeFailure);return;
+ }
+ canvas44=null;artMany.clear();prev_openBoard(f,demo);q('#dc .artbar')?.insertAdjacentHTML('beforeend',B('many43:all','SelectBox','全選','sm','從空白處框選，或 Ctrl 點選多個圖層'))}
 function base44_artRefresh(){prev_artRefresh();if(!$('artCanvas'))return;artMany=new Set([...artMany].filter(i=>boardState.items[i]));paintArt()}
 function paintArt(){
  let a=qa('.artObj');a.forEach((el,i)=>{el.classList.toggle('multiArt',artMany.has(i));el.classList.toggle('picked',artMany.size?artMany.has(i):i===artPick)})

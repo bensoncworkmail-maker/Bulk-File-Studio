@@ -294,7 +294,13 @@ function draftNotes(){
 function openDrafts(page=false,tags=false){
  if(fs.existsSync(path.join(app.getPath('userData'),'profile-transaction.json')))throw new Error('上次更新未能完成，請重新啟動程式以復原原有資料');
  closeFloatingMenu();
- return draftNotes().open(page===true,tags===true);
+ const owner=draftNotes(),result=owner.open(page===true,tags===true);
+ if(page===true)send(win,'draft-transition',{serial:owner.serial,name:tags?'標籤管理':'草稿筆記'});
+ if(!owner.window.transitionListener){
+  owner.window.transitionListener=true;
+  owner.window.once('closed',()=>send(win,'draft-transition',{serial:owner.serial,done:true}));
+ }
+ return result;
 }
 let promptBuilder,workspaceImageService;
 function workspaceImages(){
@@ -515,16 +521,25 @@ app.whenReady().then(() => {
   handle('draft-open',()=>openDrafts());
   handle('draft-tags-page',()=>openDrafts(true,true));
   handle('draft-page',()=>openDrafts(true));
+  handle('draft-transition-cancel',(_,serial)=>{
+   const editor=draftNotes();
+   if(editor.active&&editor.window.inMain&&editor.serial===serial&&editor.pending===serial){
+    editor.serial++;editor.pending=null;editor.window.leave();
+   }
+  });
   function draftNavigate(where,id){
-   if(!['win','draft','ws','fav','track','snips'].includes(where)||typeof id!=='string'||id.length>128)throw Error('無效的頁面');
-   if(where==='win')return drafts.window.mount(false);
+   const route=require('./studio-pages').route(where);
+   if((!route&&!['win','draft','tags','snips','share','tableSettings'].includes(where))||typeof id!=='string'||id.length>128)throw Error('無效的頁面');
+   if(where==='win')return drafts.open(false);
    focusMain();
-   if(where==='draft')return drafts.window.mount(true);
+   if(where==='draft'||where==='tags')return drafts.open(true,where==='tags');
    drafts.window.leave();
    if(where==='ws'&&id)navigateWorkspace(id);
    else if(where==='fav')send(win,'studio-search-target',id?{kind:'favorite',id}:{page:'favorites'});
-   else if(where==='track')send(win,'open-app-page',{everything:id});
-   else send(win,'open-app-page',where==='snips'?'snippets':'notes');
+   else if(where==='track'&&id)send(win,'open-app-page',{everything:id});
+   else if(where==='share')send(win,'notes-share-open-request',{});
+   else if(where==='tableSettings')send(win,'open-app-page',{tableSettings:true});
+   else send(win,'open-app-page',where==='snips'?'snippets':route);
   }
   const draftPanel=require('./draft-workspace').handlers(draftNotes,{
    configure:patch=>configureDesktop(patch),reminders:()=>recordReminders,
@@ -536,9 +551,24 @@ app.whenReady().then(() => {
    tagSnapshot:()=>require('./draft-tags').snapshot(notesStore(),favorites),
    linkTags:changes=>require('./draft-tags').relink(changes,{store:notesStore(),favorites,tracking:everythingTracking,notesChanged,notifyFavorites}),
    navigate:draftNavigate,
+   present:serial=>{
+    if(serial!==drafts.pending||!drafts.active)return;
+    drafts.pending=null;
+    send(win,'draft-transition',{done:true,serial});
+    drafts.window.reveal();
+   },
+   'sample-archive':async entries=>{
+    if(!Array.isArray(entries)||entries.length<1||entries.length>50)throw Error('無效的範例');
+    const zip=new (require('jszip'))();
+    for(const [i,row] of entries.entries()){
+     if(typeof row?.txt!=='string'||row.txt.length>100000)throw Error('無效的範例文字');
+     zip.file('sample-'+(i+1)+'.txt',row.txt);
+    }
+    return (await zip.generateAsync({type:'nodebuffer'})).length;
+   },
    captureSnippet:body=>{if(typeof body!=='string'||!body.trim()||body.length>100000)throw Error('文字片段無效');snippetCapture.open(body);},
    ...draftPanel,choose:(...args)=>fileOperation(()=>draftPanel.choose(...args)),output:(...args)=>fileOperation(()=>draftPanel.output(...args)),
-   data:()=>({...drafts.data(),inMain:!!drafts.window.inMain,stickerIds:stickerService.draftPins()}),read:id=>notesStore().draft(id),new:()=>notesStore().createDraft(),
+   data:()=>({...drafts.data(),target:drafts.target,inMain:!!drafts.window.inMain,stickerIds:stickerService.draftPins()}),read:id=>notesStore().draft(id),new:()=>notesStore().createDraft(),
    'sticker-pin':(id,version,pinned)=>{stickerService.changeDraft(id,version,pinned);return stickerService.draftPins();},
    save:(...args)=>drafts.save(...args),configure:patch=>drafts.configure(patch),export:(...args)=>drafts.export(...args),preview:(...args)=>drafts.preview(...args),remind:(...args)=>drafts.remind(...args),
    attach:(...args)=>fileOperation(()=>drafts.attach(...args)),paste:(...args)=>drafts.paste(...args),image:(...args)=>drafts.image(...args),

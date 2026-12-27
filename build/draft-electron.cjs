@@ -60,7 +60,7 @@ async function run(win){
  const scale=await js('devicePixelRatio');
  const capture=async id=>fs.writeFileSync(dest+'-'+id+'.png',(await panel.webContents.capturePage()).toPNG());
  test((await js("typeof require==='undefined' && !!window.draftAPI")),'sandboxed draft window');
- test(await js("prior43.size===230&&prior44.size===330&&originalIDs.size===130&&originalIDs.has('UI16')&&guides.length===450&&new Set(guides.map(x=>x.id)).size===450"),'450 unique scenarios');
+ test(await js("prior43.size===230&&prior44.size===330&&originalIDs.size===130&&originalIDs.has('UI16')&&prior45.size===450&&guides.length===550&&new Set(guides.map(x=>x.id)).size===550"),'550 unique scenarios');
  const first=await js('doc.id');
  test(await js("doc.rich&&p.new43==='rich'&&!q('#top .guide43')"),"V10/V09 standalone controls and rich default");
  await js("p.new43='plain';doc.rich=false;render(true)");
@@ -164,7 +164,7 @@ async function run(win){
    }else if(await js('!!decoding44'))await wait(()=>js('!decoding44'));
    await delay(30);
    const result=await js("({id:scene?.id,heading:$('heading')?.innerText||'',width:innerWidth,height:innerHeight,overflow:qa('#dialog,#df,#dc,#bar,#left,#right,#status,#top,#sheet,#frame,#scenario,#menu,#meta,#attachments,#dh,#paper,#find,#tasks').filter(e=>e.clientWidth&&e.scrollWidth>e.clientWidth+3).map(e=>e.id)})");
-   assert.equal(result.id,id);assert.deepEqual(result.overflow,[],id+' overflow '+result.overflow);
+   assert.equal(result.id,id);assert.equal(result.width,width);assert.equal(result.height,height);assert.deepEqual(result.overflow,[],id+' overflow '+result.overflow);
    const semantics=await js("(()=>{\nconst shown=e=>!!e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';\nreturn {\n id:scene?.id,heading:document.getElementById('heading')?.innerText||'',\n toggles:['sl','sr','left','right','menu','dialog','notice','bar','find','tasks','scenario'].filter(id=>{const e=document.getElementById(id);return e&&shown(e)}),\n theme:document.documentElement.dataset.theme, density:document.documentElement.dataset.density,\n inputs:[...document.querySelectorAll('input,textarea,select,button,[role=menuitem],[role=separator]')].filter(shown).map(e=>[e.localName,e.type||'',(e.dataset.a||'').split(':')[0],!!e.disabled,e.getAttribute('aria-expanded')||'','checked' in e?e.checked:null,e.tagName==='SELECT'?e.options.length:null])\n}\n})()\n");
    evidence.push({...item,...result,semantics});
    if(width===1366||width===460){
@@ -179,7 +179,7 @@ async function run(win){
     }
    }
   }
-  test(true,'450 scenarios at '+width);
+  test(true,'550 scenarios at '+width);
  }
  await js('go(null)');
  test(before===await js("JSON.stringify(state.docs.map(d=>[d.id,d.body,versionOf(d)]))"),'guide restores active drafts');
@@ -190,6 +190,7 @@ async function run(win){
  await js("newNative()");
  const working=await js("doc.id");
  await js("edit(d=>{d.title='自訂旅行';d.body='相片';});flush()");
+ test(await js("!pics.rail"),"X04 examples deferred after restart");await js("prepareSamples()");
  await js("importNative([decode(pics.rail)],true,'paste')");
  await js("edit(d=>d.body='起點'+marker(d.files[0].id).repeat(2)+'終點');groupPhotos('',2);flush()");
  test(await js("figures().length===2&&figures()[0].offsetTop===figures()[1].offsetTop"),'DN30/31 adjacent group displayed in one row');
@@ -201,7 +202,9 @@ async function run(win){
  test(await js("figures()[0].classList.contains('fold')&&!figures()[1].classList.contains('fold')"),'DN36 restore prior folds');
  await js("cursor=doc.body.length;openBoard();addArt('note',{text:'第一層'});canvasAttachment(doc.files[0])");
  test(await js("boardState.items.length===2&&boardState.items[1].src.startsWith('data:image/webp;')"),'CV03 self-contained layer from real attachment');
+ test(await js("(()=>{let initial=output45(boardState);boardState.output45={mode:'smart',pad:36,bg:'clear'};let next=output45(boardState);return initial.ink&&next.ink&&next.canvas.width===initial.canvas.width+40;})()"),'X13/X15 PNG smart padding in output pixels');
  await js("applyCanvas()");
+ test(await js("doc.files[1].board.output45.pad===36&&doc.files[1].board.output45.bg==='clear'"),'X18 durable export settings');
  test(await js("doc.files.length===2&&doc.files[1].board.items[0].text==='第一層'&&figures().length===3"),'CV13 insert PNG and editable layers');
  const firstImage=await js('doc.files[1].path');
  await js("openBoard(doc.files[1]);addArt('arrow');applyCanvas()");
@@ -247,7 +250,8 @@ async function run(win){
  const richId=await js('doc.id');
  const nativeState=await js("JSON.stringify([doc.id,doc.body,historyOf().back.length,cursor])");
  await js("api.navigate('draft','')");
- await wait(()=>js("inMain43&&!!q('[data-a=\"nav43:win\"]')"));
+ await wait(()=>js("inMain43&&!!q('#top .more44')"));
+ test(await js("(()=>{act('nav43:more',q('#top .more44'));const ok=!!q('[data-a=\"nav43:win\"]');closeMenu();return ok;})()"),'X01 independent window command in unified menu');
  test(nativeState===await js("JSON.stringify([doc.id,doc.body,historyOf().back.length,cursor])"),'NV01/02 same renderer, undo stack and caret when docking');
  await js("api.navigate('ws','')");
  await win.webContents.executeJavaScript("workspaceAPI.draftPage()");
@@ -272,9 +276,9 @@ async function run(win){
  const mainJS=script=>win.webContents.executeJavaScript(script,true);
  test(await mainJS("['draft-page-tab','tags-page-tab'].every(k=>document.getElementById(k)?.classList.contains('studio-tab'))&&typeof workspaceAPI.tagsPage==='function'"),'V01/V18 main menu entries');
  await js("guide()");
- test(await js("qa('.ixEntry44').length===30&&guideTab==='index'"),'V11 30 guide groups');
- await js("act('ix44:G16')");
- test(await js("qa('#guideList button').length===4&&q('#guideList button').dataset.a==='go:V16A'"),'V16 divider examples');
+ test(await js("qa('.ixEntry44').length===25&&guideTab==='index'"),'V11 25 v6 guide groups');
+ await js("act('ix44:N16')");
+ test(await js("qa('#guideList button').length===4&&q('#guideList button').dataset.a==='go:X16A'"),'V16/X16 divider examples');
  await js('closeDialog()');
  await mainJS("workspaceAPI.tagsPage()");
  await wait(()=>js("inMain43&&surface==='tags'&&!nativeBusy&&!$('tagPage44').hidden"));
@@ -290,6 +294,7 @@ async function run(win){
  await js("edit(d=>{d.title='畫布驗收';d.body='第一段\\n\\n第二段'});flush()");
  await js("setSelect(true);bulk43('all')");
  test(await js("picks.size===2&&!!q('.spacer44')"),'V05 excludes placeholder paragraphs');
+ await js("prepareSamples()");
  await js("setSelect(false);cursor=doc.body.length;importNative([decode(pics.time)],true,'paste')");
  await js("setSelect(true,readParts().flatMap((x,i)=>x.file?[i]:[]));act('take44')");
  await wait(()=>js("!!$('out44')&&!nativeBusy"));
@@ -337,7 +342,7 @@ async function run(win){
  await wait(()=>mainJS("document.body.classList.contains('w206')&&!!document.querySelector('#w-pins [data-page=\"draft-page-tab\"]')"));
  await mainJS("document.getElementById('w-pages').click()");
  await wait(()=>mainJS("document.getElementById('w-menu').innerText.includes('標籤管理')"));
- test(await mainJS("['草稿筆記','標籤管理','獨立開啟草稿'].every(t=>document.getElementById('w-menu').innerText.includes(t))"),'V01/V18 actual workspace menu');
+ test(await mainJS("['草稿筆記','標籤管理','獨立開啟草稿','ZIP 工具'].every(t=>['w-menu','w-pins'].some(k=>document.getElementById(k).innerText.includes(t)))"),'V01/V18 actual workspace menu');
  await mainCapture('menu');
  await mainJS("[...document.querySelectorAll('#w-menu button')].find(e=>e.innerText.trim()==='標籤管理').click()");
  await wait(()=>js("surface==='tags'&&!nativeBusy"));
@@ -358,6 +363,25 @@ async function run(win){
  await mainCapture('open',foldedFrame);
 
 
+ // A fresh renderer must open on the requested page. The same owner,
+ // editor history and visual selection survive subsequent native navigation.
+ const previous=panel;previous.close();await wait(()=>previous.isDestroyed());panel=null;
+ await mainJS("document.getElementById('tags-page-tab').click()");
+ await wait(()=>panel&&js("!initializing&&surface==='tags'&&!!$('tagsQ')"));
+ test(await js("inMain43&&!$('tagPage44').hidden&&$('frame').hidden&&!pics.light"),'X02/X04 cold tags, no example image preload');
+ await wait(()=>mainJS("!document.querySelector('.studio-transition')"));
+ await capture('first-tags');
+ test(await js("(()=>{act('nav43:more',q('#top .more44'));const links=qa('#top .bar44 button:not([hidden]),#menu .menuitem').map(b=>b.dataset.a).filter(a=>a?.startsWith('to45:'));closeMenu();return links.length===16&&new Set(links).size===16&&links.includes('to45:zip');})()"),'X06/X07/X09 one entry per page, including ZIP');
+ await js("act('to45:zip')");
+ await wait(()=>mainJS("document.getElementById('tab-zip').getAttribute('aria-pressed')==='true'"));
+ test(true,'X09 opens the native ZIP page');
+ await mainJS("workspaceAPI.draftPage()");
+ await wait(()=>js("inMain43&&surface==='draft'&&!nativeBusy"));
+ test(await js("p.canvas45.pad===36||p.canvas45.pad===16"),'X19 persisted output preference read on new renderer');
+ await js("go(guides.find(g=>g.id==='X03C'))");
+ await js("act('cancel45')");
+ test(await js("!navTask45&&$('load45').hidden&&!$('app').hasAttribute('aria-busy')"),'X03 cancellation clears pending navigation');
+ await js("go(null)");
  assert.deepEqual(errors,[]);
  fs.writeFileSync(dest+'.json',JSON.stringify({platform:process.platform,electron:process.versions.electron,version:app.getVersion(),scale,steps,evidence}));
 }

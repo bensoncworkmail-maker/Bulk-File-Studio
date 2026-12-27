@@ -143,15 +143,16 @@ window.addEventListener('storage',e=>{
  try{
   const next=JSON.parse(e.newValue);
   if(!Array.isArray(next.nav44))return;
-  const nav=next.nav44.filter(k=>typeof k==='string'&&Object.hasOwn(pages44,k));
-  const config={nav44:nav,pin43:next.pin43!==false,pinTags44:!!next.pinTags44};
+  const config={...studioPages.config(studioPages.pins(next)),hideQuick45:!!next.hideQuick45};
   if(scene){pendingNav44=config;return;}
   Object.assign(p,config);Object.assign(lastPrefs,config);topbar();
  }catch{}
 });
 let pendingNav44=null,pendingSurface44=null;
-window.draftAPI.onSurface(where=>{
- pendingSurface44=where;
+window.draftAPI.onSurface(request=>{
+ if(scene||!initializing&&!$('veil').hidden||conflict)reveal45(request.serial);
+ if(request.serial===pendingSurface44?.serial)return;
+ pendingSurface44=request;
  processEvents();
 });
 

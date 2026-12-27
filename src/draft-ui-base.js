@@ -47,9 +47,9 @@ function dialog(head,content,foot='',width=500,ic='',cls='',onClose=null){
 function base44_closeDialog(back=false){if($("ocrText"))stopScan();if($('veil').hidden)return;let f=closeCb;closeCb=null;hide('veil');$('app').inert=false;html('dialog','');if(lastFocus?.isConnected)lastFocus.focus({preventScroll:true});else q('#bar button')?.focus({preventScroll:true});if(back&&f)f();if(!api.gallery&&pendingSurface44)queueMicrotask(processEvents);if(api.gallery)queueMicrotask(()=>{if($('veil').hidden)api.dismiss()})}
 let confirmFn=null
 function ask(head,body,action,fn,danger=false,back=null){confirmFn=fn;dialog(head,'<div class="stack">'+body+'</div>',cancel()+B('confirm','',action,danger?'remove':'primary'),445,danger?'TriangleAlert':'CircleHelp','',back);q('#df button')?.focus()}
-function closeMenu(restore=false){hide('menu');if(restore&&menuFocus?.isConnected)menuFocus.focus({preventScroll:true});menuCb=null}
+function closeMenu(restore=false){if(menuFocus instanceof Element&&menuFocus.hasAttribute('aria-expanded')&&menuFocus.closest('#top'))menuFocus.setAttribute('aria-expanded','false');hide('menu');if(restore&&menuFocus?.isConnected)menuFocus.focus({preventScroll:true});menuCb=null}
 function menu(anchor,heading,entries,cb=null){
- const m=$('menu');menuFocus=anchor instanceof Element?anchor:document.activeElement;menuCb=cb
+ const m=$('menu');m.classList.remove('menu45');m.style.removeProperty('max-height');menuFocus=anchor instanceof Element?anchor:document.activeElement;menuCb=cb
  let h=heading?'<div class="mTitle ellipsis">'+E(heading)+'</div>':''
  for(const entry of entries){if(entry===false||entry==null)continue;if(entry==='-'){h+='<hr>';continue}const [id,ic,txt,shortcut='',cl='',disabled=false]=entry
  h+=B(id,ic,'<span class="grow">'+E(txt)+'</span>'+(shortcut?'<small>'+E(shortcut)+'</small>':''),'menuitem '+cl,'','role="menuitem" '+(disabled?'disabled':''))}
@@ -60,7 +60,7 @@ function menu(anchor,heading,entries,cb=null){
  let items=qa('.menuitem:not(:disabled)',m);items[0]?.focus({preventScroll:true});items.forEach(i=>i.onpointermove=()=>i.focus({preventScroll:true}))
 }
 function prev_topbar(){
- html('top','<div class="brand"><span class="logo">'+I('Layers',22)+'</span><span>Bulk File <b>Studio</b></span><span class="version hideXS" data-a="about" title="v5 · 方案 C+ 延伸設計 · DS 方案 B">v1.214.4</span></div><div class="grow"></div>'+B('new','Plus','','newIcon','新增草稿（Ctrl+N）','id="newTop" hidden')+B('helpMenu','CircleHelp','','','說明與情境導覽（F1）')+sep+B('theme',p.theme==='light'?'Sun':p.theme==='dark'?'Moon':'Palette','','','外觀主題')+B('focus',focus?'Minimize':'Maximize','','hideXXS '+(focus?'on':''),focus?'離開專注模式':'專注模式（F9）')+B('settings','Settings','','','草稿設定'))
+ html('top','<div class="brand"><span class="logo">'+I('Layers',22)+'</span><span>Bulk File <b>Studio</b></span><span class="version hideXS" data-a="about" title="v6 · 方案 C+ 延伸設計 · DS 方案 B">v1.214.5</span></div><div class="grow"></div>'+B('new','Plus','','newIcon','新增草稿（Ctrl+N）','id="newTop" hidden')+B('helpMenu','CircleHelp','','','說明與情境導覽（F1）')+sep+B('theme',p.theme==='light'?'Sun':p.theme==='dark'?'Moon':'Palette','','','外觀主題')+B('focus',focus?'Minimize':'Maximize','','hideXXS '+(focus?'on':''),focus?'離開專注模式':'專注模式（F9）')+B('settings','Settings','','','草稿設定'))
  hide('scenario',!scene)
  if(scene)html('scenario',B('sceneGuide','TableOfContents',scene.id,'sm','返回情境導覽')+'<strong>'+E(scene.title)+'</strong><span class="grow" title="'+E(scene.desc)+'">'+E(scene.desc)+'</span>'+B('again','RotateCcw','','sm hideXS','重設情境')+B('prevScene','ArrowLeft','','sm hideXS','上一個情境')+B('nextScene','ArrowRight','','sm','下一個情境')+B('leave','X','<span class="hideXS">結束模擬</span>','sm','結束模擬'))
 }
@@ -68,7 +68,7 @@ function base44_status(){
  if(!p)return
  let code=forceError||((!scene&&!db)&&saveStatus!=='reading')?'error':saveStatus,ok=code==='ok'||code==='demo'
  let m=({reading:'正在讀取',ok:'已儲存至本機',busy:'正在儲存…',waiting:'等候自動儲存…',error:'尚未儲存 · 重試',demo:'情境模擬 · 不寫入'})[code]
- html('status',B(code==='error'?'save':'about','',I(ok?'CircleCheck':code==='error'?'CircleAlert':'Clock3',15)+m,ok?'good':code==='error'?'danger':'','草稿儲存在本機，情境模擬不寫入')+'<div class="grow"></div>'+(surface==='ws'?'<span class="hideXS">資料工作區</span>'+sep+'<span>'+fmt(sheetRows().length)+' 筆紀錄</span>'+sep:doc?'<span class="hideS">'+(doc.rich?'格式化文字':doc.code?'程式碼':doc.md?'Markdown':'純文字')+'</span><span class="sep hideS"></span><span>'+fmt(doc.body.replace(refsFor(doc),'').length)+(p.limit?' / '+fmt(p.limit):'')+' 字</span><span class="hideXS flex">'+I('Paperclip',14)+doc.files.length+' / 48</span>'+sep:'')+B('keys','Keyboard','<span class="hideS">快捷鍵</span>','','鍵盤快捷鍵')+B('guide','Compass','<span class="hideXS">情境導覽 · 450</span><kbd class="hideS">F1</kbd>','subguide','情境導覽（F1）'))
+ html('status',B(code==='error'?'save':'about','',I(ok?'CircleCheck':code==='error'?'CircleAlert':'Clock3',15)+m,ok?'good':code==='error'?'danger':'','草稿儲存在本機，情境模擬不寫入')+'<div class="grow"></div>'+(surface==='ws'?'<span class="hideXS">資料工作區</span>'+sep+'<span>'+fmt(sheetRows().length)+' 筆紀錄</span>'+sep:doc?'<span class="hideS">'+(doc.rich?'格式化文字':doc.code?'程式碼':doc.md?'Markdown':'純文字')+'</span><span class="sep hideS"></span><span>'+fmt(doc.body.replace(refsFor(doc),'').length)+(p.limit?' / '+fmt(p.limit):'')+' 字</span><span class="hideXS flex">'+I('Paperclip',14)+doc.files.length+' / 48</span>'+sep:'')+B('keys','Keyboard','<span class="hideS">快捷鍵</span>','','鍵盤快捷鍵')+B('guide','Compass','<span class="hideXS">情境導覽 · 550</span><kbd class="hideS">F1</kbd>','subguide','情境導覽（F1）'))
 }
 function layout(){
  let w=$('frame').clientWidth,room=w-(p.left&&!focus?Math.min(p.lw,w-400):0)
@@ -81,7 +81,7 @@ function layout(){
    const g=$(sid);g.setAttribute('aria-valuemin',min);g.setAttribute('aria-valuemax',Math.max(min,max));g.setAttribute('aria-valuenow',z)
  }
  hide('shade',!overlay)
- if($('newTop'))hide('newTop',!doc||showL||overlay==='l')
+ if($('newTop'))hide('newTop',true);fit44()
  for(let [a,t] of [['left','left'],['right','right']]){let btn=q('#bar [data-a="'+a+'"]');if(btn){btn.classList.toggle('on',!$(t).hidden&&a==='right');btn.setAttribute('aria-expanded',!$(t).hidden)}}
  autoHeight()
 }

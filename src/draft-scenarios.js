@@ -19,8 +19,8 @@ function captureSettings(){for(let x of qa('[id^="pref-"]')){let k=x.id.slice(5)
 function prev_keys(){dialog('快捷鍵', '<div class="stack">'+meta([['新增草稿','Ctrl+N'],['立即儲存','Ctrl+S'],['另存與匯出','Ctrl+Shift+S'],['搜尋草稿','Ctrl+K'],['搜尋及取代正文','Ctrl+F'],['顯示或收合清單','Ctrl+B'],['附件面板','Alt+A'],['建立或編輯提醒','Alt+R'],['復原與重做','Ctrl+Z / Ctrl+Y'],['刪除清單中的草稿','Delete'],['開啟操作選單','Shift+F10'],['專注模式','F9'],['情境導覽','F1'],['圖片把手縮放','方向鍵 · Shift 加速'],['還原圖片','Enter 或按兩下把手'],['移動圖片引用','六點把手 · Alt + ↑ / ↓'],['並排圖片','六點把手 · Alt + ← / →'],['相對自由定位','Alt + 水平拖動圖片'],['移動畫布物件','方向鍵 · Shift 加速'],['複製畫布物件','Ctrl+D'],['格式化程式碼','Ctrl+Shift+F'],['OCR 框選','拖曳 · 方向鍵微調'],['分隔線調整','← / → · Home / End'],['還原分隔線','Enter 或按兩下'],['圖片切換與縮放','← / → · − / + · 0'],['返回或關閉','Esc']].map(([t,k])=>[t,'<kbd>'+k+'</kbd>']))+hint('瀏覽器可能優先攔截部分組合鍵。停用面板快捷鍵時，仍能使用畫面按鈕。')+'</div>',primary('close','完成'),480,'Keyboard')}
 function aboutDrafts(){
  dialog('草稿筆記、標籤管理及資料工作區 UI 改善',
-  '<div class="stack"><strong>Bulk File Studio v1.214.4</strong><div class="row">'+tag('設計基準 · Prototype v5')+tag('方案 C+ 延伸設計',2)+tag('DS 方案 B',1)+'</div>'+
-  '<p>本版涵蓋 30 項改善。按 F1 可操作 '+guides.length+' 個情境，包含 v4 原有 330 項（DN01～DN60 及 UI16 雙側單線分隔）與 120 項新增情境。</p>'+
+  '<div class="stack"><strong>Bulk File Studio v1.214.5</strong><div class="row">'+tag('設計基準 · Prototype v6')+tag('方案 C+ 延伸設計',2)+tag('DS 方案 B',1)+'</div>'+
+  '<p>本版涵蓋 25 項改善。按 F1 可操作 '+guides.length+' 個情境，包含 v5 原有 450 項（DN01～DN60 及 UI16 雙側單線分隔）與 100 項新增情境。</p>'+
   hint('草稿由本機資料庫自動儲存。情境導覽使用獨立範例，離開後還原草稿。示範操作不會移動原始檔案、變更桌面便條、發出排程通知或轉入工作區。')+
   '<p>從主程式的「更多」選單開啟草稿筆記及標籤管理。可在自訂快捷導覽中固定常用頁面。主程式與獨立視窗共用同一份草稿。批次合併或移除標籤前，請核對作用範圍與關聯項目。</p>'+
   '<p>附件預設保留原始路徑。正文圖片可等比縮放，也可選取多張圖片放到自由畫布。OCR 在本機進行，請核對辨識結果，特別是姓名和數字。</p>'+

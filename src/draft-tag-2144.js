@@ -18,7 +18,7 @@ function tagLibrary(reset=true){
 function backTag44(){
  let back=returnTag44
  if(!scene&&back?.page==='ws'){navigateNative43('ws');return}
- if(back?.page==='ws'){showWorkspace();$('cards43').scrollTop=back.top}
+ if(scene&&back?.page&&!['ws','draft','tags'].includes(back.page))page45(back.page);else if(back?.page==='ws'){showWorkspace();$('cards43').scrollTop=back.top}
  else{nav44(back?.win?'win':'draft');if(back){$('paper').scrollTop=back.paper;back.focus?.isConnected&&back.focus.focus({preventScroll:true})}}
  if(chosen44){let t=chosen44;chosen44=null;assignTag(t.item,t.scope);$('tagInput').value=t.entry;tagPick.ids=t.ids.filter(id=>!!byTag(id));qa('#dc [data-a^="pick43:"]').forEach(b=>{let ok=tagPick.ids.includes(b.dataset.a.slice(7));b.classList.toggle('on',ok);b.classList.toggle('outline',!ok)});modeGuard=true}
 }
@@ -30,10 +30,10 @@ function split44(id,root,key,lo,hi,right,df){
  bar.onpointerdown=e=>{if(e.button)return;let x=p[key];bar.setPointerCapture(e.pointerId);bar.classList.add('drag');bar.onpointermove=ev=>set(x+side*(ev.clientX-e.clientX));bar.onlostpointercapture=()=>{bar.onpointermove=null;bar.classList.remove('drag');save()}}
 }
 const divider44=(id,txt)=>'<div class="line" id="'+id+'" role="separator" aria-label="調整'+txt+'寬度" aria-orientation="vertical" tabindex="0" title="拖曳調整，方向鍵微調，按兩下還原"></div>'
-function showTags44(){
+function showTags44(){hide('hub45');
  let old=$('tagList44')?.scrollTop||0;hide('frame');hide('ws43');hide('tagPage44',false)
  topbar();status()
- html('tagPage44','<aside id="tagRail44" class="scroll"><div class="title44"><h2>標籤管理</h2>'+B('tCollapse44','PanelLeft','','sm','收合範圍側欄')+'</div><div id="tScopes44"></div><div class="grow"></div>'+B('backTag44','ArrowLeft','返回'+(returnTag44?.page==='ws'?'資料工作區':'草稿筆記'),'muted return44')+'</aside>'+divider44('tl44','範圍側欄')+
+ html('tagPage44','<aside id="tagRail44" class="scroll"><div class="title44"><h2>標籤管理</h2>'+B('tCollapse44','PanelLeft','','sm','收合範圍側欄')+'</div><div id="tScopes44"></div><div class="grow"></div>'+B('backTag44','ArrowLeft','返回'+(pages44[returnTag44?.page]?.[1]||'草稿筆記'),'muted return44')+'</aside>'+divider44('tl44','範圍側欄')+
  '<main id="tCenter44"><div class="title44">'+B('tScopes44','PanelLeft','','showScope44','選擇標籤範圍')+'<h2 id="tTitle44"></h2><span id="tCount44" class="badge"></span><span class="grow"></span>'+B('merge43','ArrowRightLeft','<span>合併標籤</span>','merge44','合併標籤')+B('tagView44','Settings2','','','標籤檢視設定')+B('newTag43','Plus','新增標籤','primary')+'</div>'+
  '<div class="finder44"><div class="searchbox grow">'+I('Search')+T('tagsQ',t44.q,'搜尋標籤或關聯內容','aria-label="搜尋標籤或關聯內容"')+B('tClear44','X','','tiny','清除搜尋','id="tClear44"')+'</div>'+S('scope43',scope44,t44.scope,'aria-label="適用範圍"')+S('tSort44',{use:'使用次數 ↓',time:'最近使用',name:'標籤名稱',scope:'適用範圍'},t44.sort,'aria-label="排序"')+'</div><div id="tBulk44"></div><div id="tagList44" class="scroll"></div></main>'+
  '<button aria-label="關閉標籤總覽" data-a="tClose44" id="tBackdrop44" tabindex="-1"></button>'+divider44('tr44','標籤總覽')+'<aside id="tRight44" class="scroll"></aside>')

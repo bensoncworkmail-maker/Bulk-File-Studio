@@ -20,7 +20,9 @@ function build(){
   const file=fs.readdirSync(folder).find(name=>/^licen[sc]e(\.|$)/i.test(name));
   return meta.name+' '+meta.version+'\n'+(file?fs.readFileSync(path.join(folder,file),'utf8'):meta.license);
  }).join('\n\n');
- const output=buildSync({...settings,define:{DRAFT_THIRD_PARTY:JSON.stringify(licenses)}}).outputFiles[0].contents;
+ const bundled=buildSync({...settings,define:{DRAFT_THIRD_PARTY:JSON.stringify(licenses)}}).outputFiles[0].text;
+ // Lazy compilation without eval, dynamic URLs or a relaxed CSP.
+ const output=Buffer.from("Object.defineProperty(window,'Ink',{configurable:true,get(){\n"+bundled+"\nObject.defineProperty(window,'Ink',{value:Ink});window.draftToolsLoaded=true;return Ink;}});\n");
  const file=path.join(root,'src','draft-tools.generated.js');
  if(!fs.existsSync(file)||!fs.readFileSync(file).equals(output))fs.writeFileSync(file,output);
 }

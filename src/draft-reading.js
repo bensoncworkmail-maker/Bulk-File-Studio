@@ -49,7 +49,7 @@ function about(){
 }
 function vTools(){
  let n=(doc.body.match(refsFor(doc))||[]).length
- return '<span class="vtools">'+B('picMenu','Images','<span class="showLarge">圖片</span>'+(n?' '+n:'')+I('ChevronDown',12),'sm','正文圖片排列與檢視')+B('board','PanelsTopLeft','<span class="showLarge">自由畫布</span>','sm','新增自由畫布')+sep+B('reading','CaseSensitive','','sm','字型與閱讀版面')+'</span>'
+ return '<span class="vtools">'+B('picMenu','Images','<span class="showLarge">正文圖片</span> '+n+I('ChevronDown',12),'sm','正文圖片排列與檢視')+B('board','PanelsTopLeft','<span class="showLarge">自由畫布</span>','sm','新增自由畫布')+sep+B('reading','CaseSensitive','','sm','字型與閱讀版面')+'</span>'
 }
 function typography(){
  if(!$('body'))return
