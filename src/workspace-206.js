@@ -204,7 +204,7 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
  }
  const catalogue=window.studioPages,header44=catalogue.tabs,names44=catalogue.fromTab;
  const readNav44=()=>{try{return JSON.parse(localStorage.getItem('draft-view-214')||'{}')||{};}catch{return {};}};
- const pages=()=>Object.values(header44).filter(id=>$(id)?.classList.contains('studio-tab'));
+ const pages=()=>Object.values(header44).filter(id=>$(id)?.classList.contains('studio-tab')||(id===header44.calendar&&$(id)));
  const titleOf=id=>catalogue.pages[names44.get(id)][1];
  const iconOf=id=>catalogue.pages[names44.get(id)][3];
  const pressed=id=>$(id).getAttribute('aria-pressed')==='true';

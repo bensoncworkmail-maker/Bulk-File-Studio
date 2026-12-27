@@ -13,19 +13,21 @@
   ws:['Stack','資料工作區','notes','stack'],draft:['NotebookPen','草稿筆記',null,'notebook'],
   tags:['Tags','標籤管理',null,'tags'],fav:['Star','我的收藏','favorites','star'],
   track:['Search','Everything 追蹤','tracking','search'],snip:['FileText','常用文字片段','snippets','file'],
+  calendar:['CalendarClock','提醒排程',null,'clock'],
   zip:['Archive','ZIP 工具','zip','box'],boardday:['CalendarClock','日曆／看板','planning','cal'],
   search:['Search','全域搜尋','search','search'],prompt:['WandSparkles','提示詞產生器','prompt-builder','edit'],
   compare:['GitCompare','檔案比較','file-compare','copy'],tools:['Folder','檔案工具','rename','folder'],
   rules:['Workflow','檔案整理規則','rules','branch'],repair:['Link2','批次修復路徑','repair','link'],
   home:['Home','首頁','home','grid'],prefs:['Settings','設定','settings','gear']
  };
- const keys=Object.keys(pages);
+ // Reminders are a pinnable action, separate from the planning tab.
+ const shortcuts=Object.keys(pages),keys=shortcuts.filter(k=>k!=='calendar');
  const defaults=['ws','draft','fav','track','zip','snip'];
- const tabs=Object.fromEntries(keys.map(k=>[k,pages[k][2]?'tab-'+(k==='compare'?'text-compare':pages[k][2]):k+'-page-tab']));
+ const tabs=Object.fromEntries(shortcuts.map(k=>[k,k==='calendar'?'notes-reminders-open':pages[k][2]?'tab-'+(k==='compare'?'text-compare':pages[k][2]):k+'-page-tab']));
  const fromTab=new Map(Object.entries(tabs).map(([k,id])=>[id,k]));
  const unique=values=>[...new Set(values.filter(k=>typeof k==='string'&&Object.hasOwn(pages,k)))];
  function pins(pref={},workspace={}){
-  const saved=Array.isArray(pref.nav44)?unique(pref.nav44.map(k=>k==='calendar'?'boardday':k)):null;
+  const saved=Array.isArray(pref.nav44)?unique(pref.nav44):null;
   const custom=workspace?.pinsConfigured||workspace?.pins?.length;
   const old=custom&&Array.isArray(workspace.pins)?unique(workspace.pins.map(id=>fromTab.get(id))):null;
   // v5 only stored the six shared keys. Keep every workspace-only pin and
@@ -33,7 +35,7 @@
   let order;
   if(pref.navVersion45===1&&saved)order=saved;
   else if(saved){
-   const remaining=saved.slice(),legacy=['ws','draft','fav','track','snip','boardday','tags'];
+   const remaining=saved.slice(),legacy=['ws','draft','fav','track','snip','calendar','tags'];
    const original=old||defaults.filter(k=>k!=='draft');
    order=unique([...original.map(k=>legacy.includes(k)?remaining.shift():k),...remaining]);
    if(!old&&saved.join(',')==='ws,draft,fav,track,snip')order=defaults.slice();
@@ -46,7 +48,7 @@
  }
  const config=order=>({navVersion45:1,nav44:unique(order),pin43:order.includes('draft'),pinTags44:order.includes('tags')});
  const route=k=>typeof k==='string'&&Object.hasOwn(pages,k)?pages[k][2]:null;
- const api=Object.freeze({pages,groups,keys,defaults,tabs,fromTab,pins,config,route});
+ const api=Object.freeze({pages,groups,keys,shortcuts,defaults,tabs,fromTab,pins,config,route});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else window.studioPages=api;
 })();

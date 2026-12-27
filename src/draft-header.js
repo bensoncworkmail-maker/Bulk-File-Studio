@@ -77,8 +77,8 @@ function route45(k,mode='auto'){
  stop45();closeMenu()
  if(surface==='draft'&&conflict&&k!=='draft')return showConflict()
  if(k==='prefs')return prefs45()
- if(!scene)return nativeRoute45(k)
  if(k==='calendar')return act('remList')
+ if(!scene)return nativeRoute45(k)
  if(!$('veil').hidden)closeDialog()
  let from=surface,token=navId45,retained=state,ms=mode==='slow'?2400:mode==='fail'?620:mode==='fast'?80:visit45.has(k)?0:50
  if(k===surface&&mode==='auto'&&!(k==='draft'&&p.win43))return

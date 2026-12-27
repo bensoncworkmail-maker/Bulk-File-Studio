@@ -11,7 +11,7 @@ Object.assign(icons,{
 })
 Object.assign(defaults,{nav44:studioPages.defaults.slice(),navVersion45:1,hideQuick45:false,all45:false,remember45:true,canvas45:{mode:'smart',pad:16,bg:'board'},density44:'normal',display44:'cards',cols44:'auto',guide44:true,pinTags44:false,tagL44:224,tagR44:338,hideTL44:false,tagSort44:'use'})
 let previous44=null,returnTag44=null,back44=null,chosen44=null,navEdit44=[]
-const pages44=Object.fromEntries(studioPages.keys.map(k=>[k,studioPages.pages[k].slice(0,2)]))
+const pages44=Object.fromEntries(studioPages.shortcuts.map(k=>[k,studioPages.pages[k].slice(0,2)]))
 const navId44=k=>'to45:'+k
 const navSet44=()=>[...new Set([...(p.nav44||defaults.nav44),...(p.pin43?['draft']:[]),...(p.pinTags44?['tags']:[])])].filter(k=>pages44[k]&&(k!=='draft'||p.pin43)&&(k!=='tags'||p.pinTags44))
 function seed(){

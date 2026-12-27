@@ -23,7 +23,13 @@ test('X08 restores v5 partial order, keeps ZIP, and respects explicit hidden or 
  const workspace={pinsConfigured:true,pins:['tab-notes','tab-zip','tab-tracking','tab-snippets']};
  assert.deepEqual(menu.pins({nav44:['ws','draft','snip','track']},workspace),['ws','zip','draft','snip','track']);
  assert.deepEqual(menu.pins({nav44:['ws','draft','fav','track','snip']}),menu.defaults);
- for(const desired of [[],['zip'],['draft','tags','boardday','zip'],menu.keys]){
+ assert.ok(source('src/index.html').includes('id="'+menu.tabs.calendar+'"'));
+ assert.equal(menu.route('calendar'),null);
+ assert.equal(menu.route('boardday'),'planning');
+ assert.ok(menu.pins({nav44:['ws','calendar']}).includes('calendar'));
+ assert.ok(!menu.pins({nav44:['ws','calendar']}).includes('boardday'));
+ assert.ok(source('src/draft-scenarios.js').includes("dialog('跨模組導覽、首次載入及自由畫布體驗改善'"));
+ for(const desired of [[],['calendar','boardday'],menu.shortcuts,['zip'],['draft','tags','boardday','zip'],menu.keys]){
   assert.deepEqual(menu.pins(menu.config(desired),workspace),desired);
  }
  assert.deepEqual(menu.pins(menu.config(['draft','__proto__','draft','none','tags'])),['draft','tags']);
