@@ -4,7 +4,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
 
-應用版本 v1.215.0
+應用版本 v1.215.1
 
 本表是頁面進度的唯一登記處。版本欄只記錄已導入的設計基準。規劃中的版本放在下一步。批次沿用差距報告，0 代表凍結。待遷移的項目仍有既有功能，未取得新版驗收證據。各列的版本和提交只在該頁改動時更新。
 
@@ -15,7 +15,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |tracking|Everything 追蹤|1|v1.213.4|待驗收|DS09、DS12、DS15、DS16、DS18、DS24、DS45、DS64、DS68、DS101～165、DS321、DS336、DS346、DS400、DS301～320、DS401～420|共用預覽保留追蹤流程|PR #201 · 真實程式關聯與讀屏須實機確認|
 |favorites|我的收藏|1|v1.213.4|待驗收|DS09、DS12、DS14、DS18、DS24、DS28、DS34、DS45、DS64、DS65、DS68、DS101～150、DS321、DS336、DS346、DS400、DS301～320、DS401～420|共用預覽保留收藏流程|PR #201 · 真實程式關聯與讀屏須實機確認|
 |notes|資料工作區|0|v1.214.6|凍結|DS18、DS26、DS41、DS48、DS65、DS101～150、DS321、DS336、DS346、DS400、DS301～320、DS401～420|凍結，沿用共用導覽與分類選單。DS58、DS59 目標頁就緒後切換，慢速可取消，失敗可重試|PR #201 · 真實程式關聯與讀屏須實機確認|
-|search|全域搜尋|1|v1.215.0|待驗收|DS15、DS16、DS17、DS45、DS50、DS58、DS59、DS64、DS65|[原型 v1 與 Electron 測試](SEARCH_2150.md)|在 Windows 以既有偏好檢查採用的導覽、中文輸入法、跨頁返回與檔案定位。|
+|search|全域搜尋|1|v1.215.1|待驗收|DS15、DS16、DS17、DS45、DS50、DS58、DS59、DS64、DS65|[模式、操作與驗收](SEARCH_2151.md)|以 Windows 中文輸入法檢查切換及跨頁返回。|
 |zip-update-mode-compare|ZIP 比較更新|1|v1.213.2|待驗收|DS16、DS46、DS58、DS59、DS101～300、DS321、DS336、DS346、DS400、DS301～320|沿用原操作，共用選單樣式與鍵盤|PR #201 · Windows 實機、縮放及讀屏待驗|
 |zip-update-mode-normal|ZIP 一般解壓|1|v1.213.2|待驗收|DS34、DS45、DS58、DS101～300、DS321、DS336、DS346、DS400、DS301～320|沿用原操作，共用選單樣式與鍵盤|PR #201 · Windows 實機、縮放及讀屏待驗|
 |zip-update-mode-create|建立 ZIP|2|v1.213.2|待驗收|DS21、DS55、DS56、DS101～300、DS321、DS336、DS346、DS400、DS301～320|沿用原操作，共用選單樣式與鍵盤|PR #201 · Windows 實機、縮放及讀屏待驗|
@@ -23,7 +23,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |text-compare|文字比較|1|v1.213.4|待驗收|DS14、DS20、DS46、DS64、DS101、DS163、DS262、DS321、DS336、DS346、DS400、DS301～320、DS351～395、DS421～450|11 至 24 px 字級、鍵盤焦點與可讀面板高度|PR #201 · 真實程式關聯與讀屏須實機確認|
 |planning-calendar-mode|日曆|2|—|待遷移|DS26、DS33、DS50|實測 · 舊基準|跨月與空白日切換，驗證日期與議程同步。|
 |planning-board-mode|看板|1|—|待遷移|DS26、DS42、DS43、DS44|實測 · 舊基準|長標題、多欄、拖放取消及不使用滑鼠的狀態更新。|
-|logs|查看紀錄|1|—|待遷移|DS15、DS20、DS45、DS65|實測 · 舊基準|換日期、開啟指定紀錄並返回，驗證自訂預設。|
+|logs|查看紀錄|1|v1.215.1|待驗收|DS15、DS16、DS17、DS20、DS45、DS58、DS59、DS65|[模式、操作與驗收](SEARCH_2151.md)|在 Windows 驗證個別捷徑、跟進日期、讀取位置及預設值。|
 |snippets|常用文字片段|1|v1.213.2|進行中|DS01～DS300、DS321、DS336、DS346、DS400、DS301～320|沿用原操作，共用選單樣式與鍵盤|PR #201 · Windows 實機、縮放及讀屏待驗|
 |prompt-builder|提示詞產生器|2|—|待遷移|DS15、DS37、DS55、DS65|實測 · 舊基準|換範本再返回，核對語言、格式、個人內容及複製全文。|
 |info|關於與更新紀錄|3|—|待遷移|DS20、DS38、DS39|實測 · 舊基準|閱讀最舊紀錄後返回原設定分類。|
@@ -49,14 +49,14 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |settings-tab-data|設定 ／ 資料與備份|1|—|待遷移|DS36、DS59、DS65|實測 · 舊基準|隔離副本測無效備份及取消。|
 |draft-notes.html|草稿筆記|3|v1.214.6|待驗收|DS14、DS20、DS24、DS40、DS43、DS48、DS60、DS101～150、DS438、DS449|[切換驗收](DRAFT_2146.md) · [草稿驗收](DRAFT_2145.md) · DN01～DN60、UI16、550 情境、首幀、版本說明及畫布輸出|實機覆核 Windows 中文語言套件、外部程式、實體移動與熱鍵。|
 |floating-capture.html|浮動快捷表單|3|—|待遷移|DS31、DS55、DS56|靜態 · 舊基準|以鍵盤貼多行，取消不新增。|
-|floating-search.html|浮動搜尋|3|v1.215.0|待驗收|DS15、DS45、DS50、DS64、DS65|[浮動搜尋與結果操作](SEARCH_2150.md)|在 Windows 複核多螢幕、系統快捷鍵及視窗定位。|
+|floating-search.html|浮動搜尋|3|v1.215.1|待驗收|DS15、DS16、DS45、DS50、DS64、DS65|[模式、操作與驗收](SEARCH_2151.md)|以實體鍵盤複核多螢幕、快捷鍵、中文組字及返回焦點。|
 |floating-tool-panel.html|獨立工具面板|3|—|待遷移|DS12、DS19、DS65|靜態 · 舊基準|同時開兩個面板，分別縮放。|
 |floating.html|浮動工具列|3|—|待遷移|DS07、DS24、DS30|靜態 · 舊基準|兩側拖曳後逐個核對快捷動作。|
 |log-sticker.html|桌面便條|3|—|待遷移|DS20、DS36、DS65|靜態 · 舊基準|最窄寬度開啟附件及取消釘選。|
 |reminder-attention.html|到期強提醒|3|—|待遷移|DS26、DS59、DS64|靜態 · 舊基準|多筆到期、鍵盤處理及返回。|
 |snippet-capture.html|快速新增片段|3|—|待遷移|DS31、DS35、DS56|靜態 · 舊基準|名稱空白及欄位長度上限。|
 |snippet-picker.html|外部片段選取|3|—|待遷移|DS15、DS37、DS64|靜態 · 舊基準|切換目標應用後取消或重新選取。|
-|tool-overlay.html|工具浮層|3|—|待遷移|DS19、DS20、DS54|靜態 · 舊基準|跨螢幕後還原位置與尺寸。|
+|tool-overlay.html|工具浮層|3|v1.215.1|進行中|DS19、DS20、DS45、DS54、DS65|[模式、操作與驗收](SEARCH_2151.md)|驗收 Windows 浮動紀錄視窗置頂、便條及窄窗縮放，其他工具另行規劃。|
 |tool/parameters|參數範本|2|—|待遷移|DS31、DS35、DS56|入口 · 舊基準|缺值、重複代入、取消後重開。|
 |tool/ocr|文字辨識|2|—|待遷移|DS36、DS58、DS60|入口 · 舊基準|空圖、讀取失敗、完成後複製。|
 |tool/conditions|條件與衝突|2|—|待遷移|DS28、DS34、DS59|入口 · 舊基準|兩條規則命中同一檔，取消後保留原設定。|

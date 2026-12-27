@@ -12,6 +12,32 @@ header,.row,.line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{
 <div id="center"><div id="heading"><b>我的收藏</b><div><button aria-pressed="true">檔案與資料夾</button><button aria-pressed="false">工作區收藏</button></div></div>
 <div id="bulk"></div><div id="files"></div></div>
 <div id="peek" hidden><div id="bar"><b>收藏總覽</b><button title="固定詳情" aria-label="固定詳情" id="pin" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M5 2h6l-1 5 3 3H3l3-3ZM8 10v5"/></svg></button><button aria-label="關閉詳情" title="關閉詳情（Esc）" id="closeDG">×</button></div><p id="object"></p></div></div>
+<details id="search2151"><summary>v1.215.1 · DS15、DS16、DS20、DS45 · 紀錄瀏覽與浮動搜尋</summary>
+<p>切換模式會保留各自的查詢。浮動搜尋顯示符合的短句。點選標題可展開或收合。</p>
+<div class="row"><label>模式 <select><option>紀錄瀏覽</option><option>浮動搜尋</option></select></label>
+<input type="search" aria-label="紀錄與浮動搜尋示例" maxlength="256"><button type="button">清除文字</button></div>
+<output aria-live="polite"></output><div role="group" aria-label="紀錄與搜尋結果"></div>
+</details>
+<script>
+(()=>{
+ const root=document.getElementById('search2151'),input=root.querySelector('input'),mode=root.querySelector('select'),rows=root.querySelector('[role=group]'),status=root.querySelector('output');
+ const queries=['','Benson'];
+ function render(){
+   const i=mode.selectedIndex,term=queries[i].trim().toLowerCase();
+   input.value=queries[i];rows.replaceChildren();
+   for(const [title,note] of [['合約確認','Benson 已完成簽署。'],['設計提案','週三確認版面。']]){
+    if((i&&!term)||!(title+' '+note).toLowerCase().includes(term))continue;
+    const d=document.createElement('details'),heading=document.createElement('summary');
+    heading.textContent=title+(i?' · '+note:'');d.append(heading,document.createTextNode('客戶管理 ／ 文件　'+note));rows.append(d)
+   }
+   status.textContent=i&&!term?'輸入文字或選擇條件':rows.children.length+(i?' 項結果':' 筆紀錄');
+ }
+ mode.onchange=render;
+ input.oninput=()=>{queries[mode.selectedIndex]=input.value;render()};
+ root.querySelector('button').onclick=()=>{queries[mode.selectedIndex]='';render();input.focus()};
+ render();
+})();
+</script>
 <details id="search215"><summary>v1.215.0 · DS15、DS16、DS17 · 全域搜尋</summary>
 <p>選擇結果類型，試搜「合約」或「報表」。清除文字後保留類型，點選結果可查看來源。</p>
 <div class="row"><label>結果類型 <select><option>全部結果</option><option>工作區紀錄</option><option>收藏</option></select></label>

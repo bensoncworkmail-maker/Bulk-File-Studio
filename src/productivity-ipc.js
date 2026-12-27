@@ -138,7 +138,8 @@ function registerProductivity(options){
  handle('tool-view-log-detail',(_,input,id)=>{
   const model=require('./tool-views-model'),config=model.configuration(input),doc=notes().get().document;
   if(config.kind!=='logs')throw new Error('紀錄操作無效');
-  return model.logDetail(doc,model.logRecord(doc,config,desktop().settings.logView,id));
+  const record=model.logRecord(doc,config,desktop().settings.logView,id);
+  return {...model.logDetail(doc,record),files:(record.fileLinks||[]).map(({label,path,favoriteId})=>({label,path,favoriteId}))};
  });
 
  async function previewFile(filepath,mode=desktop().settings.workspacePreviewMode||'inline',owner=parent()){if(!['inline','window','system'].includes(mode))throw new Error('預覽方式無效');if(mode==='system'){

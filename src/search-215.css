@@ -1,11 +1,11 @@
-/* DS Plan B · main search only. The logs route and application header retain their own layout. */
-#search-page:has(#search-content:not(.hidden)) {
+/* DS Plan B · shared search surfaces. Page-specific selectors remain scoped. */
+#search-page:has(:is(#search-content, #logs-page):not(.hidden)) {
   padding: 0;
   max-width: none;
   flex: 1;
   min-height: 0;
 }
-#search-content:not(.hidden) {
+:is(#search-content, .record-studio):not(.hidden) {
   display: grid;
   grid-template-rows: minmax(0, 1fr) 32px;
   --pad: 20px;

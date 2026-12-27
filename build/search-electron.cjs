@@ -63,16 +63,17 @@ save(
 );
 db.change((doc) => {
   const stamp = Date.now();
-  for (const [i, r] of doc.records.entries()) r.updatedAt = new Date(stamp - (doc.records.length - i) * 1000).toISOString();
+  for (const [i, r] of doc.records.entries())
+    r.updatedAt = new Date(stamp - (doc.records.length - i) * 1000).toISOString();
 });
 db.close();
 const errors = [];
-let floating;
+let floating, mini;
 app.on('web-contents-created', (_, c) => {
   c.on('console-message', (msg) => {
     if (
       msg.level === 'error' &&
-      /(?:index|floating-search)\.html$/.test(c.getURL()) &&
+      /(?:index|floating-search|tool-overlay)\.html$/.test(c.getURL()) &&
       !/frame-ancestors/.test(msg.message)
     ) {
       errors.push(msg.message);
@@ -80,6 +81,7 @@ app.on('web-contents-created', (_, c) => {
     }
   });
   c.once('did-finish-load', () => {
+    if (c.getURL().endsWith('tool-overlay.html')) mini = c;
     if (c.getURL().endsWith('floating-search.html')) floating = c;
     if (started || !c.getURL().endsWith('index.html')) return;
     started = true;
@@ -118,7 +120,9 @@ async function check(c) {
     await delay(75);
   };
   const verify = async (name, s) => test(await ev(s), name);
-  await until("window.appSearchUI&&window.favoritesUI&&q('#app-version').textContent.includes('" + app.getVersion() + "')");
+  await until(
+    "window.appSearchUI&&window.favoritesUI&&q('#app-version').textContent.includes('" + app.getVersion() + "')"
+  );
   await delay(900);
   const scale = await ev('devicePixelRatio');
   win.setMinimumSize(320, 320);
@@ -219,6 +223,107 @@ async function check(c) {
   await snap('path');
   await cmd("click('#search-view-logs')");
   await until("!q('#logs-page').classList.contains('hidden')");
+  const logsReady = () => until("q('.rb-rows')?.getAttribute('aria-busy')==='false'&&!!q('.rb-sheets .cat')");
+  await logsReady();
+  await verify('record area metadata', "q('.rb-group').textContent.includes('客戶管理')");
+  await cmd("key('.rb-sheets .cat','ArrowDown')");
+  await logsReady();
+  await verify('keyboard table selection', "all('.rb-sheets .cat')[1].getAttribute('aria-checked')==='true'");
+  await cmd("all('.rb-sheets .cat')[2].click()");
+  await logsReady();
+  await until("!!q('.rb-right .rb-values')");
+  await verify(
+    'integrated log table and 30 rows',
+    "all('.rb-row').length===30&&q('.rb-right').innerText.includes('星河設計')"
+  );
+  await verify(
+    'record locations require a linked favorite for open and reveal',
+    "all('.rb-right .rb-links [aria-label=複製路徑]').length===2&&all('.rb-right .rb-links [aria-label=開啟]').length===1"
+  );
+  await cmd("key('.rb-work > .rb-drag','ArrowRight')");
+  await verify(
+    'independent record layout without search text',
+    "JSON.parse(localStorage.getItem('bfs-record-layout-v1')).side===236&&!localStorage.getItem('bfs-record-layout-v1').includes('合約')&&JSON.parse(localStorage.getItem('bfs-search-layout-v1')).side===224"
+  );
+  await snap('records');
+  await cmd("button('.rb-summary','下一頁').click()");
+  await logsReady();
+  await verify('remaining records', "all('.rb-row').length===2");
+  await cmd("button('.rb-summary','上一頁').click()");
+  await logsReady();
+  await cmd("click('.rb-title')");
+  await until("!!q('.rb-inline .rb-values')");
+  await verify('only one open detail', "all('.rb-inline').length===1&&q('.rb-right').hidden");
+  await cmd("click('.rb-title')");
+  await cmd("all('.rb-row')[1].click()");
+  await verify(
+    'row selection opens overview',
+    "!q('.rb-right').hidden&&all('.rb-row')[1].getAttribute('aria-current')==='true'"
+  );
+  await cmd("click('.rb-filter')");
+  await until("!!q('.rb-content .rb-dates')");
+  await cmd("button('.rb-content','最近 7 天').click()");
+  await until("!button('.rb-dialog','套用篩選').disabled");
+  await cmd("button('.rb-dialog','套用篩選').click()");
+  await logsReady();
+  await verify('date range without text', "!q('.rb-chips').hidden&&all('.rb-row').length===30");
+  await cmd("button('.rb-chips','清除篩選').click()");
+  await cmd("click('.rb-actions [aria-label=紀錄瀏覽設定]')");
+  await until("!!q('.rb-dialog .rb-field select')");
+  await snap('record-options');
+  await cmd("button('.rb-dialog','取消').click()");
+  await cmd("button('.rb-tools','卡片').click()");
+  await verify('record cards', "!!q('.rb-cards')");
+  await cmd("button('.rb-tools','清單').click()");
+  await cmd("((i)=>{i.value='維護';i.dispatchEvent(new Event('input',{bubbles:true}))})(q('.rb-input input'))");
+  await delay(230);
+  await logsReady();
+  await cmd("(all('.rb-row')[4].click(),q('.rb-rows').scrollTop=146)");
+  await cmd("click('#search-view-global')");
+  await ready();
+  await cmd("click('#search-view-logs')");
+  await logsReady();
+  await verify(
+    'independent record query, selection and scroll',
+    "q('.rb-input input').value==='維護'&&all('.rb-row')[4].getAttribute('aria-current')==='true'&&q('.rb-rows').scrollTop>80"
+  );
+  await cmd("click('.rb-actions [aria-label=浮動紀錄]')");
+  for (let i = 0; i < 100 && !mini; i++) await delay(70);
+  test(!!mini, 'floating record window');
+  const micro = BrowserWindow.fromWebContents(mini);
+  micro.setContentSize(650, 650);
+  await until("!!q('.rb-miniSelect select')", mini);
+  await ev(
+    "((s)=>{s.selectedIndex=2;s.dispatchEvent(new Event('change',{bubbles:true}))})(q('.rb-miniSelect select'))",
+    mini
+  );
+  await until("all('.rb-row').length===30", mini);
+  await ev("click('.rb-title')", mini);
+  await until("!!q('.rb-inline .rb-values')", mini);
+  test(
+    await ev("all('.rb-tools button').every(b=>b.getBoundingClientRect().right<=innerWidth+1)", mini),
+    'floating record toolbar fits'
+  );
+  await snap('records-mini', mini);
+  await ev("click('.rb-row [aria-label=釘選為桌面便條]')", mini);
+  await until("!!q('.rb-row [aria-label=取消釘選]')", mini);
+  await ev("button('.rb-tools','只看釘選').click()", mini);
+  test(await ev("all('.rb-row').length===1&&q('.rb-line').hidden", mini), 'pin, dedupe and pinned only');
+  await ev("click('.rb-row [aria-label=取消釘選]')", mini);
+  await until("all('.rb-row').length===0", mini);
+  await ev("click('.rb-top [aria-label=紀錄瀏覽設定]')", mini);
+  await until("!!q('.rb-dialog .rb-field select')");
+  await verify('mini record settings in main window', "q('.rb-dialog').open");
+  await cmd("button('.rb-dialog','取消').click()");
+  micro.close();
+  win.setContentSize(760, 630);
+  await delay(220);
+  await cmd("click('.rb-row')");
+  await verify('record narrow drawer', "!q('.rb-cover').hidden&&!q('.rb-right').hidden&&q('.rb-list').inert");
+  await snap('record-drawer');
+  await cmd("key('.rb-close','Escape')");
+  win.setContentSize(1440, 900);
+  await delay(160);
   await cmd("click('#search-view-global')");
   await ready();
   await verify('logs and return', "q('#app-search-query').value==='合約'");
@@ -272,6 +377,46 @@ async function check(c) {
   if (process.platform === 'linux' && panel.getContentSize()[0] < 320) panel.setContentSize(640, 640);
   await delay(250);
   await snap('floating', floating);
+  await ev("key('article','F10',{shiftKey:true})", floating);
+  test(await ev("!!q('#q-menu [role=menuitem]')", floating), 'floating action menu');
+  await ev("key('#q-menu button','Escape')", floating);
+  test(await ev("!q('#q-menu')&&document.activeElement.tagName==='ARTICLE'", floating), 'restore result focus');
+  await ev("key('article',' ')", floating);
+  test(await ev("!!q('.inside:not([hidden])')", floating), 'expand floating row');
+  await ev("key('article','Escape')", floating);
+  await ev("click('#q-date')", floating);
+  await ev("button('#floating-date-presets','最近 7 天').click()", floating);
+  await until("!!q('#floating-search-results article')", floating);
+  test(
+    await ev("q('#q-date').innerText.includes('最近 7 天')&&q('#date-panel').hidden", floating),
+    'floating date presets'
+  );
+  await ev("click('#q-advanced')", floating);
+  await snap('floating-advanced', floating);
+  await ev("key('body','Escape')", floating);
+  await ev(
+    "((s)=>{s.value='records';s.dispatchEvent(new Event('change',{bubbles:true}))})(q('#floating-search-kind'))",
+    floating
+  );
+  await until("all('article').length===25", floating);
+  await ev("button('.group','下一頁').click()", floating);
+  await until("all('article').length>0&&all('article').length<25", floating);
+  await ev("click('#q-table')", floating);
+  await ev(
+    "((s)=>{s.value='selected';s.dispatchEvent(new Event('change',{bubbles:true}))})(q('#floating-criteria-tableMode'))",
+    floating
+  );
+  await ev("click('#q-none')", floating);
+  await until("!!q('.empty')&&q('#floating-search-status').innerText.includes('0 項')", floating);
+  test(await ev("!q('article')&&!q('#q-actions button')", floating), 'floating paging and empty restricted tables');
+  await ev("key('body','Escape')", floating);
+  await ev("click('#q-settings')", floating);
+  await until("!!q('dialog[open] [aria-label=搜尋設定分類]')");
+  await verify(
+    'floating settings open on correct tab',
+    "q('dialog[open] [aria-label=搜尋設定分類] [aria-pressed=true]')?.innerText.includes('浮動搜尋')"
+  );
+  await cmd("button('dialog[open]','取消').click()");
   await ev("key('body','Escape')", floating);
   test(!errors.length, 'no renderer errors');
   fs.writeFileSync(dest + '.json', JSON.stringify({ scale, steps, version: app.getVersion() }, null, 2));

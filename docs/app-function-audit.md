@@ -1,8 +1,8 @@
 # 應用程式功能與模組盤點
 
-版本：v1.215.0。以 `npm run audit:functions` 重新產生。
+版本：v1.215.1。以 `npm run audit:functions` 重新產生。
 
-讀取 src 全部 381 個 JS／HTML／CSS 檔案；核對 17 個頁面、7 個工具入口、31 項功能導覽與 252 個介面／桌面偏好。
+讀取 src 全部 384 個 JS／HTML／CSS 檔案；核對 17 個頁面、7 個工具入口、31 項功能導覽與 252 個介面／桌面偏好。
 
 ## 盤點與整合結果
 
@@ -369,7 +369,7 @@
 | [tool-overlay.js](../src/tool-overlay.js) | `close`、`closeForParent`、`closeLogs`、`constructor`、`control`、`desiredTopmost`、`invalidate`、`layout`、`open`、`owner`、`payload`、`record`、`recover`、`refresh`、`restore`、`save`、`setPinned`、`switchTab`、`syncTopmost`、`updateSettings` |
 | [tool-preferences.js](../src/tool-preferences.js) | `value` |
 | [tool-views-model.js](../src/tool-views-model.js) | `configuration`、`dateValue`、`firstField`、`followUpField`、`logDay`、`logDetail`、`logRecord`、`logValue`、`paginate`、`pinnedRows`、`snippetRows`、`viewData` |
-| [tool-views-ui.js](../src/tool-views-ui.js) | `act`、`applyPinnedOnly`、`arrow`、`button`、`card`、`choices`、`day`、`detailFields`、`field`、`go`、`hasLogFilters`、`label`、`load`、`logRow`、`mount`、`node`、`pinButton`、`reloadField`、`reminderButton`、`render`、`renderLogChips`、`renderLogDetail`、`renderMonth`、`renderPins`、`saveLogFilters`、`setWindowPin`、`showRows`、`toggle`、`updateFilterSummary` |
+| [tool-views-ui.js](../src/tool-views-ui.js) | `act`、`arrow`、`button`、`card`、`choices`、`field`、`go`、`load`、`mount`、`node`、`reloadField`、`render`、`renderMonth`、`showRows` |
 | [tool-views.css](../src/tool-views.css) | 版面、主題與互動狀態樣式 |
 | [windows-context-menu.js](../src/windows-context-menu.js) | `command`、`favoriteArguments`、`invoke`、`setEnabled`、`status`、`supported`、`validFavoritePaths` |
 | [windows-file-icons.js](../src/windows-file-icons.js) | `byExtension`、`close`、`copyArchives`、`fail`、`get`、`local`、`request`、`reveal`、`start` |
@@ -381,12 +381,12 @@
 | --- | --- |
 | [app-search-model.js](../src/app-search-model.js) | `addEdge`、`addPath`、`cell`、`displayName`、`owners`、`pathKey`、`recordItem`、`search`、`stringify` |
 | [app-search-overview.js](../src/app-search-overview.js) | `create`、`file`、`links`、`push`、`record`、`ref`、`sorter` |
-| [app-search.js](../src/app-search.js) | `actions`、`activate`、`active`、`apply`、`busy`、`cancel`、`change`、`changed`、`chip`、`choose`、`clear`、`close`、`controls`、`current`、`deactivate`、`draw`、`empty`、`feedback`、`file`、`guarded`、`init`、`invalidate`、`keydown`、`open`、`options`、`overlay`、`pager`、`resetPages`、`run`、`searchFor`、`section`、`select`、`settings`、`settingsChanged`、`show`、`side`、`small`、`syncLayout`、`syncSelection`、`toggle`、`toggleSide`、`turn`、`typing`、`visit` |
+| [app-search.js](../src/app-search.js) | `$`、`actions`、`activate`、`active`、`apply`、`busy`、`cancel`、`change`、`changed`、`chip`、`choose`、`clear`、`close`、`controls`、`current`、`deactivate`、`draw`、`empty`、`feedback`、`file`、`guarded`、`init`、`invalidate`、`keydown`、`open`、`options`、`overlay`、`pager`、`resetPages`、`run`、`searchFor`、`section`、`select`、`settings`、`settingsChanged`、`show`、`side`、`small`、`syncLayout`、`syncSelection`、`toggle`、`toggleSide`、`turn`、`typing`、`visit` |
 | [calendar-scope-settings.js](../src/calendar-scope-settings.js) | `$`、`init`、`refresh`、`render`、`sync` |
 | [calendar-scope.js](../src/calendar-scope.js) | `allows`、`normalize` |
 | [floating-search-preload.js](../src/floating-search-preload.js) | `listen`、`listener` |
 | [floating-search-state.js](../src/floating-search-state.js) | `normalize`、`tablePresets` |
-| [floating-search-ui.js](../src/floating-search-ui.js) | `$`、`act`、`button`、`changed`、`filterChanged`、`lock`、`navigateResults`、`node`、`persistConditions`、`readFilters`、`receiveSettings`、`render`、`renderDatePresets`、`renderFilters`、`renderTablePresets`、`run`、`state`、`updateFilterSummary` |
+| [floating-search-ui.js](../src/floating-search-ui.js) | `$`、`button`、`changed`、`clear`、`close`、`closeMenu`、`closePanels`、`expand`、`exposed`、`filterChanged`、`hit`、`invalidate`、`lock`、`makeControl`、`more`、`node`、`persistConditions`、`readFilters`、`receiveSettings`、`render`、`renderDatePresets`、`renderFilters`、`renderTablePresets`、`reset`、`resultRow`、`row`、`run`、`savedMessage`、`select`、`showMenu`、`showMessage`、`showPanel`、`start`、`state`、`syncPicks`、`updateFilterSummary`、`value` |
 | [floating-search.css](../src/floating-search.css) | 版面、主題與互動狀態樣式 |
 | [floating-search.html](../src/floating-search.html) | 視窗／頁面結構及本機資源引用 |
 | [floating-search.js](../src/floating-search.js) | `action`、`anchoredBounds`、`close`、`constructor`、`data`、`destroy`、`invalidate`、`owns`、`saveState`、`targetOpened`、`updateSettings` |
@@ -399,13 +399,16 @@
 | [reminder-attention.css](../src/reminder-attention.css) | 版面、主題與互動狀態樣式 |
 | [reminder-attention.html](../src/reminder-attention.html) | 視窗／頁面結構及本機資源引用 |
 | [reminder-attention.js](../src/reminder-attention.js) | `action`、`close`、`data`、`destroyWindow`、`dismiss`、`due`、`key`、`owns`、`present`、`pulse`、`refresh`、`suppress`、`sync` |
-| [search-215-panels.js](../src/search-215-panels.js) | `block`、`changes`、`commit`、`dirty`、`discard`、`field`、`floating`、`keys`、`load`、`match`、`open`、`prefs`、`refresh`、`scope`、`sources` |
+| [search-215-panels.js](../src/search-215-panels.js) | `block`、`changes`、`commit`、`dirty`、`discard`、`field`、`floating`、`keys`、`load`、`manage`、`match`、`open`、`prefs`、`refresh`、`scope`、`sources` |
 | [search-215-results.js](../src/search-215-results.js) | `badge`、`canOpen`、`commands`、`create`、`describe`、`destination`、`details`、`fact`、`fields`、`fileId`、`files`、`highlight`、`key`、`name`、`pad`、`pathItem`、`preview`、`references`、`related`、`row`、`rowMenu`、`section`、`stamp`、`subline`、`tags`、`tile`、`zoom` |
-| [search-215-ui.js](../src/search-215-ui.js) | `$`、`adjust`、`attr`、`bindMenus`、`btn`、`check`、`choices`、`effective`、`el`、`grow`、`hideMenu`、`hint`、`ic`、`icon`、`label`、`layoutPrefs`、`mark`、`menu`、`modal`、`prefKey`、`pressed`、`resizer`、`saveLayout`、`svg`、`toast`、`validWidth` |
+| [search-215-ui.js](../src/search-215-ui.js) | `$`、`adjust`、`attr`、`bindMenus`、`btn`、`check`、`choices`、`effective`、`el`、`grow`、`hideMenu`、`hint`、`ic`、`icon`、`label`、`layoutPrefs`、`mark`、`menu`、`modal`、`prefKey`、`pressed`、`resizer`、`saveLayout`、`show`、`svg`、`toast`、`validWidth` |
 | [search-215.css](../src/search-215.css) | 版面、主題與互動狀態樣式 |
 | [search-criteria-settings.js](../src/search-criteria-settings.js) | `$`、`changed`、`init`、`node`、`refresh`、`render` |
 | [search-criteria.js](../src/search-criteria.js) | `date`、`inRange`、`normalize`、`summary` |
 | [search-date-presets.js](../src/search-date-presets.js) | `entry`、`fail`、`iso`、`normalize`、`range`、`validDate` |
+| [search-excerpt.js](../src/search-excerpt.js) | `compact`、`create`、`excerpt` |
+| [search-records.css](../src/search-records.css) | 版面、主題與互動狀態樣式 |
+| [search-records.js](../src/search-records.js) | `action`、`actionsFor`、`activate`、`activeRow`、`adjust`、`apply`、`applyDates`、`button`、`cancel`、`changeView`、`chip`、`choose`、`cleared`、`close`、`closeDetail`、`closeDrawer`、`columns`、`commit`、`date`、`dates`、`detail`、`dispose`、`drawTools`、`field`、`fill`、`foldMenu`、`group`、`hl`、`icon`、`item`、`keyHelp`、`labelCount`、`layout`、`line`、`load`、`memory`、`modal`、`moreFilters`、`mount`、`names`、`narrow`、`notify`、`options`、`overview`、`page`、`paint`、`parent`、`persist`、`pin`、`popup`、`preferencesChanged`、`range`、`render`、`renderRows`、`resize`、`rowView`、`select`、`set`、`settings`、`sideToggle`、`sidebar`、`stickerMenu`、`tick`、`tile`、`toggle`、`typing`、`update`、`visible`、`zoom` |
 | [search-table-presets-settings.js](../src/search-table-presets-settings.js) | `$`、`action`、`apply`、`init`、`node`、`render` |
 ### 檔案與工具箱
 

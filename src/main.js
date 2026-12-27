@@ -687,6 +687,11 @@ app.whenReady().then(() => {
     }:null;
     return floatingSearchController().open(query,{anchor});
   }
+  ipcMain.handle('floating-search-settings',(event,tab)=>loggedInvocation('floating-search','floating-search-settings',()=>{
+    if(!floatingSearch?.owns(event)||!desktop.settings.floatingGlobalSearch||!['float','presets'].includes(tab))throw new Error('無法開啟搜尋設定');
+    focusMain();
+    send(win,'studio-search-target',{kind:'search-settings',tab});
+  }));
   handle('studio-search-target-opened',(_,requestId)=>floatingSearch?.targetOpened(requestId)??false);
   for(const [channel,method] of [['floating-search-get','data'],['floating-search-state-save','saveState'],['floating-search-run','search'],['floating-search-action','action'],['floating-search-close','close']])ipcMain.handle(channel,(event,...args)=>loggedInvocation('floating-search',channel,()=>{if(!floatingSearch?.owns(event))throw new Error('不受信任的搜尋面板來源');return floatingSearch[method](...args);}));
   for(const [channel,method] of [['floating-capture-get','data'],['floating-capture-preview','preview'],['floating-capture-commit','commit'],['floating-capture-save','save'],['floating-capture-choose','choose'],['floating-capture-clear','clearAttachments'],['floating-capture-attach','addAttachments'],['floating-capture-close','close']])ipcMain.handle(channel,(event,...args)=>loggedInvocation('capture',channel,()=>{if(!capture?.owns(event))throw new Error('不受信任的浮動表單來源');return capture[method](...args);}));
@@ -1529,6 +1534,11 @@ app.whenReady().then(() => {
   }));
   ipcMain.handle('tool-overlay-log-record',(event,context,action,id,pinned)=>overlayAction(event,({config})=>{
     if(config.kind!=='logs'||context!==require('./log-view-settings-model').logFilterKey(config))throw new Error('查看紀錄已切換，請重新選擇');
+    if(action==='settings'){
+      focusMain();
+      send(win,'studio-search-target',{kind:'log-settings'});
+      return;
+    }
     const model=require('./tool-views-model'),doc=notesStore().get().document;
     const record=model.logRecord(doc,config,desktop.settings.logView,id);
     if(action==='pin'){

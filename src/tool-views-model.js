@@ -102,8 +102,16 @@ function viewData(doc,reminders,snippets,config,filters={},logView,logPins){
  });
  const pinned=logPins&&pinnedRows(doc,records,tables,logPins,filters,settings);
  const {previewLines,showCount,showEmptyPins,showWindowPin}=settings;
+ const groups=new Map(doc.areas.map(group=>[group.id,group]));
+ const amounts=new Map();
+ if(showCount)for(const r of records)amounts.set(r.sheetId,(amounts.get(r.sheetId)||0)+1);
+ const tableInfo=tables.map(({id,name,areaId})=>{
+  const group=groups.get(areaId);
+  return {id,name,areaId,area:group?.name||'未分組',master:group?.masterSheetId===id,
+    ...(showCount?{count:amounts.get(id)||0}:{})};
+ });
  return {...paginate(rows),...(pinned?{pinned,filterError}:{}),sort,layout,presentation:{previewLines,showCount,showEmptyPins,showWindowPin},restricted:!config.sheetId&&settings.scope==='selected',
-  tables:tables.map(({id,name})=>({id,name})),sheetId:table?.id,
+  tables:tableInfo,sheetId:table?.id,followUp:followUp?.label||'',
   masters:masters.map(({id,title})=>({id,title})),masterRequired:Boolean(parent&&config.scope==='master'),
   dateFields:dateFields.map(({id,label})=>({id,label})),
   stateFields:stateFields.map(({id,label})=>({id,label})),states,checkbox:stateField?.type==='checkbox'};
@@ -133,7 +141,7 @@ function pinnedRows(doc,records,tables,ids,filters,settings){
    .filter(field=>field.value);
   const parent=M.parentField(doc,table);
   const context=parent?(record.values[parent.id]||[]).map(id=>byId.get(id)?.title).filter(Boolean).join('、'):'';
-  rows.push({id,title:record.title,sheet:table.name,markers,context,date:logDay(record,explicit,followUp),summary:record.notes.slice(0,800)});
+  rows.push({id,title:record.title,sheet:table.name,markers,context,tags:record.tags.slice(0,3),tagCount:record.tags.length,date:logDay(record,explicit,followUp),summary:record.notes.slice(0,800)});
  }
  return rows;
 }

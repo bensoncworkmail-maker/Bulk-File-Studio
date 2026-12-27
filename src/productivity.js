@@ -675,14 +675,23 @@
  }
  let logView,pendingLogs;
  function openLogs(reset=false){
-  const config=pendingLogs||{kind:'logs'};
+  const requested=pendingLogs;
+  const config=requested||{kind:'logs'};
   pendingLogs=null;
-  if(!reset&&logView&&config.sheetId===undefined){logView.refresh();return;}
+  if(!reset&&logView&&!requested){logView.activate();return;}
   logView?.dispose();
   logView=window.toolViewsUI?.mount($('logs-page'),{
    data:filters=>api.viewData(config,filters),
    clearScope:config.sheetId?()=>openLogs(true):null,
    logDetail:id=>api.logDetail(config,id),
+   openMini:()=>api.openOverlay(config),
+   file:(item,action,notify)=>window.appSearchUI.file(item,action,notify),
+   showFileActions:()=>window.appSearchUI.showFileActions(),
+   openSearch:()=>window.appSearchUI.openFloating(),
+   pin:id=>window.stickersAPI.pin('workspace',{id}),
+   settings:()=>window.desktopAPI.get(),
+   tables:()=>window.desktopAPI.quickActionOptions(),
+   configure:logView=>window.desktopAPI.configure({logView}),
    action:(action,id)=>action==='reminder'?window.recordRemindersUI.open(id):window.notesUI.openSearchTarget('record',id)
   },config);
  }
@@ -1086,13 +1095,14 @@
   });
   for(const id of ['productivity-preview','notes-menu-preview'])$(id).addEventListener('click',()=>choosePreview());$('document-preview-close').addEventListener('click',()=>$('document-preview-dialog').close());$('document-preview-dialog').addEventListener('close',()=>$('document-preview-content').replaceChildren());
   let logSettings;
+  window.desktopAPI.get().then(prefs=>{logSettings??=JSON.stringify(prefs.logView)}).catch(()=>{});
   const backupTick=async()=>{if(busy||callbacks.isBusy()||!api.backupTick)return;try{const value=await api.backupTick(configuration());if(value.created){dirty=true;if(backupVisible())await run(load,'已完成定時備份。');}}catch(error){status('定時備份未完成：'+String(error.message||error),true,'backup-status');}};
   setInterval(()=>void backupTick(),60000);void backupTick();
   window.desktopAPI.onChanged(({settings})=>{
    if(!settings)return;
    applyToolSplitWidths(settings);if(state){state.preferences=settings;planning?.update(state);}
    const next=JSON.stringify(settings.logView);
-   if(next!==logSettings)logView?.refresh();
+   if(next!==logSettings)logView?.preferencesChanged(settings.logView);
    logSettings=next;
   });
   const changed=()=>{
@@ -1117,7 +1127,7 @@
   const install=$('snippet-browser-setup');
   install?.addEventListener('click',()=>void run(()=>api.setupBrowserSnippets(),()=> '擴充功能資料夾已開啟，請在瀏覽器載入。'));
  }
- window.productivityUI=Object.freeze({refreshSnippets:load,invalidate:()=>{dirty=true;},init,openFileRules,leaveRules,isBusy:()=>busy,isWorking:()=>busy||window.workflowHub?.canLeave?.()===false,openLogs,snippetPicker,openSnippet,openSection,ruleSources,currentSection:()=>section,workflowReady:()=>{if(!$('productivity-page').classList.contains('hidden'))show(section);},canLeave:view=>{
+ window.productivityUI=Object.freeze({openLogSettings:()=>logView?.settings(),refreshSnippets:load,invalidate:()=>{dirty=true;},init,openFileRules,leaveRules,isBusy:()=>busy,isWorking:()=>busy||window.workflowHub?.canLeave?.()===false,openLogs,snippetPicker,openSnippet,openSection,ruleSources,currentSection:()=>section,workflowReady:()=>{if(!$('productivity-page').classList.contains('hidden'))show(section);},canLeave:view=>{
   if(busy||window.workflowHub?.canLeave?.()===false)return false;
   return !view||!Object.hasOwn(T.pages,view)||T.parent(section)===view||canSwitch(view);
  },activate,activateBackup,previewPath:choosePreview,previewLink:async(recordId,index)=>showPreview(await run(()=>api.previewLink(recordId,index)))});

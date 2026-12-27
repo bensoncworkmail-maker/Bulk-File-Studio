@@ -1,6 +1,9 @@
 'use strict';
 (() => {
   const icons = {
+    bell: 'M5 10a7 7 0 0 1 14 0v5l2 3H3l2-3ZM10 21h4',
+    mail: 'M3 5h18v14H3ZM3 6l9 7 9-7',
+    clock: 'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20Zm0 4v6l4 2',
     layers: 'M2 7 12 2l10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5',
     menu: 'M4 6h16M4 12h16M4 18h16',
     left: 'M3 4h18v16H3zM10 4v16M16 10l-2 2 2 2',
@@ -292,10 +295,10 @@
     );
   }
   const prefName = 'bfs-search-layout-v1';
-  function layoutPrefs() {
+  function layoutPrefs(key = prefName) {
     let p;
     try {
-      p = JSON.parse(localStorage.getItem(prefName)) || {};
+      p = JSON.parse(localStorage.getItem(key)) || {};
     } catch {
       p = {};
     }
@@ -309,25 +312,25 @@
     };
   }
   const validWidth = (n, min, max, initial) => (Number.isFinite(n) ? Math.round(Math.min(max, Math.max(min, n))) : initial);
-  function saveLayout({ side, wide, left, pin, mode, density }) {
+  function saveLayout({ side, wide, left, pin, mode, density }, key = prefName, report = toast) {
     // Explicit allowlist: no query, result, file path, or temporary filter reaches storage.
     try {
-      localStorage.setItem(prefName, JSON.stringify({ side, wide, left, pin, mode, density }));
+      localStorage.setItem(key, JSON.stringify({ side, wide, left, pin, mode, density }));
     } catch {
-      toast('版面僅於本次使用生效');
+      report('版面僅於本次使用生效');
     }
   }
-  function resizer(handle, layout, key, min, max, initial, sign, update) {
+  function resizer(handle, layout, key, min, max, initial, sign, update, {persist = saveLayout, step = 10, home = initial} = {}) {
     let drag = null;
     attr(handle, { 'aria-valuemin': min, 'aria-valuemax': max, 'aria-valuenow': layout[key] });
     const adjust = (n, save = true) => {
       layout[key] = validWidth(n, min, max, initial);
       handle.setAttribute('aria-valuenow', layout[key]);
       update();
-      if (save) saveLayout(layout);
+      if (save) persist(layout);
     };
     handle.addEventListener('keydown', (e) => {
-      const next = { Home: initial, End: max, ArrowRight: layout[key] + sign * 10, ArrowLeft: layout[key] - sign * 10 }[
+      const next = { Home: home, End: max, ArrowRight: layout[key] + sign * step, ArrowLeft: layout[key] - sign * step }[
         e.key
       ];
       if (next !== undefined) {
@@ -350,7 +353,7 @@
     handle.addEventListener('lostpointercapture', () => {
       drag = null;
       handle.classList.remove('active');
-      saveLayout(layout);
+      persist(layout);
     });
   }
   window.searchStudio = Object.freeze({

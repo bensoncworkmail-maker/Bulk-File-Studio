@@ -28,7 +28,7 @@
     <link rel="stylesheet" href="tool-views.css">
     <link rel="stylesheet" href="operation-ui.css"><link rel="stylesheet" href="workflow-hub.css">
     <script src="operation-ui.js" defer></script>
-  <link rel="stylesheet" href="graphite-theme.css"><link rel="stylesheet" href="text-compare.css"><link rel="stylesheet" href="prompt-builder.css"><link rel="stylesheet" href="record-browser.css"><link rel="stylesheet" href="floating-workspace.css"><link rel="stylesheet" href="search-215.css">
+  <link rel="stylesheet" href="graphite-theme.css"><link rel="stylesheet" href="text-compare.css"><link rel="stylesheet" href="prompt-builder.css"><link rel="stylesheet" href="record-browser.css"><link rel="stylesheet" href="floating-workspace.css"><link rel="stylesheet" href="search-215.css"><link rel="stylesheet" href="search-records.css">
   </head>
   <body>
     <div id="w-menu" popover="auto"></div><dialog id="w-reader-dialog" class="modal" aria-label="全文閱讀"><div class="ad-main"></div></dialog><dialog id="w-dialog" aria-label="工作區顯示設定"></dialog>
@@ -870,7 +870,7 @@
       <section id="search-page" class="settings-page app-search-page hidden" aria-label="搜尋與紀錄">
         <nav id="gs-nav" class="notes-tools search-view-navigation" aria-label="搜尋與紀錄">
           <button id="search-view-global" type="button" class="btn btn-secondary" aria-controls="search-content" aria-pressed="true">全域搜尋</button>
-          <button id="search-view-logs" type="button" class="btn btn-secondary" aria-controls="logs-page" aria-pressed="false">查看紀錄</button>
+          <button id="search-view-logs" type="button" class="btn btn-secondary" aria-controls="logs-page" aria-pressed="false" title="紀錄瀏覽（原查看紀錄）">紀錄瀏覽</button>
         </nav>
         <div id="search-content" class="app-search-content">
           <div id="gs-workspace">
@@ -890,7 +890,7 @@
             <div id="gs-main">
               <section id="gs-top" aria-label="全域搜尋">
                 <div class="line" id="gs-title">
-                  <div class="pages"><h1 id="app-search-title">全域搜尋</h1><span class="bar"></span><div id="gs-navSlot"></div></div>
+                  <div class="pages"><h1 class="sr" id="app-search-title">全域搜尋</h1><div id="gs-navSlot"></div></div>
                   <span class="grow"></span><div id="gs-actions" class="line"></div>
                 </div>
                 <div id="gs-form" role="search">
@@ -925,7 +925,7 @@
           <div id="gs-pop" role="menu" hidden></div>
           <div id="gs-toast" role="status" hidden></div>
         </div>
-        <section id="logs-page" class="productivity-page tool-view hidden" aria-label="查看紀錄"></section>
+        <section id="logs-page" class="hidden" aria-label="紀錄瀏覽"></section>
       </section>
       <section id="notes-page" class="notes-page hidden" aria-labelledby="notes-title">
         <div id="w-welcome" hidden></div>
@@ -1200,7 +1200,7 @@
               </button>
               <button id="settings-tab-planning" class="btn btn-ghost" role="tab" aria-controls="settings-panel-planning" aria-selected="false" tabindex="-1">
                 <span class="settings-category-icon" aria-hidden="true">▦</span>
-                <span class="settings-category-copy"><strong>日曆與紀錄</strong><small>月曆與查看紀錄預設</small></span>
+                <span class="settings-category-copy"><strong>日曆與紀錄</strong><small>月曆與紀錄瀏覽預設</small></span>
               </button>
               <button id="settings-tab-sharing" class="btn btn-ghost" role="tab" aria-controls="settings-panel-sharing" aria-selected="false" tabindex="-1">
                 <span class="settings-category-icon" aria-hidden="true">⇄</span>
@@ -1761,7 +1761,7 @@
                   <p class="rule-hint">日期格先顯示行程的紀錄名稱。開啟後，所屬主紀錄會另列在下方。點選日期可查看完整行程。</p>
                 </section>
                 <section class="settings-card">
-                  <h2>查看紀錄</h2>
+                  <h2>紀錄瀏覽（原查看紀錄）</h2>
                   <p class="rule-hint">設定主視窗與浮動紀錄的預設表格、排序、正文預覽及顯示項目。指定單一表格的浮動快捷仍直接開啟該表格。</p>
                   <form id="log-settings-form">
                     <fieldset>
@@ -2143,7 +2143,7 @@
                       <option value="favorites">我的收藏</option><option value="tracking">Everything 追蹤</option>
                       <option value="notes">資料工作區</option>
                       <option value="search">全域搜尋</option>
-                      <option value="more">更多頁面</option><option value="planning">日曆／看板</option><option value="logs">查看紀錄</option>
+                      <option value="more">更多頁面</option><option value="planning">日曆／看板</option><option value="logs">紀錄瀏覽</option>
                     </select>
                   </label>
                   <label class="check-row">
@@ -3702,7 +3702,7 @@
     <script src="search-215-panels.js" defer></script>
     <script src="search-215-results.js" defer></script>
     <script src="app-search.js" defer></script>
-    <script src="workflow-model.js" defer></script><script src="organize-condition-editor.js" defer></script><script src="productivity-model.js" defer></script><script src="tool-views-ui.js" defer></script><script src="snippet-picker-model.js" defer></script><script src="snippet-picker-settings.js" defer></script><script src="calendar-scope.js" defer></script><script src="calendar-scope-settings.js" defer></script><script src="log-view-settings.js" defer></script><script src="dialog-sizes.js" defer></script><script src="planning-view.js" defer></script><script src="snippet-workspace.js" defer></script><script src="productivity.js" defer></script>
+    <script src="workflow-model.js" defer></script><script src="organize-condition-editor.js" defer></script><script src="productivity-model.js" defer></script><script src="search-records.js" defer></script><script src="tool-views-ui.js" defer></script><script src="snippet-picker-model.js" defer></script><script src="snippet-picker-settings.js" defer></script><script src="calendar-scope.js" defer></script><script src="calendar-scope-settings.js" defer></script><script src="log-view-settings.js" defer></script><script src="dialog-sizes.js" defer></script><script src="planning-view.js" defer></script><script src="snippet-workspace.js" defer></script><script src="productivity.js" defer></script>
     <script src="layout-editor.js" defer></script><script src="function-directory.js" defer></script><script src="home.js" defer></script><script src="user-guide-model.js" defer></script><script src="user-guide-ui.js" defer></script><script src="app-help.js" defer></script>
     <script src="search-table-presets-settings.js" defer></script><script src="floating-date-settings.js" defer></script><script src="search-criteria-settings.js" defer></script><script src="sticker-settings.js" defer></script><script src="renderer.js" defer></script>
   <dialog id="operation-dialog" class="operation-dialog" aria-labelledby="operation-title" aria-describedby="operation-detail"><span class="operation-spinner" aria-hidden="true"></span><h2 id="operation-title">正在處理…</h2><p id="operation-detail" role="status" aria-live="polite"></p><ul id="operation-list" hidden></ul><button id="operation-cancel-move" hidden type="button" class="btn btn-ghost">取消尚未套用的搬移</button><small>開始套用路徑後會完成整批；取消會在安全檢查點生效。</small></dialog>

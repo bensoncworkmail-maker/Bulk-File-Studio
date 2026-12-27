@@ -184,11 +184,11 @@
       executing = false;
     }
   }
-  async function file(t, method) {
+  async function file(t, method, report = toast) {
     if (pending || executing) return;
     if (method === 'copy') {
       await api.copyPath(t.path);
-      toast('已複製路徑');
+      report('已複製路徑');
       return;
     }
     const id = fileId(t);
@@ -202,7 +202,7 @@
       await window.favoritesAPI[method](id, t.path);
     } catch (error) {
       feedback(error.message);
-      toast(error.message);
+      report(error.message);
     } finally {
       executing = false;
     }
@@ -888,6 +888,15 @@
         callbacks.showFailure('請先完成目前編輯', new Error('搜尋結果尚未開啟；未儲存內容已保留。'));
         return;
       }
+      if (item.kind === 'log-settings') {
+        if (!document.querySelector('dialog[open]') && window.favoritesUI.show('logs')) window.productivityUI.openLogSettings();
+        return;
+      }
+      if (item.kind === 'search-settings' && ['float','presets'].includes(item.tab)) {
+        if (document.querySelector('dialog[open]') || !window.favoritesUI.show('search')) return;
+        settings(false, item.tab);
+        return;
+      }
       Promise.resolve()
         .then(() => open(item))
         .then((opened) => {
@@ -905,6 +914,7 @@
       ['keyHints', 'key'],
       ['floating', 'float'],
       ['collapse', 'left'],
+      ['search-view-global', 'search'],
       ['search-view-logs', 'history']
     ])
       $(id).prepend(ic(i));
@@ -981,5 +991,5 @@
     category = 'all';
     changed();
   }
-  window.appSearchUI = Object.freeze({ init, searchFor, activate, deactivate, settingsChanged });
+  window.appSearchUI = Object.freeze({ init, searchFor, activate, deactivate, settingsChanged, file, showFileActions: () => panels.prefs().searchFileActions !== false, openFloating: () => { if (!guarded()) return api.openFloating(''); } });
 })();
