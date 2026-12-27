@@ -275,7 +275,7 @@ const readHistory = () => {
 };
 const saveHistory = history => writeHistory(historyFile(),history,fs);
 
-function searchLocalData(query,options,transient){const warnings=[];let document={areas:[],sheets:[],records:[]},tools={views:[],templates:[]};try{document=notesStore().get().document;}catch(error){warnings.push('工作區讀取失敗：'+error.message);}try{tools=toolsStore().get();}catch(error){warnings.push('檢視／範本讀取失敗：'+error.message);}return {...require('./app-search-model').search({document,favorites:favorites.read().items,tools,transient:transient||{}},query,{...options,criteria:options?.criteria??desktop.settings.globalSearchCriteria,includeAreas:false}),warnings};}
+function searchLocalData(query,options,transient){const warnings=[];let document={areas:[],sheets:[],records:[]},tools={views:[],templates:[]};try{document=notesStore().get().document;}catch(error){warnings.push('工作區讀取失敗：'+error.message);}try{tools=toolsStore().get();}catch(error){warnings.push('檢視／範本讀取失敗：'+error.message);}return {...require('./app-search-model').search({document,favorites:favorites.read().items,tools,transient:transient||{}},query,{...options,display:desktop.settings.searchDisplay,criteria:options?.criteria??desktop.settings.globalSearchCriteria,includeAreas:false}),warnings};}
 function floatingSearchController(){
  if(!floatingSearch)floatingSearch=new(require('./floating-search').FloatingSearch)({BrowserWindow,screen,secureWindow,remember:window=>rememberAuxSize('search',window),settings:()=>desktop.settings,saveConditions:value=>{if(!desktop.settings.floatingSearchRememberConditions)return {saved:false};const settings=desktop.update({floatingSearchLastState:value});send(win,'desktop-settings-changed',{settings});return {saved:true};},tables:()=>{const doc=notesStore().get().document;return doc.sheets.filter(sheet=>!sheet.deletedAt).map(sheet=>({id:sheet.id,name:sheet.name,parentSheetId:require('./notes-model').parentField(doc,sheet)?.targetSheetId||null}));},parent:()=>{if(!floating||floating.isDestroyed())showFloating();return floating;},returnFocus:()=>{if(floating&&!floating.isDestroyed()&&floating.isVisible())floating.focus();},favorites,run:searchLocalData,copy:value=>clipboard.writeText(value),visit:(item,requestId)=>{const M=require('./notes-model');if(['record','sheet'].includes(item.kind)){const doc=notesStore().get().document;if(item.kind==='record'&&!doc.records.some(record=>record.id===item.id&&M.live(doc,record))||item.kind==='sheet'&&!doc.sheets.some(sheet=>sheet.id===item.id&&!sheet.deletedAt))throw new Error('資料已移除，請重新搜尋');}if(item.kind==='favorite')favorites.get(item.id);focusMain();const target=win,payload=requestId?{...item,requestId}:item;if(target.webContents.isLoadingMainFrame?.())target.webContents.once('did-finish-load',()=>send(target,'studio-search-target',payload));else send(target,'studio-search-target',payload);},fileAction:async(action,item)=>{if(fileOperationBusy)throw new Error('檔案操作進行中，請稍後再試');return require('./intranet-path').withIntranetPaths([require('./notes-location-links').locationPath(item.path)],async()=>{if(action==='show'){require('./favorites-store').inspectPath(item.path);shell.showItemInFolder(item.path);return;}await require('./notes-location-links').safeLocationOpen(item.path);const error=await shell.openPath(item.path);if(error)throw new Error(error);});}});return floatingSearch;
 }
@@ -688,7 +688,7 @@ app.whenReady().then(() => {
     return floatingSearchController().open(query,{anchor});
   }
   ipcMain.handle('floating-search-settings',(event,tab)=>loggedInvocation('floating-search','floating-search-settings',()=>{
-    if(!floatingSearch?.owns(event)||!desktop.settings.floatingGlobalSearch||!['float','presets'].includes(tab))throw new Error('無法開啟搜尋設定');
+    if(!floatingSearch?.owns(event)||!desktop.settings.floatingGlobalSearch||!['float','presets','fields','quick'].includes(tab))throw new Error('無法開啟搜尋設定');
     focusMain();
     send(win,'studio-search-target',{kind:'search-settings',tab});
   }));
@@ -1156,12 +1156,13 @@ app.whenReady().then(() => {
     if(Object.hasOwn(patch,'calendarScope'))require('./calendar-scope').normalize(patch.calendarScope,true);
     if(Object.hasOwn(patch,'desktopStickers'))require('./desktop-sticker-model').settings(patch.desktopStickers,true);
     if(Object.hasOwn(patch,'logView'))require('./log-view-settings-model').normalize(patch.logView,true);
+    if(Object.hasOwn(patch,'searchDisplay'))require('./search-display').normalize(patch.searchDisplay,true);
     if(Object.hasOwn(patch,'globalSearchCriteria'))require('./search-criteria').normalize(patch.globalSearchCriteria,true);
     if(Object.hasOwn(patch,'renameVerification')&&!['fast','full'].includes(patch.renameVerification))throw new Error('改名校驗模式無效');
     if(Object.hasOwn(patch,'favoriteShortcuts')&&patch.favoriteShortcuts!==null)require('./shortcuts').validate(patch.favoriteShortcuts);
     if(Object.hasOwn(patch,'floatingQuickActions'))quickActions.normalize(patch.floatingQuickActions,true);
     if(Object.hasOwn(patch,'floatingDropActionId')&&patch.floatingDropActionId!==''&&!quickActions.ID.test(patch.floatingDropActionId))throw new Error('拖放目標無效');
-    if(Object.hasOwn(patch,'globalSearchCriteria'))floatingSearch?.invalidate();
+    if(Object.hasOwn(patch,'globalSearchCriteria')||Object.hasOwn(patch,'searchDisplay'))floatingSearch?.invalidate();
     if(Object.hasOwn(patch,'floatingToolLayout'))require('./floating-tool-layout').normalize(patch.floatingToolLayout,true);
     const candidate=normalizeDesktop({...previous,...patch});
     const actionBindings=settings=>JSON.stringify(settings.floatingQuickActions.filter(item=>item.shortcut).map(item=>[item.id,item.shortcut]).sort());
@@ -1545,7 +1546,13 @@ app.whenReady().then(() => {
       stickerService.changeRecord(doc,id,pinned);return;
     }
     if(action==='sticker'){if(logStickers.hidden)stickerService.control('show');logStickers.reveal(id);return;}
-    if(action==='detail')return model.logDetail(doc,record);
+    if(action==='detail')return model.logDetail(doc,record,desktop.settings.searchDisplay);
+    if(action==='copy-field'){
+      const d=model.logDetail(doc,record,desktop.settings.searchDisplay);
+      const field=[...d.fields,...d.preview].find(f=>f.id===pinned&&f.copy);
+      if(!field)throw new Error('欄位不可複製或已移除');
+      clipboard.writeText(field.value);return;
+    }
     if(action==='edit'){
       if(!(toolsStore().get().logPins||[]).includes(id))throw new Error('紀錄已取消釘選');
       if(pendingNotesNavigation)throw new Error('請先完成主視窗待開啟的操作');

@@ -293,7 +293,8 @@
     );
   }
   function actions() {
-    const box = $('actions');
+    const box = $('actions'),
+      floating = $('floating');
     const openSide = label(btn('結果類型', 'left', toggleSide, 'flat showTypes'), '展開結果類型');
     box.replaceChildren(openSide);
     if (category !== 'all') box.append(btn('全部結果', 'back', () => choose('all'), 'flat groupTools'));
@@ -317,6 +318,7 @@
       !$('right').hidden ? close() : select(current()?.t, true)
     );
     box.append(
+      floating,
       label(
         btn('搜尋設定', 'settings', () => settings(), 'flat headPrefs'),
         '搜尋設定'
@@ -915,7 +917,7 @@
           window.productivityUI.openLogSettings();
         return;
       }
-      if (item.kind === 'search-settings' && ['float', 'presets'].includes(item.tab)) {
+      if (item.kind === 'search-settings' && ['float', 'presets', 'fields', 'quick'].includes(item.tab)) {
         if (document.querySelector('dialog[open]') || !window.favoritesUI.show('search')) return;
         settings(false, item.tab);
         return;

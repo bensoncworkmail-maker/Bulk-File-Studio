@@ -62,6 +62,7 @@
     target: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
     help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 0 1 6 0c0 3-3 2-3 5m0 3v.2',
     branch: 'M6 4v12q0 3 3 3h10M6 8h13m-3-3 3 3-3 3m0 5 3 3-3 3',
+    layout: 'M3 4h18v16H3zM13 4v16M6 8h4M6 12h4M6 16h2',
     density: 'M4 6h16M4 12h16M4 18h16',
     clock: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 7v5l3 2',
     case: 'M2 19 8 4l6 15M4 14h8m4-3h3q2 0 2 3v5m0-5h-3q-5 2-1 5 2 1 4-2'
@@ -193,9 +194,9 @@
       String(x ?? '')
         .trim()
         .replace(/\n\s*\n+/g, '\n');
-    const add = (k, v) => {
+    const add = (k, v, field) => {
       const value = clean(v);
-      if (value) pairs.push([k, value]);
+      if (value) pairs.push(field?.copy ? [k, value, field] : [k, value]);
     };
     const names = (t.masters || []).map(title);
     if (names.length) {
@@ -218,8 +219,8 @@
     };
     for (const f of t.fields || []) {
       if (t.kind === 'sheet') add(f.label, fieldTypes[f.value] || f.value);
-      else if (!parents.has(clean(f.value)) || !/所屬|關聯|相關|客戶|主檔|主表|parent|client/i.test(f.label))
-        add(f.label, f.value);
+      else if (f.copy || !parents.has(clean(f.value)) || !/所屬|關聯|相關|客戶|主檔|主表|parent|client/i.test(f.label))
+        add(f.label, f.value || (t.hideEmpty === false ? '—' : ''), f);
     }
     if (t.path && (options.includePaths !== false || t.kind === 'path')) add('完整路徑', t.path);
     if (t.kind === 'path') add('引用', t.masterCount + ' 個主檔 · ' + t.recordCount + ' 筆紀錄');
@@ -252,6 +253,62 @@
     if (!t.matchedField) return '';
     if (t.matchedField === '路徑') return '路徑符合';
     return ['標題', '名稱', '收藏名稱'].includes(t.matchedField) ? t.matchedField + '符合' : t.matchedField;
+  }
+  function shortName(name, max = 36) {
+    const text = String(name || '');
+    if (text.length <= max) return text;
+    const tail = Math.max(12, Math.floor(max * 0.45));
+    return text.slice(0, max - tail - 1) + '…' + text.slice(-tail);
+  }
+  function fileName(name, highlight) {
+    const full = String(name || '');
+    if (full.length <= 17) return highlight(full);
+    const suffix = full.slice(-11);
+    return attr(
+      el('span', 'fs-filename', el('span', '', highlight(full.slice(0, -11))), el('span', '', highlight(suffix))),
+      { title: full }
+    );
+  }
+  function locationInfo(path) {
+    const parts = String(path || '')
+      .split(/[\\/]/)
+      .filter(Boolean);
+    return { name: parts.pop() || path, folder: parts.slice(-2).join(' / ') };
+  }
+  async function copyValue(f) {
+    await window.appSearchAPI.copyPath(f.value);
+    toast('已複製' + f.label);
+  }
+  function fieldCopy(f, copy = copyValue) {
+    if (!f?.copy) return null;
+    const b = icon(
+      '複製' + f.label,
+      'copy',
+      (_, e) => {
+        e.stopPropagation();
+        return copy(f);
+      },
+      'flat fs-copy'
+    );
+    b.addEventListener('dblclick', (e) => e.stopPropagation());
+    return b;
+  }
+  function repeatsPreview(t, text) {
+    if (!text) return false;
+    const excerpt = text.replace(/^…|…$/g, '').trim().replace(/\s+/gu, ' ');
+    return (
+      !!excerpt &&
+      t.preview?.slice(0, t.lines || 2).some((f) => f.value && f.value.replace(/\s+/gu, ' ').includes(excerpt))
+    );
+  }
+  function previewLines(t, hl, copy = copyValue) {
+    if (!t.preview?.length) return null;
+    const box = el('div', 'fs-preview');
+    for (const f of t.preview.slice(0, t.lines || 2)) {
+      const text = attr(el('span', 'fs-value', hl(f.value || '—')), { title: f.value });
+      box.append(el('div', 'fs-line', el('span', 'fs-label', f.label), text, fieldCopy(f, copy)));
+    }
+    return box;
   }
   function mark(text, query, sensitive) {
     const span = el('span'),
@@ -487,6 +544,12 @@
     tile,
     detailPairs,
     matchLabel,
+    shortName,
+    fileName,
+    locationInfo,
+    fieldCopy,
+    previewLines,
+    repeatsPreview,
     mark,
     menu,
     hideMenu,

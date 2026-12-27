@@ -1,6 +1,6 @@
 'use strict';
 // Test entry point only. The installed app has no setting to enable automation.
-const { app, dialog, globalShortcut, BrowserWindow } = require('electron');
+const { app, dialog, globalShortcut, BrowserWindow, clipboard } = require('electron');
 const fs = require('node:fs'),
   path = require('node:path'),
   os = require('node:os'),
@@ -13,6 +13,11 @@ app.setPath('userData', home);
 app.setPath('sessionData', home);
 app.setVersion(require('../package.json').version);
 app.requestSingleInstanceLock = () => true;
+// Exercise the actual IPC copy path without altering the system clipboard.
+let copiedText;
+clipboard.writeText = (value) => {
+  copiedText = value;
+};
 globalShortcut.register = () => false;
 dialog.showErrorBox = (title, s) => {
   console.error(title, s);
@@ -39,7 +44,11 @@ assert.equal(favorite.added, 1);
 const save = (sheet, title, values, extra = {}) =>
   db.saveRecord({ sheetId: sheet.id, title, values, notes: '', tags: [], fileLinks: [], ...extra }).result.id;
 const parent = save(master, '星河設計有限公司', {});
-save(contacts, '陳美辰', { [contacts.fields[0].id]: [parent] });
+save(contacts, '陳美辰', {
+  [contacts.fields[0].id]: [parent],
+  [contacts.fields.find((f) => f.type === 'phone').id]: '02-5555-0199',
+  [contacts.fields.find((f) => f.type === 'email').id]: 'chen@example.test'
+});
 const docTitle = '品牌設計服務合約';
 for (let i = 31; i > 0; i--)
   save(
@@ -214,6 +223,13 @@ async function check(c) {
     'floating preferences',
     "all('dialog[open] input[type=number]').length===2&&all('dialog[open] input[type=checkbox]').length===4"
   );
+  await cmd("button('dialog[open]','顯示欄位').click()");
+  await verify('shared field editor', "all('dialog[open] .fs-field input').length>=3");
+  await cmd("click('dialog[open] .fs-field:not(.fs-top) button:last-child')");
+  await cmd("((s)=>{s.value='3';s.dispatchEvent(new Event('change'))})(q('dialog[open] [aria-label=摘要行數]'))");
+  await snap('search-fields');
+  await cmd("button('dialog[open]','快速查詢').click()");
+  await verify('custom query editor', "all('dialog[open] .fs-settings input').length===5");
   await cmd("button('dialog[open]','快捷按鈕').click()");
   await verify(
     'date and table shortcut editors',
@@ -223,6 +239,10 @@ async function check(c) {
   await cmd("(q('dialog[open] select').value='25',q('dialog[open] select').dispatchEvent(new Event('change')))");
   await cmd("button('dialog[open]','套用設定').click()");
   await ready();
+  test(
+    await ev('(async()=> (await desktopAPI.get()).searchDisplay.tables[0].lines===3)()'),
+    'field preferences saved through IPC'
+  );
   await verify('saved page size', 'settingsUI.get().searchPageSize===25');
   await cmd("click('#app-search-types button:nth-child(2)')");
   await cmd("click('#gs-summary [aria-label=下一頁]')");
@@ -408,6 +428,7 @@ async function check(c) {
   test(await ev("!!q('#q-menu [role=menuitem]')", floating), 'floating action menu');
   await ev("key('#q-menu button','Escape')", floating);
   test(await ev("!q('#q-menu')&&document.activeElement.tagName==='ARTICLE'", floating), 'restore result focus');
+  await ev("q('.inside:not([hidden])')&&key('article','Escape')", floating);
   await ev("key('article',' ')", floating);
   test(await ev("!!q('.inside:not([hidden])')", floating), 'expand floating row');
   await ev("key('article','Escape')", floating);
@@ -440,10 +461,10 @@ async function check(c) {
   );
   await ev("key('article','Escape')", floating);
   for (const w of [719, 720, 800]) await resize(w);
-  test(await ev("q('#q-detail').hidden", floating), 'drawer stays closed until requested');
+  test(await ev("!q('#q-detail').hidden&&!q('#q-grip').hidden", floating), 'medium window immediate details');
   await ev("click('article')", floating);
   test(
-    await ev("!q('#q-detail').hidden&&q('#q-grip').hidden&&q('#q-detail').innerText.includes('星河設計')", floating),
+    await ev("!q('#q-detail').hidden&&!q('#q-grip').hidden&&q('#q-detail').innerText.includes('星河設計')", floating),
     'drawer on record selection'
   );
   await snap('floating-drawer', floating);
@@ -462,7 +483,8 @@ async function check(c) {
   test(
     await ev(
       `(()=>{const p=JSON.parse(localStorage.getItem('bfs-floating-search-layout-v1'));
-      return p.width===372 && p.pin && p.wide && Object.keys(p).length===3 && q('#q-detail').offsetWidth===372})()`,
+      return p.ratio>.42 && p.ratio<.44 && p.pin && p.wide && Object.keys(p).sort().join(',')==='immediate,mode,pin,ratio,rememberOpen,rememberSize,wide' &&
+        Math.abs(q('#q-detail').offsetWidth-p.ratio*q('#q-split').clientWidth)<1})()`,
       floating
     ),
     'floating width and layout-only storage'
@@ -478,6 +500,28 @@ async function check(c) {
   await ev("key('article[aria-current=true]','Home')", floating);
   await ev("document.documentElement.dataset.theme='light'", floating);
   await resize(1200);
+  test(
+    await ev(
+      "Math.abs(q('#q-detail').offsetWidth-JSON.parse(localStorage.getItem('bfs-floating-search-layout-v1')).ratio*q('#q-split').clientWidth)<1",
+      floating
+    ),
+    'width ratio follows resize'
+  );
+  await ev("key('#q-grip','Home')", floating);
+  test(await ev("q('#q-detail').offsetWidth===280", floating), 'detail minimum');
+  await ev("key('#q-grip','End')", floating);
+  test(
+    await ev("q('main').clientWidth>=320&&q('#q-detail').offsetWidth<=innerWidth*.65+1", floating),
+    'list minimum and detail cap'
+  );
+  await ev("q('#q-grip').dispatchEvent(new MouseEvent('dblclick'))", floating);
+  test(
+    await ev(
+      "Math.abs(q('#q-detail').offsetWidth-.42*q('#q-split').clientWidth)<1&&!!q('#q-detail .q-file button')",
+      floating
+    ),
+    'reset ratio and copyable paths'
+  );
   await snap('floating-wide', floating);
   await ev("click('#q-zoom')", floating);
   await ev("key('#q-zoom','Escape')", floating);
@@ -496,6 +540,76 @@ async function check(c) {
     await ev("q('#q-date').innerText.includes('最近 7 天')&&q('#date-panel').hidden", floating),
     'floating date presets'
   );
+  const chooseQuick = async (name) => {
+    await ev(`((s)=>{s.value='${name}';s.dispatchEvent(new Event('change'))})(q('#q-quick'))`, floating);
+    await until("q('main').getAttribute('aria-busy')==='false'", floating);
+  };
+  await chooseQuick('clients');
+  test(
+    await ev(
+      "q('#q-date').innerText.includes('不限日期')&&q('#floating-criteria-tableMode').value==='selected'&&all('#floating-criteria-tables input:checked').length>0",
+      floating
+    ),
+    'client mode removes date and scopes records'
+  );
+  const quickText = async (text) => {
+    await ev(
+      `(q('#floating-search-query').value=${JSON.stringify(text)},q('#floating-search-form').requestSubmit())`,
+      floating
+    );
+    await until("q('main').getAttribute('aria-busy')==='false'&&!!q('article')", floating);
+  };
+  await quickText('陳美辰');
+  await ev("key('#floating-search-query','ArrowDown')", floating);
+  test(
+    await ev(
+      "all('article .fs-preview .fs-copy').length===2&&q('article .inside').innerText.includes('chen@example.test')",
+      floating
+    ),
+    'contact summary and immediate details'
+  );
+  await ev("click('article .inside .fs-copy')", floating);
+  await until("q('#floating-search-status').textContent.includes('已複製')", floating);
+  test(copiedText === '02-5555-0199', 'authorized contact value reaches clipboard adapter');
+  await ev("click('#q-layout')", floating);
+  const chooseLayout = async (mode) =>
+    ev(`((s)=>{s.value='${mode}';s.dispatchEvent(new Event('change'))})(q('#q-mode'))`, floating);
+  await chooseLayout('side');
+  await ev("key('body','Escape')", floating);
+  test(
+    await ev("!q('#q-detail').hidden&&q('#q-detail').innerText.includes('02-5555-0199')", floating),
+    'side override on compact display'
+  );
+  await snap('floating-contact', floating);
+  await ev("click('#q-layout')", floating);
+  await chooseLayout('list');
+  await ev("key('body','Escape')", floating);
+  await ev("click('article')", floating);
+  test(await ev("q('#q-detail').hidden&&q('article .inside').hidden", floating), 'list stays manual on selection');
+  await ev("click('#q-layout')", floating);
+  await chooseLayout('inline');
+  await ev("key('body','Escape')", floating);
+  test(await ev("!q('article .inside').hidden", floating), 'explicit inline');
+  await ev("click('#q-layout')", floating);
+  await ev("button('#layout-panel','還原詳情預設').click()", floating);
+  await ev("key('body','Escape')", floating);
+  await quickText('陳美辰');
+  await chooseQuick('docs');
+  await quickText('合約');
+  await chooseQuick('recent');
+  test(
+    await ev("q('#q-order').value==='recent'&&!!q('#floating-criteria-modifiedFrom').value", floating),
+    'recent mode'
+  );
+  await chooseQuick('custom');
+  await chooseQuick('general');
+  test(
+    await ev("q('#q-date').innerText.includes('最近 7 天')&&q('#floating-criteria-tableMode').value==='all'", floating),
+    'general mode restores filters'
+  );
+  await ev("click('#q-layout')", floating);
+  await snap('floating-layout', floating);
+  await ev("key('body','Escape')", floating);
   await ev("click('#q-advanced')", floating);
   await snap('floating-advanced', floating);
   await ev("key('body','Escape')", floating);
@@ -528,7 +642,12 @@ async function check(c) {
     "q('dialog[open] [aria-label=搜尋設定分類] [aria-pressed=true]')?.innerText.includes('浮動搜尋')"
   );
   await cmd("button('dialog[open]','取消').click()");
-  await ev("key('body','Escape')", floating);
+  // Escape destroys the frame. Observe window closure in the main process
+  // rather than awaiting a reply from that frame after it is torn down.
+  const closed = new Promise((resolve) => panel.once('closed', resolve));
+  await ev("void setTimeout(()=>key('body','Escape'), 50)", floating);
+  await closed;
+  test(panel.isDestroyed(), 'Escape closes floating search');
   test(!errors.length, 'no renderer errors');
   fs.writeFileSync(dest + '.json', JSON.stringify({ scale, steps, version: app.getVersion() }, null, 2));
   app.exit(0);

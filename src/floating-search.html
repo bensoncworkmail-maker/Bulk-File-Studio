@@ -13,18 +13,15 @@
     <script src="search-criteria.js"></script>
     <script src="search-date-presets.js"></script>
     <script src="floating-search-state.js"></script>
+    <script src="search-display.js" defer></script>
     <script src="search-215-ui.js" defer></script>
     <script src="floating-search-detail.js" defer></script>
     <script src="floating-search-ui.js" defer></script>
     <link rel="stylesheet" href="graphite-theme.css" />
-  </head>
+  <link rel="stylesheet" href="search-display.css">
+</head>
   <body>
     <header>
-      <div class="heading">
-        <strong id="q-heading">全域搜尋</strong
-        ><span id="q-local" title="僅比對已登記的本機資料，不掃描磁碟、不啟用 Everything。">只搜本機已登記資料</span
-        ><button id="q-settings" type="button" aria-label="浮動搜尋設定" title="浮動搜尋設定"></button>
-      </div>
       <form id="floating-search-form">
         <label id="q-box"
           ><input
@@ -39,6 +36,13 @@
         <button type="submit" id="q-run" class="primary" aria-label="搜尋"><span>搜尋</span></button>
       </form>
       <div id="q-picks">
+        <select id="q-quick" aria-label="快速查詢" title="快速查詢 · 切回一般會還原搜尋條件">
+          <option value="general">一般查詢</option>
+          <option value="clients">客戶查詢</option>
+          <option value="docs">文件查詢</option>
+          <option value="recent">最近紀錄</option>
+          <option value="custom">自訂查詢</option>
+        </select>
         <select id="floating-search-kind" aria-label="搜尋結果類型">
           <option value="all">全部類型</option>
           <option value="records">工作區紀錄</option>
@@ -52,9 +56,28 @@
         <button id="q-advanced" type="button" aria-label="進階搜尋條件" aria-controls="floating-search-filters">
           <span>篩選</span>
         </button>
+        <button id="q-settings" type="button" aria-label="浮動搜尋設定" title="浮動搜尋設定"></button>
       </div>
     </header>
     <div id="q-work">
+      <section id="layout-panel" class="fly" hidden>
+        <h2>詳情顯示</h2>
+        <div class="fly-body">
+          <label>版面
+            <select id="q-mode">
+              <option value="auto">自動適應視窗</option>
+              <option value="list">僅清單（手動開啟詳情）</option>
+              <option value="side">右側面板</option>
+              <option value="inline">行內展開</option>
+            </select>
+          </label>
+          <label><input type="checkbox" id="q-immediate">選取時立即顯示詳情</label>
+          <label><input type="checkbox" id="q-remember-size">記住分隔線比例</label>
+          <label><input type="checkbox" id="q-remember-open">記住面板開合狀態</label>
+          <p>可拖曳分隔線或使用左右方向鍵，按兩下還原 42%。過窄時自動改為行內詳情。</p>
+          <div class="line"><button type="button" id="q-fields">顯示欄位</button><button type="button" id="q-custom">快速查詢設定</button></div>
+        </div>
+      </section>
       <section id="date-panel" class="fly" hidden>
         <h2>修改日期</h2>
         <div class="fly-body">
@@ -106,8 +129,12 @@
         ><button id="q-reset" hidden aria-label="恢復搜尋預設" title="恢復搜尋預設"></button>
         <select id="q-order" aria-label="各類別排序" title="各類別排序">
           <option value="default">預設排序</option>
-          <option value="relevance">相關程度</option>
+          <option value="relevance" selected>相關程度</option>
+          <option value="recent">日期新到舊</option>
+          <option value="az">名稱 A → Z</option>
+          <option value="za">名稱 Z → A</option>
         </select>
+        <button type="button" id="q-layout" aria-label="詳情顯示設定" title="詳情顯示設定" aria-controls="layout-panel"></button>
         <button
           id="q-preview"
           type="button"
@@ -142,6 +169,7 @@
     </div>
     <small id="floating-search-save-status" role="status"></small>
     <footer>
+      <span id="q-local" title="僅比對已登記的本機資料，不掃描磁碟、不啟用 Everything。" aria-label="只搜本機已登記資料"><span>只搜本機已登記資料</span></span>
       <small id="q-keys">不掃描磁碟，不啟用 Everything</small>
       <button id="floating-search-close" type="button" title="關閉（Esc）">關閉</button>
       <button id="q-unavailable" type="button" class="soft" disabled>在主視窗開啟</button>

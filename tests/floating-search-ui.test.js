@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const flush=()=>new Promise(setImmediate);
 async function setup(initial={},surface={}){const document=documentFromHTML(fs.readFileSync(require.resolve('../src/floating-search.html'),'utf8')),$=id=>document.getElementById(id),calls=[],savedStates=[];let rejectSave=false,changed,query,theme,pending,tick,next={total:1,limit:25,token:'one',sections:[{kind:'records',label:'工作區紀錄',total:1,offset:0,items:[{kind:'record',title:'<script>literal</script>',context:'Tasks',id:'record',summary:'Draft'}]}]};const api={saveState:async value=>{if(rejectSave)throw new Error('Storage unavailable');savedStates.push(value===null?null:JSON.parse(JSON.stringify(value)));return {saved:true};},get:async()=>({query:'Initial',theme:'light',fontSize:'13',...initial}),search:async(...args)=>{calls.push(['search',...args]);return typeof next==='function'?next(...args):next;},action:async(...args)=>{calls.push(['action',...args]);return {message:'已要求主視窗開啟'};},close:async()=>calls.push(['close']),onChanged:fn=>changed=fn,onQuery:fn=>query=fn,onPending:fn=>pending=fn,onTheme:fn=>theme=fn};document.createElementNS=(_,tag)=>document.createElement(tag);
  document.createTextNode=text=>{const n=document.createElement('text');n.textContent=text;return n;};
- const code=['search-215-ui','floating-search-detail','floating-search-ui'].map(name=>fs.readFileSync(require.resolve('../src/'+name),'utf8')).join('\n');
+ const code=['search-display','search-215-ui','floating-search-detail','floating-search-ui'].map(name=>fs.readFileSync(require.resolve('../src/'+name),'utf8')).join('\n');
  vm.runInNewContext(code,{localStorage:surface.store,window:{innerWidth:surface.width||640,addEventListener(){},floatingSearchAPI:api,searchCriteriaModel:require('../src/search-criteria'),searchDatePresets:require('../src/search-date-presets'),floatingSearchState:require('../src/floating-search-state')},document,setTimeout:fn=>{tick=fn;return 1;},clearTimeout(){}});await flush();return {savedStates,rejectSave:value=>rejectSave=value,pending:value=>pending(value),$,document,calls,set:value=>next=value,changed:()=>changed(),query:value=>query(value),theme:value=>theme(value),tick:()=>tick()};}
 test('search overlay renders literal results and actions are scoped to their returned token',async()=>{const h=await setup();assert.equal(h.$('floating-search-query').value,'Initial');assert.equal(h.$('floating-search-results').querySelector('h3').textContent,'<script>literal</script>');await h.$('q-actions').querySelector('.visit').dispatch('click');assert.deepEqual(h.calls.at(-1),['action','one','records',0,'visit']);h.changed();assert.equal(h.$('floating-search-results').children.length,0);h.tick();await flush();h.theme({theme:'dark',fontSize:'15'});assert.equal(h.document.documentElement.dataset.theme,'dark');await h.document.body.dispatch('keydown',{key:'Escape'});assert.deepEqual(h.calls.at(-1),['close']);});
 test('filters and paging retain disabled boundaries, and late results do not overwrite a new query',async()=>{const h=await setup();h.set({total:30,limit:25,token:'paged',sections:[{kind:'records',label:'Records',total:30,offset:0,items:[]}]});h.$('floating-search-kind').value='records';await h.$('floating-search-kind').dispatch('change');let buttons=h.$('floating-search-results').querySelectorAll('button');assert.equal(buttons[0].disabled,true);await buttons[1].dispatch('click');assert.equal(h.calls.at(-1)[2].offset,25);buttons=h.$('floating-search-results').querySelectorAll('button');assert.equal(buttons[0].disabled,true);let resolve;h.set(()=>new Promise(done=>resolve=done));const pending=h.$('floating-search-form').dispatch('submit');await flush();h.set({total:0,limit:25,token:'new',sections:[]});h.query('Latest');await flush();resolve({total:1,limit:25,token:'old',sections:[{kind:'records',label:'Records',total:1,items:[{kind:'record',title:'Stale'}]}]});await pending;assert.doesNotMatch(h.$('floating-search-results').textContent,/Stale/);assert.equal(h.$('floating-search-query').value,'Latest');});
@@ -53,10 +53,10 @@ test('floating layout rejects unknown state, restores sizing and only writes the
   await h.query('Initial');
   const pane=h.$('q-detail');
   assert.equal(pane.hidden,true);
-  assert.equal(h.$('q-grip').getAttribute('aria-valuenow'),'520');
+  assert.equal(h.$('q-grip').getAttribute('aria-valuenow'),'500');
   await h.$('q-preview').dispatch('click');
   assert.equal(pane.hidden,false);
-  assert.deepEqual(saved,['bfs-floating-search-layout-v1',{width:520,pin:false,wide:true}]);
+  assert.deepEqual(saved,['bfs-floating-search-layout-v1',{ratio:.5,pin:false,wide:true,mode:'auto',immediate:true,rememberOpen:true,rememberSize:true}]);
   assert.doesNotMatch(pane.textContent,/相關客戶|\n\n/);
   assert.match(pane.textContent,/所屬Name電話123-4455/);
   await h.$('q-pin').dispatch('click');
@@ -75,10 +75,70 @@ test('corrupt or unavailable floating preferences leave search usable without re
   await h.$('q-order').dispatch('change');
   await flush();
   assert.equal(h.calls.at(-1)[2].sort,'relevance');
-  assert.equal(h.$('q-grip').getAttribute('aria-valuenow'),'360');
+  assert.equal(h.$('q-grip').getAttribute('aria-valuenow'),'420');
   assert.deepEqual(h.$('q-actions').children.map(b=>b.textContent),['複製路徑']);
   await h.$('q-dismiss').dispatch('click');
   assert.equal(h.$('q-detail').hidden,true);
   await h.$('q-actions').children[0].dispatch('click');
   assert.deepEqual(h.calls.at(-1),['action','p','paths',0,'copy']);
+});
+
+test('FS05–08 remember only permitted panel settings, restore the ratio and support opting out',async()=>{
+  let stored=null;
+  const store={getItem:()=>stored,setItem:(_,value)=>stored=value};
+  const h=await setup({}, {width:1000,store});
+  const grip=h.$('q-grip');
+  await grip.dispatch('keydown',{key:'ArrowLeft'});
+  assert.equal(JSON.parse(stored).ratio,.432);
+  const next=await setup({}, {width:1000,store});
+  assert.equal(next.$('q-grip').getAttribute('aria-valuenow'),'432');
+  await next.$('q-grip').dispatch('dblclick');
+  assert.equal(JSON.parse(stored).ratio,.42);
+  for(const key of ['size','open']){
+    const input=next.$('q-remember-'+key);
+    input.checked=false;await input.dispatch('change');
+  }
+  assert.deepEqual(Object.keys(JSON.parse(stored)).sort(),['immediate','mode','rememberOpen','rememberSize']);
+  assert.doesNotMatch(stored,/Initial|record|token|literal/);
+});
+
+test('FS15 quick lookup changes do not overwrite or persist ordinary filters', async()=>{
+  const id='00000000-0000-4000-8000-000000000001';
+  const h=await setup({tables:[{id,name:'聯絡人'}],criteria:{modifiedFrom:'2026-01-01',includeTags:false}});
+  const quick=h.$('q-quick');
+  quick.value='clients';await quick.dispatch('change');
+  assert.equal(h.calls.at(-1)[2].criteria.modifiedFrom,'');
+  assert.deepEqual([...h.calls.at(-1)[2].criteria.sheetIds],[id]);
+  const related=h.$('floating-search-related');
+  related.checked=true;await related.dispatch('change');
+  assert.equal(h.savedStates.length,0);
+  quick.value='general';await quick.dispatch('change');
+  assert.equal(h.calls.at(-1)[2].criteria.modifiedFrom,'2026-01-01');
+  assert.equal(h.calls.at(-1)[2].criteria.includeTags,false);
+  assert.equal(h.calls.at(-1)[2].includeRelated,false);
+});
+
+test('FS05 drag follows the captured pointer, cancels cleanly and commits only on release',async()=>{
+  let writes=0, layout, pointer;
+  const h=await setup({}, {width:1000,store:{
+    getItem:()=>null,setItem:(_,data)=>{layout=JSON.parse(data);writes++;}
+  }});
+  const grip=h.$('q-grip');
+  grip.setPointerCapture=id=>{pointer=id};
+  const move=(name,x,id=9)=>grip.dispatch(name,{type:name,pointerId:id,button:0,clientX:x});
+  await move('pointerdown',500);
+  assert.equal(pointer,9);
+  await move('pointermove',200,10);
+  assert.equal(grip.getAttribute('aria-valuenow'),'420');
+  await move('pointermove',100);
+  assert.equal(grip.getAttribute('aria-valuenow'),'650');
+  assert.equal(writes,0);
+  await move('pointercancel',100);
+  assert.equal(grip.getAttribute('aria-valuenow'),'420');
+  await move('pointerdown',500);
+  await move('pointermove',440);
+  await move('pointerup',440);
+  assert.equal(layout.ratio,.48);
+  const restored=await setup({}, {width:1000,store:{getItem:()=>JSON.stringify(layout)}});
+  assert.equal(restored.$('q-grip').getAttribute('aria-valuenow'),'480');
 });

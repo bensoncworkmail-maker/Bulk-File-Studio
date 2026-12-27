@@ -7,7 +7,7 @@ function search({document:doc,favorites=[],tools={views:[],templates:[]},transie
  const criteria=C.normalize(options.criteria),restricted=criteria.tableMode==='selected',pathText=value=>/^(?:[a-z]:[\\/]|\\\\|\/)/i.test(String(value||'').trim());
  M.text(query,256,'搜尋文字');const selected=Array.isArray(options.sources)?options.sources.filter(kind=>KINDS.includes(kind)):KINDS,limit=[25,50,100,200].includes(options.limit)?options.limit:50,caseSensitive=options.caseSensitive===true,fold=value=>caseSensitive?String(value):String(value).toLocaleLowerCase(),tokens=fold(query.trim()).split(/\s+/).filter(Boolean),matches=value=>!tokens.length||(options.match==='any'?tokens.some(token=>fold(value).includes(token)):tokens.every(token=>fold(value).includes(token))),snippet=Math.max(80,Math.min(400,Number(options.snippetLength)||180));
  const overview=options.overview===true;
- const context=overview?{criteria,sheets:doc.sheets.filter(s=>!s.deletedAt).map(({id,name})=>({id,name}))}:{};
+ const context=overview?{criteria,sheets:doc.sheets.filter(s=>!s.deletedAt).map(({id,name,areaId,fields})=>({id,name,area:doc.areas.find(a=>a.id===areaId)?.name,fields:fields.map(({id,label,type})=>({id,label,type}))}))}:{};
  if(!tokens.length&&options.showEmpty!==true)return {...context,criteriaSummary:C.summary(criteria),sections:[],total:0,matchedRecords:0,relatedRecords:0,masterCount:0};
  const allLive=doc.records.filter(record=>M.live(doc,record)),live=allLive.filter(record=>(!restricted||criteria.sheetIds.includes(record.sheetId))&&C.inRange(record.updatedAt,criteria)),records=new Map(allLive.map(record=>[record.id,record])),sheets=new Map(doc.sheets.filter(sheet=>!sheet.deletedAt).map(sheet=>[sheet.id,sheet])),areas=new Map(doc.areas.map(area=>[area.id,area])),masters=new Set(doc.areas.map(area=>area.masterSheetId).filter(Boolean)),catalog=new Map(favorites.map(item=>[item.id,item])),relations=new Map(),paths=new Map(),tags=new Map(),favoritesByTag=new Map(),ownerCache=new Map(),recordText=new Map(),direct=new Set(),expanded=new Set(),via=new Map();
  const allowedRecords=new Set(live.map(record=>record.id));
@@ -34,7 +34,7 @@ function search({document:doc,favorites=[],tools={views:[],templates:[]},transie
  const describe=overview||floating||options.sort==='relevance'
    ?require('./search-excerpt').create({records,sheets,areas,cell,criteria,fold,tokens,pathText,snippet,query,category:group=>M.areaCategory(doc,group)})
    :null;
- const preview=overview||floating?require('./app-search-overview').create({live,records,sheets,catalog,owners,allowedRecords,paths,tags,tools,criteria,cell,pathKey,pathText,floating}):null;
+ const preview=overview||floating?require('./app-search-overview').create({live,records,sheets,catalog,owners,allowedRecords,paths,tags,tools,criteria,cell,pathKey,pathText,floating,display:options.display}):null;
  const sorter=require('./app-search-overview').sorter(options.sort);
  if(overview){
   const available={records:allLive.length,paths:paths.size,favorites:favorites.length,tags:tags.size,structure:sheets.size,

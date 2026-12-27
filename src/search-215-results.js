@@ -84,6 +84,7 @@
   }
   function describe(t) {
     const reason = matchLabel(t);
+    if (t.kind === 'record' && window.searchStudio.repeatsPreview(t, t.summary)) return reason;
     if (reason && t.excerpt && t.excerpt !== t.title) return reason + ' · ' + t.excerpt;
     return t.kind === 'tag'
       ? '收藏 ' + t.favoriteCount + ' 項 · 紀錄 ' + t.recordCount + ' 筆'
@@ -120,7 +121,11 @@
         },
         'rowlink'
       );
-      title.append(highlight(name(t)));
+      title.append(
+        ['source', 'path', 'favorite'].includes(t.kind)
+          ? window.searchStudio.fileName(name(t), highlight)
+          : highlight(name(t))
+      );
       title.title = t.title + ' · ' + (t.kind === 'path' ? '查看總覽' : destination(t));
       const sub = subline(t),
         info = describe(t);
@@ -151,7 +156,8 @@
         if (!inline.hidden) return collapse();
         inline.hidden = false;
         peek.setAttribute('aria-expanded', 'true');
-        for (const [k, v] of facts) inline.append(el('span', '', k), el('div', '', highlight(v)));
+        for (const [k, v, f] of facts)
+          inline.append(el('span', '', k), el('div', '', highlight(v), window.searchStudio.fieldCopy(f)));
         article.scrollIntoView({ block: 'nearest' });
       }
       const peek = facts.length
@@ -172,6 +178,7 @@
           'rowText',
           el('div', 'rTitle', title, query().trim() || t.kind === 'path' ? badge(t) : null),
           line,
+          window.searchStudio.previewLines(t, highlight),
           inline
         ),
         end
@@ -237,12 +244,16 @@
       function files(items, total = items?.length) {
         if (!items?.length) return;
         const children = items.map((f) => {
-          const title = attr(el('strong', 'cut', highlight(f.title)), { title: f.title });
+          const { name, folder } = window.searchStudio.locationInfo(f.path);
+          const title = attr(el('strong', 'cut', window.searchStudio.fileName(name || f.title, highlight)), {
+            title: f.title
+          });
           const ref = el(
             'div',
             'fileRef',
             tile(f),
-            el('div', 'fileName', title, attr(el('small', 'cut', f.path), { title: f.path })),
+            el('div', 'fileName', title, attr(el('small', 'cut', folder || f.path), { title: f.path })),
+            icon('複製路徑', 'copy', () => file(f, 'copy'), 'inlineCopy'),
             icon('位置操作 · ' + f.title, 'more', (b) => menu(b, f.title, commands(f)))
           );
           if (!fileId(f)) ref.append(el('small', 'textWarn', '文字位置尚未連結收藏，僅可複製。'));
@@ -264,8 +275,13 @@
       }
       function fields() {
         return (t.fields || [])
-          .filter((f) => f.value !== '' && f.value != null)
-          .map((f) => fact(f.label, highlight(f.value)));
+          .filter((f) => t.hideEmpty === false || (f.value !== '' && f.value != null))
+          .map((f) =>
+            fact(
+              f.label,
+              el('div', 'fs-pair', el('span', '', highlight(f.value || '—')), window.searchStudio.fieldCopy(f))
+            )
+          );
       }
       if (t.kind === 'record') {
         const facts = el('div', 'facts');
@@ -290,7 +306,7 @@
             : t.matchedField && !['標題', '筆記'].includes(t.matchedField) && t.notes
               ? t.notes.slice(0, 180)
               : t.summary;
-        if (text)
+        if (text && (t.notes || !t.fields?.some((f) => f.value?.startsWith(text))))
           section(
             full ? '紀錄內容' : '紀錄摘要',
             el('p', 'prose', highlight(text), t.notes?.length > text.length ? '…' : '')

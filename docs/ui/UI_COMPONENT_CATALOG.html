@@ -12,6 +12,28 @@ header,.row,.line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{
 <div id="center"><div id="heading"><b>我的收藏</b><div><button aria-pressed="true">檔案與資料夾</button><button aria-pressed="false">工作區收藏</button></div></div>
 <div id="bulk"></div><div id="files"></div></div>
 <div id="peek" hidden><div id="bar"><b>收藏總覽</b><button title="固定詳情" aria-label="固定詳情" id="pin" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M5 2h6l-1 5 3 3H3l3-3ZM8 10v5"/></svg></button><button aria-label="關閉詳情" title="關閉詳情（Esc）" id="closeDG">×</button></div><p id="object"></p></div></div>
+<details id="search2153"><summary>v1.215.3 · DS15、DS16、DS45、DS50、DS54、DS65 · 快速查閱與詳情比例</summary>
+<p>用滑桿調整示例比例，切換查詢以比較摘要與詳情。實際浮窗亦可用分隔線、左右鍵與按兩下還原。</p>
+<div class="row"><label>快速查詢 <select><option>客戶查詢</option><option>文件查詢</option></select></label>
+<label>詳情寬度 <input type="range" min="28" max="65" value="42"></label><output aria-live="polite">42%</output>
+<button type="button">還原比例</button></div>
+<div style="display:grid;overflow-wrap:anywhere"><strong style="padding:12px"></strong><div style="padding:12px;border-inline-start:1px solid currentColor"></div></div>
+</details>
+<script>
+(()=>{
+ const root=document.getElementById('search2153'),width=root.querySelector('input'),mode=root.querySelector('select'),box=root.lastElementChild;
+ function draw(){
+  const p=Number(width.value);
+  root.querySelector('output').textContent=p+'%';
+  box.style.gridTemplateColumns=(100-p)+'% '+p+'%';
+  box.firstElementChild.textContent=mode.selectedIndex?'報價明細…003.pdf':'陳小姐 · 採購部';
+  box.lastElementChild.textContent=mode.selectedIndex?'報價明細 2026-003.pdf ／ 客戶文件 ／ 報價':'聯絡信箱　buyer@example.com';
+ }
+ mode.onchange=width.oninput=draw;
+ root.querySelector('button').onclick=()=>{width.value='42';draw()};
+ draw();
+})();
+</script>
 <details id="search2152"><summary>v1.215.2 · DS15、DS16、DS45、DS50、DS65 · 雙分頁與自適應詳情</summary>
 <p>切換模式或調整浮動搜尋的內容寬度，觀察詳情位置和選取項目。</p>
 <div class="row" role="group" aria-label="搜尋模式範例"><button type="button" aria-pressed="true">全域搜尋</button><button type="button" aria-pressed="false">紀錄瀏覽</button></div>

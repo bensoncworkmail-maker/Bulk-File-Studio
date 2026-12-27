@@ -107,7 +107,9 @@ function registerProductivity(options){
  function viewData(config,filters,logPins){
   const doc=config.kind==='snippets'?null:notes().get().document;
   const dates=config.kind==='planning'?reminders().list().items:[];
-  return require('./tool-views-model').viewData(doc,dates,config.kind==='snippets'?store.get().snippets:[],config,filters,desktop().settings.logView,logPins);
+  const model=require('./tool-views-model');
+  const result=model.viewData(doc,dates,config.kind==='snippets'?store.get().snippets:[],config,filters,desktop().settings.logView,logPins);
+  return config.kind==='logs'?require('./search-display').logRows(doc,result,desktop().settings.searchDisplay,model.logValue):result;
  }
  handle('productivity-snippet-shortcut',(_,id,shortcut)=>{ensure();const before=store.get(),item=before.snippets.find(item=>item.id===id);if(!item)throw new Error('文字片段已移除');const candidate=require('./productivity-model').entry('snippets',{...item,shortcut});options.validateShortcuts?.(before.snippets.map(item=>item.id===id?candidate:item));store.save('snippets',candidate);try{options.shortcutsChanged?.();options.overlayChanged?.();}catch(error){store.replace(before);options.shortcutsChanged?.();throw error;}return {id,shortcut:candidate.shortcut||''};});
  let snippetPending=null;
@@ -139,7 +141,7 @@ function registerProductivity(options){
   const model=require('./tool-views-model'),config=model.configuration(input),doc=notes().get().document;
   if(config.kind!=='logs')throw new Error('紀錄操作無效');
   const record=model.logRecord(doc,config,desktop().settings.logView,id);
-  return {...model.logDetail(doc,record),files:(record.fileLinks||[]).map(({label,path,favoriteId})=>({label,path,favoriteId}))};
+  return {...model.logDetail(doc,record,desktop().settings.searchDisplay),files:(record.fileLinks||[]).map(({label,path,favoriteId})=>({label,path,favoriteId}))};
  });
 
  async function previewFile(filepath,mode=desktop().settings.workspacePreviewMode||'inline',owner=parent()){if(!['inline','window','system'].includes(mode))throw new Error('預覽方式無效');if(mode==='system'){

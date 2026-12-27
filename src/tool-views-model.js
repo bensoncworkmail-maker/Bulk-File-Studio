@@ -159,10 +159,10 @@ function logRecord(doc,config,settings,id){
  return record;
 }
 
-function logDetail(doc,record){
+function logDetail(doc,record,display){
  const sheet=doc.sheets.find(sheet=>sheet.id===record.sheetId);
  return {title:record.title,sheet:sheet.name,updatedAt:record.updatedAt,notes:record.notes,tags:record.tags,
-  fields:sheet.fields.map(field=>({label:field.label,value:logValue(doc,record,field)})).filter(field=>field.value)};
+  ...require('./search-display').project(sheet,display,field=>logValue(doc,record,field),{limit:Infinity})};
 }
 
 module.exports={configuration,viewData,snippetRows,logRecord,logDetail,logValue};

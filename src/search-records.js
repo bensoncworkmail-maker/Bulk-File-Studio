@@ -874,6 +874,15 @@
       if (!mini) await detail(row.id);
       if (!disposed) return api.action(kind, row.id);
     }
+    const copyField = (row) => async (f) => {
+      try {
+        if (mini) await api.logRecord('copy-field', row.id, f.id);
+        else await window.appSearchAPI.copyPath(f.value);
+        notify('已複製' + f.label);
+      } catch (e) {
+        notify(e.message);
+      }
+    };
     const detail = (id) => (api.logDetail ? api.logDetail(id) : api.logRecord('detail', id));
     async function pin(row, pinned) {
       if (savingPin) return;
@@ -907,7 +916,11 @@
         const v = await detail(row.id);
         if (disposed || ticket !== version || !holder.isConnected) return;
         const values = el('dl', 'rb-values');
-        for (const f of v.fields) values.append(el('dt', '', f.label), el('dd', '', hl(f.value)));
+        for (const f of v.fields)
+          values.append(
+            el('dt', '', f.label),
+            el('dd', 'fs-pair', el('span', '', hl(f.value || '—')), window.searchStudio.fieldCopy(f, copyField(row)))
+          );
         values.append(
           el('dt', '', '最後修改'),
           el(
@@ -933,8 +946,9 @@
             )
           ),
           values,
-          el('h3', '', '筆記'),
-          el('p', 'rb-note', v.notes ? hl(v.notes) : '尚未填寫筆記。')
+          ...(!v.notes && v.hideEmpty
+            ? []
+            : [el('h3', '', '筆記'), el('p', 'rb-note', v.notes ? hl(v.notes) : '尚未填寫筆記。')])
         );
         if (v.tags.length)
           holder.append(
@@ -961,9 +975,12 @@
           const links = el('div', 'rb-links');
           for (const f of v.files) {
             if (!f.path) continue;
+            const { name, folder } = window.searchStudio.locationInfo(f.path);
             const link = line(
               ic('file'),
-              attr(el('span', '', f.label || f.path), { title: f.path }),
+              attr(el('span', '', window.searchStudio.shortName(name), el('small', 'fs-folder', folder)), {
+                title: [f.label, f.path].filter(Boolean).join(' · ')
+              }),
               grow(),
               icon('複製路徑', 'copy', () => api.file(f, 'copy', notify))
             );
@@ -1106,6 +1123,12 @@
         note.style.setProperty('--lines', data.presentation.previewLines);
         meta.append(note);
       }
+      const displayed = {
+        ...row,
+        preview: row.preview?.filter((f) => f.copy || !(f.value && [row.context, state?.value].includes(f.value)))
+      };
+      const preview = window.searchStudio.previewLines(displayed, hl, copyField(row));
+      if (preview) main.append(preview);
       if (meta.childElementCount) main.append(meta);
       if (row.tags?.length)
         main.append(

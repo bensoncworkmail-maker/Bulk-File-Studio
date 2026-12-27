@@ -23,7 +23,8 @@ function create({
   cell,
   pathKey,
   pathText,
-  floating
+  floating,
+  display
 }) {
   const showRecords = !floating || criteria.sources.includes('records');
   const showFiles = criteria.includePaths && (!floating || criteria.sources.includes('paths'));
@@ -53,18 +54,14 @@ function create({
     const r = records.get(item.id),
       s = sheets.get(r.sheetId),
       children = details.get(r.id) || [];
-    const fields = [];
-    for (const field of s.fields) {
-      if (field.type === 'relation' && !floating) continue;
-      const value = cell(field, r.values[field.id]);
-      if (value && (criteria.includePaths || !pathText(value)))
-        fields.push({ label: field.label, value: String(value).slice(0, 400) });
-      if (fields.length === 24) break;
-    }
+    const projection = require('./search-display').project(s, display, (field) => cell(field, r.values[field.id]), {
+      main: !floating,
+      allow: (value) => criteria.includePaths || !pathText(value)
+    });
     if (floating) {
       return {
         ...item,
-        fields,
+        ...projection,
         tags: criteria.includeTags ? r.tags.slice(0, 30) : [],
         notes: criteria.includeNotes ? r.notes.slice(0, 4000) : '',
         truncated: criteria.includeNotes && r.notes.length > 4000,
@@ -74,7 +71,7 @@ function create({
     }
     return {
       ...item,
-      fields,
+      ...projection,
       parents: [...owners(r)]
         .filter((id) => id !== r.id)
         .slice(0, 30)

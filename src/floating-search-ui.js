@@ -10,6 +10,8 @@
     version,
     composing = false;
   const S = window.floatingSearchState || globalThis.floatingSearchState;
+  let modeBase = null,
+    customMode = window.searchDisplay.normalize().custom;
   let remember = true,
     datePresetId = '',
     tablePresets = [],
@@ -72,7 +74,7 @@
     saveTimer = setTimeout(() => (status.textContent = ''), ok ? 1600 : 5000);
   }
   function persistConditions(reset = false) {
-    if (!remember || !api.saveState) return;
+    if (modeBase || !remember || !api.saveState) return;
     const ticket = ++saveVersion;
     let value;
     try {
@@ -192,6 +194,10 @@
     if (filtersInitialized) updateFilterSummary();
   }
   function receiveSettings(data) {
+    if (data.customMode && JSON.stringify(data.customMode) !== JSON.stringify(customMode)) {
+      customMode = data.customMode;
+      if (modeBase && $('q-quick').value === 'custom') applyQuick('custom');
+    }
     theme(data);
     if (data.rememberConditions !== undefined) remember = data.rememberConditions !== false;
     if (data.tablePresets !== undefined) {
@@ -199,6 +205,17 @@
       renderTablePresets();
     }
     if (data.criteria) defaults = C.normalize(data.criteria);
+    if (data.tables && JSON.stringify(data.tables) !== JSON.stringify(tables)) {
+      try {
+        const current = readFilters();
+        tables = data.tables;
+        criteria = current;
+        renderFilters();
+        if (modeBase) applyQuick($('q-quick').value);
+      } catch {
+        /* Keep the unsaved date draft visible for correction. */
+      }
+    }
     if (data.datePresets !== undefined) {
       datePresets = P.normalize(data.datePresets);
       renderDatePresets();
@@ -267,6 +284,10 @@
   for (const key of ['tableMode', 'modifiedFrom', 'modifiedTo', 'includeNotes', 'includeTags', 'includePaths'])
     $('floating-criteria-' + key).addEventListener('change', filterChanged);
   $('floating-criteria-reset').addEventListener('click', () => {
+    modeBase = null;
+    $('q-quick').value = 'general';
+    $('q-quick').dataset.set = 'false';
+    $('q-order').value = 'relevance';
     criteria = C.normalize(defaults);
     datePresetId = '';
     $('floating-search-kind').value = 'all';
@@ -280,6 +301,7 @@
   function state(value) {
     const data = typeof value === 'string' ? { query: value } : value;
     if (!filtersInitialized) {
+      if (data.customMode) customMode = data.customMode;
       defaults = C.normalize(data.criteria);
       remember = data.rememberConditions !== false;
       const last = remember ? S.normalize(data.lastState) : null;
@@ -315,7 +337,7 @@
     bar = $('q-actions'),
     status = $('floating-search-status'),
     advanced = $('floating-search-filters');
-  const panes = { date: $('date-panel'), table: $('table-panel'), advanced };
+  const panes = { layout: $('layout-panel'), date: $('date-panel'), table: $('table-panel'), advanced };
   let list = [],
     active,
     pendingAction = 0,
@@ -422,14 +444,15 @@
   }
   for (const [k, panel] of Object.entries(panes)) {
     const open = $('q-' + k);
-    open.prepend(ic({ advanced: 'filter', date: 'calendar', table: 'sheet' }[k], 15));
-    if (k !== 'advanced') open.append(ic('down', 13));
+    open.prepend(ic({ layout: 'layout', advanced: 'filter', date: 'calendar', table: 'sheet' }[k], 15));
+    if (k !== 'advanced' && k !== 'layout') open.append(ic('down', 13));
     open.addEventListener('click', () => showPanel(exposed(k) ? '' : k));
     const close = makeControl('', closePanels, 'x');
     close.setAttribute('aria-label', '收合條件');
     panel.querySelector('h2').append(close);
     const footer = row();
-    if (k !== 'advanced')
+    if (k === 'layout') footer.append(makeControl('還原詳情預設', detail.reset, 'refresh'));
+    else if (k !== 'advanced')
       footer.append(
         makeControl('恢復搜尋預設', reset, 'refresh'),
         makeControl('編輯快捷', () => api.settings('presets'), 'settings')
@@ -456,7 +479,45 @@
   $('q-settings').append(ic('settings'));
   $('q-settings').addEventListener('click', () => api.settings('float').catch(showMessage));
   $('q-local').prepend(ic('shield', 14));
-  $('q-heading').prepend(ic('search', 17));
+  for (const [id, tab] of [
+    ['q-fields', 'fields'],
+    ['q-custom', 'quick']
+  ]) {
+    $(id).addEventListener('click', () => {
+      closePanels();
+      api.settings(tab).catch(showMessage);
+    });
+  }
+  function applyQuick(mode) {
+    const select = $('q-quick');
+    try {
+      const base = modeBase || {
+        criteria: readFilters(),
+        kind: kind.value,
+        includeRelated: related.checked,
+        datePresetId,
+        sort: $('q-order').value
+      };
+      const next = window.searchDisplay.quickMode(mode, base, tables, customMode);
+      modeBase = mode === 'general' ? null : base;
+      criteria = C.normalize(next.criteria);
+      kind.value = next.kind;
+      related.checked = next.includeRelated;
+      datePresetId = next.datePresetId;
+      $('q-order').value = next.sort;
+      select.dataset.set = String(!!modeBase);
+      offset = 0;
+      renderFilters();
+      renderDatePresets();
+      renderTablePresets();
+      closePanels();
+      return run();
+    } catch (e) {
+      select.value = 'general';
+      showMessage(e);
+    }
+  }
+  $('q-quick').addEventListener('change', (e) => applyQuick(e.target.value));
   $('q-box').prepend(ic('search'));
   $('q-run').prepend(ic('search'));
   $('q-reset').append(ic('refresh', 14));
@@ -520,7 +581,7 @@
       sourceChecks.filter((t) => !t.check.checked).length +
       ['includePaths', 'includeTags', 'includeNotes'].filter((k) => !$('floating-criteria-' + k).checked).length +
       Number(related.checked);
-    $('q-scope').textContent = '範圍 · ' + options.length + ' 種來源';
+    $('q-scope').textContent = options.length + ' 種來源';
     $('q-scope').title = options.map((t) => sourceLabels[t.key]).join('、') || '請調整搜尋來源';
     $('q-advanced').querySelector('span').textContent = count ? '篩選 ' + count : '篩選';
     $('q-advanced').dataset.set = String(count > 0);
@@ -601,7 +662,7 @@
     const file = item.kind === 'path',
       related = item.match && item.match !== '直接符合';
     const hit = (t) => mark(t, query.value, false);
-    title.append(hit(item.title));
+    title.append(file || item.kind === 'favorite' ? window.searchStudio.fileName(item.title, hit) : hit(item.title));
     title.title = item.title;
     const titleLine = row(title);
     if (file && !item.favoriteId) {
@@ -625,11 +686,13 @@
     if (item.path) summary = criteria.includePaths ? item.path : context;
     if (related && item.masters?.length) summary = '所屬 ' + item.masters.map((m) => m.title || m).join('、');
     if (item.excerpt && item.excerpt !== item.title) summary = item.excerpt;
+    if (item.kind === 'record' && window.searchStudio.repeatsPreview(item, summary)) summary = '';
     if (reason) sub.append(node('b', reason));
     if (summary) sub.append(related ? node('span', summary) : hit(summary));
     if (summary && entrySummaryRepeated(item, summary)) sub.className = 'q-repeated';
+    sub.hidden = !summary && !reason;
     sub.title = summary;
-    const entry = { card, item, body, facts: detail.facts(item) };
+    const entry = { card, item, body, facts: detail.facts(item), locations: detail.locations(item) };
     entry.act = (method) => async () => {
       if (ticket !== request || !list.includes(entry)) return;
       const current = ++pendingAction;
@@ -655,6 +718,10 @@
     const text = node('div');
     text.className = 'text';
     text.append(titleLine, sub);
+    const preview = window.searchStudio.previewLines(item, hit, (f) =>
+      entry.act({ copy: 'preview', index: item.preview.indexOf(f) })()
+    );
+    if (preview) text.append(preview);
     body.className = 'inside';
     body.hidden = true;
     card.append(row(tile, text, more), body);
@@ -756,7 +823,14 @@
       empty.append(
         ic('search', 26),
         node('h3', idle ? '想找哪一筆資料？' : '找不到符合的資料'),
-        node('p', idle ? '輸入關鍵字，或選擇表格、日期直接瀏覽。' : '請試試其他關鍵字或調整條件。')
+        node(
+          'p',
+          idle
+            ? '輸入關鍵字，或選擇表格、日期直接瀏覽。'
+            : modeBase && (!criteria.sources.length || (criteria.tableMode === 'selected' && !criteria.sheetIds.length))
+              ? '目前範圍沒有符合的來源或表格。請切換一般查詢，或至快速查詢設定指定表格。'
+              : '請試試其他關鍵字或調整條件。'
+        )
       );
       const actions = row();
       if (idle)
@@ -787,7 +861,7 @@
       criteria = readFilters();
       const result = await api.search(query.value, {
         criteria,
-        sort: $('q-order').value === 'relevance' ? 'relevance' : 'default',
+        sort: $('q-order').value || 'relevance',
         kind: kind.value,
         offset,
         version,
@@ -862,7 +936,7 @@
       query.select();
       return;
     }
-    if (panel || busy || menu || e.target?.closest?.('.inside')) return;
+    if (panel || busy || menu || e.target?.closest?.('.inside,.fs-copy')) return;
     const card = e.target?.closest?.('article');
     const entry = list.find((t) => t.card === card);
     if (entry && card === e.target && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -896,7 +970,7 @@
     if (next != null) {
       e.preventDefault();
       if (next < 0) query.focus();
-      else select(visible[next], true);
+      else select(visible[next], true, true);
     }
   });
   function start(data) {

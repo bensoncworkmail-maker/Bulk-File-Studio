@@ -92,7 +92,7 @@ function setup() {
     innerWidth: 1440,
     innerHeight: 900
   });
-  for (const file of ['search-215-ui', 'search-215-panels', 'search-215-results', 'app-search'])
+  for (const file of ['search-display','search-215-ui', 'search-215-panels', 'search-215-results', 'app-search'])
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/' + file + '.js'), 'utf8'), context, {
       filename: file + '.js'
     });

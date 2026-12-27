@@ -1,8 +1,8 @@
 # 應用程式功能與模組盤點
 
-版本：v1.215.2。以 `npm run audit:functions` 重新產生。
+版本：v1.215.3。以 `npm run audit:functions` 重新產生。
 
-讀取 src 全部 385 個 JS／HTML／CSS 檔案；核對 17 個頁面、7 個工具入口、31 項功能導覽與 252 個介面／桌面偏好。
+讀取 src 全部 387 個 JS／HTML／CSS 檔案；核對 17 個頁面、7 個工具入口、31 項功能導覽與 253 個介面／桌面偏好。
 
 ## 盤點與整合結果
 
@@ -384,10 +384,10 @@
 | [app-search.js](../src/app-search.js) | `$`、`actions`、`activate`、`active`、`apply`、`busy`、`cancel`、`change`、`changed`、`chip`、`choose`、`clear`、`close`、`controls`、`current`、`deactivate`、`draw`、`empty`、`feedback`、`file`、`guarded`、`init`、`invalidate`、`keydown`、`open`、`options`、`overlay`、`pager`、`resetPages`、`run`、`searchFor`、`section`、`select`、`settings`、`settingsChanged`、`show`、`side`、`small`、`syncLayout`、`syncSelection`、`toggle`、`toggleSide`、`turn`、`typing`、`visit` |
 | [calendar-scope-settings.js](../src/calendar-scope-settings.js) | `$`、`init`、`refresh`、`render`、`sync` |
 | [calendar-scope.js](../src/calendar-scope.js) | `allows`、`normalize` |
-| [floating-search-detail.js](../src/floating-search-detail.js) | `available`、`control`、`dismiss`、`get`、`highlight`、`magnify`、`mode`、`persist`、`read`、`render`、`restore`、`select`、`set`、`size`、`visible` |
+| [floating-search-detail.js](../src/floating-search-detail.js) | `adjust`、`apply`、`auto`、`available`、`bounds`、`changeWidth`、`control`、`dismiss`、`finish`、`get`、`highlight`、`locations`、`magnify`、`mode`、`persist`、`read`、`render`、`restore`、`select`、`set`、`settings`、`showLocations`、`size`、`visible` |
 | [floating-search-preload.js](../src/floating-search-preload.js) | `listen`、`listener` |
 | [floating-search-state.js](../src/floating-search-state.js) | `normalize`、`tablePresets` |
-| [floating-search-ui.js](../src/floating-search-ui.js) | `$`、`button`、`changed`、`clear`、`close`、`closeMenu`、`closePanels`、`entrySummaryRepeated`、`expand`、`exposed`、`filterChanged`、`hit`、`invalidate`、`lock`、`makeControl`、`more`、`node`、`persistConditions`、`readFilters`、`receiveSettings`、`render`、`renderDatePresets`、`renderFilters`、`renderTablePresets`、`reset`、`resultRow`、`row`、`run`、`savedMessage`、`select`、`showMenu`、`showMessage`、`showPanel`、`start`、`state`、`syncPicks`、`updateFilterSummary` |
+| [floating-search-ui.js](../src/floating-search-ui.js) | `$`、`applyQuick`、`button`、`changed`、`clear`、`close`、`closeMenu`、`closePanels`、`entrySummaryRepeated`、`expand`、`exposed`、`filterChanged`、`hit`、`invalidate`、`lock`、`makeControl`、`more`、`node`、`persistConditions`、`readFilters`、`receiveSettings`、`render`、`renderDatePresets`、`renderFilters`、`renderTablePresets`、`reset`、`resultRow`、`row`、`run`、`savedMessage`、`select`、`showMenu`、`showMessage`、`showPanel`、`start`、`state`、`syncPicks`、`updateFilterSummary` |
 | [floating-search.css](../src/floating-search.css) | 版面、主題與互動狀態樣式 |
 | [floating-search.html](../src/floating-search.html) | 視窗／頁面結構及本機資源引用 |
 | [floating-search.js](../src/floating-search.js) | `action`、`anchoredBounds`、`close`、`constructor`、`data`、`destroy`、`invalidate`、`owns`、`saveState`、`targetOpened`、`updateSettings` |
@@ -400,16 +400,18 @@
 | [reminder-attention.css](../src/reminder-attention.css) | 版面、主題與互動狀態樣式 |
 | [reminder-attention.html](../src/reminder-attention.html) | 視窗／頁面結構及本機資源引用 |
 | [reminder-attention.js](../src/reminder-attention.js) | `action`、`close`、`data`、`destroyWindow`、`dismiss`、`due`、`key`、`owns`、`present`、`pulse`、`refresh`、`suppress`、`sync` |
-| [search-215-panels.js](../src/search-215-panels.js) | `block`、`changes`、`commit`、`dirty`、`discard`、`field`、`floating`、`keys`、`load`、`manage`、`match`、`open`、`prefs`、`refresh`、`scope`、`sources` |
+| [search-215-panels.js](../src/search-215-panels.js) | `block`、`changes`、`commit`、`dirty`、`discard`、`displayFields`、`field`、`floating`、`keys`、`load`、`manage`、`match`、`open`、`picker`、`prefs`、`quickQuery`、`refresh`、`remove`、`scope`、`setMember`、`sheetName`、`sources`、`update` |
 | [search-215-results.js](../src/search-215-results.js) | `badge`、`canOpen`、`collapse`、`commands`、`create`、`describe`、`destination`、`details`、`fact`、`fields`、`fileId`、`files`、`highlight`、`key`、`name`、`pad`、`pathItem`、`preview`、`references`、`related`、`row`、`rowMenu`、`section`、`stamp`、`subline`、`tags`、`toggle`、`zoom` |
-| [search-215-ui.js](../src/search-215-ui.js) | `$`、`add`、`adjust`、`attr`、`bindMenus`、`btn`、`check`、`choices`、`clean`、`detailPairs`、`effective`、`el`、`grow`、`hideMenu`、`hint`、`ic`、`icon`、`label`、`layoutPrefs`、`mark`、`matchLabel`、`menu`、`modal`、`prefKey`、`pressed`、`resizer`、`saveLayout`、`show`、`svg`、`tile`、`toast`、`validWidth` |
+| [search-215-ui.js](../src/search-215-ui.js) | `$`、`add`、`adjust`、`attr`、`bindMenus`、`btn`、`check`、`choices`、`clean`、`copyValue`、`detailPairs`、`effective`、`el`、`fieldCopy`、`grow`、`hideMenu`、`hint`、`ic`、`icon`、`label`、`layoutPrefs`、`locationInfo`、`mark`、`matchLabel`、`menu`、`modal`、`prefKey`、`pressed`、`previewLines`、`resizer`、`saveLayout`、`shortName`、`show`、`svg`、`tile`、`toast`、`validWidth` |
 | [search-215.css](../src/search-215.css) | 版面、主題與互動狀態樣式 |
 | [search-criteria-settings.js](../src/search-criteria-settings.js) | `$`、`changed`、`init`、`node`、`refresh`、`render` |
 | [search-criteria.js](../src/search-criteria.js) | `date`、`inRange`、`normalize`、`summary` |
 | [search-date-presets.js](../src/search-date-presets.js) | `entry`、`fail`、`iso`、`normalize`、`range`、`validDate` |
+| [search-display.css](../src/search-display.css) | 版面、主題與互動狀態樣式 |
+| [search-display.js](../src/search-display.js) | `array`、`check`、`ids`、`keep`、`logRows`、`normalize`、`obj`、`option`、`period`、`profile`、`project`、`quickMode`、`stamp`、`valid` |
 | [search-excerpt.js](../src/search-excerpt.js) | `best`、`compact`、`consider`、`create`、`decorate`、`order` |
 | [search-records.css](../src/search-records.css) | 版面、主題與互動狀態樣式 |
-| [search-records.js](../src/search-records.js) | `action`、`actionsFor`、`activate`、`activeRow`、`adjust`、`apply`、`applyDates`、`button`、`cancel`、`changeView`、`chip`、`choose`、`cleared`、`close`、`closeDetail`、`closeDrawer`、`columns`、`commit`、`date`、`dates`、`detail`、`dispose`、`drawTools`、`field`、`fill`、`foldMenu`、`group`、`hl`、`icon`、`item`、`keyHelp`、`labelCount`、`layout`、`line`、`load`、`memory`、`modal`、`moreFilters`、`mount`、`names`、`narrow`、`notify`、`options`、`overview`、`page`、`paint`、`parent`、`persist`、`pin`、`popup`、`preferencesChanged`、`range`、`render`、`renderRows`、`resize`、`rowView`、`select`、`set`、`settings`、`sideToggle`、`sidebar`、`stickerMenu`、`tick`、`tile`、`toggle`、`typing`、`update`、`visible`、`zoom` |
+| [search-records.js](../src/search-records.js) | `action`、`actionsFor`、`activate`、`activeRow`、`adjust`、`apply`、`applyDates`、`button`、`cancel`、`changeView`、`chip`、`choose`、`cleared`、`close`、`closeDetail`、`closeDrawer`、`columns`、`commit`、`copyField`、`date`、`dates`、`detail`、`dispose`、`drawTools`、`field`、`fill`、`foldMenu`、`group`、`hl`、`icon`、`item`、`keyHelp`、`labelCount`、`layout`、`line`、`load`、`memory`、`modal`、`moreFilters`、`mount`、`names`、`narrow`、`notify`、`options`、`overview`、`page`、`paint`、`parent`、`persist`、`pin`、`popup`、`preferencesChanged`、`range`、`render`、`renderRows`、`resize`、`rowView`、`select`、`set`、`settings`、`sideToggle`、`sidebar`、`stickerMenu`、`tick`、`tile`、`toggle`、`typing`、`update`、`visible`、`zoom` |
 | [search-table-presets-settings.js](../src/search-table-presets-settings.js) | `$`、`action`、`apply`、`init`、`node`、`render` |
 ### 檔案與工具箱
 

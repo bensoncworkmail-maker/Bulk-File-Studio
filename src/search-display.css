@@ -1,0 +1,153 @@
+/* Shared search and record projections in the main and companion windows. */
+.fs-preview {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin-top: 3px;
+}
+.fs-preview .fs-line,
+.fs-pair {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.fs-pair {
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+.fs-pair > span {
+  min-width: 0;
+  white-space: pre-wrap;
+}
+.fs-preview .fs-line {
+  line-height: 1.35;
+  font-size: 0.95em;
+}
+.fs-preview :is(.fs-label, .fs-value) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fs-preview .fs-label {
+  color: var(--muted);
+  max-width: 40%;
+  flex: none;
+}
+.fs-preview .fs-value {
+  color: var(--text);
+  min-width: 0;
+}
+:is(.fs-line, .fs-pair, .q-file) button.fs-copy {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 3px;
+  min-width: 24px;
+  min-height: 24px;
+  height: 24px;
+  flex: none;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 5px;
+}
+:is(.fs-line, .fs-pair, .q-file) button.fs-copy:is(:hover, :focus-visible) {
+  background: var(--tint);
+  color: var(--accent);
+}
+.fs-folder {
+  display: block;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+.fs-settings {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-block: 14px;
+}
+.fs-settings label.label:first-child {
+  min-width: 160px;
+  flex: 1;
+}
+.fs-settings select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.fs-grid {
+  max-height: 45vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.fs-field {
+  display: grid;
+  grid-template-columns: minmax(86px, 1fr) repeat(3, minmax(42px, 10%)) 76px;
+  align-items: center;
+  padding: 4px 10px;
+  gap: 4px;
+  min-height: 38px;
+}
+.fs-field + .fs-field {
+  border-top: 1px solid var(--line);
+}
+.fs-field > span:first-child {
+  overflow-wrap: anywhere;
+}
+.fs-field > :not(:first-child) {
+  justify-self: center;
+}
+.fs-field.fs-top {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  color: var(--muted);
+  z-index: 1;
+}
+.fs-field input[type='checkbox'] {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+.fs-field .line {
+  gap: 2px;
+}
+.fs-field .line button {
+  min-width: 28px;
+  min-height: 28px;
+}
+.fs-field:focus-within {
+  background: var(--tint);
+}
+@media (max-width: 750px) {
+  #gs-actions #gs-floating {
+    padding: 5px;
+    gap: 0;
+    font-size: 0;
+  }
+}
+
+.fs-filename {
+  display: flex;
+  overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+}
+.fs-filename > span {
+  white-space: nowrap;
+}
+.fs-filename > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.fs-filename > span:last-child {
+  flex: none;
+  max-width: 85%;
+  overflow: hidden;
+  text-align: end;
+}
