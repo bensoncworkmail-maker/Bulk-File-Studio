@@ -10,3 +10,19 @@ test('schedule manager initially lists all assigned reminders and filters pendin
 test('reminder editor previews selected remarks and preserves custom content when saving',async()=>{
  const document=documentFromHTML(fs.readFileSync(require.resolve('../src/index.html'),'utf8')),$=id=>document.getElementById(id),doc=M.template(()=>crypto.randomUUID(),'2026-11-03'),id=crypto.randomUUID(),field={id:crypto.randomUUID(),label:'備註',type:'longtext'};doc.sheets[0].fields.push(field);doc.records.push({id,sheetId:doc.sheets[0].id,title:'Client',notes:'筆記文字',values:{[field.id]:'<b>備註文字</b>'},deletedAt:null});let saved;const window={remindersAPI:{canPresent:async()=>true,list:async()=>({items:[]}),save:async input=>{saved=input;return {items:[],savedId:'x'};},onChanged(){}},notesModel:M,notesUI:{canLeave:()=>true},desktopAPI:{get:async()=>({reminderSnoozeMinutes:10})},workspaceAPI:{get:async()=>({document:doc})}};vm.runInNewContext(fs.readFileSync(require.resolve('../src/record-reminders-ui'),'utf8'),{window,document,setInterval(){}});await flush();await window.recordRemindersUI.open(id);$('record-reminder-message').value='請回覆';await $('record-reminder-message').dispatch('input');$('record-reminder-include-notes').checked=true;await $('record-reminder-include-notes').dispatch('change');const labels=$('record-reminder-fields').querySelectorAll('label'),check=labels.find(label=>label.textContent==='備註').querySelector('input');check.checked=true;await $('record-reminder-fields').dispatch('change');assert.match($('record-reminder-message-preview').textContent,/請回覆\n筆記：筆記文字\n備註：<b>備註文字<\/b>/);await $('record-reminder-form').dispatch('submit');assert.equal(saved.message,'請回覆');assert.equal(saved.includeNotes,true);assert.deepEqual([...saved.fieldIds],[field.id]);
 });
+
+test('reminder quick actions ignore stale schedules and are single-flight while awaiting the service',async()=>{
+ const document=documentFromHTML(fs.readFileSync(require.resolve('../src/index.html'),'utf8'));
+ const item={id:'item1',available:true,title:'報價',sheet:'客戶',status:'pending',repeat:'daily',at:'2027-01-21T14:00:00Z'};
+ let active=item,count=0,message='';
+ const api={list:async()=>({items:[active]}),onChanged(){},canPresent:async()=>true,snooze:async(id,n)=>{count++;assert.equal(n,15);return {items:[active]}}};
+ const window={remindersAPI:api,desktopAPI:{get:async()=>({})}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../src/record-reminders-ui'),'utf8'),{window,document,setInterval(){}});
+ await flush();
+ const perform=()=>window.recordRemindersUI.perform(item,'snooze',15,s=>message=s);
+ await Promise.all([perform(),perform()]);assert.equal(count,1);
+ active={...item,at:'2027-01-22T14:00:00Z'};
+ await perform();assert.equal(count,1);assert.match(message,/已變更/);
+ api.canPresent=async()=>false;
+ await perform();assert.equal(count,1);assert.match(message,/稍後/);
+});

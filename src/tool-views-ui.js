@@ -18,6 +18,7 @@
  function mount(root,api,config,filters={query:config.query||'',page:0}){
   let request=0,timer,disposed=false;
   if(config.kind==='logs')return window.searchRecords.mount(root,api,config,filters);
+  if(config.kind==='planning'&&config.smallCalendar&&window.planningFloat)return window.planningFloat.mount(root,api,filters);
   const embeddedPlanning=config.embedded&&config.kind==='planning';
   const smallPlanning=config.smallCalendar&&config.kind==='planning',calendarPlanning=embeddedPlanning||smallPlanning;
   root.dataset.smallCalendar=String(Boolean(smallPlanning));
@@ -261,11 +262,22 @@
   }
   const viewRoot=node('section');
   const toggles={};let presentation={};for(const [key,label]of [['pin','固定'],['topmost','置頂'],['collapse','收合']]){const control=button(label,()=>api.control?.(key,!({pin:presentation.pinnedWindow,topmost:presentation.topmost,collapse:presentation.collapsed})[key]).catch(error=>notice.textContent=error.message));toggles[key]=control;header.append(control);}
-  header.append(tabs,button('最小化',()=>api.control?.('minimize')),button('關閉',api.close),notice);
+  const minimize=button('最小化',()=>api.control?.('minimize')),close=button('關閉',api.close),maximize=button('最大化／還原',()=>api.control('maximize').catch(error=>notice.textContent=error.message));
+  header.append(tabs,minimize,maximize,close,notice);
+  function decorateCalendar(active){
+   overlay.dataset.planning=String(active);maximize.hidden=!active;maximize.disabled=presentation.collapsed===true;
+   if(!window.searchStudio)return;
+   for(const [control,icon,label]of [[tabButtons.planning,'calendar','浮動日曆'],[toggles.pin,'pin','固定'],[toggles.topmost,'layers','置頂'],[toggles.collapse,presentation.collapsed?'down':'up',presentation.collapsed?'展開':'收合'],[minimize,'minus','最小化'],[maximize,'expand','最大化／還原'],[close,'x','關閉']]){
+    control.title=label;control.setAttribute('aria-label',label);
+    if(active){control.replaceChildren(window.searchStudio.ic(icon,16));if(control===tabButtons.planning)control.append(node('span',label))}
+    else control.textContent=control===tabButtons.planning?'日曆／看板':label;
+   }
+  }
   overlay.append(header,viewRoot);
   let view,last;
   const states=new Map();
   const render=payload=>{const {config,theme,fontSize,logFilters,logContext,pinnedWindow}=payload;presentation=payload;for(const [key,control]of Object.entries(toggles))control.setAttribute('aria-pressed',String(Boolean(({pin:pinnedWindow,topmost:payload.topmost,collapse:payload.collapsed})[key])));viewRoot.hidden=config.kind!=='logs'&&payload.collapsed===true;
+   decorateCalendar(config.kind==='planning');
    document.documentElement.dataset.theme=theme;
    document.documentElement.dataset.fontSize=fontSize;
    const signature=JSON.stringify(config);
@@ -286,11 +298,11 @@
      ...(api.pinLogWindow?{pinWindow:value=>api.pinLogWindow(logContext,value)}:{})
     }:{})
    },{...config,pinnedWindow,smallCalendar:config.kind==='planning'},filters);
-   document.title=config.kind==='logs'?titles.logs:'日曆／看板與文字片段';
+   document.title=config.kind==='logs'?titles.logs:config.kind==='planning'?'浮動日曆':'日曆／看板與文字片段';
   };
   api.onRefresh(render);
   api.get().then(data=>{if(!last)render(data);})
    .catch(error=>notice.textContent=error.message);
-  document.addEventListener('keydown',event=>{if(last&&presentation.config.kind!=='logs'&&event.key==='Escape'&&!event.isComposing)api.close();});
+  document.addEventListener('keydown',event=>{if(!event.defaultPrevented&&last&&presentation.config.kind!=='logs'&&event.key==='Escape'&&!event.isComposing)api.close();});
  }
 })();

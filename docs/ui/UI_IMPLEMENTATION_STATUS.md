@@ -4,7 +4,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
 
-應用版本 v1.215.3
+應用版本 v1.216.0
 
 本表是頁面進度的唯一登記處。版本欄只記錄已導入的設計基準。規劃中的版本放在下一步。批次沿用差距報告，0 代表凍結。待遷移的項目仍有既有功能，未取得新版驗收證據。各列的版本和提交只在該頁改動時更新。
 
@@ -21,8 +21,8 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |zip-update-mode-create|建立 ZIP|2|v1.213.2|待驗收|DS21、DS55、DS56、DS101～300、DS321、DS336、DS346、DS400、DS301～320|沿用原操作，共用選單樣式與鍵盤|PR #201 · Windows 實機、縮放及讀屏待驗|
 |file-compare|檔案與資料夾比較|1|v1.213.4|待驗收|DS14、DS21、DS46、DS58、DS59、DS101、DS163、DS262、DS321、DS336、DS346、DS400、DS301～320、DS351～395、DS401～420|跨頁選取、簽章驗證、交接前複核|PR #201 · 真實程式關聯與讀屏須實機確認|
 |text-compare|文字比較|1|v1.213.4|待驗收|DS14、DS20、DS46、DS64、DS101、DS163、DS262、DS321、DS336、DS346、DS400、DS301～320、DS351～395、DS421～450|11 至 24 px 字級、鍵盤焦點與可讀面板高度|PR #201 · 真實程式關聯與讀屏須實機確認|
-|planning-calendar-mode|日曆|2|—|待遷移|DS26、DS33、DS50|實測 · 舊基準|跨月與空白日切換，驗證日期與議程同步。|
-|planning-board-mode|看板|1|—|待遷移|DS26、DS42、DS43、DS44|實測 · 舊基準|長標題、多欄、拖放取消及不使用滑鼠的狀態更新。|
+|planning-calendar-mode|日曆|2|v1.216.0|待驗收|DS15、DS16、DS19、DS20、DS26、DS33、DS45、DS50、DS54|[日曆及看板驗收矩陣](PLANNING_2160.md)|在 Windows 驗收大字級、週起始、跨月、可調寬與隱藏行程。|
+|planning-board-mode|看板|1|v1.216.0|待驗收|DS26、DS42、DS43、DS44、DS50|[日曆及看板驗收矩陣](PLANNING_2160.md)|以多欄大表測試原生拖曳、取消及並行異動。|
 |logs|查看紀錄|1|v1.215.3|待驗收|DS15、DS16、DS17、DS20、DS45、DS58、DS59、DS65|[FS01～FS20 驗收矩陣](SEARCH_2153.md)|核對常用表格、便條與桌面剪貼簿。|
 |snippets|常用文字片段|1|v1.213.2|進行中|DS01～DS300、DS321、DS336、DS346、DS400、DS301～320|沿用原操作，共用選單樣式與鍵盤|PR #201 · Windows 實機、縮放及讀屏待驗|
 |prompt-builder|提示詞產生器|2|—|待遷移|DS15、DS37、DS55、DS65|實測 · 舊基準|換範本再返回，核對語言、格式、個人內容及複製全文。|
@@ -35,9 +35,9 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |settings-tab-text-compare|設定 ／ 文字比較|2|—|待遷移|DS47、DS55、DS56|實測 · 舊基準|最小寬度與分隔比例的邊界值。|
 |settings-tab-favorites|設定 ／ 收藏與標籤|2|—|待遷移|DS55、DS60、DS65|實測 · 舊基準|重開收藏後核對檢視偏好。|
 |settings-tab-notes|設定 ／ 資料工作區|2|—|待遷移|DS09、DS17、DS65|實測 · 舊基準|更改主表後確認明細偏好保持。|
-|settings-tab-planning|設定 ／ 日曆與紀錄|2|—|待遷移|DS55、DS60、DS65|實測 · 舊基準|切換浮動紀錄對照篩選。|
+|settings-tab-planning|設定 ／ 日曆與紀錄|2|v1.216.0|待驗收|DS55、DS60、DS65|[日曆及看板驗收矩陣](PLANNING_2160.md)|核對表格停用與重啟後的既有偏好。|
 |settings-tab-sharing|設定 ／ 匯入與共享|1|—|待遷移|DS36、DS56、DS59|實測 · 舊基準|離線或權限不足時停用寫入。|
-|settings-tab-reminders|設定 ／ 提醒排程|2|—|待遷移|DS33、DS59、DS60|實測 · 舊基準|跨日及停用後重開。|
+|settings-tab-reminders|設定 ／ 提醒排程|2|v1.216.0|待驗收|DS33、DS55、DS58、DS59、DS60、DS64、DS65|[日曆及看板驗收矩陣](PLANNING_2160.md)|以 Windows 測試通知權限、未儲存保護和跨日循環。|
 |settings-tab-search|設定 ／ 搜尋|2|—|待遷移|DS55、DS60、DS65|實測 · 舊基準|只更新日期快捷，表格預設不變。|
 |settings-tab-floating|設定 ／ 浮動工具|2|—|待遷移|DS19、DS54、DS65|實測 · 舊基準|多視窗開關和快捷排序。|
 |settings-tab-stickers|設定 ／ 桌面便條|2|—|待遷移|DS55、DS60、DS65|實測 · 舊基準|重新開啟既有便條。|
@@ -53,10 +53,10 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |floating-tool-panel.html|獨立工具面板|3|—|待遷移|DS12、DS19、DS65|靜態 · 舊基準|同時開兩個面板，分別縮放。|
 |floating.html|浮動工具列|3|—|待遷移|DS07、DS24、DS30|靜態 · 舊基準|兩側拖曳後逐個核對快捷動作。|
 |log-sticker.html|桌面便條|3|—|待遷移|DS20、DS36、DS65|靜態 · 舊基準|最窄寬度開啟附件及取消釘選。|
-|reminder-attention.html|到期強提醒|3|—|待遷移|DS26、DS59、DS64|靜態 · 舊基準|多筆到期、鍵盤處理及返回。|
+|reminder-attention.html|到期強提醒|3|v1.216.0|待驗收|DS26、DS33、DS59、DS64|[日曆及看板驗收矩陣](PLANNING_2160.md)|核對 Windows 工作列閃爍、提示音、重播與原生焦點。|
 |snippet-capture.html|快速新增片段|3|—|待遷移|DS31、DS35、DS56|靜態 · 舊基準|名稱空白及欄位長度上限。|
 |snippet-picker.html|外部片段選取|3|—|待遷移|DS15、DS37、DS64|靜態 · 舊基準|切換目標應用後取消或重新選取。|
-|tool-overlay.html|工具浮層|3|v1.215.3|進行中|DS19、DS20、DS45、DS54、DS65|[FS01～FS20 驗收矩陣](SEARCH_2153.md)|驗收浮動紀錄置頂、釘選及快捷鍵。其餘工具流程保留。|
+|tool-overlay.html|工具浮層|3|v1.216.0|進行中|DS19、DS20、DS26、DS33、DS45、DS50、DS54、DS65|[日曆及看板驗收矩陣](PLANNING_2160.md)|核對多螢幕位置、釘選、置頂與浮動紀錄快捷鍵。|
 |tool/parameters|參數範本|2|—|待遷移|DS31、DS35、DS56|入口 · 舊基準|缺值、重複代入、取消後重開。|
 |tool/ocr|文字辨識|2|—|待遷移|DS36、DS58、DS60|入口 · 舊基準|空圖、讀取失敗、完成後複製。|
 |tool/conditions|條件與衝突|2|—|待遷移|DS28、DS34、DS59|入口 · 舊基準|兩條規則命中同一檔，取消後保留原設定。|

@@ -654,8 +654,8 @@
   },'批次操作已完成。');
  }
  async function remove(kind,id){if(!window.confirm('確定刪除此項目？'))return;await run(async()=>{await api.remove(kind,id);await load();},'已刪除。');}
- async function moveCard(id,fieldId,value){
-  await run(async()=>{await api.boardMove(id,fieldId,value,state.workspace.revision);await load();},'狀態已更新。');
+ async function moveCard(id,fieldId,value,revision){
+  return run(async()=>{await api.boardMove(id,fieldId,value,revision);await load();return true;},'狀態已更新。');
  }
  async function showPreview(value){if(!value||value.canceled)return;if(value.opened||value.type==='pdf'){status('已開啟 PDF 預覽視窗：'+value.name);return;}$('document-preview-title').textContent=value.name;$('document-preview-path').textContent=value.path;const root=$('document-preview-content');root.replaceChildren();$('document-preview-ocr').hidden=value.type!=='image';if(value.type==='image'){const image=node('img');image.alt=value.name;image.addEventListener('error',()=>root.replaceChildren(node('p','此圖片無法解碼，請確認格式與檔案是否完整。')));image.src=value.data;root.append(image);}else root.append(node('pre',value.text));$('document-preview-dialog').showModal();}
  const choosePreview=filepath=>run(async()=>showPreview(await api.previewChoose(filepath)));
@@ -892,12 +892,14 @@
   }
   api.onToolOpen?.(config=>{
    const page=config.kind;
+   if(page==='planning'&&config.settings==='floating'){window.settingsUI.openCategory('floating');return;}
    if(config.kind==='logs')pendingLogs=config;
    if(!window.favoritesUI.show(page)){
     pendingLogs=null;
     callbacks.showFailure('請先完成目前操作','原有輸入已保留');
     return;
    }
+   if(page==='planning'&&config.planning)planning.navigate(config.planning);
   });
   for(const page of Object.keys(T.pages))$('tab-'+page).addEventListener('click',()=>window.favoritesUI.show(page));
   $('productivity-refresh').addEventListener('click',()=>{
@@ -1088,7 +1090,7 @@
   $('snippet-collapse-all').addEventListener('click',()=>setSnippetGroupsExpanded(false));
   $('snippet-customer').addEventListener('input',updateSnippetPreview);
   setSnippet();updateSnippetActions();
-  planning=window.planningView.init({openRecord,moveCard,isBusy:()=>busy||callbacks.isBusy()});
+  planning=window.planningView.init({openRecord,moveCard,refresh:()=>run(load,'已重新整理。'),isBusy:()=>busy||callbacks.isBusy()});
   $('document-preview-ocr').addEventListener('click',()=>{
    $('document-preview-dialog').close();
    openSection('ocr');

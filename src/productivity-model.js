@@ -90,7 +90,7 @@
     }
    }
   }
-  for(const item of reminders){const record=records.get(item.recordId);if(!record&&!item.standalone)continue;const time=new Date(item.at),date=time.getFullYear()+'-'+String(time.getMonth()+1).padStart(2,'0')+'-'+String(time.getDate()).padStart(2,'0');if(date.startsWith(month+'-'))events.push({recordId:record?.id||null,...(item.standalone?{standalone:true,reminderId:item.id}:{}),title:item.standalone?.title||record?.title||'草稿提醒',sheet:item.standalone?'草稿提醒':sheets.get(record.sheetId).name,label:'提醒',master:record?masterLabel(record):'',date,at:item.at,status:item.status,kind:'reminder'});}
+  for(const item of reminders){const record=records.get(item.recordId);if(!record&&!item.standalone)continue;const time=new Date(item.at),date=time.getFullYear()+'-'+String(time.getMonth()+1).padStart(2,'0')+'-'+String(time.getDate()).padStart(2,'0');if(date.startsWith(month+'-'))events.push({recordId:record?.id||null,reminderId:item.id,...(item.standalone?{standalone:true}:{}),title:item.standalone?.title||record?.title||'草稿提醒',sheet:item.standalone?'草稿提醒':sheets.get(record.sheetId).name,label:'提醒',master:record?masterLabel(record):'',date,at:item.at,status:item.status,kind:'reminder'});}
   return events.sort((a,b)=>a.date.localeCompare(b.date)||a.title.localeCompare(b.title));
  }
  function board(document,sheetId,fieldId){const sheet=document.sheets.find(value=>value.id===sheetId&&!value.deletedAt),field=sheet?.fields.find(value=>value.id===fieldId&&value.type==='select');if(!field)throw new Error('請選取單選狀態欄位');return ['',...field.options].map(value=>({value,label:value||'未設定',records:document.records.filter(record=>record.sheetId===sheetId&&!record.deletedAt&&(record.values[fieldId]||'')===value)}));}

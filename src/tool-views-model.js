@@ -13,6 +13,20 @@ function configuration(input={}){
  return {kind,sheetId,scope:input.scope==='master'?'master':'all',query:P.text(input.query||'',256,'搜尋')};
 }
 
+// Only carry navigation state into the main renderer. Its own calendar permissions and scope still apply.
+function planningTarget(filters){
+ if(!filters||!['calendar','list','board'].includes(filters.mode))throw Error('檢視無效');
+ const mode=filters.mode,query=P.text(filters.query||'',256,'搜尋');
+ if(mode!=='board'){
+  const day=filters.day;
+  if(typeof day!=='string'||!/^\d{4}-\d\d-\d\d$/.test(day)||day.startsWith('0000')||!Number.isFinite(Date.parse(day))||new Date(day).toISOString().slice(0,10)!==day)throw Error('日期無效');
+  return {mode,query,day};
+ }
+ const {sheetId='',stateField=''}=filters;
+ for(const id of [sheetId,stateField])if(typeof id!=='string'||id&&!M.ID.test(id))throw Error('表格或狀態欄位無效');
+ return {mode,query,sheetId,stateField,stateValue:filters.unsetOnly===true?'':filters.value?P.text(filters.value,256,'狀態'):null};
+}
+
 function snippetRows(snippets,query,category){
  const folded=P.text(query,256,'搜尋').toLocaleLowerCase();
  return snippets.filter(item=>(!category||item.category===category)&&
@@ -42,7 +56,7 @@ function viewData(doc,reminders,snippets,config,filters={},logView,logPins){
    const stateFields=table?.fields.filter(field=>field.type==='select')||[];
    const state=stateFields.find(field=>field.id===filters.stateField)||stateFields[0];
    const columns=state?P.board(doc,table.id,state.id):[];
-   const rows=columns.filter(column=>!filters.value||column.value===filters.value).flatMap(column=>
+   const rows=columns.filter(column=>filters.unsetOnly===true?!column.value:!filters.value||column.value===filters.value).flatMap(column=>
     column.records.filter(record=>(record.title+' '+record.notes+' '+masterLabel(record)).toLocaleLowerCase().includes(query))
      .map(record=>({id:record.id,title:record.title,group:column.label,detail:[table.name,masterLabel(record)].filter(Boolean).join(' · '),summary:record.notes.slice(0,180)})));
    return {...paginate(rows),tables:tables.map(({id,name})=>({id,name})),sheetId:table?.id,
@@ -50,9 +64,12 @@ function viewData(doc,reminders,snippets,config,filters={},logView,logPins){
   }
   const month=filters.month||new Date().toLocaleDateString('sv-SE').slice(0,7);
   const byId=new Map(records.map(record=>[record.id,record]));
+  const schedule=new Map(reminders.map(item=>[item.id,item]));
   const rows=P.agenda(doc,reminders,month)
    .filter(event=>[event.title,event.sheet,event.label,event.master,event.itemLabel,byId.get(event.recordId)?.notes].some(value=>value?.toLocaleLowerCase().includes(query)))
-   .map(event=>({id:event.recordId||event.reminderId,title:event.itemLabel||event.title,group:event.date,detail:[event.sheet,event.master,event.itemLabel&&event.title,event.label].filter(Boolean).join(' · '),eventKind:event.kind}));
+   .map(event=>({id:event.recordId||event.reminderId,title:event.itemLabel||event.title,group:event.date,detail:[event.sheet,event.master,event.itemLabel&&event.title,event.label].filter(Boolean).join(' · '),eventKind:event.kind,
+    ...(event.reminderId?{at:event.at,reminderId:event.reminderId,status:event.status}:{}),
+    summary:(schedule.get(event.reminderId)?.messageContent||byId.get(event.recordId)?.notes||'').slice(0,220)}));
   if(filters.mode!=='calendar')return paginate(rows);
   const counts={};
   for(const row of rows)counts[row.group]=(counts[row.group]||0)+1;
@@ -165,4 +182,4 @@ function logDetail(doc,record,display){
   ...require('./search-display').project(sheet,display,field=>logValue(doc,record,field),{limit:Infinity})};
 }
 
-module.exports={configuration,viewData,snippetRows,logRecord,logDetail,logValue};
+module.exports={configuration,planningTarget,viewData,snippetRows,logRecord,logDetail,logValue};

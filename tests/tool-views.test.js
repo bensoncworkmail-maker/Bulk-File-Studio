@@ -149,3 +149,30 @@ test('record browser metadata uses readable status, limits tag previews and keep
  const id=randomUUID();doc.records.push({id,sheetId:logs.id,title:'合約跟進',values:{[state.id]:false},notes:'確認文件',tags:['工作','合約','本週','客戶'],createdAt:now,updatedAt:now,fileLinks:[],favoriteTagLinks:[],version:1,deletedAt:null});const before=JSON.stringify(doc);
  const result=viewData(doc,[],[],configuration({kind:'logs',sheetId:logs.id}),{}),row=result.rows.find(row=>row.id===id);assert.equal(row.sheet,logs.name);assert.equal(row.markers[0].label,state.label);assert.equal(row.markers[0].value,'未勾選');assert.deepEqual(row.tags,['工作','合約','本週']);assert.equal(row.tagCount,4);assert.equal(JSON.stringify(doc),before);
 });
+
+test('floating calendar handoff accepts only real dates, bounded text, IDs and explicit status selections',()=>{
+ const {planningTarget}=require('../src/tool-views-model');
+ const nav={mode:'calendar',query:'小組',day:'2028-02-29'};
+ assert.deepEqual(planningTarget({...nav,calendarScope:'all',file:'untrusted'}),nav);
+ for(const day of ['2027-02-29','2026-13-01','0000-01-01','yesterday',null])assert.throws(()=>planningTarget({...nav,day}));
+ assert.throws(()=>planningTarget({...nav,query:'a'.repeat(257)}));
+ const board={mode:'board',sheetId:randomUUID(),stateField:randomUUID()};
+ assert.equal(planningTarget(board).stateValue,null);
+ assert.equal(planningTarget({...board,unsetOnly:true}).stateValue,'');
+ assert.equal(planningTarget({...board,value:'待跟進'}).stateValue,'待跟進');
+ assert.throws(()=>planningTarget({...board,sheetId:'../invalid'}));
+ assert.throws(()=>planningTarget({...board,mode:'settings'}));
+});
+test('floating board distinguishes unassigned cards from all cards and keeps reminder details scoped to their row',()=>{
+ const M=require('../src/notes-model'),now=new Date(),doc=M.template(randomUUID,now.toISOString(),'clients');
+ const t=doc.sheets[0],f=t.fields.find(i=>i.type==='select'),config=configuration({kind:'planning'});
+ doc.records=['',f.options[0]].map((v,i)=>({id:randomUUID(),sheetId:t.id,deletedAt:null,title:'範例'+i,notes:'摘要',values:{[f.id]:v}}));
+ const run=filters=>viewData(doc,[],[],config,{mode:'board',...filters});
+ assert.equal(run({}).total,2);
+ assert.deepEqual(run({unsetOnly:true}).rows.map(r=>r.title),['範例0']);
+ const at=now.toISOString(),day=now.toLocaleDateString('sv-SE');
+ const events=['甲','乙'].map(messageContent=>({at,recordId:doc.records[0].id,id:randomUUID(),available:true,messageContent,status:'fired'}));
+ const data=viewData(doc,events,[],config,{mode:'calendar',month:day.slice(0,7),day});
+ assert.equal(data.counts[day],2);
+ assert.deepEqual(data.rows.map(r=>[r.reminderId,r.summary,r.status]),events.map(e=>[e.id,e.messageContent,e.status]));
+});

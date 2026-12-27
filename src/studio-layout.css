@@ -65,18 +65,6 @@
  #snippets-split .snippet-editor{overflow:auto;scroll-padding-bottom:85px}
  #snippets-split .snippet-library{min-height:0;max-height:none}
 }
-#planning-page .planning-calendar-layout{align-items:stretch}
-#planning-page .productivity-month{grid-template-rows:auto;grid-auto-rows:minmax(var(--calendar-day-height,88px),1fr)}
-#planning-page .planning-agenda{min-width:0;overflow-wrap:anywhere}
-#planning-page .planning-agenda-hidden>.split-handle{display:none}
-@media(min-width:1061px){
- #planning-page .planning-calendar-layout:not(.planning-agenda-hidden):has(.split-handle){
-  grid-template-columns:minmax(0,min(var(--split-width,72%),100% - 238px)) 8px minmax(0,1fr);gap:6px;
-  min-height:calc(100dvh - 262px)
- }
- #planning-page .planning-calendar-layout.planning-agenda-hidden{min-height:calc(100dvh - 262px)}
-}
-@media(max-width:1060px){#planning-page .split-handle{display:none}}
 #pb-preview-pane .pb-library-tabs{position:sticky;top:0;z-index:2;padding:5px;background:var(--panel);border-radius:10px;flex-wrap:wrap}
 .pb-snippet-list{display:grid;gap:6px;min-width:0}
 .pb-snippet-list .btn{text-align:left;white-space:normal;overflow-wrap:anywhere;height:auto;padding:8px}

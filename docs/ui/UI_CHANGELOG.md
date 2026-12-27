@@ -8,6 +8,12 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-28|v1.216.0|planning-calendar-mode|DS15、DS16、DS19、DS20、DS26、DS33、DS45、DS50、DS54|整合月曆與行程清單。可切換來源、篩選、調寬詳情及處理提醒。|[日曆及看板驗收矩陣](PLANNING_2160.md) · PR #201|
+|2026-12-28|v1.216.0|planning-board-mode|DS26、DS42、DS43、DS44、DS50|看板支援狀態專注、拖曳取消、鍵盤移動與版本保護復原。|[日曆及看板驗收矩陣](PLANNING_2160.md) · PR #201|
+|2026-12-28|v1.216.0|tool-overlay.html|DS19、DS20、DS26、DS33、DS45、DS50、DS54、DS65|浮動日曆整合月曆、行程清單、看板、分頁和主視窗定位。|[日曆及看板驗收矩陣](PLANNING_2160.md) · PR #201|
+|2026-12-28|v1.216.0|settings-tab-planning|DS55、DS60、DS65|串接日曆範圍、顯示選項和鍵盤說明，保留紀錄瀏覽設定。|[日曆及看板驗收矩陣](PLANNING_2160.md) · PR #201|
+|2026-12-28|v1.216.0|settings-tab-reminders|DS33、DS55、DS58、DS59、DS60、DS64、DS65|加入提醒狀態與下次排程，排程管理可快速延後、編輯、預覽、另建及移除。|[日曆及看板驗收矩陣](PLANNING_2160.md) · PR #201|
+|2026-12-28|v1.216.0|reminder-attention.html|DS26、DS33、DS59、DS64|強提醒保留通知、重播、完成與延後，Esc 關閉並保留待處理項目。|[日曆及看板驗收矩陣](PLANNING_2160.md) · PR #201|
 |2026-12-28|v1.215.3|search|DS15、DS16、DS17、DS45、DS50、DS58、DS59、DS64、DS65|浮動搜尋移至頂部。搜尋設定新增逐表顯示欄位與自訂查詢。|[FS01～FS20 驗收矩陣](SEARCH_2153.md) · PR #201|
 |2026-12-28|v1.215.3|logs|DS15、DS16、DS17、DS20、DS45、DS58、DS59、DS65|共用每表的摘要、欄位順序、詳情及複製設定。|[FS01～FS20 驗收矩陣](SEARCH_2153.md) · PR #201|
 |2026-12-28|v1.215.3|floating-search.html|DS15、DS16、DS19、DS45、DS50、DS54、DS64、DS65|簡化浮窗，提供快速查詢及可記憶比例的自適應詳情。依結果授權複製。|[FS01～FS20 驗收矩陣](SEARCH_2153.md) · PR #201|

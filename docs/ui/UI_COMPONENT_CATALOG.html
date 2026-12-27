@@ -12,6 +12,23 @@ header,.row,.line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{
 <div id="center"><div id="heading"><b>我的收藏</b><div><button aria-pressed="true">檔案與資料夾</button><button aria-pressed="false">工作區收藏</button></div></div>
 <div id="bulk"></div><div id="files"></div></div>
 <div id="peek" hidden><div id="bar"><b>收藏總覽</b><button title="固定詳情" aria-label="固定詳情" id="pin" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M5 2h6l-1 5 3 3H3l3-3ZM8 10v5"/></svg></button><button aria-label="關閉詳情" title="關閉詳情（Esc）" id="closeDG">×</button></div><p id="object"></p></div></div>
+<details id="planning2160"><summary>v1.216.0 · DS26、DS33、DS42～44、DS50 · 日期選取及看板狀態</summary>
+<p>今天的實心標記不隨選取移動。選擇日期查看行程，再用選單變更示例卡片的欄位。</p>
+<div class="row"><button type="button" aria-pressed="true"><strong style="border-radius:50%;padding:4px;background:#6544c7;color:white">28</strong> 今天</button>
+<button type="button" aria-pressed="false">29 明天</button>
+<label>看板狀態 <select><option>未設定</option><option>待跟進</option><option>已完成</option></select></label></div>
+<p aria-live="polite"></p></details>
+<script>
+(()=>{
+const box=document.getElementById('planning2160'),buttons=box.querySelectorAll('button'),pick=box.querySelector('select');
+let day=0;
+function render(){
+ buttons.forEach((button,i)=>{button.setAttribute('aria-pressed',String(day===i));button.style.outline=day===i?'2px solid currentColor':''});
+ box.querySelector('[aria-live]').textContent=(day?'29 日　沒有行程':'28 日　09:30　年度維護合約 · 待處理提醒')+'　｜　示例卡片 · '+pick.value;
+}
+buttons.forEach((button,i)=>button.addEventListener('click',()=>{day=i;render()}));pick.addEventListener('change',render);render();
+})();
+</script>
 <details id="search2153"><summary>v1.215.3 · DS15、DS16、DS45、DS50、DS54、DS65 · 快速查閱與詳情比例</summary>
 <p>用滑桿調整示例比例，切換查詢以比較摘要與詳情。實際浮窗亦可用分隔線、左右鍵與按兩下還原。</p>
 <div class="row"><label>快速查詢 <select><option>客戶查詢</option><option>文件查詢</option></select></label>

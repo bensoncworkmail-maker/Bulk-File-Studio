@@ -47,9 +47,13 @@ class ToolOverlay{
  control(entry,action,value){
   if(action==='pin')return this.setPinned(entry,value);
   if(action==='topmost'){if(typeof value!=='boolean')throw Error('置頂狀態無效');this.save(entry,{topmost:value});entry.window.pinController.sync({force:true});}
+  else if(action==='maximize'&&entry.config.kind==='planning'){
+   if(entry.state.collapsed||this.blocked?.('planning'))return this.payload(entry);
+   if(entry.window.isMaximized())entry.window.unmaximize();else entry.window.maximize();
+  }
   else if(action==='minimize')entry.window.minimize?.();
   else if(action==='close'){if(this.blocked?.(entry.config.kind))throw Error('請先完成目前編輯');this.save(entry,{visible:false});entry.window.close();}
-  else if(action==='collapse'){if(typeof value!=='boolean')throw Error('收合狀態無效');if(entry.config.kind==='logs'||this.blocked?.(entry.config.kind))return this.payload(entry);const current=entry.window.getNormalBounds(),bounds=value?{...current,height:80}:entry.state.bounds||{...current,height:540};if(value&&!entry.state.collapsed)this.save(entry,{bounds:current});this.save(entry,{collapsed:value});entry.window.setMinimumSize?.(320,value?80:280);entry.window.setBounds(fitBounds(bounds,this.screen.getAllDisplays(),{width:420,height:value?80:540,minWidth:320,minHeight:value?80:280}));}
+  else if(action==='collapse'){if(typeof value!=='boolean')throw Error('收合狀態無效');if(entry.config.kind==='logs'||this.blocked?.(entry.config.kind))return this.payload(entry);if(value&&entry.config.kind==='planning'&&entry.window.isMaximized?.())entry.window.unmaximize();const current=entry.window.getNormalBounds(),bounds=value?{...current,height:80}:entry.state.bounds||{...current,height:540};if(value&&!entry.state.collapsed)this.save(entry,{bounds:current});this.save(entry,{collapsed:value});entry.window.setMinimumSize?.(320,value?80:280);entry.window.setBounds(fitBounds(bounds,this.screen.getAllDisplays(),{width:420,height:value?80:540,minWidth:320,minHeight:value?80:280}));}
   else throw Error('面板操作無效');this.refresh(entry);return this.payload(entry);
  }
  recover(entry){if(entry.window.isDestroyed())return;const current=entry.window.getNormalBounds(),height=entry.state.collapsed?80:280;entry.window.setBounds(fitBounds(current,this.screen.getAllDisplays(),{width:420,height:540,minWidth:320,minHeight:height}));entry.window.pinController?.sync({force:true});}

@@ -380,3 +380,50 @@ test('month agenda can collapse and re-open without changing display preferences
  assert.equal(toggle.getAttribute('aria-expanded'),'true');
  assert.equal(h.state.preferences?.calendarShowAgenda,undefined);
 });
+
+test('calendar and agenda keep a shared query independent of the board and support plain text results',async()=>{
+ const h=harness();
+ await h.load();
+ await h.click('planning-list-mode');
+ const find=h.$('planning-query'),root=h.$('planning-content');
+ find.value='客戶 A';await find.dispatch('input');
+ assert.equal(root.querySelectorAll('.cp-list-item').length,1);
+ assert.equal(root.querySelectorAll('script').length,0);
+ await h.click('planning-board-mode');
+ assert.equal(find.value,'');
+ find.value='no match';await find.dispatch('input');
+ assert.equal(root.querySelectorAll('.productivity-board-card').length,0);
+ await h.click('planning-calendar-mode');
+ assert.equal(find.value,'客戶 A');
+ assert.equal(root.querySelectorAll('.planning-day-preview').length,1);
+ await h.click('planning-board-mode');
+ assert.equal(find.value,'no match');
+});
+test('moving a card can be reversed once and an older undo cannot overwrite concurrent changes',async()=>{
+ const h=harness();await h.load();await h.click('planning-board-mode');
+ const root=h.$('planning-content'),field=h.sheet.fields.find(f=>f.type==='select');
+ const move=async()=>{const input=root.querySelector('select');input.value=field.options[0];await input.dispatch('change');await tick()};
+ await move();assert.equal(h.$('cp-undo').hidden,false);
+ await h.click('cp-undo');await tick();
+ assert.equal(h.record.values[field.id],'');
+ assert.equal(h.$('cp-undo').hidden,true);
+ await move();h.state.workspace.revision++;
+ await h.window.productivityUI.refreshSnippets();
+ assert.equal(h.$('cp-undo').hidden,true);
+ await h.click('cp-undo');await tick();
+ assert.equal(h.calls.filter(call=>call[0]==='board').length,3);
+});
+test('the day view keeps separate reminders for a single record and passes the chosen reminder to the manager',async()=>{
+ const h=harness(),at=new Date().toISOString();
+ h.state.reminders.items=['a','b'].map(id=>({id,recordId:h.record.id,at,status:'pending',messageContent:'項目 '+id,available:true}));
+ await h.load();
+ let params;
+ h.window.recordRemindersUI={open:(_,auto,p)=>{params=p}};
+ const root=h.$('planning-content'),rows=root.querySelectorAll('.cp-entry');
+ assert.equal(rows.length,3);
+ await rows[1].querySelector('.cp-icon').dispatch('click');
+ const detail=root.querySelector('.cp-detail');
+ assert.match(detail.textContent,/項目 b/);
+ await detail.querySelectorAll('button').at(-1).dispatch('click');
+ assert.equal(params.id,'b');
+});

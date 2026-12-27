@@ -109,6 +109,7 @@ function registerProductivity(options){
   const dates=config.kind==='planning'?reminders().list().items:[];
   const model=require('./tool-views-model');
   const result=model.viewData(doc,dates,config.kind==='snippets'?store.get().snippets:[],config,filters,desktop().settings.logView,logPins);
+  if(config.kind==='planning')result.due=dates.filter(item=>item.available&&item.status==='fired').length;
   return config.kind==='logs'?require('./search-display').logRows(doc,result,desktop().settings.searchDisplay,model.logValue):result;
  }
  handle('productivity-snippet-shortcut',(_,id,shortcut)=>{ensure();const before=store.get(),item=before.snippets.find(item=>item.id===id);if(!item)throw new Error('文字片段已移除');const candidate=require('./productivity-model').entry('snippets',{...item,shortcut});options.validateShortcuts?.(before.snippets.map(item=>item.id===id?candidate:item));store.save('snippets',candidate);try{options.shortcutsChanged?.();options.overlayChanged?.();}catch(error){store.replace(before);options.shortcutsChanged?.();throw error;}return {id,shortcut:candidate.shortcut||''};});

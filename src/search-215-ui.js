@@ -1,6 +1,7 @@
 'use strict';
 (() => {
   const icons = {
+    edit: 'M4 16 16 4l4 4L8 20H4v-4z M13 7l4 4',
     bell: 'M5 10a7 7 0 0 1 14 0v5l2 3H3l2-3ZM10 21h4',
     mail: 'M3 5h18v14H3ZM3 6l9 7 9-7',
     clock: 'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20Zm0 4v6l4 2',
