@@ -14,17 +14,31 @@
  let transition=null;
  function dismissTransition(cancel=false){
   if(!transition)return;
-  const {serial,timer,banner}=transition;
-  transition=null;clearTimeout(timer);banner.remove();
-  if(cancel)api.cancelDraftTransition(serial).catch(e=>status(e.message));
+  const {serial,stop,banner,failed}=transition;
+  transition=null;stop();banner.remove();
+  if(cancel&&!failed)api.cancelDraftTransition(serial).catch(e=>status(e.message));
  }
- api.onDraftTransition?.(({name,serial,done})=>{
-  if(done){if(transition?.serial<=serial)dismissTransition();return;}
+ api.onDraftTransition?.(({name,serial,done,failed})=>{
+  if(done){
+   if(transition?.serial!==serial)return;
+   if(!failed){dismissTransition();return;}
+   const current=transition;
+   current.stop();current.failed=true;
+   current.banner.setAttribute('role','alert');
+   current.banner.replaceChildren(el('span',current.name+'暫時無法開啟'),button('重試',()=>{
+    if(current!==transition||navigationBlocked())return;
+    dismissTransition();
+    run(()=>current.name==='標籤管理'?api.tagsPage():api.draftPage());
+   }),button('關閉',()=>dismissTransition()));
+   document.body.append(current.banner);
+   return;
+  }
   dismissTransition();
   const banner=el('div',undefined,'studio-transition');
   banner.setAttribute('role','status');
   banner.append(el('span','正在開啟'+name+'…'),button('取消',()=>dismissTransition(true)));
-  transition={serial,banner,timer:setTimeout(()=>document.body.append(banner),180)};
+  const stop=window.draftLoading.begin(document,name,()=>document.body.append(banner));
+  transition={serial,name,banner,stop};
  });
  document.addEventListener?.('keydown',e=>{
   if(transition&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();dismissTransition(true);}

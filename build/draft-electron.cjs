@@ -382,8 +382,22 @@ async function run(win){
  await js("act('cancel45')");
  test(await js("!navTask45&&$('load45').hidden&&!$('app').hasAttribute('aria-busy')"),'X03 cancellation clears pending navigation');
  await js("go(null)");
+ const transitions=await require('./check-draft-transition.cjs')({win,js,mainJS,wait,delay,test,capture,dest});
+ // Fail the initial main-process read before the editor knows its target.
+ const oldPanel=panel;oldPanel.close();await wait(()=>oldPanel.isDestroyed());panel=null;
+ const proto=require('../src/draft-notes').DraftNotes.prototype,readData=proto.data;
+ try{
+  proto.data=()=>{throw Error('controlled draft read failure')};
+  await mainJS('workspaceAPI.draftPage()');
+  await wait(()=>mainJS("!!document.querySelector('.studio-transition[role=alert]')"));
+  test(win.contentView.children.length===0,'L46 cold failure retains workspace');
+ }finally{proto.data=readData;}
+ await mainJS("document.querySelector('.studio-transition[role=alert] button').click()");
+ await wait(()=>panel&&js("!initializing&&db&&inMain43&&surface==='draft'"));
+ await wait(()=>mainJS("!document.querySelector('.studio-transition,.studio-opening-progress')"));
+ test(await js("docs().some(x=>x.title==='工作區切換驗收')"),'L46 cold retry reopens the stored drafts');
  assert.deepEqual(errors,[]);
- fs.writeFileSync(dest+'.json',JSON.stringify({platform:process.platform,electron:process.versions.electron,version:app.getVersion(),scale,steps,evidence}));
+ fs.writeFileSync(dest+'.json',JSON.stringify({platform:process.platform,electron:process.versions.electron,version:app.getVersion(),scale,steps,evidence,transitions}));
 }
 setTimeout(()=>{console.error('Draft acceptance timed out',steps.slice(-4));app.exit(2);},540000);
 require('../src/main.js');

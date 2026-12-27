@@ -12,6 +12,31 @@ header,.row,.line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{
 <div id="center"><div id="heading"><b>我的收藏</b><div><button aria-pressed="true">檔案與資料夾</button><button aria-pressed="false">工作區收藏</button></div></div>
 <div id="bulk"></div><div id="files"></div></div>
 <div id="peek" hidden><div id="bar"><b>收藏總覽</b><button title="固定詳情" aria-label="固定詳情" id="pin" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M5 2h6l-1 5 3 3H3l3-3ZM8 10v5"/></svg></button><button aria-label="關閉詳情" title="關閉詳情（Esc）" id="closeDG">×</button></div><p id="object"></p></div></div>
+<details id="transition46"><summary>v1.214.6 · DS58、DS59 · 頁面切換</summary>
+<p>快速切換不顯示提示。慢速時頂部先出現細線，等候滿 1 秒可按取消。測試期間按 Esc 可停止。</p>
+<div class="row"><button type="button" data-ms="60">快速</button><button type="button" data-ms="3000">慢速</button><button type="button" data-ms="-1">讀取失敗</button></div>
+<div style="min-height:76px;margin:8px 0;border-top:3px solid transparent" id="transition46pane"><b>資料工作區</b> <output aria-live="polite"></output> <button type="button" hidden>取消</button></div>
+</details>
+<script>
+(()=>{
+ const sample=document.querySelector('#transition46'),pane=sample.querySelector('#transition46pane'),out=pane.querySelector('output'),action=pane.querySelector('button'),label=pane.querySelector('b');
+ let jobs=[];
+ function stop(){jobs.forEach(clearTimeout);jobs=[];action.hidden=true;out.textContent='';pane.style.borderColor='transparent'}
+ function start(ms){
+  stop();label.textContent='資料工作區';
+  jobs.push(setTimeout(()=>{pane.style.borderColor='var(--a)'},300),setTimeout(()=>{
+   out.textContent='正在開啟草稿筆記…';action.hidden=false;action.textContent='取消';action.onclick=stop;
+  },1000),setTimeout(()=>{
+   stop();
+   if(ms>=0){label.textContent='草稿筆記';return}
+   out.textContent='草稿筆記暫時無法開啟';action.hidden=false;action.textContent='重試';action.onclick=()=>start(60);
+  },ms<0?600:ms));
+ }
+ sample.querySelectorAll('[data-ms]').forEach(b=>b.onclick=()=>start(Number(b.dataset.ms)));
+ sample.addEventListener('keydown',e=>{if(e.key==='Escape')stop()});
+ sample.addEventListener('toggle',()=>{if(!sample.open)stop()});
+})();
+</script>
 <small>v1.214.5 · DS14、DS24、DS48、DS65 · 「更多」依分類列出目前未顯示的頁面。兩側單線分隔支援拖曳、方向鍵與連按兩下重設。自由畫布可選智慧適應、緊貼內容、完整畫布。</small>
 <small>v1.214.4 · DS14、DS24、DS48、DS65 · 草稿筆記與標籤管理可由更多開啟。快捷導覽用調整圖示，圖釘保留給浮動工具。檢視和收合鍵留在同一列，新增動作跟隨表格。雙側分隔各一條線，支援鍵盤與拖曳。</small>
 <small>DG03～08 · 點名稱查看，勾選切換操作列。調整寬度可觀察換行及覆蓋。EX01 限收藏總覽。EX02 適用於 Everything 追蹤總覽、側欄及列尾。示例不讀寫使用者設定。</small></details><article></article></main></div>

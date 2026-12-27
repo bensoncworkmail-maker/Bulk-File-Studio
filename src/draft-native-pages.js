@@ -60,8 +60,9 @@ const linkKey43=({scope,item})=>scope+'/'+item.id;
 function captureTags43(){
  linkedTags43=new Map(tagTargets().map(o=>[linkKey43(o),JSON.stringify(o.item.tags||[])]));
 }
-async function refreshLinks43(){
- const data=await api.tagSnapshot();
+async function refreshLinks43(valid=()=>true,cancel){
+ const data=await (cancel?Promise.race([api.tagSnapshot(),cancel]):api.tagSnapshot());
+ if(!data||!valid())return false;
  state.library43=data.records.filter(r=>!state.records.some(s=>s.id===r.id));state.other43=data.others;
  try{
   const refs=new Map(JSON.parse(localStorage.getItem('bfs-tag-refs-2144')||'[]'));
@@ -71,6 +72,22 @@ async function refreshLinks43(){
   }
  }catch{}
  tagEnsure();captureTags43();
+ return true;
+}
+// Returning from the workspace may bring updated record links. Keep the
+// catalogue visible and ignore a late response while editing or navigating.
+async function refreshVisibleTags46(current){
+ const owner=state,token=navId45;
+ const valid=()=>current()&&owner===state&&navId45===token&&surface==='tags'&&!nativeBusy&&!scene&&!closing&&$('veil').hidden&&!pendingTags43.length;
+ if(!valid())return;
+ try{
+  if(!await refreshLinks43(valid)||!valid())return;
+  const list=$('tagList44'),side=$('tRight44'),top=list.scrollTop,right=side.scrollTop;
+  const focused=document.activeElement;
+  const key=focused?.dataset?.a;
+  tagDraw44();list.scrollTop=top;side.scrollTop=right;
+  if(key&&!focused.isConnected)qa('#tagPage44 [data-a]').find(b=>b.dataset.a===key)?.focus({preventScroll:true});
+ }catch(e){if(valid())nativeFailure(e);}
 }
 async function prepareNative43(data){
  inMain43=!!data.inMain;
@@ -107,7 +124,43 @@ function nativeValue43(field,value,j){
  if(type==='longtext')return '<textarea id="'+id+'" rows="2" maxlength="20000">'+E(value)+'</textarea>';
  return '<input id="'+id+'" type="'+(type==='date'?'date':type==='number'?'number" step="any':'text" maxlength="2000')+'" value="'+E(value)+'">';
 }
+// The original DOM remains mounted. Save only positions belonging to that
+// exact document, never copy text or restore a range into a different note.
+let draftPlace46=null,tagPlace46=null;
+function rememberPlace46(){
+ if(scene)return;
+ if(surface==='tags'){
+  tagPlace46={top:$('tagList44')?.scrollTop||0,side:$('tRight44')?.scrollTop||0};
+  return;
+ }
+ if(surface!=='draft')return;
+ const field=lastCursor?.isConnected?lastCursor:null,sel=window.getSelection();
+ const range=sel?.rangeCount&&field?.contains(sel.anchorNode)&&field.contains(sel.focusNode)?sel.getRangeAt(0).cloneRange():null;
+ const input=typeof field?.selectionStart==='number'?[field.selectionStart,field.selectionEnd,field.selectionDirection]:null;
+ draftPlace46={doc,rev:doc.rev,field,input,range,paper:$('paper').scrollTop,list:$('list')?.scrollTop||0};
+}
+function restorePlace46(){
+ if(scene||!$('veil').hidden||conflict)return;
+ if(surface==='tags'&&tagPlace46){
+  $('tagList44').scrollTop=tagPlace46.top;$('tRight44').scrollTop=tagPlace46.side;
+  tagPlace46=null;return;
+ }
+ if(surface!=='draft'||!draftPlace46)return;
+ const place=draftPlace46;draftPlace46=null;
+ if(doc!==place.doc||doc.rev!==place.rev)return;
+ const {field,input,range}=place;
+ if(field?.isConnected&&!selectMode){
+  field.focus({preventScroll:true});
+  if(input)field.setSelectionRange(...input);
+  if(range&&field.contains(range.commonAncestorContainer)){
+   const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+  }
+ }
+ $('paper').scrollTop=place.paper;
+ if($('list'))$('list').scrollTop=place.list;
+}
 function navigateNative43(where,id=''){
+ rememberPlace46();
  return runNative(async()=>{
   const active=lastCursor;
   await api.navigate(where,id);
@@ -117,7 +170,7 @@ function navigateNative43(where,id=''){
 function nativeAction43(k,v,a){
  if(api.gallery)return galleryAction43(k,v,att(v),a);
  if(k==='nav43'&&v!=='more'){
-  if(v==='draft'&&surface==='tags'&&inMain43){nav44('draft');chosen44=null;back44=null;}
+  if(v==='draft'&&surface==='tags'&&inMain43){rememberPlace46();nav44('draft');restorePlace46();chosen44=null;back44=null;}
   else navigateNative43(v);
   return true;
  }
@@ -148,10 +201,20 @@ window.addEventListener('storage',e=>{
   Object.assign(p,config);Object.assign(lastPrefs,config);topbar();
  }catch{}
 });
-let pendingNav44=null,pendingSurface44=null;
+let pendingNav44=null,pendingSurface44=null,cancelled46=0,latestSurface46=0,failedStart46=false;
+let surfaceRead46=null;
 window.draftAPI.onSurface(request=>{
+ if(surfaceRead46&&(request.serial>surfaceRead46.serial||request.cancelled&&request.serial===surfaceRead46.serial))surfaceRead46.cancel();
+ if(request.cancelled){
+  cancelled46=Math.max(cancelled46,request.serial);
+  if(pendingSurface44?.serial===request.serial)pendingSurface44=null;
+  return;
+ }
+ if(request.serial<=cancelled46||request.serial===pendingSurface44?.serial)return;
+ if(request.serial<latestSurface46)return;
+ latestSurface46=request.serial;
+ if(failedStart46){restartDraft46(request);return;}
  if(scene||!initializing&&!$('veil').hidden||conflict)reveal45(request.serial);
- if(request.serial===pendingSurface44?.serial)return;
  pendingSurface44=request;
  processEvents();
 });

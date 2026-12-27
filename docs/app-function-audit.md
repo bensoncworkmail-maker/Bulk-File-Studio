@@ -1,8 +1,8 @@
 # 應用程式功能與模組盤點
 
-版本：v1.214.5。以 `npm run audit:functions` 重新產生。
+版本：v1.214.6。以 `npm run audit:functions` 重新產生。
 
-讀取 src 全部 374 個 JS／HTML／CSS 檔案；核對 17 個頁面、7 個工具入口、31 項功能導覽與 252 個介面／桌面偏好。
+讀取 src 全部 376 個 JS／HTML／CSS 檔案；核對 17 個頁面、7 個工具入口、31 項功能導覽與 252 個介面／桌面偏好。
 
 ## 盤點與整合結果
 
@@ -133,6 +133,8 @@
 | [renderer.js](../src/renderer.js) | `$`、`addFromResult`、`append`、`applyFontSize`、`applyRules`、`applyTheme`、`basename`、`bind`、`bindFileSelection`、`choose`、`chooseFiles`、`chooseFolder`、`chosenFiles`、`clearFiles`、`confirmRename`、`describe`、`dirname`、`dragOver`、`dropTarget`、`element`、`enqueuePreview`、`executeRename`、`executeUndo`、`expandGroups`、`exportCSV`、`filterFiles`、`getRules`、`groupHeader`、`grouped`、`init`、`initPresets`、`isFileDrag`、`moveListedSelection`、`norm`、`openLaunchTarget`、`paintPreviewSort`、`previewOrder`、`render`、`renderFiles`、`renderSavedPresets`、`renderTable`、`renderWorkspaceControls`、`saveCollapsedLocations`、`saveRulePreferences`、`selectFiltered`、`setBusy`、`setRuleTab`、`shortDir`、`showDrop`、`showFailure`、`showToast`、`single`、`storeSavedPresets`、`undo`、`updatePreview`、`updateRuleControls`、`visibleGroupRows`、`wireEvents`、`withoutPrefix` |
 | [row-context-menu.js](../src/row-context-menu.js) | `done`、`register`、`template` |
 | [scheduled-backup.js](../src/scheduled-backup.js) | `tick` |
+| [shared-draft-loading.css](../src/shared-draft-loading.css) | 版面、主題與互動狀態樣式 |
+| [shared-draft-loading.js](../src/shared-draft-loading.js) | `begin`、`finish`、`layoutReady` |
 | [smart-preview-ui.js](../src/smart-preview-ui.js) | `btn`、`call`、`check`、`choose`、`draw`、`el`、`failure`、`find`、`jump`、`locate`、`modal`、`move`、`notice`、`open`、`paint`、`preferences`、`reader`、`route`、`row`、`save`、`select`、`settings`、`shell`、`shortcut`、`zoom` |
 | [smart-preview.css](../src/smart-preview.css) | 版面、主題與互動狀態樣式 |
 | [smart-preview.js](../src/smart-preview.js) | `candidate`、`classify`、`editorLocations`、`openEditor`、`readInline`、`request`、`route`、`signedCode`、`verifiedEditor` |
@@ -251,14 +253,14 @@
 | [draft-flows.js](../src/draft-flows.js) | `bad`、`col`、`commitSend`、`exportNow`、`exportsUI`、`finishSend`、`openRecord`、`pin`、`prev_readSend`、`prev_sendEdit`、`raw`、`recordList`、`recordView`、`reminder`、`reminderList`、`resolveConflict`、`reviewSend`、`saveReminder`、`sendOpen`、`sheetSetup`、`showConflict`、`showExtra`、`startConflict`、`sticky`、`textExport`、`updateHint` |
 | [draft-gallery-2144.js](../src/draft-gallery-2144.js) | `cancelLoad44`、`clearPreview44`、`closeDialog`、`galleryAction44`、`loading`、`preview`、`show` |
 | [draft-grid.js](../src/draft-grid.js) | `addGrid`、`asPipe`、`bindTables`、`draw`、`focusCell`、`gridMenu`、`gridOp`、`line`、`tableAction`、`tableHTML`、`tablePicker`、`unpackGrid`、`width` |
-| [draft-header.js](../src/draft-header.js) | `action45`、`fit44`、`group`、`historyMenu45`、`loadingLab45`、`more44`、`moreRows45`、`nativeRoute45`、`prefs45`、`resetDemo45`、`restoreDemo45`、`route45`、`row`、`stop45`、`topbar` |
+| [draft-header.js](../src/draft-header.js) | `action45`、`fail45`、`fit44`、`group`、`historyMenu45`、`loadingLab45`、`more44`、`moreRows45`、`nativeRoute45`、`openNativeTags46`、`prefs45`、`resetDemo45`、`restoreDemo45`、`route45`、`row`、`stop45`、`topbar`、`valid`、`wait45` |
 | [draft-illustrations.js](../src/draft-illustrations.js) | `G`、`boat`、`cliff`、`cloud`、`drawCoast`、`hill`、`p`、`pine`、`rand`、`raster`、`scheduleArt`、`y` |
 | [draft-layout-model.js](../src/draft-layout-model.js) | `colour`、`drawing`、`editor`、`formatting`、`key`、`placement`、`requireValue`、`spans`、`text`、`whole` |
 | [draft-layout.js](../src/draft-layout.js) | `abort44`、`allPics`、`begin`、`bindPhotoResizers`、`bindPhotos`、`breakGroup`、`clean`、`clusters`、`dropTarget`、`f`、`figures`、`finish`、`groupPhotos`、`imageOptions`、`jump42`、`layoutDialog`、`moveStep`、`moveTo`、`paintPhoto`、`picAction`、`picMenu`、`pictureEntries`、`place`、`positionDialog`、`prev_inlinePhoto`、`reflow`、`refs42`、`setView`、`snapNum`、`suppressClick`、`test`、`togglePhoto` |
 | [draft-modules.js](../src/draft-modules.js) | `base44_assignTag`、`base44_checkMerge`、`base44_mergeTags`、`base44_showWorkspace`、`base44_tagForm`、`base44_wsDraw`、`byTag`、`html`、`set`、`tagEditor`、`tagEnsure`、`tagFor`、`tagTargets`、`tagUses`、`uses`、`wInfo`、`wView`、`workspaceAction`、`wsRows`、`wsSplit` |
-| [draft-native-pages.js](../src/draft-native-pages.js) | `applyVisualStyles`、`captureTags43`、`collect`、`commitTagEdits43`、`compose43`、`galleryAction43`、`linkKey43`、`nativeAction43`、`nativeValue43`、`navigateNative43`、`openGallery43`、`persistLocal43`、`prepareNative43`、`refreshLinks43`、`restoreStyles`、`spans43`、`storeStyles`、`writeTagLinks43` |
+| [draft-native-pages.js](../src/draft-native-pages.js) | `applyVisualStyles`、`captureTags43`、`collect`、`commitTagEdits43`、`compose43`、`galleryAction43`、`linkKey43`、`nativeAction43`、`nativeValue43`、`navigateNative43`、`openGallery43`、`persistLocal43`、`prepareNative43`、`refreshLinks43`、`refreshVisibleTags46`、`rememberPlace46`、`restorePlace46`、`restoreStyles`、`spans43`、`storeStyles`、`valid`、`writeTagLinks43` |
 | [draft-notes-preload.js](../src/draft-notes-preload.js) | `invoke` |
-| [draft-notes-ui.js](../src/draft-notes-ui.js) | `applyCanvas`、`boardReady`、`canvasAttachment`、`closeNative`、`compareRemote`、`defaultTarget`、`deleteNative`、`dirty`、`dispatchNative`、`exportBatch`、`exportCanvas`、`fromStore`、`go`、`importNative`、`inspectNative`、`itemFields`、`leaf`、`loadParents`、`loadTables`、`loadThumbs`、`makeCopy`、`nativeExtra`、`nativeFailure`、`nativeOCR`、`nativeSend`、`newNative`、`openCodeCopy`、`outputNative`、`panelPrefs`、`persist`、`pinNative`、`prepareSamples`、`processEvents`、`readSchedule`、`realTables`、`resolveNative`、`reveal45`、`runNative`、`safeMessage`、`scheduleNative`、`start`、`storePrefs`、`syncPins`、`toStore`、`versionOf`、`write` |
+| [draft-notes-ui.js](../src/draft-notes-ui.js) | `applyCanvas`、`boardReady`、`canvasAttachment`、`closeNative`、`compareRemote`、`current`、`defaultTarget`、`deleteNative`、`dirty`、`dispatchNative`、`exportBatch`、`exportCanvas`、`fromStore`、`go`、`importNative`、`inspectNative`、`itemFields`、`leaf`、`loadParents`、`loadTables`、`loadThumbs`、`makeCopy`、`nativeExtra`、`nativeFailure`、`nativeOCR`、`nativeSend`、`newNative`、`openCodeCopy`、`outputNative`、`panelPrefs`、`persist`、`pinNative`、`prepareSamples`、`processEvents`、`readSchedule`、`realTables`、`resolveNative`、`restartDraft46`、`reveal45`、`runNative`、`safeMessage`、`scheduleNative`、`start`、`storePrefs`、`syncPins`、`toStore`、`versionOf`、`write` |
 | [draft-notes.css](../src/draft-notes.css) | 版面、主題與互動狀態樣式 |
 | [draft-notes.html](../src/draft-notes.html) | 視窗／頁面結構及本機資源引用 |
 | [draft-notes.js](../src/draft-notes.js) | `attach`、`cancelClose`、`close`、`commit`、`configure`、`constructor`、`data`、`destroy`、`draftText`、`export`、`extraField`、`fileKey`、`image`、`masters`、`open`、`owns`、`paste`、`pngBytes`、`preview`、`remind`、`removeAttachment`、`requestClose`、`save`、`textField`、`updateSettings`、`writeImage` |

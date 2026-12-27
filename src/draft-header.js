@@ -1,5 +1,5 @@
 'use strict';
-// v1.214.5 • All surfaces share a single catalogue and command routing.
+// v1.214.6 • All surfaces share a single catalogue and command routing.
 const prior45=new Set(guides.map(s=>s.id)),listLimit45=new WeakMap()
 const groups45=studioPages.groups
 let navTask45,navId45=0,visit45=new Set(),history45=[],before45=null,lastPos45={},labMode45='auto',fired45=false
@@ -71,7 +71,25 @@ function loadingLab45(){
  F('模擬載入',S('lag45',{auto:'一般 · 使用快取',fast:'快速 · 80 毫秒',slow:'慢速 · 2.4 秒',fail:'首次失敗 · 可重試'},labMode45))+
  '<div class="box stack tight"><strong>已準備的資源</strong>'+meta([['頁面',Array.from(visit45).map(x=>pages44[x]?.[1]).filter(Boolean).join('、')||'尚無'],['Markdown 與程式碼',window.draftToolsLoaded?'已載入':'使用時載入'],['ZIP 引擎','由主程序按需載入'],['圖片文字辨識','選擇辨識後才啟動'],['草稿清單',qa('#list [data-note]').length+' / '+docs().length+' 筆已呈現']])+'</div><small>延遲只用於這一次模擬，與真實裝置效能無關。</small></div>',B('coldReset45','RotateCcw','清除頁面快取','sm')+'<span class="grow"></span>'+cancel()+primary('start45','開啟','ArrowRight'),470,'Clock3')
 }
-function stop45(){navId45++;if(navTask45){clearTimeout(navTask45.show);clearTimeout(navTask45.run);navTask45=null}hide('load45');$('app').removeAttribute('aria-busy')}
+function wait45(k,token){
+ $('app').setAttribute('aria-busy','true')
+ const stop=window.draftLoading.begin(document,pages44[k][1],()=>{
+  if(token!==navId45)return
+  html('load45','<i></i><span>正在開啟'+pages44[k][1]+'…</span>'+B('cancel45','X','取消','sm'))
+  hide('load45',false)
+ })
+ return {stop}
+}
+function stop45(){
+ navId45++
+ if(navTask45){navTask45.cancel?.();navTask45.stop();clearTimeout(navTask45.run);navTask45=null}
+ hide('load45');$('app').removeAttribute('aria-busy')
+}
+function fail45(k){
+ stop45()
+ html('load45',I('CircleAlert')+'<span>'+pages44[k][1]+'暫時無法開啟</span>'+B('retry45:'+k,'RefreshCw','重試','sm on')+X('cancel45'))
+ hide('load45',false)
+}
 function route45(k,mode='auto'){
  if(!Object.hasOwn(pages44,k))return
  stop45();closeMenu()
@@ -86,11 +104,7 @@ function route45(k,mode='auto'){
  function apply(){
  if(!valid())return
  if(!$('veil').hidden){stop45();return}
- if(mode==='fail'){
- $('app').removeAttribute('aria-busy')
- html('load45',I('CircleAlert')+'<span>'+pages44[k][1]+'暫時無法開啟</span>'+B('retry45:'+k,'RefreshCw','重試','sm on')+X('cancel45'))
- hide('load45',false);return
- }
+ if(mode==='fail')return fail45(k)
  stop45()
  if(from==='draft'){lastPos45.draft={scroll:$('paper').scrollTop,left:$('list')?.scrollTop||0};floatM?.remove()}
  if(from==='ws')lastPos45.ws=$('cards43')?.scrollTop||0
@@ -106,8 +120,8 @@ function route45(k,mode='auto'){
  visit45.add(k)
  }
  if(!ms)return apply()
- $('app').setAttribute('aria-busy','true')
- navTask45={show:setTimeout(()=>{if(valid()){html('load45','<i></i><span>正在開啟'+pages44[k][1]+'…</span>'+B('cancel45','X','取消','sm'));hide('load45',false)}},180),run:setTimeout(apply,ms)}
+ navTask45=wait45(k,token)
+ navTask45.run=setTimeout(apply,ms)
 }
 function resetDemo45(){
  let app=$('app')
@@ -128,18 +142,32 @@ function nativeRoute45(k){
  if(k===surface&&inMain43)return
  if(!$('veil').hidden)closeDialog()
  history45=[surface,...history45.filter(x=>x!==surface)].slice(0,8)
- if(k==='tags')return runNative(async()=>{
-  const next=++navId45;
-  navTask45={show:setTimeout(()=>{
-   html('load45',I('Tags')+'<span>正在開啟標籤管理…</span>'+B('cancel45','X','取消','sm'));hide('load45',false)
-  },180)}
-  try{
-   await refreshLinks43()
-   if(next===navId45){t44.undo=null;tagLibrary()}
-  }finally{if(next===navId45)stop45()}
- })
+ if(k==='tags')return openNativeTags46()
  if(k==='draft')return nativeAction43('nav43','draft')
  return navigateNative43(k)
+}
+async function openNativeTags46(){
+ if(nativeBusy||initializing||closing)return
+ const token=navId45,source=state
+ const valid=()=>token===navId45&&!scene&&state===source&&!closing
+ navTask45=wait45('tags',token)
+ try{
+  // Preserve the save/conflict barrier before reading associations.
+  // Only lock the editor so Escape and the Cancel control remain available.
+  const cancelled=new Promise(resolve=>{navTask45.cancel=()=>resolve(null)})
+  rememberPlace46()
+  let failed=false
+  await runNative(async()=>{
+   if(!valid())return
+   try{
+    if(!await refreshLinks43(valid,cancelled)||!valid())return
+    t44.undo=null;tagLibrary(!tagPlace46)
+   }catch(e){failed=true}
+  },true,$('app'))
+  if(failed&&valid())return fail45('tags')
+  if(valid()&&surface==='tags')restorePlace46()
+ }catch(e){if(valid())fail45('tags')}
+ finally{if(valid())stop45()}
 }
 function action45(k,v,i,a,f){
  if(k==='library43'&&!$('tagInput')&&$('veil').hidden&&a instanceof Element&&a.closest('#app')&&surface!=='tags'){route45('tags');return true}
@@ -181,5 +209,5 @@ function action45(k,v,i,a,f){
  }
  return true
 }
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&navTask45&&$('veil').hidden&&$('menu').hidden){e.stopImmediatePropagation();e.preventDefault();stop45()}},true)
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(navTask45||!$('load45').hidden)&&$('veil').hidden&&$('menu').hidden){e.stopImmediatePropagation();e.preventDefault();stop45()}},true)
 window.addEventListener('resize',()=>{if($('mag45')&&scene?.id?.startsWith('X25'))density45(+val('mag45'));if(!$('menu').hidden&&$('menu').classList.contains('menu45'))closeMenu();if($('artCanvas'))queuePreview45()})

@@ -7,17 +7,17 @@ const prefKeys={lw:'draftListWidth',height:'draftBodyHeight',im:'draftImageHeigh
 let pins=[],nativeBusy=false,closing=false,writeQueue=Promise.resolve(),lastPrefs={},initializing=true,externalSettings=null;
 const safeMessage=e=>String(e?.message||e).replace(/^Error invoking remote method .*?: Error: /,'');
 function nativeFailure(e){toast(safeMessage(e),'CircleAlert','',7500)}
-async function runNative(task,saveFirst=true){
+async function runNative(task,saveFirst=true,lock=document.body){
  if(nativeBusy||scene||initializing)return false;
  nativeBusy=true;
  const focused=document.activeElement;
- document.body.inert=true;
+ lock.inert=true;
  try{
   if(saveFirst&&!await flush()){if(conflict)showConflict();return false;}
   await task();return true;
  }catch(e){nativeFailure(e);return false;}
  finally{
-  document.body.inert=false;nativeBusy=false;
+  lock.inert=false;nativeBusy=false;
   if(document.activeElement===document.body){
    const target=!$('veil').hidden?$('dialog'):focused?.isConnected?focused:q('#body .text');
    target?.focus({preventScroll:true});
@@ -414,7 +414,7 @@ async function nativeSend(){
 }
 function dispatchNative(k,d,f,v){
  switch(k){
- case 'retryLoad':location.reload();break;
+ case 'retryLoad':closeDialog();restartDraft46(pendingSurface44);break;
  case 'new':newNative();break;
  case 'clone':makeCopy(d);break;
  case 'chooseFiles':case 'chooseFolder':{const method=val('dropChoice');closeDialog();importNative([],false,method,k==='chooseFolder'?'folder':'file');break;}
@@ -468,12 +468,12 @@ async function closeNative(){
  }
  closing=true;api.close();
 }
-// Only release the staged native view after layout and the requested page
-// are ready. A hidden window may throttle animation frames on first open.
+// Keep the previous page on screen until the requested layout is ready.
 async function reveal45(serial){
- if(!serial)return;
- await new Promise(resolve=>{requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()));setTimeout(resolve,110);});
- await api.present(serial);
+ if(!serial||serial<=cancelled46)return;
+ await window.draftLoading.layoutReady(document);
+ if(serial<=cancelled46||latestSurface46>serial)return;
+ if(await api.present(serial))restorePlace46();
 }
 async function processEvents(){
  if(initializing||scene||nativeBusy||closing||conflict)return;
@@ -482,15 +482,30 @@ async function processEvents(){
  }
  if(pendingSurface44&&$('veil').hidden){
   const {where,serial}=pendingSurface44;pendingSurface44=null;
+  const current=()=>serial>cancelled46&&latestSurface46<=serial;
+  const wasMain=inMain43;
   inMain43=where!=='win';
   if(where==='tags'){
-   if(surface!=='tags')await runNative(async()=>{
-    await refreshLinks43();t44.undo=null;chosen44=null;back44=null;tagLibrary();
-    if(surface==='tags'){returnTag44.page='ws';showTags44();}
-   });
-   await reveal45(serial);return;
+   const alreadyOpen=surface==='tags';
+   if(!alreadyOpen){
+    const cancelled=new Promise(resolve=>{surfaceRead46={serial,cancel:()=>resolve(null)};});
+    const ok=await runNative(async()=>{
+     if(!current()||!await refreshLinks43(current,cancelled))return;
+     t44.undo=null;chosen44=null;back44=null;tagLibrary(!tagPlace46);
+     if(surface==='tags')returnTag44.page='ws';
+    });
+    if(surfaceRead46?.serial===serial)surfaceRead46=null;
+    if(!current())return;
+    if(!ok&&!conflict){await api.present(serial,true);return;}
+   }else if(!wasMain)topbar();
+   await reveal45(serial);
+   if(alreadyOpen&&current())refreshVisibleTags46(current);
+   return;
   }
-  if(surface==='tags'){chosen44=null;back44=null;hide('tagPage44');hide('frame',false);surface='draft';layout();status();}
+  if(surface==='tags'){
+   rememberPlace46();chosen44=null;back44=null;hide('tagPage44');hide('frame',false);
+   surface='draft';layout();status();
+  }
   topbar();await reveal45(serial);
  }
  if(externalSettings){
@@ -520,10 +535,17 @@ api.onClose(closeNative);
 api.onSettings(s=>{externalSettings=s;processEvents();});
 api.onStickerPins(syncPins);
 api.onStickerBodySaved(({id})=>{pendingStickers.add(id);processEvents();});
+function restartDraft46(request){
+ if(initializing||closing)return;
+ initializing=true;failedStart46=false;pendingSurface44=request;
+ start();
+}
 async function start(){
+ let first;
  try{
   const data=await api.data();
-  if(data.target&&!pendingSurface44)pendingSurface44=data.target;
+  if(data.target&&!pendingSurface44&&data.target.serial>cancelled46)pendingSurface44=data.target;
+  if(data.startFailed)throw Error('無法讀取草稿');
   pins=data.stickerIds||[];
   const drafts=[];
   for(let i=0;i<data.drafts.length;i+=6){
@@ -541,7 +563,7 @@ async function start(){
   await prepareNative43(data);
   live();lastPrefs={...p};cursor=doc.body.length;db=true;saveStatus='ok';
   split('sl','lw');split('sr','rw');render();window.addEventListener('resize',layout);window.addEventListener('resize',resize44);init44();
-  const first=pendingSurface44;
+  first=pendingSurface44;
   if(first?.where==='tags'){
    pendingSurface44=null;inMain43=true;tagLibrary();returnTag44.page='ws';
    await reveal45(first.serial);
@@ -549,6 +571,11 @@ async function start(){
   initializing=false;loadThumbs(doc);await processEvents();
  }catch(e){
   initializing=false;saveStatus='error';db=false;
+  const target=pendingSurface44||first;
+  if(target&&target.where!=='win'){
+   failedStart46=true;pendingSurface44=null;
+   await api.present(target.serial,true);return;
+  }
   dialog('草稿無法載入',hint(E(safeMessage(e)),'warn'),primary('retryLoad','重新載入'),460,'CircleAlert');
   await reveal45(pendingSurface44?.serial||0);
  }
