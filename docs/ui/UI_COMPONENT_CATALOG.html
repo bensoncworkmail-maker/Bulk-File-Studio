@@ -12,6 +12,29 @@ header,.row,.line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{
 <div id="center"><div id="heading"><b>我的收藏</b><div><button aria-pressed="true">檔案與資料夾</button><button aria-pressed="false">工作區收藏</button></div></div>
 <div id="bulk"></div><div id="files"></div></div>
 <div id="peek" hidden><div id="bar"><b>收藏總覽</b><button title="固定詳情" aria-label="固定詳情" id="pin" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M5 2h6l-1 5 3 3H3l3-3ZM8 10v5"/></svg></button><button aria-label="關閉詳情" title="關閉詳情（Esc）" id="closeDG">×</button></div><p id="object"></p></div></div>
+<details id="search215"><summary>v1.215.0 · DS15、DS16、DS17 · 全域搜尋</summary>
+<p>選擇結果類型，試搜「合約」或「報表」。清除文字後保留類型，點選結果可查看來源。</p>
+<div class="row"><label>結果類型 <select><option>全部結果</option><option>工作區紀錄</option><option>收藏</option></select></label>
+<input type="search" aria-label="搜尋目錄示例" value="合約" maxlength="256"><button type="button">搜尋</button><button type="button">清除</button></div>
+<div class="row" role="group" aria-label="結果示例"></div><output aria-live="polite"></output>
+</details>
+<script>
+(()=>{
+ const root=document.getElementById('search215'),input=root.querySelector('input'),type=root.querySelector('select'),[run,clear]=root.querySelectorAll('button'),rows=root.querySelector('[role=group]'),status=root.querySelector('output');
+ function draw(){
+  rows.replaceChildren();
+  for(const [name,group] of [['品牌設計服務合約',1],['合約附件.pdf',2],['季度報表.xlsx',2]]){
+   if(type.selectedIndex&&type.selectedIndex!==group||!input.value.trim()||!name.includes(input.value.trim()))continue;
+   const b=document.createElement('button');b.type='button';b.textContent=name;
+   b.onclick=()=>{for(const row of rows.children)row.setAttribute('aria-pressed',String(row===b));status.textContent=type.options[group].text+' · '+name;};
+   rows.append(b);
+  }
+  status.textContent=input.value.trim()?rows.children.length+' 項結果':'輸入文字開始搜尋';
+ }
+ type.onchange=input.oninput=run.onclick=draw;
+ clear.onclick=()=>{input.value='';draw();input.focus()};draw();
+})();
+</script>
 <details id="transition46"><summary>v1.214.6 · DS58、DS59 · 頁面切換</summary>
 <p>快速切換不顯示提示。慢速時頂部先出現細線，等候滿 1 秒可按取消。測試期間按 Esc 可停止。</p>
 <div class="row"><button type="button" data-ms="60">快速</button><button type="button" data-ms="3000">慢速</button><button type="button" data-ms="-1">讀取失敗</button></div>

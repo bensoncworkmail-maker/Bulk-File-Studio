@@ -504,7 +504,7 @@
         if(view==='zip')window.zipUpdateUI?.activate();else window.zipUpdateUI?.deactivate?.();
         if(view==='home')window.homeUI?.activate();
         if(view==='notes')activation=window.notesUI?.activate();
-        if(view==='search')window.appSearchUI?.activate();
+        if(view==='search')window.appSearchUI?.activate();else window.appSearchUI?.deactivate?.(view);
         if(['planning','snippets'].includes(view)||Object.hasOwn(window.toolboxModel?.pages||{},view))activation=window.productivityUI?.activate(view);
         if(view==='prompt-builder')window.promptBuilderUI?.activate();
         if(view==='logs')window.productivityUI?.openLogs();

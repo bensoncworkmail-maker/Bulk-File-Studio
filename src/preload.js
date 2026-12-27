@@ -64,8 +64,8 @@ contextBridge.exposeInMainWorld('favoritesAPI', Object.freeze({
   batchOpenConfirmed:ids=>invoke('favorites-batch-open-confirmed',ids),
   bulkOpen:ids=>invoke('favorites-bulk-open',ids),
   copyMany:ids=>invoke('favorites-copy-many',ids),
-  open:id=>invoke('favorites-open',id),
-  show:id=>invoke('favorites-show',id),
+  open:(id,expectedPath)=>invoke('favorites-open',id,expectedPath),
+  show:(id,expectedPath)=>invoke('favorites-show',id,expectedPath),
   copy:id=>invoke('favorites-copy',id),
   chooseLink:(id,filepath)=>invoke('favorites-choose-link',id,filepath),
   toRename:(ids,recursive)=>invoke('favorites-to-rename',ids,recursive),
@@ -99,7 +99,7 @@ contextBridge.exposeInMainWorld('desktopAPI',Object.freeze({openPromptBuilder:()
 
 contextBridge.exposeInMainWorld('everythingAPI',Object.freeze({trackingManageTag:input=>invoke('everything-tracking-manage-tag',input),saveFileType:input=>invoke('everything-file-type-save',input),removeFileType:name=>invoke('everything-file-type-remove',name),copyQuery:id=>invoke('everything-copy-query',id),trackingIcons:(id,token,indices)=>invoke('everything-tracking-icons',id,token,indices),trackingList:()=>invoke('everything-tracking-list'),chooseFolders:defaultPath=>invoke('everything-choose-folders',defaultPath),trackingPreview:input=>invoke('everything-tracking-preview',input),copyExpression:input=>invoke('everything-copy-expression',input),trackingSave:input=>invoke('everything-tracking-save',input),trackingRemove:id=>invoke('everything-tracking-remove',id),trackingConfigure:seconds=>invoke('everything-tracking-configure',seconds),trackingRefresh:id=>invoke('everything-tracking-refresh',id),trackingAction:(id,token,indices,action,input)=>invoke('everything-tracking-action',id,token,indices,action,input),onTrackingChanged:callback=>ipcRenderer.on('everything-tracking-changed',()=>callback()),status:()=>invoke('everything-status'),configure:(enabled,instance)=>invoke('everything-configure',enabled,instance),choose:filepath=>invoke('everything-choose',filepath),search:input=>invoke('everything-search',input),cancel:()=>invoke('everything-cancel'),cancelTracking:id=>invoke('everything-cancel',String(id)),favorite:(token,indices,tags)=>invoke('everything-favorite',token,indices,tags),toRename:(token,indices)=>invoke('everything-to-rename',token,indices)}));
 
-contextBridge.exposeInMainWorld('appSearchAPI',Object.freeze({search:(query,options,transient)=>invoke('studio-search',query,options,transient),copyPath:value=>invoke('studio-search-copy',value),targetOpened:requestId=>invoke('studio-search-target-opened',requestId),onTarget:callback=>{const listener=(_,item)=>callback(item);ipcRenderer.on('studio-search-target',listener);return ()=>ipcRenderer.removeListener('studio-search-target',listener);}}));
+contextBridge.exposeInMainWorld('appSearchAPI',Object.freeze({openFloating:query=>invoke('studio-search-floating',query),search:(query,options,transient)=>invoke('studio-search',query,options,transient),copyPath:value=>invoke('studio-search-copy',value),targetOpened:requestId=>invoke('studio-search-target-opened',requestId),onTarget:callback=>{const listener=(_,item)=>callback(item);ipcRenderer.on('studio-search-target',listener);return ()=>ipcRenderer.removeListener('studio-search-target',listener);}}));
 contextBridge.exposeInMainWorld('workspaceAPI',Object.freeze({
  onDraftTransition:fn=>ipcRenderer.on('draft-transition',(_,state)=>fn(state)),
  cancelDraftTransition:serial=>invoke('draft-transition-cancel',serial),

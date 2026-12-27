@@ -28,7 +28,8 @@
     <link rel="stylesheet" href="tool-views.css">
     <link rel="stylesheet" href="operation-ui.css"><link rel="stylesheet" href="workflow-hub.css">
     <script src="operation-ui.js" defer></script>
-  <link rel="stylesheet" href="graphite-theme.css"><link rel="stylesheet" href="text-compare.css"><link rel="stylesheet" href="prompt-builder.css"><link rel="stylesheet" href="record-browser.css"><link rel="stylesheet" href="floating-workspace.css"></head>
+  <link rel="stylesheet" href="graphite-theme.css"><link rel="stylesheet" href="text-compare.css"><link rel="stylesheet" href="prompt-builder.css"><link rel="stylesheet" href="record-browser.css"><link rel="stylesheet" href="floating-workspace.css"><link rel="stylesheet" href="search-215.css">
+  </head>
   <body>
     <div id="w-menu" popover="auto"></div><dialog id="w-reader-dialog" class="modal" aria-label="全文閱讀"><div class="ad-main"></div></dialog><dialog id="w-dialog" aria-label="工作區顯示設定"></dialog>
     <div class="app-shell">
@@ -867,26 +868,62 @@
         </section>
       </section>
       <section id="search-page" class="settings-page app-search-page hidden" aria-label="搜尋與紀錄">
-        <nav class="notes-tools search-view-navigation" aria-label="搜尋與紀錄">
+        <nav id="gs-nav" class="notes-tools search-view-navigation" aria-label="搜尋與紀錄">
           <button id="search-view-global" type="button" class="btn btn-secondary" aria-controls="search-content" aria-pressed="true">全域搜尋</button>
           <button id="search-view-logs" type="button" class="btn btn-secondary" aria-controls="logs-page" aria-pressed="false">查看紀錄</button>
         </nav>
         <div id="search-content" class="app-search-content">
-        <div class="settings-heading">
-          <div>
-            <h1 id="app-search-title">全域搜尋</h1>
-            <p class="notes-hint">搜尋已加入本機應用程式的資料與位置；不讀取檔案內容、不掃描磁碟。</p>
+          <div id="gs-workspace">
+            <aside id="gs-left" aria-label="搜尋分類與選項">
+              <div class="sidehead line"><h2>結果類型</h2><button type="button" class="icon" id="gs-collapse" aria-label="收合結果類型"></button></div>
+              <div id="gs-sideScroll">
+                <div id="app-search-types" class="cats" role="radiogroup" aria-label="搜尋結果類型"></div>
+                <div id="gs-options" class="sideopts"></div>
+              </div>
+              <div class="sidefoot">
+                <button type="button" id="app-search-settings">搜尋設定</button>
+                <button type="button" id="gs-keys">鍵盤快捷鍵</button>
+              </div>
+            </aside>
+            <div id="gs-leftDrag" class="resize" role="separator" aria-label="調整側欄寬度" aria-orientation="vertical" tabindex="0"></div>
+            <div id="gs-cover" hidden></div>
+            <div id="gs-main">
+              <section id="gs-top" aria-label="全域搜尋">
+                <div class="line" id="gs-title">
+                  <div class="pages"><h1 id="app-search-title">全域搜尋</h1><span class="bar"></span><div id="gs-navSlot"></div></div>
+                  <span class="grow"></span><div id="gs-actions" class="line"></div>
+                </div>
+                <div id="gs-form" role="search">
+                  <div id="gs-field" class="field">
+                    <span id="gs-lens"></span>
+                    <input id="app-search-query" type="search" maxlength="256" placeholder="搜尋名稱、電話、Email、標籤或完整路徑…" aria-label="搜尋已登記的本機資料" autocomplete="off" spellcheck="false">
+                    <kbd>Ctrl Shift F</kbd><button id="app-search-clear" type="button" class="icon" aria-label="清除搜尋" hidden></button>
+                  </div>
+                  <button id="app-search-run" type="button" class="primary" aria-label="搜尋" title="立即搜尋（Enter）"><span>搜尋</span></button>
+                  <div class="line" id="gs-filterTools"></div>
+                </div>
+                <div id="gs-chips" class="line" hidden></div>
+              </section>
+              <div id="gs-feedback" role="status" hidden></div>
+              <div id="gs-split">
+                <section id="gs-list" aria-label="搜尋結果">
+                  <div class="line" id="gs-summary"></div>
+                  <div id="app-search-results" tabindex="-1"></div>
+                  <div id="gs-empty" class="empty" hidden></div>
+                </section>
+                <div id="gs-rightDrag" class="resize" role="separator" aria-label="調整總覽寬度" aria-orientation="vertical" tabindex="0"></div>
+                <aside id="gs-right" aria-label="結果總覽" hidden></aside>
+              </div>
+            </div>
           </div>
-          <button id="app-search-settings" class="btn btn-ghost">搜尋設定</button>
-        </div>
-        <div class="app-search-input">
-          <input id="app-search-query" type="search" maxlength="256" placeholder="客戶名稱、電話、Email、檔案／資料夾路徑、標籤…" aria-label="搜尋所有本機應用程式資料">
-          <button id="app-search-run" class="btn btn-primary">搜尋</button>
-          <button id="app-search-clear" class="btn btn-ghost">清除</button>
-        </div>
-        <div id="app-search-types" class="notes-tools" role="group" aria-label="搜尋結果類型"></div>
-        <p id="app-search-status" class="notes-hint" role="status" aria-live="polite">輸入客戶名稱找聯絡人與文件，或輸入位置查看哪些主檔正在引用。</p>
-        <div id="app-search-results" class="app-search-results"></div>
+          <div id="gs-status">
+            <div id="gs-safety"><span>僅搜尋已登記的本機資料<i>，不讀取檔案內容或掃描磁碟</i></span></div>
+            <div class="grow"></div><div id="gs-keyHints" class="keys">↑ ↓ 選取　Enter 開啟　Esc 收合</div>
+            <span class="bar"></span><button type="button" class="flat" id="gs-floating">浮動搜尋</button>
+          </div>
+          <div id="app-search-status" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
+          <div id="gs-pop" role="menu" hidden></div>
+          <div id="gs-toast" role="status" hidden></div>
         </div>
         <section id="logs-page" class="productivity-page tool-view hidden" aria-label="查看紀錄"></section>
       </section>
@@ -3661,6 +3698,9 @@
     <link rel="stylesheet" href="shared-draft-loading.css">
     <script src="shared-draft-loading.js" defer></script>
     <script src="notes.js" defer></script>
+    <script src="search-215-ui.js" defer></script>
+    <script src="search-215-panels.js" defer></script>
+    <script src="search-215-results.js" defer></script>
     <script src="app-search.js" defer></script>
     <script src="workflow-model.js" defer></script><script src="organize-condition-editor.js" defer></script><script src="productivity-model.js" defer></script><script src="tool-views-ui.js" defer></script><script src="snippet-picker-model.js" defer></script><script src="snippet-picker-settings.js" defer></script><script src="calendar-scope.js" defer></script><script src="calendar-scope-settings.js" defer></script><script src="log-view-settings.js" defer></script><script src="dialog-sizes.js" defer></script><script src="planning-view.js" defer></script><script src="snippet-workspace.js" defer></script><script src="productivity.js" defer></script>
     <script src="layout-editor.js" defer></script><script src="function-directory.js" defer></script><script src="home.js" defer></script><script src="user-guide-model.js" defer></script><script src="user-guide-ui.js" defer></script><script src="app-help.js" defer></script>

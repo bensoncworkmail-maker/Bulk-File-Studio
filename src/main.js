@@ -156,7 +156,10 @@ async function confirmTrash(ids,validateScope=()=>{}){
   validateScope();const result=await executeTrash(favorites,plan,filepath=>nativeShell.trashItem(filepath));notifyFavorites({trashedPaths:result.trashedPaths});return result;
  }finally{trashing=false;}
 }
-function openFavorite(id,action='open'){return require('./favorites-network').openFavorite({favorites,id,action,shell});}
+function openFavorite(id,action='open',expectedPath){
+ if(expectedPath!==undefined&&fileOperationBusy)throw new Error('檔案操作進行中，請稍後再試');
+ return require('./favorites-network').openFavorite({favorites,id,action,shell,expectedPath});
+}
 let batchOpening=false;
 async function confirmBatch(ids,kind,parent){
  if(batchOpening)throw new Error('另一項批次開啟仍在處理');
@@ -635,6 +638,7 @@ app.whenReady().then(() => {
   handle('notes-share-inspect',async(_,name)=>{const result=await notesShare.read(name),M=require('./notes-model'),doc=M.readPackage(result.data);return {name,source:result.sharing?.source||'未提供',version:result.sharing?.version||null,commit:result.sharing?.commit||null,revision:result.sharing?.revision??null,scope:result.sharing?.scope||{mode:'all',masterIds:[]},masters:M.masterTableTree(doc).map(branch=>({id:branch.master.id,name:branch.master.name,children:branch.children.length,referenceOnly:result.sharing?.scope?.mode==='masters'&&!result.sharing.scope.masterIds.includes(branch.master.id)})),records:doc.records.length,recycled:result.data.tombstones?.length||0};});
   handle('notes-share-load',async(_,name,profileId=notesShare.selected)=>{invalidateNotesImport();const readVersion=notesImportReadVersion;sharedImport={profileId,loading:true};const result=await notesShare.read(name,profileId);if(readVersion!==notesImportReadVersion)throw new Error('匯入來源已變更，請使用最新選擇');notesImportDocument=result.data;notesImportName=name;sharedImport={name,sharing:result.sharing,profileId:result.profileId,scope:require('./notes-sharing-model').receivingScope(result.sharing?.scope,result.receiveScope)};return {name,canceled:false,supportsMerge:Boolean(result.sharing?.source&&Number.isSafeInteger(result.sharing.revision))};});
   handle('studio-home',()=>{const warnings=[];let document={areas:[],sheets:[],records:[]},tools={views:[],pins:[]};try{document=notesStore().get().document;}catch(error){warnings.push('工作區讀取失敗：'+error.message);}try{tools=toolsStore().get();}catch(error){warnings.push('釘選／檢視讀取失敗：'+error.message);}let tracking={queries:[],engine:{}};try{const value=everythingTracking.list();tracking={engine:value.engine,queries:value.queries.map(({id,name,enabled,snapshot})=>({id,name,enabled,count:snapshot?.rows.length||0,checkedAt:snapshot?.checkedAt||null,error:snapshot?.error||''}))};}catch(error){warnings.push('追蹤搜尋讀取失敗：'+error.message);}return {...require('./home-model').snapshot({document,tools,favorites:favorites.read().items}),tracking,warnings};});
+  handle('studio-search-floating',(event,query)=>openQuickSearch(event,query));
   handle('studio-search',(_,query,options,transient)=>searchLocalData(query,options,transient));
   handle('studio-search-copy',(_,value)=>{clipboard.writeText(require('./notes-model').text(value,4096,'位置文字',true));});
   handle('notes-tools-get',()=>toolsStore().get());
@@ -1247,8 +1251,8 @@ app.whenReady().then(() => {
   });
   handle('favorites-update',(_,ids,changes)=>require('./intranet-path').withIntranetPaths(changes?.path===undefined?[]:[require('./notes-location-links').locationPath(changes.path)],()=>{const result=favorites.update(ids,changes);notifyFavorites();return result;}));
   handle('favorites-remove', (_, ids, options) => {if(options?.trashFiles)return confirmTrash(ids);const result=favorites.remove(ids);notifyFavorites();return result;});
-  handle('favorites-open',(_,id)=>openFavorite(id));
-  handle('favorites-show',(_,id)=>openFavorite(id,'show'));
+  handle('favorites-open',(_,id,expectedPath)=>openFavorite(id,'open',expectedPath));
+  handle('favorites-show',(_,id,expectedPath)=>openFavorite(id,'show',expectedPath));
   handle('favorites-copy', (_, id) => clipboard.writeText(favorites.get(id).path));
   handle('favorites-choose-link', async (_,id,dropped) => {
     const item=favorites.get(id);let defaultPath;try{defaultPath=assertLocalPath(item.path);}catch{/* Select a local replacement without probing an old network path. */}
