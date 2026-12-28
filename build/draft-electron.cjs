@@ -371,7 +371,28 @@ async function run(win){
  test(await js("inMain43&&!$('tagPage44').hidden&&$('frame').hidden&&!pics.light"),'X02/X04 cold tags, no example image preload');
  await wait(()=>mainJS("!document.querySelector('.studio-transition')"));
  await capture('first-tags');
- test(await js("(()=>{act('nav43:more',q('#top .more44'));const links=qa('#top .bar44 button:not([hidden]),#menu .menuitem').map(b=>b.dataset.a).filter(a=>a?.startsWith('to45:'));closeMenu();return links.length===16&&new Set(links).size===16&&links.includes('to45:zip');})()"),'X06/X07/X09 one entry per page, including ZIP');
+ // App Menu B retains every destination but lists rules separately only when pinned.
+ // Compare actual links, including overflow, to the route registry so a missing page
+ // cannot be masked by a duplicate or an unrelated new button.
+ const menuLinks=await js(`(()=>{
+  const read=()=>{
+   act('nav43:more',q('#top .more44'));
+   try{return qa('#top .bar44 button:not([hidden]),#menu .menuitem')
+    .map(b=>b.dataset.a).filter(a=>a?.startsWith('to45:')).map(a=>a.slice(5)).sort();}
+   finally{closeMenu();}
+  };
+  const saved=p.nav44;
+  try{
+   const normal=read();
+   p.nav44=[...new Set([...navSet44(),'rules'])];
+   topbar();
+   return {normal,pinned:read()};
+  }finally{p.nav44=saved;topbar();}
+ })()`);
+ const destinations=require('../src/studio-pages').keys;
+ assert.deepEqual(menuLinks.normal,destinations.filter(k=>k!=='rules').sort());
+ assert.deepEqual(menuLinks.pinned,[...destinations].sort());
+ test(['tools','repair','zip'].every(k=>menuLinks.normal.includes(k))&&menuLinks.pinned.includes('rules'),'X06/X07/X09 · FT33–FT36 shared tools entry, direct rules pin, repair and ZIP');
  await js("act('to45:zip')");
  await wait(()=>mainJS("document.getElementById('tab-zip').getAttribute('aria-pressed')==='true'"));
  test(true,'X09 opens the native ZIP page');
