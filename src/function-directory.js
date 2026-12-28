@@ -34,6 +34,18 @@
   {group:'設定與資料',title:'我的收藏啟動設定',description:'初始分頁、上次分頁、預設追蹤搜尋、同步與顯示偏好',settings:'favorites'},
   {group:'設定與資料',title:'資訊與更新紀錄',description:'版本、功能更新、應用程式資訊',page:'info'}
  ].map(Object.freeze));
- function search(text=''){const words=text.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);return entries.filter(item=>words.every(word=>(item.group+' '+item.title+' '+item.description).toLocaleLowerCase().includes(word)));}
+ const synonyms={
+  '檔案／資料夾收藏':'我的收藏 書籤','工作區紀錄與表格收藏':'我的收藏 收藏夾','檔案工具':'改名 檔名 批次改名與搬移',
+  '主表、明細與紀錄':'資料工作區 建立主表','工作區匯入與匯出':'資料工作區 試算表','全域搜尋':'找資料 內容','查看紀錄':'紀錄瀏覽 日誌',
+  'Everything 追蹤':'Everything 搜尋','ZIP 工具':'壓縮','日曆／看板':'月曆 行程','提醒排程':'通知','草稿筆記':'新草稿',
+  '檔案比較':'檔案比對','文字比較':'文字比對','開發提示詞產生器':'提示詞 prompt','參數化文字範本':'參數範本',
+  'Windows 離線 OCR':'圖片轉文字 辨識','整理規則比對與衝突':'條件與衝突','批次修復路徑':'路徑修復','檔案整理規則':'整理預覽',
+  '文件預覽':'預覽檔案','備份／還原':'資料與備份 復原','浮動工具與快捷動作':'浮動快捷','桌面便條':'便利貼','我的收藏啟動設定':'收藏偏好',
+  '資訊與更新紀錄':'關於 版本 新手指南','常用文字片段':'文字片段','快捷鍵與專注模式':'熱鍵','外觀與版面':'主題 字體 字型 版面','啟動與 Everything 整合':'開機'
+ };
+ function search(text=''){
+  const words=text.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  return entries.filter(item=>words.every(word=>(item.group+' '+item.title+' '+item.description+' '+(synonyms[item.title]||'')).toLocaleLowerCase().includes(word)))
+ }
  const api={entries,search};if(typeof module!=='undefined'&&module.exports)module.exports=api;else window.studioFunctionDirectory=Object.freeze(api);
 })();

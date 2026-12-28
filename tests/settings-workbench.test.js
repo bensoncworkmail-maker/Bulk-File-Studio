@@ -245,3 +245,22 @@ test('SC general resets preserve favorite shortcuts',async()=>{
   for(const patch of h.patches.slice(mark))assert.equal(Object.hasOwn(patch,'favoriteShortcuts'),false);
  }
 });
+
+test('filtered history can collapse on first click and oldest-first labels the remaining versions correctly', async () => {
+  const history = Array.from({length: 7}, (_, i) => ({ version: '1.0.' + (6-i), text: '首頁 ' + i, date: '2026-12-28' }));
+  const h = setup({}, {}, history);
+  await flush();
+  const search = h.$('info-history-search'), expand = h.$('info-expand'), results = h.$('info-history-results');
+  search.value = '首頁';
+  await search.dispatch('input');
+  assert.equal(results.querySelectorAll('article').length, 7);
+  assert.equal(expand.textContent, '收合全部');
+  await expand.dispatch('click');
+  assert.equal(expand.textContent, '展開全部');
+  assert.ok(results.querySelectorAll('button').every(item => item.getAttribute('aria-expanded') === 'false'));
+  search.value = '';
+  await search.dispatch('input');
+  await h.$('info-sort').dispatch('click');
+  assert.match(h.$('info-history').querySelector('summary').textContent, /較新的 2/);
+  assert.match(h.$('info-history').children[0].textContent, /v1\.0\.0/);
+});

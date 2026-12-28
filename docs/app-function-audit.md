@@ -1,8 +1,8 @@
 # 應用程式功能與模組盤點
 
-版本：v1.218.1。以 `npm run audit:functions` 重新產生。
+版本：v1.219.0。以 `npm run audit:functions` 重新產生。
 
-讀取 src 全部 396 個 JS／HTML／CSS 檔案；核對 17 個頁面、7 個工具入口、31 項功能導覽與 253 個介面／桌面偏好。
+讀取 src 全部 396 個 JS／HTML／CSS 檔案；核對 17 個頁面、7 個工具入口、31 項功能導覽與 254 個介面／桌面偏好。
 
 ## 盤點與整合結果
 
@@ -64,7 +64,7 @@
 
 | 原始檔 | 函式索引／用途 |
 | --- | --- |
-| [app-help.js](../src/app-help.js) | `$`、`blocked`、`close`、`init`、`navigate`、`open`、`render`、`showFinder`、`showGuide` |
+| [app-help.js](../src/app-help.js) | `$`、`blocked`、`control`、`hasDialog`、`init`、`navigate`、`open`、`render`、`reset`、`restore`、`showFinder`、`showGuide` |
 | [app-layout.css](../src/app-layout.css) | 版面、主題與互動狀態樣式 |
 | [app-navigation.js](../src/app-navigation.js) | `arrangeDrafts`、`closeMore`、`configure`、`create`、`filterMore`、`menuTarget`、`show`、`updateActive`、`updateMore` |
 | [bounded-file-read.js](../src/bounded-file-read.js) | `readStableBytes`、`readStableBytesAsync`、`same` |
@@ -90,7 +90,7 @@
 | [graphite-theme.css](../src/graphite-theme.css) | 版面、主題與互動狀態樣式 |
 | [home-model.js](../src/home-model.js) | `name`、`recordItem`、`snapshot` |
 | [home.css](../src/home.css) | 版面、主題與互動狀態樣式 |
-| [home.js](../src/home.js) | `$`、`button`、`changed`、`init`、`list`、`openCustomize`、`openFeature`、`prefs`、`refresh`、`render`、`renderDirectory`、`renderDraft`、`renderLayoutControls`、`target` |
+| [home.js](../src/home.js) | `$`、`action`、`announce`、`apply`、`blank`、`button`、`change`、`changed`、`chooseSize`、`closeMenu`、`contents`、`endEdit`、`fitQuick`、`flushSize`、`icon`、`init`、`initEditor`、`layout`、`line`、`more`、`move`、`onResize`、`open`、`openCustomize`、`openFeature`、`prefs`、`quickAction`、`quickBlock`、`quickName`、`redrawEditor`、`redrawVisibility`、`refresh`、`relative`、`render`、`renderDirectory`、`renderLayoutControls`、`reorder`、`resetOrder`、`saveEditor`、`saved`、`setVisible`、`showAll`、`sizeBox`、`sortable`、`spanFor`、`stamp`、`status`、`syncOrder`、`target`、`tile`、`toggle`、`tool` |
 | [image-ocr-menu.js](../src/image-ocr-menu.js) | `imageOcrMenu`、`install`、`item`、`message` |
 | [image-ocr-preload.js](../src/image-ocr-preload.js) | 宣告、設定或共用模型 |
 | [index.html](../src/index.html) | 視窗／頁面結構及本機資源引用 |
@@ -159,7 +159,7 @@
 | [toolbox-model.js](../src/toolbox-model.js) | `get` |
 | [upgrades.css](../src/upgrades.css) | 版面、主題與互動狀態樣式 |
 | [user-guide-model.js](../src/user-guide-model.js) | `progress`、`search` |
-| [user-guide-ui.js](../src/user-guide-ui.js) | `button`、`filter`、`mount`、`persist`、`update` |
+| [user-guide-ui.js](../src/user-guide-ui.js) | `$`、`button`、`filter`、`mount`、`persist`、`select`、`update` |
 | [user-guide.css](../src/user-guide.css) | 版面、主題與互動狀態樣式 |
 | [web-link-model.js](../src/web-link-model.js) | `links`、`normalize`、`valid` |
 | [workflow-guide-model.js](../src/workflow-guide-model.js) | 宣告、設定或共用模型 |
@@ -359,7 +359,7 @@
 | [settings-layout.js](../src/settings-layout.js) | `clamp`、`fold`、`mount`、`paint`、`rail`、`read`、`remember`、`reset`、`save`、`status`、`width` |
 | [settings-model.js](../src/settings-model.js) | `applyRoot`、`comparisonPatch`、`entries`、`load`、`normalize`、`readLast`、`readLayout`、`readTables` |
 | [settings-workbench.js](../src/settings-workbench.js) | `$`、`add`、`category`、`clear`、`create`、`inCategory`、`reveal`、`search` |
-| [settings.js](../src/settings.js) | `$`、`checkPackage`、`compareField`、`init`、`loginMessage`、`readLogin`、`refreshInfo`、`refreshTagOptions`、`releaseCard`、`renderTags`、`requestReset`、`save`、`saveNative`、`showReleaseHistory`、`status`、`syncComparePreferences`、`syncControls`、`syncLogin`、`syncNative`、`update` |
+| [settings.js](../src/settings.js) | `$`、`checkPackage`、`compareField`、`draw`、`el`、`init`、`initInfo`、`loginMessage`、`readLogin`、`refreshInfo`、`refreshTagOptions`、`releaseCard`、`renderTags`、`requestReset`、`reveal`、`save`、`saveNative`、`showReleaseHistory`、`status`、`syncComparePreferences`、`syncControls`、`syncLogin`、`syncNative`、`update` |
 | [shortcut-controls.js](../src/shortcut-controls.js) | `bind`、`capture`、`set` |
 | [shortcut-inventory-model.js](../src/shortcut-inventory-model.js) | `assertGlobal`、`canonical`、`conflicts`、`overlap`、`rows` |
 | [shortcut-menu-trigger.js](../src/shortcut-menu-trigger.js) | `abort`、`close`、`finish`、`input` |

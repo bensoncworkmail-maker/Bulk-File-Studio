@@ -26,3 +26,51 @@ test('home tracking summary and function directory route to canonical pages and 
  h.$('home-function-search').value='自訂副檔名';await h.$('home-function-search').dispatch('input');assert.equal(h.$('home-function-count').textContent,'1 項功能');await find(h.$('home-function-results'),'Everything 追蹤').dispatch('click');assert.deepEqual(visits.at(-1),['tracking',undefined]);
  for(const entry of M.entries){if(entry.page)assert.ok(Object.hasOwn(require('../src/quick-actions-model').PAGES,entry.page));if(entry.tool)assert.ok(Object.hasOwn(require('../src/quick-actions-model').TOOLS,entry.tool));if(entry.settings)assert.ok(require('../src/settings-catalog').groups.some(group=>group.id===entry.settings));}
 });
+
+test('home entry list accepts only known destinations and keeps the saved layout and global quick navigation separate', () => {
+  const legacy = { homeColumns: 3, homeWidgets: ['pinned','quick'], homeWidgetSpans: { quick: 1 }, homeWidgetHeights: { pinned: 285 } };
+  const prefs = Settings.normalize(legacy);
+  for (const [key, value] of Object.entries(legacy)) assert.deepEqual(prefs[key], value);
+  assert.deepEqual(prefs.homeQuick, Settings.DEFAULTS.homeQuick);
+  assert.deepEqual(Settings.normalize({ homeQuick: ['fav','__proto__','ws','ws','constructor',{},null] }).homeQuick, ['fav','ws']);
+  assert.deepEqual(Settings.normalize({ homeQuick: [] }).homeQuick, []);
+  assert.deepEqual(Settings.normalize({ homeQuick: 'bad' }).homeQuick, Settings.DEFAULTS.homeQuick);
+});
+
+test('quick entry preview supports cancellation, apply and undo without changing the global toolbar', async () => {
+  const h = setup({ homeQuick: ['ws','fav'], homeWidgets: ['quick'] });
+  await h.ui.activate();
+  const before = h.prefs();
+  const toggle = k => h.$('hm-sort-' + k).querySelectorAll('button').at(-1).dispatch('click');
+  h.ui.openCustomize('quick');
+  await toggle('ws');
+  assert.deepEqual(h.prefs(), before);
+  await h.$('home-custom-cancel').dispatch('click');
+  assert.deepEqual(h.prefs(), before);
+  h.ui.openCustomize('quick');
+  await toggle('ws');
+  await toggle('repair');
+  await h.$('home-custom-save').dispatch('click');
+  assert.deepEqual(h.prefs(), { ...before, homeQuick: ['fav', 'repair'] });
+  await h.$('home-undo').dispatch('click');
+  assert.deepEqual(h.prefs(), before);
+  assert.deepEqual(h.errors, []);
+});
+
+test('traditional order preserves custom heights, columns and entry choices and reports write failures', async () => {
+  const h = setup({ homeQuick: ['fav'], homeWidgets: ['pinned'], homeWidgetHeights: { pinned: 244 }, homeColumns: 3 });
+  await h.ui.activate();
+  h.ui.openCustomize();
+  await h.$('home-legacy').dispatch('click');
+  const update = h.window.settingsUI.update;
+  h.window.settingsUI.update = () => { throw Error('Storage blocked'); };
+  await h.$('home-custom-save').dispatch('click');
+  assert.equal(h.$('home-custom-dialog').open, true);
+  assert.deepEqual(h.prefs().homeWidgets, ['pinned']);
+  h.window.settingsUI.update = update;
+  await h.$('home-custom-save').dispatch('click');
+  assert.equal(h.prefs().homeWidgets[0], 'overview');
+  assert.equal(h.prefs().homeColumns, 3);
+  assert.deepEqual(h.prefs().homeWidgetHeights, { pinned: 244 });
+  assert.deepEqual(h.prefs().homeQuick, ['fav']);
+});

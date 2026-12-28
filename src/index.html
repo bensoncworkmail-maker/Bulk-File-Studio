@@ -21,7 +21,6 @@
     <link rel="stylesheet" href="structured-note.css">
     <link rel="stylesheet" href="app-layout.css">
     <link rel="stylesheet" href="notes-sharing.css">
-    <link rel="stylesheet" href="home.css">
     <link rel="stylesheet" href="user-guide.css">
     <link rel="stylesheet" href="productivity.css">
     <link rel="stylesheet" href="tool-views.css">
@@ -32,6 +31,7 @@
   <link rel="stylesheet" href="planning-view.css">
   <link rel="stylesheet" href="reminder-planning.css">
 
+  <link rel="stylesheet" href="home.css">
 </head>
   <body>
     <div id="w-menu" popover="auto"></div><dialog id="w-reader-dialog" class="modal" aria-label="全文閱讀"><div class="ad-main"></div></dialog><dialog id="w-dialog" aria-label="工作區顯示設定"></dialog>
@@ -84,23 +84,48 @@
       </header>
       <aside id="share-update-banner" class="share-update-banner" role="status" hidden><div><strong>共享資料有待處理更新</strong><p id="share-update-message"></p></div><button id="share-update-open" class="btn btn-secondary">檢視更新</button><button id="share-update-ignore" class="btn btn-ghost">忽略這一份</button></aside>
       <section id="home-page" class="home-page hidden" aria-labelledby="home-title">
-        <div class="home-heading">
-          <div>
-            <h1 id="home-title">工作首頁</h1>
-            <p>接續最近工作，集中查看常用資料與工具。</p>
-          </div>
-          <div class="home-heading-actions">
-            <button id="home-layout-edit" class="btn btn-secondary" aria-pressed="false">編輯版面</button><button id="home-customize" class="btn btn-secondary">自訂首頁</button>
-            <button id="home-settings" class="btn btn-ghost">首頁設定</button>
-            <button id="home-refresh" class="btn btn-ghost" title="重新讀取本機資料" aria-label="重新整理首頁">↻</button>
+        <div id="home-scroll" tabindex="-1">
+          <div class="hm-sky"><div class="hm-bound hm-hero">
+            <img class="hm-art" src="home-art.svg" alt="">
+            <div class="hm-intro">
+              <div class="hm-topline">
+                <h1 id="home-title">工作首頁</h1><span id="home-today"></span>
+                <button type="button" id="home-guide" data-hm-icon="book" title="新手指南（F1）">新手指南</button>
+                <button type="button" id="home-customize" data-hm-icon="sliders">自訂首頁</button>
+                <button type="button" id="home-refresh" class="hm-icon" data-hm-icon="refresh" title="重新整理首頁" aria-label="重新整理首頁"></button>
+              </div>
+              <form id="home-search-form" class="home-search">
+                <div class="hm-searchbox">
+                  <button type="submit" data-hm-icon="search" aria-label="全域搜尋" title="全域搜尋"></button>
+                  <input id="home-search-query" type="search" maxlength="256" placeholder="搜尋工作區紀錄、收藏、表格或檔案位置…" aria-label="從首頁全域搜尋" autocomplete="off">
+                  <kbd>Ctrl Shift F</kbd>
+                </div>
+                <button id="home-find" type="button" class="hm-outline" data-hm-icon="all" aria-haspopup="dialog">找功能 <kbd>Ctrl K</kbd></button>
+                <button id="home-new-draft" type="button" class="btn btn-primary" data-hm-icon="plus">新草稿</button>
+              </form>
+            </div>
+          </div></div>
+          <div class="hm-bound">
+            <div id="home-layout-toolbar" class="home-layout-toolbar" hidden><strong>版面編輯中</strong><span>拖曳 ⠿ 標題排序，或按區塊「尺寸／位置」調整。</span><label>首頁欄數 <select id="home-layout-columns"><option value="1">1 欄</option><option value="2">2 欄</option><option value="3">3 欄</option></select></label><button id="home-layout-reset" type="button" class="btn btn-ghost">還原首頁排列與尺寸</button></div>
+            <div id="home-warning" hidden><span></span><button id="home-retry" type="button" data-hm-icon="refresh">重新整理</button></div>
+            <div id="home-widgets" class="home-widgets"></div>
+            <nav class="hm-links" aria-label="首頁相關操作">
+              <button id="home-workspace" data-hm-icon="ws">管理工作資料</button>
+              <button id="home-everything" data-hm-icon="search">Everything 追蹤 <small id="home-tracking-count"></small></button>
+              <button id="home-quick-settings" data-hm-icon="sliders">自訂浮動快捷</button>
+              <button id="home-settings" data-hm-icon="settings">首頁設定</button>
+              <button id="home-about" data-hm-icon="info">關於與更新紀錄</button>
+            </nav>
+            <details id="home-function-directory" class="home-function-directory"><summary>功能導覽 · 找到適合的入口</summary><input id="home-function-search" type="search" placeholder="搜尋功能，例如匯入、共享、追蹤、備份" aria-label="搜尋應用程式功能"><p id="home-function-count" role="status"></p><div id="home-function-results" class="home-function-results"></div></details>
           </div>
         </div>
-        <div id="home-layout-toolbar" class="home-layout-toolbar" hidden><strong>版面編輯中</strong><span>拖曳 ⠿ 標題排序，或按區塊「尺寸／位置」調整。</span><label>首頁欄數 <select id="home-layout-columns"><option value="1">1 欄</option><option value="2">2 欄</option><option value="3">3 欄</option></select></label><button id="home-layout-reset" type="button" class="btn btn-ghost">還原首頁排列與尺寸</button></div><form id="home-search-form" class="home-search">
-          <input id="home-search-query" type="search" maxlength="256" placeholder="搜尋客戶、聯絡人、文件或收藏位置…" aria-label="從首頁全域搜尋">
-          <button class="btn btn-primary" type="submit">全域搜尋</button>
-        </form>
-        <div class="home-focus-bar"><div><strong id="home-today">今日工作</strong><span>隨手記下內容，再整理到工作區</span></div><div class="home-focus-actions"><button id="home-new-draft" class="btn btn-primary">✎ 新草稿</button><button id="home-calendar" class="btn btn-secondary">▦ 日曆</button><button id="home-reminders" class="btn btn-ghost">提醒排程</button><button id="home-snippets" class="btn btn-ghost">常用文字</button></div></div><div class="home-workflows" aria-label="常用工作流程"><button id="home-workspace" type="button" class="home-workflow"><strong>▤ 管理工作資料</strong><span>主表、明細、欄位與匯入</span></button><button id="home-everything" type="button" class="home-workflow"><strong>⌕ Everything 追蹤 <small id="home-tracking-count"></small></strong><span>以日期、大小及副檔名整理本機檔案</span></button><button id="home-quick-settings" type="button" class="home-workflow"><strong>↗ 自訂浮動快捷</strong><span>指定追蹤、表格、文字片段與快捷鍵</span></button></div><details id="home-function-directory" class="home-function-directory"><summary>功能導覽 · 找到適合的入口</summary><input id="home-function-search" type="search" placeholder="搜尋功能，例如匯入、共享、追蹤、備份" aria-label="搜尋應用程式功能"><p id="home-function-count" role="status"></p><div id="home-function-results" class="home-function-results"></div></details><p id="home-status" class="notes-hint" role="status"></p>
-        <div id="home-widgets" class="home-widgets"></div>
+        <footer class="hm-status">
+          <span id="home-status" data-hm-icon="shield" role="status"></span>
+          <button id="home-undo" hidden>復原版面</button>
+          <button id="home-layout-edit" aria-pressed="false" title="直接編輯，操作會即時儲存">編輯版面</button>
+          <button id="home-keys" data-hm-icon="key">快捷鍵</button>
+          <button id="home-info" data-hm-icon="info">關於</button>
+        </footer>
       </section>
       <section id="file-compare-page" class="zip-update-page hidden" aria-labelledby="file-compare-title">
         <header class="zip-update-heading"><h2 id="file-compare-title" tabindex="-1">檔案比較</h2><div class="zip-update-actions zip-mode-switch" role="group" aria-label="比較模式">
@@ -1361,7 +1386,9 @@
                       <option value="20">20 項</option>
                     </select>
                   </label>
-                  <button id="settings-home-customize" class="btn btn-secondary">選擇首頁區塊與順序</button>
+                  <button id="settings-home-customize" class="btn btn-secondary">自訂首頁</button>
+                  <button id="settings-home-quick" class="btn btn-secondary">編輯快速入口</button>
+                  <p id="settings-home-summary" class="notes-hint"></p>
                   <p class="notes-hint">自訂顯示只影響這台電腦的偏好，不會刪除資料；小視窗會自動減少實際欄數。</p>
                 </section>
               </div>
@@ -2405,31 +2432,41 @@
         </div>
       </section>
       <section id="info-page" class="settings-page hidden" aria-labelledby="info-title">
-        <div class="settings-heading">
-          <button id="info-back-to-settings" type="button" class="btn btn-ghost">← 返回設定</button>
-          <h1 id="info-title" tabindex="-1">Bulk File Studio</h1>
-          <strong id="info-version">…</strong>
-        </div>
-        <div class="settings-grid">
-          <section class="settings-card">
-            <h2>本機檔案工作台</h2>
-            <div class="info-help-hub"><div><strong>快速支援與學習</strong><p>找不到入口？搜尋功能或從新手指南開始。</p></div><div class="info-help-actions"><button id="app-function-finder" type="button" class="btn btn-ghost" title="快速找功能（Ctrl+K）" aria-haspopup="dialog">⌕ 找功能</button><button id="app-guide" type="button" class="btn btn-ghost" title="新手使用指南（F1）" aria-haspopup="dialog">？ 使用指南</button><small>Ctrl+K 找功能 · F1 使用指南</small></div></div>
+        <div class="hn-about">
+          <header class="hn-dialog-head"><h1 id="info-title" tabindex="-1" data-hm-icon="info">關於與更新紀錄</h1>
+            <button id="info-back-to-settings" data-hm-icon="back">返回設定</button><button id="info-close" aria-label="關閉關於與更新紀錄" data-hm-icon="x"></button></header>
+          <div class="hn-info-body">
+            <aside><div class="hn-logo" data-hm-icon="layers"></div><h2>Bulk File Studio</h2>
+              <strong id="info-version">…</strong><p>本機檔案工作台</p>
+              <div class="info-help-actions">
+                <button id="app-function-finder" type="button" data-hm-icon="all" title="找功能（Ctrl+K）" aria-haspopup="dialog">找功能</button>
+                <button id="app-guide" type="button" data-hm-icon="book" title="新手指南（F1）" aria-haspopup="dialog">新手指南</button>
+                <button id="info-keys" data-hm-icon="key">快捷鍵</button>
+              </div>
+              <small>Ctrl + K　找功能<br>F1　新手指南</small>
+            </aside>
+            <div class="hn-main">
+              <div class="hn-tabs"><button id="info-show-history" aria-pressed="true">更新紀錄</button><button id="info-show-safety" aria-pressed="false">離線與資料保護</button></div>
+              <section id="info-safety" hidden>
+                <h2>本機檔案工作台</h2>
             <p>收藏位置、標籤分類、自訂資料工作區、批次重新命名與搬移。原名 Bulk Rename Studio；沿用原有資料、設定與應用程式識別。</p>
             <h2>離線與資料保護</h2>
             <p>程式封鎖網頁網路請求、外部連結、導向與下載。共享資料包、手動匯入、工作區位置及文件預覽可使用指定的內網檔案。直接 UNC 共享只接受私有位址或解析至私有位址的主機。PDF 使用本機副本，HTML 以純文字顯示。主資料庫儲存於本機。</p>
             <p>一般收藏、改名與搬移不接受 UNC 網路路徑或符號連結；不能識別作業系統已掛載成磁碟的遠端儲存。請使用本機磁碟。開啟文件會交給預設程式，其網路行為及雲端資料夾同步由作業系統／外部程式控制。</p>
             <p>衝突時停止、不覆寫既有目標；復原會比對檔案身分與 SHA-256。只保留上一批成功操作，無法還原檔案內容；意外斷電或外部程式同時修改仍需手動核對及備份。</p>
-          </section>
-          <section class="settings-card">
-            <h2>更新紀錄</h2>
-            <label class="field info-history-search">
-              <span>搜尋更新紀錄</span>
-              <input id="info-history-search" type="search" maxlength="120" placeholder="例如 v1.71 或 浮動 日曆" disabled>
-            </label>
-            <p id="info-history-count" role="status">正在載入更新紀錄…</p>
-            <div id="info-history"></div>
-            <div id="info-history-results" hidden></div>
-          </section>
+
+              </section>
+              <section id="info-archive">
+                <div class="hn-history-bar">
+                  <input id="info-history-search" aria-label="搜尋更新紀錄" type="search" maxlength="120" placeholder="搜尋版本、日期或更新內容…" disabled>
+                  <button id="info-sort" title="切換版本排序" aria-label="切換版本排序" data-hm-icon="sort"></button>
+                  <button id="info-expand">展開全部</button>
+                </div>
+                <div class="hm-between"><span id="info-history-count" role="status">正在載入更新紀錄…</span><span id="info-order">最新優先</span></div>
+                <div id="info-scroll" tabindex="0"><div id="info-history"></div><div id="info-history-results" hidden></div></div>
+              </section>
+            </div>
+          </div>
         </div>
       </section>
       <section id="tracking-page" class="tracking-page favorites-page hidden"><h2>Everything 追蹤</h2>        <div id="everything-tracking-panel" class="everything-tracking-layout" aria-label="Everything 追蹤搜尋與結果">
@@ -3093,32 +3130,47 @@
       </div>
     </dialog>
     <div id="favorite-context-menu" class="favorite-context-menu hidden" role="menu" aria-label="收藏操作"></div>
-    <dialog id="home-custom-dialog" class="modal notes-modal notes-small-modal" aria-labelledby="home-custom-title">
-      <h2 id="home-custom-title">自訂首頁</h2>
-      <p class="notes-hint">勾選要顯示的區塊，使用上下按鈕排列順序。</p>
-      <div id="home-widget-options"></div>
-      <div class="home-custom-layout">
-        <label class="field">
-          <span>欄數</span>
-          <select id="home-columns">
+    <dialog id="home-custom-dialog" class="modal" aria-labelledby="home-custom-title">
+      <div id="home-live" aria-label="首頁版面預覽">
+        <header><h2>工作首頁</h2><span id="home-live-date"></span></header>
+        <div id="home-preview" class="home-widgets"></div>
+      </div>
+      <div class="hm-drawer">
+        <header><h2 id="home-custom-title">自訂首頁</h2><span>預覽中</span>
+          <button id="home-custom-close" data-hm-icon="x" aria-label="取消自訂"></button></header>
+        <div class="hm-switch">
+          <button id="home-ed-layout" aria-pressed="true">區塊與版面</button>
+          <button id="home-ed-quick" aria-pressed="false">快速入口</button>
+        </div>
+        <div class="hm-drawer-body">
+          <section id="home-layout-section">
+            <h3>版面</h3><div class="home-custom-layout">
+              <label>首頁欄數<select id="home-columns">
             <option value="1">1 欄</option>
             <option value="2">2 欄</option>
             <option value="3">3 欄</option>
-          </select>
-        </label>
-        <label class="field">
-          <span>每區項目</span>
-          <select id="home-limit">
+          </select></label><label>每區最多顯示<select id="home-limit">
             <option value="5">5 項</option>
             <option value="10">10 項</option>
             <option value="20">20 項</option>
-          </select>
-        </label>
-      </div>
-      <div class="modal-buttons">
-        <button id="home-custom-reset" class="btn btn-ghost">還原排列</button>
-        <button id="home-custom-cancel" class="btn btn-secondary">取消</button>
-        <button id="home-custom-save" class="btn btn-primary">套用</button>
+          </select></label>
+            </div>
+            <div id="home-map" aria-label="版面配置"></div>
+            <div class="hm-between"><h3 id="home-visible-count">顯示區塊</h3><button id="home-select-all">全部隱藏</button></div>
+            <p>拖曳或按箭頭排序，按區塊名稱調整尺寸。窄視窗會自動減少欄數。</p>
+            <div id="home-widget-options"></div>
+            <div class="hm-tools"><button id="home-legacy">傳統排列</button><button id="home-custom-reset">還原排列</button><button id="home-reset-size">還原排列與尺寸</button></div>
+          </section>
+          <section id="home-quick-section" hidden>
+            <p>首頁快速入口與頂部快捷導覽分開設定。放不下的項目可從「其他快速入口」開啟。</p>
+            <button id="home-show-quick" hidden>顯示快速入口區塊</button>
+            <div id="home-quick-options"></div>
+          </section>
+        </div>
+        <p id="home-ed-status" role="status"></p>
+        <footer><button id="home-reset-tab" data-hm-icon="refresh">還原版面</button>
+          <button id="home-custom-cancel" class="hm-outline">取消</button>
+          <button id="home-custom-save" class="btn btn-primary" data-hm-icon="check">套用</button></footer>
       </div>
     </dialog>
     <dialog id="settings-reset-dialog" class="modal" aria-labelledby="settings-reset-title">
@@ -3811,8 +3863,23 @@
     <div id="toast-container" aria-live="polite"></div>
     <script src="presets.js" defer></script>
     <script src="list-pagination.js" defer></script>
-    <dialog id="user-guide-dialog" class="modal" aria-labelledby="user-guide-title"><header class="guide-dialog-head"><h2 id="user-guide-title">新手使用指南</h2><button id="user-guide-close" type="button" class="btn btn-ghost">關閉</button></header><div id="user-guide-root"></div></dialog>
-    <dialog id="function-finder-dialog" class="modal" aria-labelledby="function-finder-title"><header class="guide-dialog-head"><h2 id="function-finder-title">快速找功能</h2><button id="function-finder-close" type="button" class="btn btn-ghost">關閉</button></header><label class="field"><span>搜尋功能入口</span><input id="function-finder-search" type="search" placeholder="例如：共享、備份、副檔名" aria-describedby="function-finder-count"></label><p id="function-finder-count" role="status"></p><p class="function-finder-hint">輸入關鍵字縮小範圍，按 ↓ 選擇、Enter 開啟；Esc 關閉。</p><div id="function-finder-results" class="function-finder-results"></div></dialog>
+    <dialog id="user-guide-dialog" class="modal" aria-labelledby="user-guide-title">
+      <header class="hn-dialog-head"><h2 id="user-guide-title" data-hm-icon="book">新手指南</h2>
+        <button id="user-guide-print" data-hm-icon="external">列印／另存 PDF</button>
+        <button id="user-guide-close" aria-label="關閉新手指南" data-hm-icon="x"></button></header>
+      <div id="user-guide-root"></div>
+    </dialog>
+    <dialog id="function-finder-dialog" class="modal" aria-labelledby="function-finder-title">
+      <header class="hn-dialog-head"><h2 id="function-finder-title" data-hm-icon="all">找功能</h2>
+        <button id="function-finder-guide" data-hm-icon="book">新手指南</button>
+        <button id="function-finder-close" aria-label="關閉找功能" data-hm-icon="x"></button></header>
+      <div class="hn-finder-top">
+        <input type="search" id="function-finder-search" autocomplete="off" maxlength="256" placeholder="搜尋功能、操作或設定，例如「匯入」、「備份」" aria-label="搜尋功能" aria-describedby="function-finder-count">
+        <div id="function-finder-tabs" class="hn-tabs" aria-label="功能分類"></div>
+      </div>
+      <div id="function-finder-results" class="function-finder-results"></div>
+      <footer><span id="function-finder-count" role="status"></span><span><kbd>↑ ↓</kbd> 選擇　<kbd>Enter</kbd> 開啟　<kbd>Esc</kbd> 關閉</span></footer>
+    </dialog>
     <script src="file-location-groups.js" defer></script>
     <script src="settings-layout.js" defer></script>
     <script src="settings-center.js" defer></script>

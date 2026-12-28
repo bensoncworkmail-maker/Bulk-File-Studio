@@ -4,13 +4,13 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
 
-應用版本 v1.218.1
+應用版本 v1.219.0
 
 本表是頁面進度的唯一登記處。版本欄只記錄已導入的設計基準。規劃中的版本放在下一步。批次沿用差距報告，0 代表凍結。待遷移的項目仍有既有功能，未取得新版驗收證據。各列的版本和提交只在該頁改動時更新。
 
 |畫面 ID|名稱|批次|導入版本|狀態|對應規範|依據或阻塞|下一步|
 |---|---|---|---|---|---|---|---|
-|home|工作首頁|2|—|待遷移|DS11、DS21、DS42|實測 · 舊基準|調整小工具再重開，保留排序與隱藏狀態。|
+|home|工作首頁|2|v1.219.0|待驗收|DS11、DS21、DS42、DS15、DS19、DS20、DS25、DS38、DS41、DS48、DS49、DS50、DS55、DS56、DS59、DS60、DS64、DS65、DS66、DS67、DS68|[工作首頁及功能導覽 v1.219.0](HOME_2190.md) · PR #201|Windows 核對舊設定、長路徑、拖曳、焦點及多螢幕。|
 |rename|批次改名與搬移|1|v1.218.1|待驗收|DS14、DS17、DS18、DS19、DS21、DS24、DS25、DS34、DS38、DS40、DS43、DS45、DS46、DS49、DS50、DS59、DS60、DS65|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|Windows 驗證拖放、多螢幕、長路徑、鍵盤及原生選檔。|
 |tracking|Everything 追蹤|1|v1.213.4|待驗收|DS09、DS12、DS15、DS16、DS18、DS24、DS45、DS64、DS68、DS101～165、DS321、DS336、DS346、DS400、DS301～320、DS401～420|共用預覽保留追蹤流程|PR #201 · 真實程式關聯與讀屏須實機確認|
 |favorites|我的收藏|1|v1.213.4|待驗收|DS09、DS12、DS14、DS18、DS24、DS28、DS34、DS45、DS64、DS65、DS68、DS101～150、DS321、DS336、DS346、DS400、DS301～320、DS401～420|共用預覽保留收藏流程|PR #201 · 真實程式關聯與讀屏須實機確認|
@@ -26,10 +26,10 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |logs|查看紀錄|1|v1.215.3|待驗收|DS15、DS16、DS17、DS20、DS45、DS58、DS59、DS65|[FS01～FS20 驗收矩陣](SEARCH_2153.md)|核對常用表格、便條與桌面剪貼簿。|
 |snippets|常用文字片段|1|v1.213.2|進行中|DS01～DS300、DS321、DS336、DS346、DS400、DS301～320|沿用原操作，共用選單樣式與鍵盤|PR #201 · Windows 實機、縮放及讀屏待驗|
 |prompt-builder|提示詞產生器|2|—|待遷移|DS15、DS37、DS55、DS65|實測 · 舊基準|換範本再返回，核對語言、格式、個人內容及複製全文。|
-|info|關於與更新紀錄|3|—|待遷移|DS20、DS38、DS39|實測 · 舊基準|閱讀最舊紀錄後返回原設定分類。|
+|info|關於與更新紀錄|3|v1.219.0|待驗收|DS20、DS38、DS39、DS15、DS19、DS21、DS25、DS28、DS50、DS64、DS67|[工作首頁及功能導覽 v1.219.0](HOME_2190.md) · PR #201|Windows 高縮放核對歷史查閱、指南列印、讀屏與焦點返回。|
 |repair|批次修復路徑|1|v1.218.1|待驗收|DS14、DS18、DS19、DS21、DS25、DS34、DS46、DS49、DS50、DS55、DS59、DS60、DS65|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|驗證 Windows 原生確認、網路位置與無法連線的來源。|
 |rules|檔案整理規則|1|v1.218.1|待驗收|DS14、DS17、DS18、DS19、DS21、DS24、DS25、DS34、DS38、DS40、DS43、DS45、DS46、DS49、DS50、DS55、DS59、DS60、DS65|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|核對 Everything、舊釘選及跨視窗導覽，交接仍須二次確認。|
-|settings-tab-home|設定 ／ 首頁|2|v1.218.1|待驗收|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|隱藏、復原及重開首頁。|
+|settings-tab-home|設定 ／ 首頁|2|v1.219.0|待驗收|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158、DS39、DS56、DS59、DS64、DS66|[工作首頁及功能導覽 v1.219.0](HOME_2190.md) · PR #201|Windows 使用舊版快照測試取消、復原、重開及快捷導覽獨立性。|
 |settings-tab-appearance|設定 ／ 外觀與版面|2|v1.218.1|待驗收|DS08、DS54、DS65、DS14、DS18、DS21、DS49、DS55、DS60、DS131、DS142、DS151、DS153、DS158|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|切換主題後還原單一視窗尺寸。|
 |settings-tab-workspace|設定 ／ 檔案工具|2|v1.218.1|待驗收|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|以原偏好重啟 Windows，驗證設定匯入及不同螢幕的面板寬度。|
 |settings-tab-text-compare|設定 ／ 文字比較|2|v1.218.1|待驗收|DS47、DS55、DS56、DS14、DS18、DS21、DS49、DS60、DS65、DS131、DS142、DS151、DS153、DS158|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|最小寬度與分隔比例的邊界值。|

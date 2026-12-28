@@ -12,6 +12,26 @@ header,.row,.line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{
 <div id="center"><div id="heading"><b>我的收藏</b><div><button aria-pressed="true">檔案與資料夾</button><button aria-pressed="false">工作區收藏</button></div></div>
 <div id="bulk"></div><div id="files"></div></div>
 <div id="peek" hidden><div id="bar"><b>收藏總覽</b><button title="固定詳情" aria-label="固定詳情" id="pin" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M5 2h6l-1 5 3 3H3l3-3ZM8 10v5"/></svg></button><button aria-label="關閉詳情" title="關閉詳情（Esc）" id="closeDG">×</button></div><p id="object"></p></div></div>
+<details id="home2190"><summary>v1.219.0 · DS11、DS21、DS39、DS64、DS65 · 首頁快速入口</summary>
+<p>全站快捷導覽　資料工作區　我的收藏</p>
+<p>首頁預覽　<span>資料工作區　我的收藏</span></p>
+<div class="row"><button type="button">交換順序</button><button type="button" disabled>取消</button><button type="button" class="primary" disabled>套用</button><span role="status">已儲存</span></div></details>
+<script>
+(()=>{
+ const root=document.getElementById('home2190'),[change,cancel,apply]=root.querySelectorAll('button');
+ const preview=root.querySelector('p span'),status=root.querySelector('[role=status]');
+ let saved=['資料工作區','我的收藏'],draft=[...saved];
+ function draw(){
+  preview.textContent=draft.join('　');
+  const dirty=saved[0]!==draft[0];
+  cancel.disabled=apply.disabled=!dirty;
+  status.textContent=dirty?'預覽中，尚未儲存':'已儲存';
+ }
+ change.onclick=()=>{draft.reverse();draw()};
+ cancel.onclick=()=>{draft=[...saved];draw();change.focus()};
+ apply.onclick=()=>{saved=[...draft];draw();change.focus()};
+})();
+</script>
 <details id="settings2181"><summary>v1.218.1 · DS131、DS151、DS153、DS158 · 設定分類與側欄</summary>
 <p>拖曳捲軸查看底部分類。按收合可釋出預覽空間。</p>
 <div class="row"><button type="button" aria-expanded="true" aria-controls="sc-example-nav">收合分類</button>

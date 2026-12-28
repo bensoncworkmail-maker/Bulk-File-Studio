@@ -22,6 +22,7 @@
     for(const [key,id] of Object.entries(controls)){
       const el=$(id);if(typeof settings[key]==='boolean')el.checked=settings[key];else el.value=settings[key];
     }
+    $('settings-home-summary').textContent=settings.homeWidgets.length+' / '+window.studioSettingsModel.HOME_WIDGETS.length+' 個區塊 · '+settings.homeQuick.length+' 個快速入口，與頂部快捷導覽分開儲存。';
     syncComparePreferences();
     $('productivity-preview').hidden=!settings.notesShowFilePreview;
     $('notes-menu-preview').hidden=settings.notesShowFilePreview;
@@ -56,71 +57,67 @@
   function showReleaseHistory({version,history=[]}) {
     $('info-version').textContent='v'+version;
     $('app-version').textContent='v'+version;
-    const list=$('info-history'),results=$('info-history-results');
-    const search=$('info-history-search'),status=$('info-history-count');
-    const releaseCard=(item,latest=false)=>{
-      const card=document.createElement('article'),heading=document.createElement('h3');
-      card.className='info-release';
-      heading.textContent='v'+item.version;
-      if(latest){
-        card.classList.add('info-release-latest');
-        const label=document.createElement('span');
-        label.className='info-release-badge';
-        label.textContent='目前版本';
-        heading.append(label);
-      }
-      card.append(heading);
-      if(item.date){
-        const time=document.createElement('time');
-        time.setAttribute('datetime',item.date);
-        time.textContent=item.date;
-        card.append(time);
-      }
-      const lines=item.text.split('\n');
+    const list=$('info-history'),results=$('info-history-results'),search=$('info-history-search'),status=$('info-history-count');
+    const scroll=$('info-scroll'),all=$('info-expand');
+    let asc=false,expanded=false,limit=5;
+    const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
+    function releaseCard(item,show){
+      const card=el('article',undefined,'info-release'),heading=el('h3'),toggle=el('button','v'+item.version);
+      toggle.type='button';heading.append(toggle);
+      if(item.version===version){card.classList.add('info-release-latest');toggle.append(el('span','目前版本','info-release-badge'))}
+      if(item.date){const date=el('time',item.date);date.setAttribute('datetime',item.date);toggle.append(date)}
+      const body=el('div'),lines=item.text.split('\n');
       if(lines.length>1&&lines.every(line=>line.startsWith('- '))){
-        const changes=document.createElement('ul');
-        changes.className='info-release-changes';
-        for(const line of lines){
-          const change=document.createElement('li');
-          change.textContent=line.slice(2);
-          changes.append(change);
-        }
-        card.append(changes);
-      }else{
-        const body=document.createElement('p');
-        body.textContent=item.text;
-        card.append(body);
-      }
-      return card;
-    };
-    const recent=history.slice(0,5),older=history.slice(5);
-    list.replaceChildren(...recent.map(item=>releaseCard(item,item.version===version)));
-    if(older.length){
-      const archive=document.createElement('details'),summary=document.createElement('summary');
-      archive.className='info-release-archive';
-      summary.textContent='展開較早的 '+older.length+' 個版本';
-      archive.append(summary,...older.map(item=>releaseCard(item)));
-      list.append(archive);
+        const ul=el('ul',undefined,'info-release-changes');
+        for(const change of lines)ul.append(el('li',change.slice(2)));
+        body.append(ul)
+      }else body.append(el('p',item.text));
+      function reveal(on){body.hidden=!on;toggle.setAttribute('aria-expanded',String(on))}
+      reveal(show);toggle.addEventListener('click',()=>reveal(body.hidden));
+      card.append(heading,body);return card
     }
-    status.textContent=history.length?'共 '+history.length+' 個版本':'目前沒有更新紀錄。';
-    search.disabled=!history.length;
-    search.addEventListener('input',()=>{
-      const terms=search.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-      list.hidden=terms.length>0;
-      results.hidden=!terms.length;
-      if(!terms.length){
-        results.replaceChildren();
-        status.textContent='共 '+history.length+' 個版本';
-        return;
+    function draw(keep=false,collapse=false){
+      const y=keep?scroll.scrollTop:0,terms=search.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+      const valid=history.filter(item=>{const text=('v'+item.version+' '+item.date+' '+item.text).toLocaleLowerCase();return terms.every(term=>text.includes(term))});
+      if(asc)valid.reverse();
+      list.hidden=!!terms.length;results.hidden=!terms.length;
+      const host=terms.length?results:list;
+      if(!terms.length)results.replaceChildren();
+      const shown=terms.length||expanded?valid.length:limit;
+      host.replaceChildren(...valid.slice(0,shown).map((item,i)=>releaseCard(item,!collapse&&(expanded||i===0||!!terms.length))));
+      if(shown<valid.length){
+        const older=valid.slice(shown),n=Math.min(30,older.length);
+        const more=el('button','顯示接下來 '+n+' 個版本','hn-more'),archive=el('details',undefined,'info-release-archive');
+        archive.append(el('summary',(asc?'展開較新的 ':'展開較早的 ')+older.length+' 個版本'),...older.map(x=>releaseCard(x,false)));
+        more.addEventListener('click',()=>{limit+=n;draw(true);host.children[shown]?.querySelector('button')?.focus({preventScroll:true})});
+        host.append(more,archive)
       }
-      const matches=history.filter(item=>{
-        const text=('v'+item.version+' '+item.date+' '+item.text).toLocaleLowerCase();
-        return terms.every(term=>text.includes(term));
-      });
-      results.replaceChildren(...matches.map(item=>releaseCard(item,item.version===version)));
-      status.textContent=matches.length?'找到 '+matches.length+' 個版本':'找不到符合條件的更新紀錄。';
-    });
+      all.textContent=expanded?'收合全部':'展開全部';all.disabled=!valid.length;
+      $('info-order').textContent=asc?'最早優先':'最新優先';
+      status.textContent=terms.length?(valid.length?'找到 '+valid.length+' / '+history.length+' 個版本':'找不到符合條件的更新紀錄。'):(history.length?'共 '+history.length+' 個版本':'目前沒有更新紀錄。');
+      scroll.scrollTop=y
+    }
+    search.disabled=!history.length;
+    search.addEventListener('input',()=>{limit=5;expanded=!!search.value.trim();draw()});
+    $('info-sort').addEventListener('click',()=>{asc=!asc;limit=5;draw()});
+    all.addEventListener('click',()=>{expanded=!expanded;limit=5;draw(false,!expanded)});
+    draw()
   }
+  function initInfo(){
+    for(const name of ['history','safety']){
+      const button=$('info-show-'+name);
+      button.addEventListener('click',()=>{
+        const history=name==='history';$('info-archive').hidden=!history;$('info-safety').hidden=history;
+        $('info-show-history').setAttribute('aria-pressed',String(history));$('info-show-safety').setAttribute('aria-pressed',String(!history))
+      })
+    }
+    $('info-keys').addEventListener('click',()=>window.settingsUI.openCategory('shortcuts'));
+    $('info-close').addEventListener('click',()=>{
+      const view=$('info-page').dataset.returnView||'settings';
+      if(window.favoritesUI.show(view)&&view==='settings')$('settings-about').focus()
+    })
+  }
+
   function init(options) {
     callbacks=options;navigationSettings=window.navigationSettings?.mount($('settings-navigation'),{get:()=>settings,update:patch=>update(patch)});window.studioLayoutEditor?.main();window.desktopAPI.onOpenPage?.(target=>{
       if(target?.tableSettings===true){
@@ -150,7 +147,7 @@
       }else if(tracking)window.everythingTrackingUI?.open(target.everything);
       else if(tool)window.productivityUI.openSection(target.tool);
       else window.favoritesUI.show(target);
-    });syncControls();$('settings-home-customize').addEventListener('click',()=>window.homeUI.openCustomize());$('settings-notes-card-config').addEventListener('click',()=>window.notesUI.openCardSettings());window.studioShortcuts.init();window.shortcutOverviewUI?.init();
+    });syncControls();$('settings-home-customize').addEventListener('click',()=>window.homeUI.openCustomize());$('settings-home-quick').addEventListener('click',()=>window.homeUI.openCustomize('quick'));$('settings-notes-card-config').addEventListener('click',()=>window.notesUI.openCardSettings());window.studioShortcuts.init();window.shortcutOverviewUI?.init();
     let nativeValues={},availableTags=[],editingWidth=false;
     $('settings-floating-collapsed-width').addEventListener('input',()=>{editingWidth=true;});
     const saveNative=async patch=>{nativeValues={...nativeValues,...patch};try{const result=await window.desktopAPI.configure(patch);syncNative(result.settings);$('desktop-settings-status').textContent=result.warning||'設定已儲存';}catch(e){$('desktop-settings-status').textContent=String(e.message||e);window.desktopAPI.get().then(syncNative).catch(()=>{});}};
@@ -250,7 +247,8 @@
     const requestReset=scope=>{if(callbacks.isBusy())return;resetScope=scope;const group=catalog.groups.find(item=>item.id===scope);$('settings-reset-title').textContent=group?'還原「'+group.label+'」偏好？':'還原全部偏好？';$('settings-reset-description').textContent=(group?'只還原此分類的介面與原生工具偏好。':'還原應用程式與浮動工具偏好。')+'保留收藏、資料工作區、範本、復原紀錄、視窗位置與 Windows 啟動／右鍵／Everything 整合；自訂收藏快捷鍵會保留，可在「收藏快捷鍵」獨立還原。'+(['all','workspace'].includes(scope)?'將重設檔案工具的預覽密度與面板固定狀態。':'')+(['all','appearance'].includes(scope)?'將重設設定中心側欄寬度、群組收合、已記住的分頁與摘要顯示。':'');$('settings-reset-dialog').showModal();};
     $('btn-settings-reset').addEventListener('click',()=>requestReset('all'));
     $('settings-reset-category').addEventListener('click',()=>requestReset(settings.settingsTab));
-    $('settings-about').addEventListener('click',()=>window.favoritesUI.show('info'));
+    initInfo();
+    $('settings-about').addEventListener('click',()=>{if(window.favoritesUI.show('info'))$('info-page').dataset.returnView='settings'});
     $('info-back-to-settings').addEventListener('click',()=>{
       if(window.favoritesUI.show('settings'))$('settings-about').focus();
     });

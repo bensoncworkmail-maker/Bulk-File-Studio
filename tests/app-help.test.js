@@ -10,3 +10,12 @@ test('help entry points live in Information and finder results expose separate c
  const h=setup();assert.ok(h.$('info-page').contains(h.$('app-guide')));assert.ok(h.$('info-page').contains(h.$('app-function-finder')));assert.equal(h.document.querySelector('.app-header').contains(h.$('app-guide')),false);h.ui.showFinder();const entry=h.$('function-finder-results').children[0];assert.equal(entry.children.length,3);assert.equal(entry.children[0].className,'function-finder-group');assert.equal(entry.children[1].tagName,'STRONG');assert.equal(entry.children[2].tagName,'SMALL');
 });
 test('Ctrl+K opens the finder even when files are selected after inbox removal',async()=>{const h=setup();h.window.workflowHub={selectionContext:()=>({kind:'tracking',indices:[0]}),open:()=>assert.fail('retired collection entry must not run')};await h.key('k',{ctrlKey:true});assert.equal(h.$('function-finder-dialog').open,true);});
+
+test('function directory matches common task terms without adding new dispatch targets', () => {
+  const dir = require('../src/function-directory');
+  for (const [text, title] of [
+    ['路徑修復', '批次修復路徑'], ['文字比對', '文字比較'], ['圖片轉文字', 'Windows 離線 OCR'],
+    ['資料與備份 復原', '備份／還原'], ['便利貼', '桌面便條'], ['prompt', '開發提示詞產生器']
+  ]) assert.ok(dir.search(text).includes(dir.entries.find(item => item.title === title)), text);
+  assert.equal(dir.search('not-a-real-route').length, 0);
+});

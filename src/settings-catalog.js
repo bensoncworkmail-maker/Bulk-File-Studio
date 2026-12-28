@@ -338,7 +338,7 @@ const config={
     "notesSidebarShowDetails": "notes",
     "notesSidebarSections": "notes",
     "searchFileActions": "search",
-    "homeWidgets": "home","homeWidgetHeights":"home","homeWidgetSpans":"home",
+    "homeWidgets": "home","homeQuick":"home","homeWidgetHeights":"home","homeWidgetSpans":"home",
 
     "notesCollapsedGroups": "notes",
     "notesExpandedGroups": "notes"
