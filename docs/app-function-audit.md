@@ -1,6 +1,6 @@
 # 應用程式功能與模組盤點
 
-版本：v1.217.0。以 `npm run audit:functions` 重新產生。
+版本：v1.217.1。以 `npm run audit:functions` 重新產生。
 
 讀取 src 全部 392 個 JS／HTML／CSS 檔案；核對 17 個頁面、7 個工具入口、31 項功能導覽與 253 個介面／桌面偏好。
 
@@ -66,7 +66,7 @@
 | --- | --- |
 | [app-help.js](../src/app-help.js) | `$`、`blocked`、`close`、`init`、`navigate`、`open`、`render`、`showFinder`、`showGuide` |
 | [app-layout.css](../src/app-layout.css) | 版面、主題與互動狀態樣式 |
-| [app-navigation.js](../src/app-navigation.js) | `arrangeDrafts`、`closeMore`、`configure`、`create`、`filterMore`、`show`、`updateMore` |
+| [app-navigation.js](../src/app-navigation.js) | `arrangeDrafts`、`closeMore`、`configure`、`create`、`filterMore`、`menuTarget`、`show`、`updateActive`、`updateMore` |
 | [bounded-file-read.js](../src/bounded-file-read.js) | `readStableBytes`、`readStableBytesAsync`、`same` |
 | [checkbox-migration.js](../src/checkbox-migration.js) | `convertCheckboxes` |
 | [compare-archive.js](../src/compare-archive.js) | `add`、`inspect`、`mappings`、`scan`、`verify` |
@@ -141,7 +141,7 @@
 | [sticker-settings.js](../src/sticker-settings.js) | `$`、`choices`、`enabled`、`init`、`pin`、`pinTag`、`refresh`、`renderCounts`、`renderHeader`、`status`、`sync` |
 | [studio-find.js](../src/studio-find.js) | `focus`、`schedule`、`target`、`update`、`visible` |
 | [studio-layout.css](../src/studio-layout.css) | 版面、主題與互動狀態樣式 |
-| [studio-pages.js](../src/studio-pages.js) | `config`、`pins`、`route`、`unique` |
+| [studio-pages.js](../src/studio-pages.js) | `config`、`pins`、`preferredTool`、`route`、`unique` |
 | [studio-ux.css](../src/studio-ux.css) | 版面、主題與互動狀態樣式 |
 | [style.css](../src/style.css) | 版面、主題與互動狀態樣式 |
 | [table-selection.js](../src/table-selection.js) | `add`、`begin`、`bind`、`choose`、`clear`、`control`、`create`、`editable`、`enhance`、`guard`、`modifier`、`paint`、`primary`、`range`、`reorder`、`selectAll`、`sort` |
@@ -431,7 +431,7 @@
 | [file-location-groups.js](../src/file-location-groups.js) | `arrange`、`collapseKey`、`location`、`members`、`normalize`、`visibleRows` |
 | [file-rules.js](../src/file-rules.js) | `add`、`calendarDay`、`collectRuleSources`、`destinationFor`、`explainRuleConflicts`、`fileFacts`、`invalidate`、`pathKey`、`prepareRule`、`preview`、`scanRuleConflicts`、`selected`、`tag` |
 | [file-tools.css](../src/file-tools.css) | 版面、主題與互動狀態樣式 |
-| [file-tools.js](../src/file-tools.js) | `$`、`add`、`bindRename`、`bindRepair`、`bindRules`、`button`、`choose`、`click`、`closeMenus`、`closeSide`、`compact`、`delivery`、`describe`、`detail`、`difference`、`el`、`fileExt`、`fileIcon`、`focus`、`getFilter`、`groupActions`、`history`、`icon`、`init`、`inspect`、`keyboard`、`keys`、`label`、`linkFilter`、`linkMatches`、`linkOptions`、`linkSelection`、`matches`、`movePlan`、`name`、`nav`、`navigate`、`on`、`paintLinks`、`place`、`popup`、`rename`、`repair`、`restoreFilter`、`rowAction`、`ruleState`、`rulesPanel`、`save`、`setFilter`、`settings`、`showLink`、`side`、`source`、`sync`、`updateLayout` |
+| [file-tools.js](../src/file-tools.js) | `$`、`add`、`bindRename`、`bindRepair`、`bindRules`、`button`、`choose`、`click`、`closeMenus`、`closeSide`、`compact`、`delivery`、`describe`、`detail`、`difference`、`el`、`fileExt`、`fileIcon`、`focus`、`getFilter`、`groupActions`、`history`、`icon`、`init`、`inspect`、`keyboard`、`keys`、`label`、`linkFilter`、`linkMatches`、`linkOptions`、`linkSelection`、`matches`、`movePlan`、`name`、`nav`、`navigate`、`on`、`paintLinks`、`place`、`popup`、`rename`、`renamePlan`、`repair`、`reset`、`restoreFilter`、`rowAction`、`ruleState`、`rulesPanel`、`save`、`setFilter`、`settings`、`showLink`、`side`、`source`、`sync`、`updateLayout` |
 | [move-core.js](../src/move-core.js) | `add`、`assertExpected`、`assertSourceTrees`、`copyExclusive`、`depth`、`destinationFor`、`directories`、`directoryFingerprint`、`equal`、`executeRelocation`、`exists`、`fingerprint`、`inside`、`isFolder`、`key`、`planMove`、`planRename`、`prepareMoveUndo`、`resolveMoveSources`、`stageFile`、`validate` |
 | [moving.js](../src/moving.js) | `$`、`choose`、`chooseSources`、`controls`、`execute`、`options`、`preview`、`refreshSources`、`sourceSummary`、`start` |
 | [path-import-core.js](../src/path-import-core.js) | `importPathList`、`parsePathList`、`pathKey`、`previewPathImport` |

@@ -9,6 +9,14 @@
   ['整理與維護',['rules','repair']],
   ['系統',['home','prefs']]
  ];
+ // Keep every route in the registry and pin editor. Only the default menu groups
+ // omit the subpage. Explicit pins still show up in the overflow section.
+ const menuGroups=groups.map(([name,keys])=>[name,keys.filter(k=>k!=='rules')]);
+ const toolLayoutKey='bfs-file-tools-layout-v1';
+ function preferredTool(storage){
+  try{return JSON.parse(storage.getItem(toolLayoutKey))?.lastTab==='rules'?'rules':'tools';}
+  catch{return 'tools';}
+ }
  const pages={
   ws:['Stack','資料工作區','notes','stack'],draft:['NotebookPen','草稿筆記',null,'notebook'],
   tags:['Tags','標籤管理',null,'tags'],fav:['Star','我的收藏','favorites','star'],
@@ -48,7 +56,7 @@
  }
  const config=order=>({navVersion45:1,nav44:unique(order),pin43:order.includes('draft'),pinTags44:order.includes('tags')});
  const route=k=>typeof k==='string'&&Object.hasOwn(pages,k)?pages[k][2]:null;
- const api=Object.freeze({pages,groups,keys,shortcuts,defaults,tabs,fromTab,pins,config,route});
+ const api=Object.freeze({pages,groups,menuGroups,preferredTool,toolLayoutKey,keys,shortcuts,defaults,tabs,fromTab,pins,config,route});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else window.studioPages=api;
 })();

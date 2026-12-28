@@ -736,10 +736,9 @@
                 <button type="button" title="比對與衝突" id="ft-compare" class="ft-b ft-box" data-ft-icon="branch" >比對與衝突</button>
                 <div class="ft-dual"><button type="button" id="ft-rule-files" class="ft-b " data-ft-icon="plus" >加入檔案</button><button type="button" id="ft-rule-choices" class="ft-b ft-icon " data-ft-icon="down" aria-label="更多加入方式" title="更多加入方式">更多加入方式</button></div>
               </div>
-              <dialog id="ft-sources" class="ft modal" aria-labelledby="rule-source-heading">
-                <button type="button" id="ft-source-close" class="ft-b ft-icon " data-ft-icon="x" aria-label="關閉" title="關閉">關閉</button>
-              <section class="organize-card organize-source-card" aria-labelledby="rule-source-heading">
-                <h2 id="rule-source-heading">整理來源</h2>
+              <dialog id="ft-sources" class="ft modal ft-dialog" aria-labelledby="rule-source-heading">
+                <header class="ft-dialog-head"><h2 id="rule-source-heading" data-ft-icon="folder">整理來源</h2><button id="ft-source-close" type="button" class="ft-close" data-ft-icon="x" aria-label="關閉" title="關閉"></button></header>
+                <section class="organize-card organize-source-card ft-dialog-body" aria-labelledby="rule-source-heading">
                 <div id="rule-source-drop" class="organize-drop">
                   <div class="productivity-actions">
                     <button id="rule-add-files" type="button" class="btn btn-secondary">加入檔案</button>
@@ -790,6 +789,7 @@
                 </details>
               </section>
 
+                <div class="modal-buttons"><button type="button" id="ft-sources-done" class="btn btn-primary">完成</button></div>
               </dialog>
 
               <section class="organize-card organize-editor ft-card">
@@ -2529,15 +2529,15 @@
         <button type="button" id="file-compare-rules-link" class="ft-b ft-tab" data-ft-icon="list" >整理規則</button>
         <button type="button" id="ft-repair-tab" class="ft-b ft-tab" data-ft-icon="link" aria-pressed="true" hidden>批次修復路徑</button>
         <span class="ft-space"></span>
-        <button type="button" id="ft-history" title="操作紀錄" class="ft-b ft-quiet" data-ft-icon="history" >操作紀錄</button>
+        <button type="button" id="ft-history" title="最近一次操作" class="ft-b ft-quiet" data-ft-icon="history" >最近一次操作</button>
         <button type="button" id="ft-more" class="ft-b ft-quiet" data-ft-icon="more" aria-haspopup="true">更多</button>
         <button type="button" id="ft-focus" class="ft-b ft-icon " data-ft-icon="expand" aria-label="專注清單" title="專注清單">專注清單</button>
         <button type="button" id="ft-detail" class="ft-b ft-icon " data-ft-icon="right" aria-label="切換詳情面板" title="切換詳情面板">切換詳情面板</button>
       </nav>
       <div id="ft-menu" class="ft ft-pop" popover></div>
-      <dialog id="ft-inspector" class="ft modal" aria-labelledby="ft-inspect-title">
-        <header class="ft-heading"><h2 id="ft-inspect-title"></h2><button type="button" id="ft-inspect-close" class="ft-b ft-icon " data-ft-icon="x" aria-label="關閉" title="關閉">關閉</button></header>
-        <div id="ft-inspect-body"></div><footer id="ft-inspect-foot"></footer>
+      <dialog id="ft-inspector" class="ft modal ft-dialog" aria-labelledby="ft-inspect-title">
+        <header class="ft-dialog-head"><h2 id="ft-inspect-title">檔案工具詳情</h2><button type="button" id="ft-inspect-close" class="ft-b ft-icon " data-ft-icon="x" aria-label="關閉" title="關閉">關閉</button></header>
+        <div id="ft-inspect-body" class="ft-dialog-body"></div><footer id="ft-inspect-foot" class="modal-buttons"></footer>
       </dialog>
       <div id="ft-original-tools" hidden>
         <button class="btn btn-ghost" id="btn-toggle-source" aria-pressed="false">來源清單</button><button class="btn btn-ghost" id="btn-toggle-rules" aria-pressed="true">命名規則</button><button class="btn btn-ghost" id="btn-focus-list">專注清單</button>
@@ -2579,11 +2579,7 @@
             <div id="ft-nav"></div>
             <button id="dropzone" class="dropzone" type="button" data-ft-icon="plus">拖放或選取檔案</button>
             <label class="check-row small-check"><input id="recursive" type="checkbox"><span>包含子資料夾</span></label>
-            <details class="ft-original-list">
-              <summary>檔案清單 <span id="file-counter" class="count-pill">0</span></summary>
-              <div id="file-list" class="file-list"></div>
-              <div class="source-pager"><button id="source-page-prev" class="btn btn-ghost" aria-label="來源上一頁">‹</button><span id="source-page-info">1 / 1</span><button id="source-page-next" class="btn btn-ghost" aria-label="來源下一頁">›</button></div>
-            </details>
+            <button id="ft-manage" type="button" data-ft-icon="list" class="ft-b ft-manage" aria-haspopup="dialog">管理來源<span id="file-counter" class="count-pill">0</span></button>
           </div>
           <div class="ft-links"><button type="button" data-ft-action="settings" data-ft-icon="settings">檔案工具設定</button><button type="button" data-ft-action="keys" data-ft-icon="key">鍵盤快捷鍵</button></div>
         </aside>
@@ -2592,7 +2588,7 @@
           <div id="ft-rename-slot"></div>
           <div id="rename-intro" class="ft-bar">
             <div class="ft-search" data-ft-icon="search"><input type="search" id="search" placeholder="搜尋原始檔名、新檔名或路徑…" aria-label="搜尋原始檔名、新檔名或路徑…" autocomplete="off"><kbd>Ctrl + F</kbd></div>
-            <button type="button" id="ft-filter-btn" class="ft-b ft-box" data-ft-icon="filter" title="篩選" popovertarget="ft-filter">篩選</button>
+            <button type="button" id="ft-filter-btn" class="ft-b ft-box" data-ft-icon="filter" title="篩選" popovertarget="ft-filter">篩選<span id="ft-filter-count" class="ft-count" hidden></span></button>
             <button type="button" title="編號排序" id="ft-order-btn" class="ft-b ft-box" data-ft-icon="sort" popovertarget="ft-order">編號排序</button>
             <button type="button" id="file-mode-move" class="ft-b ft-box" data-ft-icon="folder" aria-haspopup="true">搬移</button>
             <div class="ft-dual"><button type="button" id="btn-add-files" class="ft-b " data-ft-icon="plus" >加入檔案</button><button type="button" id="ft-add-options" class="ft-b ft-icon " data-ft-icon="down" aria-label="更多加入方式" title="更多加入方式">更多加入方式</button></div>
@@ -2778,17 +2774,16 @@
               </div>
             </div>
             <div class="rule-group" data-rule-section="name">
-              <div class="group-title">
-                <div class="rule-symbol orange">#</div>
-                <div>
-                  <strong>流水編號</strong>
-                  <span>開關控制另加編號；{n} 可獨立使用</span>
-                </div>
-                <label class="toggle">
-                  <input id="rule-number-enabled" type="checkbox" aria-label="啟用流水編號">
+              <div class="group-title"><div class="rule-symbol orange">#</div><strong>編號設定</strong></div>
+              <p id="ft-format-number" class="ft-number-hint" hidden>格式內編號 · 命名格式包含 {n}，會使用下方編號設定。</p>
+              <label class="ft-extra-number" for="rule-number-enabled">
+                額外加入流水編號
+                <span class="toggle">
+                  <input id="rule-number-enabled" type="checkbox" role="switch" aria-label="額外加入流水編號" aria-describedby="ft-number-warning">
                   <span class="toggle-track"></span>
-                </label>
-              </div>
+                </span>
+              </label>
+              <p id="ft-number-warning" class="ft-number-hint ft-warning" role="status" hidden>格式已有 {n}，額外編號會再加入一次。請核對預覽。</p>
               <div id="number-details" class="number-fields disabled-group">
                 <div class="three-col">
                   <label class="field">
@@ -2894,13 +2889,13 @@
               </div>
               <p class="rule-hint">只更改名稱，不會轉換檔案格式。若使用此功能，請先在「文字」頁取消「規則也套用到副檔名」。</p>
             </div>
-            <div class="help-card" data-rule-section="presets">
-              <strong>✧ 安全提示</strong>
+            <details class="help-card ft-safe" data-rule-section="presets">
+              <summary>安全提示 · 預設保留副檔名</summary>
               <p>預設保留副檔名；如果有重複檔名、無效字元或已存在目標，程式會阻止整批操作，避免意外覆蓋。</p>
-            </div>
-            <div id="ft-sample"></div>
+            </details>
             <span id="rule-summary"></span>
           </div>
+          <div id="ft-sample" aria-live="polite"></div>
           <div class="ft-rfoot"><button type="button" id="btn-save-preset" class="ft-b ft-box" data-ft-icon="preset" >儲存為範本</button><button type="button" id="ft-pin" class="ft-b ft-icon " data-ft-icon="pin" aria-label="固定面板" title="固定面板">固定面板</button></div>
         </aside>
       </main>
@@ -2925,12 +2920,22 @@
         <span>支援多個檔案及資料夾</span>
       </div>
     </div>
-    <dialog id="confirm-modal" class="modal" aria-labelledby="modal-title" aria-describedby="modal-description modal-note">
-      <div class="modal-icon" data-ft-icon="shield"></div>
-      <h2 id="modal-title">確認重新命名？</h2>
+    <dialog id="ft-files" class="modal ft-dialog" aria-labelledby="ft-files-title">
+      <header class="ft-dialog-head"><h2 id="ft-files-title" data-ft-icon="folder">管理來源</h2><button id="ft-files-x" type="button" class="ft-close" data-ft-icon="x" aria-label="關閉" title="關閉"></button></header>
+      <div class="ft-manage-tools">
+        <div><strong id="ft-files-summary" role="status"></strong><span>移除項目只會變更本次清單，原始檔案不受影響。</span></div>
+        <button id="ft-show-all" type="button" class="ft-b btn btn-ghost" hidden>清除篩選</button>
+      </div>
+      <div id="file-list" class="file-list" role="group" aria-label="來源檔案"></div>
+      <div class="modal-buttons"><div class="source-pager"><button id="source-page-prev" class="btn btn-ghost" aria-label="來源上一頁">‹</button><span id="source-page-info">1 / 1</span><button id="source-page-next" class="btn btn-ghost" aria-label="來源下一頁">›</button></div><button type="button" class="btn btn-primary" id="ft-files-done">完成</button></div>
+    </dialog>
+    <dialog id="confirm-modal" class="modal ft-dialog" aria-labelledby="modal-title" aria-describedby="modal-description modal-note">
+      <header class="ft-dialog-head"><div class="modal-icon" data-ft-icon="shield"></div><h2 id="modal-title">確認重新命名？</h2><button id="ft-confirm-x" type="button" class="ft-close" data-ft-icon="x" aria-label="取消並關閉" title="取消並關閉"></button></header>
+      <div class="ft-dialog-body">
       <p id="modal-description">即將更改所選檔案名稱。</p>
       <div id="ft-plan" class="ft-plan" hidden></div>
       <div id="modal-note" class="modal-note">所有衝突必須先解決；成功後可使用「復原上一批」。</div>
+      </div>
       <div class="modal-buttons">
         <button class="btn btn-secondary" id="btn-cancel" autofocus>取消</button>
         <button class="btn btn-primary" id="btn-confirm">確認並執行</button>
@@ -3051,8 +3056,9 @@
         <button id="btn-fav-open-confirm" class="btn btn-primary">確認開啟</button>
       </div>
     </dialog>
-    <dialog id="move-dialog" class="modal favorite-edit-dialog" aria-labelledby="move-title">
-      <h2 id="move-title">搬移檔案與資料夾</h2>
+    <dialog id="move-dialog" class="modal favorite-edit-dialog ft-dialog" aria-labelledby="move-title">
+      <header class="ft-dialog-head"><h2 id="move-title" data-ft-icon="folder">搬移檔案與資料夾</h2><button id="ft-move-x" type="button" class="ft-close" data-ft-icon="x" aria-label="關閉" title="關閉"></button></header>
+      <div class="ft-dialog-body">
       <p id="move-count" role="status" aria-live="polite"></p>
       <label class="field"><span>搬移範圍</span><select id="move-scope"><option value="selected">只搬移已選項目</option><option value="folders">搬移整個來源資料夾（含未選取檔案）</option></select></label>
       <p id="move-scope-note" class="rule-hint"></p>
@@ -3063,6 +3069,7 @@
       <label class="field"><span>目標同名時</span><select id="move-conflict"><option value="stop">停止整批搬移（預設）</option><option value="number">自動編號：檔名(1).ext／資料夾(1)</option></select></label>
       <div id="move-preview-list" aria-label="搬移來源與目標預覽" role="list"></div>
       <details class="move-operation-help"><summary>搬移與復原說明</summary><p>完整來源資料夾依已選檔案的直接所在位置計算，重複或重疊來源會去重；包含未選取的子項目與空資料夾。跨磁碟先複製並校驗，全部成功才移除來源。不合併或覆寫目標；這次操作會取代上一批復原紀錄。</p></details>
+      </div>
       <div class="modal-buttons"><button id="btn-move-cancel" class="btn btn-secondary">取消</button><button id="btn-move-confirm" class="btn btn-primary" disabled>確認搬移</button></div>
     </dialog>
     <dialog id="repair-location-dialog" class="modal notes-modal repair-location-dialog" aria-labelledby="repair-location-title">

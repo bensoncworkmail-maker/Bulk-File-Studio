@@ -257,3 +257,10 @@ for(const verification of ['fast','full'])test('Windows name tunneling records o
  const reversed=api.prepareUndo(history);api.executeMoves(reversed);assert.equal(favorites.applyMoves(reversed),1);
  assert.equal(fs.readFileSync(a,'utf8'),'one');assert.equal(fs.readFileSync(b,'utf8'),'two');
 });
+
+test('format numbering stays independent of extra numbering, including previously saved dual numbering',()=>{
+  const rules={nameTemplate:'{name}-{n}',numberStart:3,numberWidth:3,numberSeparator:'_',numberPosition:'prefix'};
+  assert.equal(renameOne('合約.pdf',rules),'合約-003.pdf');
+  assert.equal(renameOne('合約.pdf',{...rules,numberEnabled:true}),'003_合約-003.pdf');
+  assert.equal(renameOne('合約.pdf',{...rules,numberEnabled:true,nameTemplate:''}),'003_合約.pdf');
+});

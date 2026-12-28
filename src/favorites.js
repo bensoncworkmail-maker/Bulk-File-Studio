@@ -549,7 +549,9 @@
       const actions={selectAll:()=>{for(const item of visibleItems())selected.add(item.id);render();},clear:()=>{selected.clear();render();},search:()=>{window.favoriteLayout?.expand(false);$('favorite-search').focus();},open:requestBulkOpen,copy:()=>$('btn-fav-copy').click(),edit:()=>edit(),remove:()=>requestRemove(),refresh,add:()=>$('btn-fav-add-files').click(),rename:importSelected,move:moveSelected,undo:()=>$('btn-undo').click(),quickTag:()=>quickTag(),importPaths:()=>window.pathImportUI.open()};actions[action]?.();
     });
     $('tab-zip').addEventListener('click',()=>setView('zip'));
-    $('tab-rename').addEventListener('click',()=>setView('rename'));
+    // Only the general File Tools launcher remembers a tab. A direct rename,
+    // workflow handoff or rules shortcut must always reach its exact destination.
+    $('tab-rename').addEventListener('click',()=>setView(window.fileTools?.preferredPage()||'rename'));
     $('tab-tracking').addEventListener('click',()=>setView('tracking'));
     $('tab-favorites').addEventListener('click',()=>{setView('favorites');refresh();});
     $('tab-settings').addEventListener('click',()=>setView('settings'));

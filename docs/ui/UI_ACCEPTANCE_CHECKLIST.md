@@ -5,6 +5,8 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 原始基準 · v1.207.5 · 2026-12-22 · bb5436645f
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
+[檔案工具 v1.217.1](FILE_TOOLS_2171.md) · 用既有釘選與新設定開啟檔案工具。切換整理規則再返回，驗證預設選單沒有重複項、管理來源清單只出現一次。輸入 {name}-{n} 並切換額外編號，核對預覽及確認內容。測試 Esc、篩選外勾選、衝突、取消、復原與部分路徑修復。詳見 FT01～FT40 矩陣。
+
 [檔案工具 v1.217.0](FILE_TOOLS_2170.md) · 從 100 個檔案篩出 12 個 PDF，交接 8 個。核對取消及返回、衝突停用、進階比對、完整資料夾警告、部分修復和備份。另驗證偏好、縮放及原生選擇器。
 
 [日曆及提醒 v1.216.1](PLANNING_2161.md) · 依 CA01～CA24 核對浮動入口、單擊展開、雙擊開啟、檢視選項和窄版詳情。以同名及已回收紀錄測試明確選取、鍵盤操作、過去日期、儲存及連續新增。確認訊息預覽可捲動至底部且按鈕列保持可見。

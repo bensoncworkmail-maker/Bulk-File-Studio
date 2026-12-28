@@ -176,3 +176,17 @@ test('floating board distinguishes unassigned cards from all cards and keeps rem
  assert.equal(data.counts[day],2);
  assert.deepEqual(data.rows.map(r=>[r.reminderId,r.summary,r.status]),events.map(e=>[e.id,e.messageContent,e.status]));
 });
+
+test('file tool dialog sizes retain only recognized IDs and bounded, finite measurements',()=>{
+ const {normalize}=require('../src/settings-model');
+ const original={width:784,height:510};
+ const dialogs=normalize({dialogSizes:{
+  'ft-files':original,'ft-sources':{width:1,height:5010},'ft-inspector':original,
+  'ft-unknown':original,'ft-files-invalid':original,'move-dialog':original,
+  'confirm-modal':{width:Infinity,height:391},'notes-image-preview':original
+ }}).dialogSizes;
+ assert.deepEqual(dialogs,{
+  'ft-files':original,'ft-sources':{width:240,height:3000},'ft-inspector':original,
+  'move-dialog':original,'notes-image-preview':original
+ });
+});

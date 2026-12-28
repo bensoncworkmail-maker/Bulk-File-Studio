@@ -12,6 +12,31 @@ header,.row,.line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{
 <div id="center"><div id="heading"><b>我的收藏</b><div><button aria-pressed="true">檔案與資料夾</button><button aria-pressed="false">工作區收藏</button></div></div>
 <div id="bulk"></div><div id="files"></div></div>
 <div id="peek" hidden><div id="bar"><b>收藏總覽</b><button title="固定詳情" aria-label="固定詳情" id="pin" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M5 2h6l-1 5 3 3H3l3-3ZM8 10v5"/></svg></button><button aria-label="關閉詳情" title="關閉詳情（Esc）" id="closeDG">×</button></div><p id="object"></p></div></div>
+<details id="files2171"><summary>v1.217.1 · DS14、DS34、DS46、DS59 · 檔案工具與編號確認</summary>
+<p>試用一般入口、直接開啟和兩種編號。範例只在此頁記住分頁，關閉頁面後清除，沒有檔案操作。</p>
+<div class="row"><button type="button">檔案工具</button><button type="button">釘選的整理規則</button><button type="button">離開</button></div>
+<div class="row" data-pages><button type="button">批次改名與搬移</button><button type="button">整理規則</button></div>
+<div data-preview><label><input type="checkbox" checked>格式內含 {n}</label> <label><input type="checkbox">額外加入流水編號</label>
+<p>客戶文件 ／ 合約.pdf → <strong></strong></p></div>
+<p role="status"></p></details>
+<script>
+(()=>{
+ const root=document.getElementById('files2171'),q=s=>root.querySelector(s);
+ const [enter,direct,leave,rename,rules]=root.querySelectorAll('button'),[token,extra]=root.querySelectorAll('input');
+ let active=rename;
+ function paint(open=true){
+  q('[data-pages]').hidden=!open;
+  q('[data-pages]').style.display=open?'':'none';
+  q('[data-preview]').hidden=!open||active!==rename;
+  for(const tab of [rename,rules])tab.setAttribute('aria-pressed',String(active===tab));
+  q('strong').textContent=(extra.checked?'001_':'')+'合約'+(token.checked?'-001':'')+'.pdf';
+  q('[role=status]').textContent=!open?'已離開，下次會開啟「'+active.textContent+'」。':active===rules?'整理規則 · 交接後須再確認。':token.checked&&extra.checked?'格式及額外編號會各加入一次編號，請核對預覽。':'批次改名與搬移 · 請先核對原始檔名和新檔名。';
+ }
+ for(const b of [direct,rename,rules])b.onclick=()=>{active=b===rename?rename:rules;paint()};
+ leave.onclick=()=>paint(false);enter.onclick=()=>paint();root.oninput=()=>paint();paint();
+})();
+</script>
+
 <details id="files2170"><summary>v1.217.0 · DS14、DS34、DS46、DS59 · 檔案範圍與交接</summary>
 <p>勾選檔案，搜尋其中一個檔名，再核對範圍。這個示例不讀寫檔案。</p>
 <label>篩選檔名 <input type="search" autocomplete="off"></label>

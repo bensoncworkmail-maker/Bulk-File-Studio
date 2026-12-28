@@ -134,6 +134,108 @@ app.on('web-contents-created', (_, c) => {
       );
       await wait('latest.counts.ready===12&&!previewPending');
       await snap('rename');
+      const splitFits = async (id) =>
+        js(
+          '(()=>{const b=$(' +
+            JSON.stringify(id) +
+            '),r=b.getBoundingClientRect(),p=b.parentElement.getBoundingClientRect();return Math.abs(r.width-36)<1&&p.right-r.right<2&&Math.abs(p.height-38)<1})()'
+        );
+      test(await splitFits('ft-add-options'), 'rename split arrow spans the full trailing area');
+      await click('#ft-manage');
+      test(
+        await js(
+          "$('ft-files').open&&$('ft-files').contains($('file-list'))&&!$('source-panel').contains($('file-list'))&&$('file-list').querySelectorAll('.ft-remove-source').length>0&&$('ft-files-summary').textContent.includes('已選 12')"
+        ),
+        'source manager replaces the nested sidebar list'
+      );
+      await snap('manage');
+      const savedWidth = await js("$('ft-files').getBoundingClientRect().width-12");
+      await js(
+        "$('ft-files').querySelector('.dialog-size-grip').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true,cancelable:true}))"
+      );
+      await click('#ft-files-done');
+      await click('#ft-manage');
+      test(
+        await js(
+          "Math.abs($('ft-files').getBoundingClientRect().width-" +
+            savedWidth +
+            ")<1&&window.settingsUI.get().dialogSizes['ft-files'].width===" +
+            Math.round(savedWidth)
+        ),
+        'keyboard resize persists after reopening source manager'
+      );
+      await click('#ft-files-done');
+      await click('#ft-history');
+      await wait("$('ft-inspector').open");
+      test(
+        await js(
+          "$('ft-inspect-title').textContent==='最近一次操作'&&!$('ft-inspect-foot').querySelector('.ft-dialog-action')"
+        ),
+        'no restore without a previous operation'
+      );
+      await snap('history');
+      await click('#ft-inspect-close');
+      await click('#ft-add-options');
+      await snap('add');
+      const recursive = await js("$('recursive').checked");
+      test(
+        await js(
+          "$('ft-menu').querySelectorAll('strong').length>=3&&$('ft-menu').querySelector('button[aria-pressed]').getAttribute('aria-pressed')===String($('recursive').checked)"
+        ),
+        'add menu groups sources and shares recursion'
+      );
+      await click('#ft-menu button[aria-pressed]');
+      assert.notEqual(await js("$('recursive').checked"), recursive);
+      await click('#ft-add-options');
+      await click('#ft-menu button[aria-pressed]');
+      assert.equal(await js("$('recursive').checked"), recursive);
+      const key = async (k) =>
+        js(
+          'document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{bubbles:true,cancelable:true,key:' +
+            JSON.stringify(k) +
+            '}))'
+        );
+      await click('#ft-add-options');
+      await key('ArrowDown');
+      assert.ok(await js("document.activeElement===$('ft-menu').querySelectorAll('button:not(:disabled)')[1]"));
+      await key('Escape');
+      test(
+        await js(
+          "document.activeElement===$('ft-add-options')&&$('ft-add-options').getAttribute('aria-expanded')==='false'"
+        ),
+        'keyboard menu navigation and focus return'
+      );
+      await click('#ft-filter-btn');
+      await js("$('ft-ext').value='pdf';$('ft-ext').dispatchEvent(new Event('change'));$('ft-filter').hidePopover()");
+      await click('#ft-manage');
+      test(
+        await js("$('ft-filter-count').textContent==='1'&&!$('ft-filter-count').hidden&&!$('ft-show-all').hidden"),
+        'active filter count and reset in source manager'
+      );
+      await click('#ft-show-all');
+      await click('#ft-files-x');
+      test(await js("selected.size===12&&$('ft-filter-count').hidden"), 'clearing filters preserves selection');
+      await fill('rule-name-template', '{name}-{n}');
+      await wait("!previewPending&&latest.counts.ready===12&&!$('ft-number-warning').hidden");
+      await snap('number');
+      await click('#btn-run');
+      test(
+        await js(
+          "$('modal-description').textContent.includes('額外編號')&&$('ft-plan').querySelectorAll('tbody tr').length===12"
+        ),
+        'double numbering remains explicit at confirmation'
+      );
+      await click('#ft-confirm-x');
+      await click('#rules-panel .toggle-track');
+      test(
+        await js(
+          "!$('rule-number-width').disabled&&$('rule-number-position').disabled&&$('ft-number-warning').hidden&&!$('ft-format-number').hidden"
+        ),
+        'template numbering retains its independent options'
+      );
+      await fill('rule-name-template', '');
+      await click('#rules-panel .toggle-track');
+      await wait('!previewPending&&latest.counts.ready===12');
       await js(
         "document.querySelector('#rename-workspace .ft-density').value='full';document.querySelector('#rename-workspace .ft-density').dispatchEvent(new Event('change'))"
       );
@@ -202,6 +304,21 @@ app.on('web-contents-created', (_, c) => {
       await click('#ft-rule-files');
       await click('#rule-preview');
       await snap('preview');
+      test(await splitFits('ft-rule-choices'), 'rules split arrow spans the full trailing area');
+      await fill('rules-master-query', '沒有這個規則');
+      await wait("$('rule-list').textContent.includes('沒有符合')");
+      await fill('rules-master-query', '客戶');
+      await wait("!!$('rule-list').querySelector('[aria-current=true]')");
+      test(
+        await js(
+          "$('ft-rule-nav').querySelectorAll('[aria-pressed=true]').length===1&&$('rule-list').querySelector('small').textContent.includes('pdf')"
+        ),
+        'saved rule, summary, empty search and active scope stay distinct'
+      );
+      await fill('rules-master-query', '');
+      await click('#ft-rule-choices');
+      await snap('rule-menu');
+      await key('Escape');
       await click('#ft-more');
       await snap('menu');
       await click('#ft-menu button:first-child');
@@ -265,13 +382,19 @@ app.on('web-contents-created', (_, c) => {
       await click('#rule-rename');
       await snap('delivery');
       test(
+        await js(
+          "(()=>{const d=$('ft-inspector'),f=$('ft-inspect-foot'),a=f.firstElementChild,b=f.lastElementChild;return a.getBoundingClientRect().left<b.getBoundingClientRect().left&&getComputedStyle(a).backgroundColor!==getComputedStyle(b).backgroundColor&&d.getBoundingClientRect().bottom-f.getBoundingClientRect().bottom<3})()"
+        ),
+        'cancel stays secondary and actions remain at the bottom'
+      );
+      test(
         await js("$('ft-inspector').open&&$('ft-inspect-body').textContent.includes('篩選結果以外')"),
         'handoff lists non-visible selection'
       );
-      await click('#ft-inspect-foot button:last-child');
+      await click('#ft-inspect-foot button:first-of-type');
       test(await js('files.length===24&&selected.size===12'), 'cancel preserves working set');
       await click('#rule-rename');
-      await click('#ft-inspect-foot button:first-child');
+      await click('#ft-inspect-foot .ft-dialog-action');
       await wait('files.length===8&&!previewPending&&latest.counts.ready===8');
       test(
         (await js("getRules().prefix==='已核對_'&&selected.size===8")) && files.every((f) => fs.existsSync(f)),
@@ -280,6 +403,12 @@ app.on('web-contents-created', (_, c) => {
       await snap('received');
       await click('#btn-run');
       await snap('confirm');
+      test(
+        await js(
+          "$('ft-plan').querySelectorAll('.ft-folder-plan').length===3&&$('ft-plan').querySelectorAll('tbody tr').length===8&&$('ft-plan').querySelectorAll('mark').length>=8"
+        ),
+        'confirmation groups eight changes under three source folders'
+      );
       await click('#btn-cancel');
       await click('#ft-revert');
       await wait('files.length===24&&!previewPending&&latest.counts.ready===12');
@@ -329,6 +458,12 @@ app.on('web-contents-created', (_, c) => {
       await click('#btn-move-target');
       await wait("!$('btn-move-confirm').disabled");
       await snap('moveplan');
+      test(
+        await js(
+          "$('move-dialog').getBoundingClientRect().right-$('btn-move-confirm').getBoundingClientRect().right>=18"
+        ),
+        'move confirmation clears the resize handle'
+      );
       await click('#btn-move-confirm');
       await wait("!$('move-dialog').open&&!$('btn-undo').disabled");
       test(fs.existsSync(path.join(target, '保密協議.pdf')), 'move selected only');
@@ -374,7 +509,7 @@ app.on('web-contents-created', (_, c) => {
       test(await fits('#rule-result-controls,#file-tool-modes,.ft-org-foot'), 'narrow rule actions');
       await resize(1440, 900);
       await click('#rule-rename');
-      await click('#ft-inspect-foot button:last-child');
+      await click('#ft-inspect-foot button:first-of-type');
       await click('#file-mode-rename');
       test(
         await js("files.length===100&&selected.size===8&&$('search').value==='.pdf'"),
@@ -387,6 +522,30 @@ app.on('web-contents-created', (_, c) => {
         'settings route releases shortcuts'
       );
       await snap('settings');
+      await js("window.favoritesUI.show('rules')");
+      await wait("document.documentElement.dataset.ftView==='rules'&&window.fileTools.preferredPage()==='rules'");
+      await js("window.favoritesUI.show('favorites');$('tab-rename').click()");
+      await wait("document.documentElement.dataset.ftView==='rules'");
+      test(
+        await js(
+          "$('tab-rules').hidden&&$('tab-rename').getAttribute('aria-current')==='page'&&JSON.parse(localStorage.getItem('bfs-file-tools-layout-v1')).lastTab==='rules'"
+        ),
+        'general menu restores last subtab without a duplicate command'
+      );
+      await js("window.favoritesUI.show('rename')");
+      await wait("document.documentElement.dataset.ftView==='rename'");
+      test(
+        await js("window.fileTools.preferredPage()==='rename'&&files.length===100&&selected.size===8"),
+        'explicit rename route overrides the preference and preserves sources'
+      );
+      await click('#ft-manage');
+      await click('#file-list .ft-remove-source');
+      await wait('files.length===99&&!previewPending');
+      test(
+        files.every((f) => fs.existsSync(f)),
+        'removing a source only changes the working list'
+      );
+      await click('#ft-files-done');
 
       test(errors.length === 0, 'renderer diagnostics');
       fs.writeFileSync(dest + '.json', JSON.stringify({ version: app.getVersion(), scale, steps, errors }, null, 2));

@@ -218,7 +218,7 @@
     selectedTools.rules=rule.id;editRule(rule);
     resetRulePreview();renderRules();root.querySelector('[aria-current="true"]')?.focus();
    },'tool-master-item');
-   item.setAttribute('aria-current',String(selectedTools.rules===rule.id));
+   item.setAttribute('aria-current',String(selectedTools.rules===rule.id));item.title=rule.name;
    item.append(node('small',rule.conditions?'進階條件 · '+window.organizeConditionEditor.count(rule.conditions)+' 項':[rule.extensions||'不限副檔名',rule.contains||'不限名稱'].join(' · ')));
    root.append(item);
   }

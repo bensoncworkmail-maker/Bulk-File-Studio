@@ -30,11 +30,12 @@
     return n.lastIndexOf('.') > 0 ? n.split('.').pop().toLowerCase() : '';
   };
   const name = (p) => p.split(/[\\/]/).pop() || p;
-  const pref = 'bfs-file-tools-layout-v1';
+  const pref = window.studioPages.toolLayoutKey;
   let layout = { density: 'normal', pinned: false, rulesNav: true, editor: true, repairNav: true };
   try {
     const p = JSON.parse(localStorage.getItem(pref));
     if (p) {
+      layout.lastTab = p.lastTab === 'rules' ? 'rules' : 'rename';
       if (['normal', 'compact', 'full'].includes(p.density)) layout.density = p.density;
       for (const k of ['pinned', 'rulesNav', 'editor', 'repairNav']) if (typeof p[k] === 'boolean') layout[k] = p[k];
     }
@@ -102,7 +103,9 @@
         .catch(() => {});
     }
     if (page === 'rules') $('rule-editor').open = true;
-    updateLayout();
+    const remember = (page === 'rules' || page === 'rename') && layout.lastTab !== page;
+    if (remember) layout.lastTab = page;
+    updateLayout(remember);
   }
   function side() {
     if (compact()) {
@@ -154,13 +157,23 @@
     const p = $('ft-menu');
     closeMenus();
     p.replaceChildren();
+    p.dataset.trigger = a.id;
+    const split = a.closest('.ft-dual');
+    if (split) {
+      a.setAttribute('aria-expanded', 'true');
+      p.addEventListener('beforetoggle', function reset(e) {
+        if (e.newState !== 'closed') return;
+        a.setAttribute('aria-expanded', 'false');
+        p.removeEventListener('beforetoggle', reset);
+      });
+    }
     for (const item of items) {
       if (!item) continue;
       if (typeof item === 'string') {
         p.append(el('strong', '', item));
         continue;
       }
-      const [t, i, act, off] = item,
+      const [t, i, act, off, checked] = item,
         dest = typeof act === 'string' ? $(act) : null;
       p.append(
         button(
@@ -176,6 +189,7 @@
           off || dest?.disabled
         )
       );
+      if (typeof checked === 'boolean') p.lastElementChild.setAttribute('aria-pressed', String(checked));
     }
     p.showPopover();
     place(p, a);
@@ -188,9 +202,10 @@
   }
   function inspect(t, content, actions = []) {
     const d = $('ft-inspector');
-    $('ft-inspect-title').textContent = t;
+    $('ft-inspect-title').replaceChildren(icon(t === '最近一次操作' ? 'history' : 'file'), t);
     $('ft-inspect-body').replaceChildren(content);
     $('ft-inspect-foot').replaceChildren(
+      button(actions.length ? '取消' : '關閉', '', () => d.close(), 'ft-box'),
       ...actions.map(([txt, fn]) =>
         button(
           txt,
@@ -199,10 +214,9 @@
             d.close();
             fn();
           },
-          'ft-box'
+          'ft-dialog-action'
         )
-      ),
-      button('關閉', '', () => d.close())
+      )
     );
     if (!d.open) d.showModal();
   }
@@ -240,7 +254,7 @@
           : [['復原紀錄', '目前沒有可復原的操作。']]
       );
       list.append(el('p', '', '復原前會重新檢查檔案及原位置。路徑修復的備份請在「資料與備份」查看。'));
-      inspect('操作紀錄', list, batch ? [['復原上一批', handlers.undo]] : []);
+      inspect('最近一次操作', list, batch ? [['復原上一批', handlers.undo]] : []);
     } catch (e) {
       handlers.fail('無法載入操作紀錄', e);
     }
@@ -276,7 +290,10 @@
       e = 0;
     while (p < Math.min(x.length, y.length) && x[p] === y[p]) p++;
     while (e < Math.min(x.length, y.length) - p && x.at(-1 - e) === y.at(-1 - e)) e++;
-    s.append(y.slice(0, p).join(''), el('mark', '', y.slice(p, y.length - e).join('')), y.slice(y.length - e).join(''));
+    const changed = y.slice(p, y.length - e).join('');
+    s.append(y.slice(0, p).join(''));
+    if (changed) s.append(el('mark', '', changed));
+    s.append(y.slice(y.length - e).join(''));
     return s;
   }
   function rowAction(r) {
@@ -388,11 +405,8 @@
       nav(t, i, n, filter === k && folder === dir, () => setFilter(k, folder, true), locked);
     const list = $('ft-nav'),
       frag = document.createDocumentFragment();
-    frag.append(
-      add('全部檔案', 'file', all.length),
-      add('已選取', 'check', count, 'selected'),
-      el('h3', '', '來源資料夾')
-    );
+    frag.append(add('全部檔案', 'file', all.length), add('已選取', 'check', count, 'selected'));
+    if (folders.size) frag.append(el('h3', '', '來源資料夾'));
     const entries = [...folders];
     for (const [path, n] of entries.slice(0, 30)) {
       let a = add(name(path) || path, 'folder', n, '', path);
@@ -421,8 +435,24 @@
     );
     list.replaceChildren(frag);
     $('ft-count').textContent = scoped.length;
-    $('ft-filter-btn').setAttribute('aria-pressed', String(Boolean(filter || dir || $('ft-ext').value)));
-    $('ft-filter-btn').setAttribute('aria-pressed', String(!!(filter || dir || $('ft-ext').value)));
+    const criteria = [filter && $('ft-status').selectedOptions[0]?.textContent, dir, $('ft-ext').value].filter(Boolean);
+    $('ft-filter-btn').setAttribute('aria-pressed', String(!!criteria.length));
+    $('ft-filter-btn').title = criteria.length ? '已套用篩選 · ' + criteria.join(' · ') : '篩選';
+    $('ft-filter-count').hidden = !criteria.length;
+    $('ft-filter-count').textContent = String(criteria.length);
+    $('ft-files-summary').textContent =
+      '顯示 ' +
+      scoped.length +
+      ' / ' +
+      all.length +
+      ' 項 · 已選 ' +
+      count +
+      ' 項' +
+      (outside ? '（篩選外 ' + outside + ' 項）' : '');
+    $('ft-show-all').hidden = !criteria.length && !$('search').value;
+    $('ft-manage').disabled = locked || !all.length;
+    $('ft-add-options').disabled = locked;
+    $('ft-manage').title = all.length ? '管理本次清單的來源與勾選' : '加入檔案後可管理來源';
     $('ft-previous').hidden = !prev;
     $('ft-received').textContent = prev ? ' · 目前清單 ' + all.length + ' 項' : '';
     $('ft-hidden').hidden = !outside;
@@ -609,14 +639,17 @@
         errors = rows?.filter((r) => r.error).length || 0;
       scope.replaceChildren(el('h3', '', '整理來源'));
       for (const [t, i, k, n] of [
-        ['全部檔案', 'file', 'all', rows?.length ?? sourceCount],
+        [rows ? '全部檔案' : '來源位置', rows ? 'file' : 'folder', 'all', rows?.length ?? sourceCount],
         ['已選取', 'check', 'selected', selected],
         ['符合規則', 'check', 'matched', matches],
         ['未符合', 'minus', 'unmatched', (rows?.length || 0) - matches - errors],
         ['無法處理', 'warn', 'error', errors],
       ]) {
         if (k === 'matched') scope.append(el('h3', '', '比對結果'));
-        scope.append(nav(t, i, n, select.value === k, () => choose(k), busy));
+        const active = select.value === k;
+        const entry = nav(t, i, n, active, () => choose(k), busy);
+        if (active) entry.lastElementChild.before(icon('check', 14));
+        scope.append(entry);
       }
       scope.append(button('帶入改名已選項目', 'next', handlers.send, 'ft-nav', busy || !handlers.chosen().length));
     }
@@ -670,7 +703,6 @@
     }
     body.append(list);
     inspect('交給批次改名', body, [['帶入改名預覽', confirm]]);
-    $('ft-inspect-foot').lastChild.textContent = '取消';
   }
   function linkSelection() {
     const visible = links.filter(linkMatches);
@@ -745,8 +777,10 @@
     on('ft-rule-manage', source);
     on('ft-rule-choices', (e) =>
       popup(e.currentTarget, [
+        '本機來源',
         ['選取檔案', 'file', 'rule-add-files'],
         ['加入資料夾', 'folder', 'rule-add-folders'],
+        '其他來源',
         [
           '從 Everything 搜尋',
           'search',
@@ -768,6 +802,7 @@
       ])
     );
     on('ft-source-close', () => $('ft-sources').close());
+    on('ft-sources-done', () => $('ft-sources').close());
     on('ft-compare', () => window.productivityUI.openSection('conditions'));
     on('ft-rule-max', () => root.classList.toggle('ft-max'));
     on('ft-rule-close', detail);
@@ -811,6 +846,10 @@
       scope = el('div');
     scope.id = 'ft-rule-nav';
     roll.append($('rule-list'), scope);
+    const query = $('rules-master-query');
+    const holder = el('label', 'ft-rule-search');
+    query.before(holder);
+    holder.append(icon('search'), query);
     master.append(roll);
     master.classList.add('ft', 'ft-side');
     master.append(document.querySelector('#source-panel .ft-links').cloneNode(true));
@@ -871,6 +910,28 @@
       handlers.toast(layout.pinned ? '已固定命名規則，Esc 不會收合' : '已取消固定');
     });
     on('ft-revert', handlers.revert);
+    on('ft-manage', () => {
+      closeSide();
+      $('ft-files').showModal();
+    });
+    for (const id of ['ft-files-x', 'ft-files-done']) on(id, () => $('ft-files').close());
+    on('ft-show-all', () => {
+      setFilter('', '', true);
+      $('ft-files-done').focus();
+    });
+    on('ft-confirm-x', click('btn-cancel'));
+    on('ft-move-x', click('btn-move-cancel'));
+    for (const id of ['ft-add-options', 'ft-rule-choices']) {
+      const a = $(id);
+      a.setAttribute('aria-expanded', 'false');
+      a.setAttribute('aria-controls', 'ft-menu');
+      a.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          a.click();
+        }
+      });
+    }
     on('ft-no-sort', () => {
       closeMenus();
       handlers.unsort();
@@ -898,20 +959,24 @@
     $('ft-ext').onchange = () => setFilter(filter, dir);
     on('ft-add-options', (e) =>
       popup(e.currentTarget, [
+        '本機來源',
         ['選取檔案', 'file', 'btn-add-files'],
         ['讀取資料夾', 'folder', 'btn-add-folder'],
-        !$('btn-everything-rename').hidden && ['Everything 搜尋', 'search', 'btn-everything-rename'],
-        ['從我的收藏加入', 'star', () => window.favoritesUI.show('favorites')],
-        ['從 Everything 追蹤加入', 'search', () => window.favoritesUI.show('tracking')],
+        '已登記來源',
+        ['我的收藏', 'star', () => window.favoritesUI.show('favorites')],
+        ['Everything 追蹤', 'search', () => window.favoritesUI.show('tracking')],
         ['資料工作區', 'ws', () => window.favoritesUI.show('notes')],
-        [$('recursive').checked ? '包含子資料夾' : '只讀取第一層', 'check', () => $('recursive').click()],
+        !$('btn-everything-rename').hidden && '搜尋來源',
+        !$('btn-everything-rename').hidden && ['Everything 搜尋', 'search', 'btn-everything-rename'],
+        '讀取選項',
+        ['包含子資料夾', $('recursive').checked ? 'check' : 'folder', 'recursive', false, $('recursive').checked],
       ])
     );
     on('file-mode-move', (e) =>
       popup(e.currentTarget, [
         ['搬移已選檔案（' + handlers.chosen().length + '）', 'file', 'btn-move-selected'],
         ['另選完整資料夾搬移', 'folder', 'btn-move-folders'],
-        ['操作紀錄', 'history', history],
+        ['最近一次操作', 'history', history],
       ])
     );
     on('ft-list-options', (e) =>
@@ -927,6 +992,7 @@
         ['匯出預覽 CSV', 'external', 'btn-export'],
         ['全部展開', 'expand', 'btn-file-groups-expand'],
         ['全部收合', 'minus', 'btn-file-groups-collapse'],
+        ['管理來源', 'folder', 'ft-manage'],
         ['清空來源清單', 'trash', 'btn-clear'],
       ])
     );
@@ -969,7 +1035,9 @@
     if (p) {
       if (k === 'Escape') {
         e.preventDefault();
+        const trigger = p.id === 'ft-menu' ? p.dataset.trigger : p.id + '-btn';
         closeMenus();
+        $(trigger)?.focus({ preventScroll: true });
       }
       if (p.id === 'ft-menu' && ['ArrowDown', 'ArrowUp'].includes(k)) {
         e.preventDefault();
@@ -1018,6 +1086,40 @@
       next?.focus();
     }
   }
+  function renamePlan(rows) {
+    const folders = new Map();
+    for (const r of rows) {
+      if (!folders.has(r.dir)) folders.set(r.dir, []);
+      folders.get(r.dir).push(r);
+    }
+    const fragment = document.createDocumentFragment();
+    for (const [folder, items] of folders) {
+      const group = el('section', 'ft-folder-plan');
+      const head = el('h3');
+      const path = el('span', '', folder || '根目錄');
+      path.title = folder;
+      head.append(icon('folder'), path, el('small', '', items.length + ' 項'));
+      const table = el('table');
+      table.setAttribute('aria-label', folder || '檔名變更');
+      const labels = table.createTHead().insertRow();
+      labels.append(el('th', '', '原始檔名'), el('th', '', ''), el('th', '', '新檔名'));
+      const body = table.createTBody();
+      for (const r of items) {
+        const row = body.insertRow();
+        const original = row.insertCell();
+        original.textContent = r.name;
+        original.title = r.source;
+        row.insertCell().append(icon('next', 14));
+        const next = row.insertCell();
+        next.title = r.destination || r.targetName;
+        next.append(difference(r.name, r.targetName));
+      }
+      group.append(head, table);
+      fragment.append(group);
+    }
+    $('ft-plan').replaceChildren(fragment);
+    $('ft-plan').hidden = false;
+  }
   function movePlan(rows) {
     const list = $('move-preview-list');
     list.classList.add('ft-plan');
@@ -1055,7 +1157,7 @@
     on('ft-more', (e) =>
       popup(e.currentTarget, [
         view !== 'repair' && ['批次修復路徑', 'link', 'ft-repair-tab'],
-        ['操作紀錄', 'history', history],
+        ['最近一次操作', 'history', history],
         view === 'rename' && ['副檔名整理', 'file', 'btn-extension'],
         view === 'rename' && ['匯出預覽 CSV', 'external', 'btn-export'],
         view === 'rename' && ['儲存為範本', 'preset', 'btn-save-preset'],
@@ -1085,7 +1187,10 @@
   }
   window.fileTools = Object.freeze({
     init,
+    preferredPage: () => (layout.lastTab === 'rules' ? 'rules' : 'rename'),
     movePlan,
+    renamePlan,
+    currentFile: () => focused,
     navigate,
     updateLayout,
     rename,

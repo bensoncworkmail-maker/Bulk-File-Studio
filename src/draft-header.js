@@ -1,7 +1,7 @@
 'use strict';
 // v1.214.6 • All surfaces share a single catalogue and command routing.
 const prior45=new Set(guides.map(s=>s.id)),listLimit45=new WeakMap()
-const groups45=studioPages.groups
+const groups45=studioPages.menuGroups
 let navTask45,navId45=0,visit45=new Set(),history45=[],before45=null,lastPos45={},labMode45='auto',fired45=false
 function moreRows45(){
  let listEl=$('list');if(!listEl||!q('.moreRows45'))return
@@ -144,7 +144,7 @@ function nativeRoute45(k){
  history45=[surface,...history45.filter(x=>x!==surface)].slice(0,8)
  if(k==='tags')return openNativeTags46()
  if(k==='draft')return nativeAction43('nav43','draft')
- return navigateNative43(k)
+ return navigateNative43(k==='tools'?studioPages.preferredTool(localStorage):k)
 }
 async function openNativeTags46(){
  if(nativeBusy||initializing||closing)return

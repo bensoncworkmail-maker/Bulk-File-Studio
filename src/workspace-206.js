@@ -207,7 +207,12 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
  const pages=()=>Object.values(header44).filter(id=>$(id)?.classList.contains('studio-tab')||(id===header44.calendar&&$(id)));
  const titleOf=id=>catalogue.pages[names44.get(id)][1];
  const iconOf=id=>catalogue.pages[names44.get(id)][3];
- const pressed=id=>$(id).getAttribute('aria-pressed')==='true';
+ function pressed(id){
+  if((id===header44.tools||id===header44.rules)&&$('file-compare-rules-link')?.getAttribute('aria-pressed')==='true'){
+   return id===(pins().includes(header44.rules)?header44.rules:header44.tools);
+  }
+  return $(id).getAttribute('aria-pressed')==='true';
+ }
  function pins(){
   const available=pages();
   return catalogue.pins(readNav44(),config()).map(key=>header44[key]).filter(id=>available.includes(id));
@@ -324,7 +329,7 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
   }
   group('快捷導覽',[item('tune','自訂快捷導覽',customize)]);
   group('常用頁面',extra.map(entry));
-  for(const [name,keys] of catalogue.groups){
+  for(const [name,keys] of catalogue.menuGroups){
    const rows=keys.map(k=>header44[k]).filter(id=>available.includes(id)&&!pinned.includes(id)).map(entry);
    if(name==='資料與筆記')rows.push(item('openDraft','獨立開啟草稿',fire('notes-open-drafts')));
    if(name==='系統')rows.push(item('stack',document.body.classList.contains('w-expanded')?'收合原有功能列':'展開原有功能列',()=>document.body.classList.toggle('w-expanded')));

@@ -51,7 +51,7 @@
     if(pinned&&innerWidth>=min)bar.insertBefore(tab,more);
     else menu.append(tab);
    }
-   more.hidden=!menu.children.length;
+   more.hidden=![...menu.children].some(tab=>!tab.hidden);
   }
   if(drafts&&typeof window!=='undefined'&&window.addEventListener){
    window.addEventListener('bfs-pins',arrangeDrafts);window.addEventListener('storage',arrangeDrafts);window.addEventListener('resize',arrangeDrafts);
@@ -59,7 +59,7 @@
   function filterMore(group='全部'){
    const keys=model.categories[group];let shown=0;
    for(const [key,tab] of tabs){
-    tab.hidden=menu.contains(tab)&&Boolean(keys)&&!keys.includes(key);
+    tab.hidden=menu.contains(tab)&&(key==='rules'||(Boolean(keys)&&!keys.includes(key)));
     if(menu.contains(tab)&&!tab.hidden)shown++;
    }
    for(const button of filters.children)button.setAttribute('aria-pressed',String(button.textContent===group));
@@ -91,13 +91,24 @@
    if(!more.contains(event.target))closeMore(menu.contains(document.activeElement));
   });
 
+  const menuTarget=view=>view==='rules'&&menu.contains(tabs.get('rules'))?'rename':view;
+  function updateActive(view){
+   if(!view)return;
+   const navTab=PAGES[menuTarget(view)].tab;
+   for(const id of tabIds){
+    const active=id===navTab,tab=document.getElementById(id);
+    tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',String(active));
+    if(active)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');
+   }
+  }
   function updateMore(){
-   const active=menu.contains(tabs.get(current==='logs'?'search':current==='file-compare'?'text-compare':current));
+   const target=menuTarget(current);
+   const active=menu.contains(tabs.get(target==='logs'?'search':target==='file-compare'?'text-compare':target));
    toggle.classList.toggle('active',active);
-   const label=active?(current==='logs'?'紀錄瀏覽':current==='file-compare'?'檔案比較':model.PAGES[current]):'更多';
+   const label=active?(current==='logs'?'紀錄瀏覽':current==='file-compare'?'檔案比較':model.PAGES[target]):'更多';
    const text=toggle.querySelector?.('.nav-label')||toggle;
    if(text.childNodes)for(const child of text.childNodes)if(child.nodeType===3&&child.textContent.trim()){child.textContent=label;break;}
-   toggle.setAttribute('aria-label',active?'更多頁面，目前頁面：'+(current==='logs'?'紀錄瀏覽':current==='file-compare'?'檔案比較':model.PAGES[current]):'更多頁面');
+   toggle.setAttribute('aria-label',active?'更多頁面，目前頁面：'+label+(current==='rules'?' · 整理規則':''):'更多頁面');
   }
   function configure(value){
    const {order,collapsed}=model.normalize(value);
@@ -113,10 +124,11 @@
     }
    }
    arrangeDrafts();filterMore();
-   more.hidden=!menu.children.length;
+   more.hidden=![...menu.children].some(tab=>!tab.hidden);
    if(more.hidden)closeMore();
    if(focused===toggle&&more.hidden)(tabs.get(current)||tabs.get('home')).focus();
    else if([...tabs.values()].includes(focused))(menu.contains(focused)&&!more.open?toggle:focused).focus();
+   updateActive(current);
    updateMore();
   }
   function show(target){
@@ -131,11 +143,7 @@
    if(!Object.hasOwn(PAGES,view)||!canNavigate(view))return false;
    const page=PAGES[view];
    for(const id of sectionIds)document.getElementById(id)?.classList.toggle('hidden',!page.sections.includes(id));
-   for(const id of tabIds){
-    const active=id===page.tab,tab=document.getElementById(id);
-    tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',String(active));
-    if(active)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');
-   }
+   updateActive(view);
    document.getElementById('search-view-global')?.setAttribute('aria-pressed',String(view==='search'));
    document.getElementById('search-view-logs')?.setAttribute('aria-pressed',String(view==='logs'));
    document.getElementById('file-mode-rename')?.setAttribute('aria-pressed',String(view==='rename'));

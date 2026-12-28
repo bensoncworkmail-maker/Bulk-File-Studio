@@ -54,7 +54,7 @@
       else if(key==='dialogSizes'){
         out[key]={};
         for(const [id,size] of Object.entries(input[key]||{}).slice(0,50)){
-          if((id!=='notes-image-preview'&&!/^[a-z0-9-]+-(?:dialog|modal)$/.test(id))||!Number.isFinite(size?.width)||!Number.isFinite(size?.height))continue;
+          if((!['notes-image-preview','ft-files','ft-sources','ft-inspector'].includes(id)&&!/^[a-z0-9-]+-(?:dialog|modal)$/.test(id))||!Number.isFinite(size?.width)||!Number.isFinite(size?.height))continue;
           out[key][id]={width:Math.round(Math.max(240,Math.min(4000,size.width))),height:Math.round(Math.max(160,Math.min(3000,size.height)))};
         }
       }

@@ -128,7 +128,12 @@ function applyRules(r) {
   updateRuleControls();
 }
 function updateRuleControls() {
-  $('number-details').classList.toggle('disabled-group', !rules.numberEnabled && !rules.nameTemplate.includes('{n}'));
+  const embedded=rules.nameTemplate.includes('{n}');
+  $('number-details').classList.toggle('disabled-group',!rules.numberEnabled&&!embedded);
+  $('ft-format-number').hidden=!embedded;
+  $('ft-number-warning').hidden=!(embedded&&rules.numberEnabled);
+  for(const key of ['start','step','width'])$('rule-number-'+key).disabled=!rules.numberEnabled&&!embedded;
+  for(const key of ['position','separator'])$('rule-number-'+key).disabled=!rules.numberEnabled;
   $('rule-extension-value').disabled = rules.extensionMode !== 'replace';
 }
 function showToast(message, type = '') {
@@ -327,6 +332,7 @@ function renderFiles() {
   $('source-page-info').textContent=`${page.page+1} / ${page.pageCount}`;
   $('source-page-prev').disabled=busy||!page.hasPrevious;$('source-page-next').disabled=busy||!page.hasNext;
   if (!files.length) { container.appendChild(element('div','list-empty','尚未加入任何檔案')); return; }
+  if(!scoped.length){container.appendChild(element('div','list-empty','沒有符合目前篩選的來源。'));return;}
   const fragment = document.createDocumentFragment();
   const list = page.rows;let lastGroup;
   for (const item of list) {
@@ -344,7 +350,23 @@ function renderFiles() {
     const label = element('div','file-item-text');
     label.append(element('div','file-name',name), element('div','file-dir', shortDir(p)));
     row.append(label);
-    row.addEventListener('contextmenu',event=>{event.preventDefault();if(!busy)window.favoritesUI.showSourceMenu(event,p);});
+    if(window.fileTools){
+      label.lastElementChild.textContent=dirname(p);
+      const remove=element('button','ft-remove-source','移除');
+      remove.type='button';remove.disabled=busy;remove.setAttribute('aria-label','從清單移除 '+name);
+      remove.addEventListener('click',event=>{
+        event.stopPropagation();
+        if(busy)return;
+        files=files.filter(file=>file!==p);selected.delete(norm(p));fileAnchor=null;
+        enqueuePreview();render();$('ft-files-done').focus();
+      });
+      row.append(remove);
+    }
+    row.addEventListener('contextmenu',event=>{
+      event.preventDefault();if(busy)return;
+      if($('ft-files')?.open)$('ft-files').close();
+      window.favoritesUI.showSourceMenu(event,p);
+    });
     fragment.appendChild(row);
   }
   container.appendChild(fragment);
@@ -381,6 +403,10 @@ function renderTable() {
     if(row.collapsedGroup)continue;
     const on = selected.has(norm(row.source));
     const tr = element('tr', on ? '' : 'row-off');
+    if(window.fileTools){
+      tr.dataset.state=row.status;
+      tr.classList.toggle('ft-current',row.source===window.fileTools.currentFile());
+    }
     tr.addEventListener('contextmenu',event=>{event.preventDefault();if(!busy)window.favoritesUI.showSourceMenu(event,row.source);});
     const checkTd = document.createElement('td');
     const checkbox = element('input');checkbox.type='checkbox';checkbox.checked=on;checkbox.setAttribute('aria-label','選取 ' + row.name);
@@ -400,7 +426,7 @@ function renderTable() {
       else if(row.status!=='error')target.replaceChildren(window.fileTools.difference(row.name,row.targetName));
     }
     const stateTd = document.createElement('td');
-    const tag = element('span','status-tag status-' + row.status, ({ready:'可執行',same:'不變',error:'衝突',off:'未選取'})[row.status] || '不明');
+    const tag = element('span','status-tag status-' + row.status, ({ready:'可執行',same:'無變更',error:'衝突',off:'未選取'})[row.status] || '不明');
     tag.title = row.message;
     stateTd.appendChild(tag);
     if(window.fileTools){
@@ -555,13 +581,11 @@ async function confirmRename() {
   const ready = latest.counts.ready;
   const shown=new Set(filterFiles().map(row=>norm(row.source)));
   const outside=latest.rows.filter(row=>row.status==='ready'&&!shown.has(norm(row.source))).length;
-  $('modal-title').textContent = pendingRenameVerification==='full'?'確認完整校驗並重新命名？':'確認快速重新命名？';
+  $('modal-title').textContent = '確認重新命名 '+ready+' 個檔案 · '+(pendingRenameVerification==='full'?'完整校驗':'快速校驗');
   $('modal-description').textContent = `即將對 ${ready} 個檔案重新命名。操作只會更改檔案名稱，不會改動檔案內容。`;
   if(outside)$('modal-description').textContent+=' 其中 '+outside+' 項不在目前的篩選結果內，也會一併改名。';
-  const review=$('ft-plan');review.replaceChildren();review.hidden=false;
-  for(const row of latest.rows.filter(r=>r.status==='ready')){
-    const line=element('div');line.append(element('span','',row.source),element('span','','→'),window.fileTools.difference(row.name,row.targetName));review.append(line);
-  }
+  window.fileTools.renamePlan(latest.rows.filter(row=>row.status==='ready'));
+  if(rules.numberEnabled&&rules.nameTemplate.includes('{n}'))$('modal-description').textContent+=' 格式和額外編號會各加入一次編號。';
   if(rules.extensionMode!=='keep')$('modal-description').textContent+=' 副檔名變更亦不會轉換檔案格式。';
   $('modal-note').textContent = pendingRenameVerification==='full'?'完整模式會讀取全部內容並建立 SHA-256 校驗紀錄；大型檔案需要較長時間，執行時顯示實際讀取進度。':'快速模式不讀取全部內容，改用檔案身分、大小及修改時間檢查與復原。無法可靠偵測同大小且修改時間被還原的內容變更。';
   $('btn-confirm').textContent = '確認並執行';

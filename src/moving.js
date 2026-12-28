@@ -6,6 +6,7 @@
  function controls(){
   for(const id of ['btn-move-cancel','btn-move-target','move-conflict','move-scope'])$(id).disabled=busy||previewing;
   $('btn-move-target').disabled=busy||previewing||!paths.length;
+  if($('ft-move-x'))$('ft-move-x').disabled=busy||previewing;
   $('btn-move-confirm').disabled=busy||previewing||!plan.length;
  }
  function sourceSummary(){
