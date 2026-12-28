@@ -371,7 +371,7 @@ async function run(win){
  test(await js("inMain43&&!$('tagPage44').hidden&&$('frame').hidden&&!pics.light"),'X02/X04 cold tags, no example image preload');
  await wait(()=>mainJS("!document.querySelector('.studio-transition')"));
  await capture('first-tags');
- // App Menu B retains every destination but lists rules separately only when pinned.
+ // App Menu B retains every destination but lists rules and repair separately only when pinned.
  // Compare actual links, including overflow, to the route registry so a missing page
  // cannot be masked by a duplicate or an unrelated new button.
  const menuLinks=await js(`(()=>{
@@ -383,16 +383,22 @@ async function run(win){
   };
   const saved=p.nav44;
   try{
-   const normal=read();
-   p.nav44=[...new Set([...navSet44(),'rules'])];
-   topbar();
-   return {normal,pinned:read()};
+   const normal=read(),base=navSet44().filter(k=>!['rules','repair'].includes(k));
+   const pinned=(...extra)=>{
+    p.nav44=[...base,...extra];
+    topbar();
+    return read();
+   };
+   return {normal,rules:pinned('rules'),repair:pinned('repair'),both:pinned('rules','repair')};
   }finally{p.nav44=saved;topbar();}
  })()`);
  const destinations=require('../src/studio-pages').keys;
- assert.deepEqual(menuLinks.normal,destinations.filter(k=>k!=='rules').sort());
- assert.deepEqual(menuLinks.pinned,[...destinations].sort());
- test(['tools','repair','zip'].every(k=>menuLinks.normal.includes(k))&&menuLinks.pinned.includes('rules'),'X06/X07/X09 · FT33–FT36 shared tools entry, direct rules pin, repair and ZIP');
+ const primary=destinations.filter(k=>!['rules','repair'].includes(k));
+ assert.deepEqual(menuLinks.normal,[...primary].sort());
+ assert.deepEqual(menuLinks.rules,[...primary,'rules'].sort());
+ assert.deepEqual(menuLinks.repair,[...primary,'repair'].sort());
+ assert.deepEqual(menuLinks.both,[...destinations].sort());
+ test(['tools','zip'].every(k=>menuLinks.normal.includes(k))&&['rules','repair'].every(k=>menuLinks.both.includes(k)),'X06/X07/X09 · FT33–FT36, SC79–SC82 shared tools entry, direct rules and repair pins, ZIP');
  await js("act('to45:zip')");
  await wait(()=>mainJS("document.getElementById('tab-zip').getAttribute('aria-pressed')==='true'"));
  test(true,'X09 opens the native ZIP page');
