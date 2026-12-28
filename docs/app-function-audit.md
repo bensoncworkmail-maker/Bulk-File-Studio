@@ -1,6 +1,6 @@
 # 應用程式功能與模組盤點
 
-版本：v1.216.0。以 `npm run audit:functions` 重新產生。
+版本：v1.216.1。以 `npm run audit:functions` 重新產生。
 
 讀取 src 全部 390 個 JS／HTML／CSS 檔案；核對 17 個頁面、7 個工具入口、31 項功能導覽與 253 個介面／桌面偏好。
 
@@ -394,8 +394,8 @@
 | [planning-float.css](../src/planning-float.css) | 版面、主題與互動狀態樣式 |
 | [planning-float.js](../src/planning-float.js) | `act`、`board`、`button`、`dayKey`、`dispose`、`el`、`entry`、`fail`、`full`、`go`、`grid`、`ic`、`icon`、`keys`、`label`、`mount`、`move`、`refresh`、`reload`、`selector`、`show` |
 | [planning-view.css](../src/planning-view.css) | 版面、主題與互動狀態樣式 |
-| [planning-view.js](../src/planning-view.js) | `$`、`add`、`addIcon`、`agenda`、`asDay`、`bind`、`boardCard`、`button`、`calendarSide`、`changeField`、`changeSheet`、`changeStatus`、`clearDrag`、`clock`、`collapseSide`、`context`、`controls`、`counter`、`counts`、`dateKey`、`displayDialog`、`doc`、`due`、`empty`、`eventHint`、`expandDetails`、`fields`、`filter`、`filtersDialog`、`fit`、`goToday`、`grid`、`group`、`hideDrawer`、`hud`、`icon`、`init`、`jump`、`keys`、`label`、`labeled`、`layout`、`list`、`listItem`、`mark`、`matchesTable`、`navigate`、`node`、`openRem`、`opts`、`perform`、`pill`、`pop`、`remember`、`render`、`renderBoard`、`renderCalendar`、`report`、`reset`、`select`、`selectDay`、`settings`、`sheets`、`showDialog`、`sideLink`、`sideSection`、`status`、`statusClass`、`step`、`switchMode`、`table`、`title`、`today`、`togglePanel`、`uid`、`uidOrEmpty`、`update`、`updateSelection`、`visit` |
-| [record-reminders-ui.js](../src/record-reminders-ui.js) | `$`、`action`、`button`、`defer`、`edit`、`editMessage`、`fail`、`field`、`format`、`idle`、`inspect`、`lock`、`mark`、`mayDiscard`、`messageFields`、`mode`、`node`、`open`、`perform`、`pick`、`previewMessage`、`render`、`reset`、`startEditor`、`status` |
+| [planning-view.js](../src/planning-view.js) | `$`、`add`、`addIcon`、`agenda`、`asDay`、`bind`、`boardCard`、`button`、`calendarSide`、`changeField`、`changeSheet`、`changeStatus`、`clearDrag`、`clock`、`collapseSide`、`context`、`controls`、`counter`、`counts`、`dateKey`、`doc`、`due`、`empty`、`eventHint`、`expandDetails`、`fields`、`filter`、`filtersDialog`、`fit`、`goToday`、`grid`、`group`、`groupTone`、`hasFilter`、`hideDrawer`、`highlight`、`hud`、`icon`、`init`、`jump`、`keys`、`label`、`labeled`、`layout`、`list`、`listItem`、`mark`、`matchesTable`、`message`、`navigate`、`node`、`openRem`、`opts`、`perform`、`pill`、`pop`、`refreshRow`、`remember`、`render`、`renderBoard`、`renderCalendar`、`report`、`reset`、`select`、`selectDay`、`settings`、`sheets`、`showDialog`、`sideLink`、`sideSection`、`source`、`status`、`statusClass`、`step`、`switchMode`、`sync`、`syncDisplay`、`table`、`title`、`today`、`togglePanel`、`track`、`uid`、`uidOrEmpty`、`update`、`updateSelection`、`visit` |
+| [record-reminders-ui.js](../src/record-reminders-ui.js) | `$`、`action`、`back`、`button`、`choose`、`closePicker`、`defer`、`edit`、`editMessage`、`fail`、`field`、`format`、`idle`、`inspect`、`layout`、`lock`、`mark`、`mayDiscard`、`messageFields`、`mode`、`node`、`open`、`perform`、`pick`、`previewMessage`、`render`、`reset`、`showPicker`、`startEditor`、`status` |
 | [record-reminders.js](../src/record-reminders.js) | `ack`、`close`、`list`、`persist`、`reload`、`remove`、`save`、`snooze`、`tick`、`validate` |
 | [reminder-attention-preload.js](../src/reminder-attention-preload.js) | `listener` |
 | [reminder-attention-ui.js](../src/reminder-attention-ui.js) | `$`、`fail`、`lock`、`node`、`render` |

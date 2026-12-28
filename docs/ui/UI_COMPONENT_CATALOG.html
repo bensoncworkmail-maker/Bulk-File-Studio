@@ -12,6 +12,22 @@ header,.row,.line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{
 <div id="center"><div id="heading"><b>我的收藏</b><div><button aria-pressed="true">檔案與資料夾</button><button aria-pressed="false">工作區收藏</button></div></div>
 <div id="bulk"></div><div id="files"></div></div>
 <div id="peek" hidden><div id="bar"><b>收藏總覽</b><button title="固定詳情" aria-label="固定詳情" id="pin" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M5 2h6l-1 5 3 3H3l3-3ZM8 10v5"/></svg></button><button aria-label="關閉詳情" title="關閉詳情（Esc）" id="closeDG">×</button></div><p id="object"></p></div></div>
+<details id="planning2161"><summary>v1.216.1 · DS18、DS25、DS38、DS56 · 行程詳情與提醒</summary>
+<p>按行程展開動作，新增提醒前先確認關聯紀錄。這個示例只顯示操作結果。</p>
+<div class="row"><button type="button" aria-expanded="false" aria-controls="ca-example">開會 · 客戶跟進</button>
+<button type="button" popovertarget="ca-more">更多</button><div popover id="ca-more"><button type="button">浮動日曆</button></div></div>
+<div id="ca-example" hidden><p>紀錄 · 青沐製作　跟進日期、下次跟進</p>
+<label>關聯紀錄 <select><option value="">請選取紀錄</option><option>開會 ／ 青沐製作</option><option>開會 ／ 森嶼設計</option></select></label>
+<button type="button">新增提醒</button></div><p role="status"></p></details>
+<script>
+(()=>{
+ const box=document.getElementById('planning2161'),item=box.querySelector('button'),detail=box.querySelector('#ca-example');
+ const result=box.querySelector('[role=status]'),choice=detail.querySelector('select'),menu=box.querySelector('#ca-more');
+ item.addEventListener('click',()=>{detail.hidden=!detail.hidden;item.setAttribute('aria-expanded',String(!detail.hidden));result.textContent='';});
+ detail.querySelector('button').addEventListener('click',()=>{result.textContent=choice.value?'已選取 '+choice.value+'，下一步設定提醒時間。':'請先選取關聯紀錄。';if(!choice.value)choice.focus();});
+ menu.querySelector('button').addEventListener('click',()=>{menu.hidePopover();result.textContent='浮動日曆保留獨立視窗與快捷鍵。';});
+})();
+</script>
 <details id="planning2160"><summary>v1.216.0 · DS26、DS33、DS42～44、DS50 · 日期選取及看板狀態</summary>
 <p>今天的實心標記不隨選取移動。選擇日期查看行程，再用選單變更示例卡片的欄位。</p>
 <div class="row"><button type="button" aria-pressed="true"><strong style="border-radius:50%;padding:4px;background:#6544c7;color:white">28</strong> 今天</button>

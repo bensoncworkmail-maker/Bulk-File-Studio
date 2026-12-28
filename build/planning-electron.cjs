@@ -134,7 +134,13 @@ app.on('web-contents-created', (_, c) => {
       await click('.productivity-day[aria-current=date]');
       test(await js("document.querySelectorAll('.cp-entry').length>=3"), 'daily details');
       await click('.cp-entry button[aria-expanded=false]');
+      test(
+        await js("!!document.querySelector('.cp-entry[data-open=true] .cp-open-record')"),
+        'expand without opening workspace'
+      );
       await snap('daily');
+      await click('.cp-entry[data-open=true] button[aria-expanded=true]');
+      test(await js("!document.querySelector('.cp-entry .cp-detail')"), 'collapse the selected agenda entry');
       await click('#planning-list-mode');
       await wait("!!document.querySelector('.cp-list-item')");
       await js(
@@ -166,11 +172,58 @@ app.on('web-contents-created', (_, c) => {
       );
       await click('#cp-add');
       await wait("document.querySelector('#record-reminders-dialog').open");
+      test(
+        await js(
+          "!document.querySelector('#record-reminder-record').value && !document.querySelector('#cr-preview').open && !document.querySelector('.cr-grid aside').offsetWidth"
+        ),
+        'new reminder is unassigned and single column'
+      );
+      await click('.cr-save .btn-primary');
+      test(
+        await js("document.querySelector('#record-reminder-search').getAttribute('aria-invalid')==='true'"),
+        'reject missing target'
+      );
+      await js(
+        "(()=>{const q=document.getElementById('record-reminder-search');q.value='報價單定稿';q.dispatchEvent(new Event('input',{bubbles:true}));})()"
+      );
+      await wait("document.querySelectorAll('#cr-choices [role=option]').length===1");
+      await snap('pick');
+      await js(
+        "(()=>{const q=document.getElementById('record-reminder-search');for(const key of ['ArrowDown','Enter'])q.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));})()"
+      );
+      test(
+        await js(
+          "!!document.getElementById('record-reminder-record').value && document.getElementById('cr-choices').hidden"
+        ),
+        'choose a record with the keyboard'
+      );
       await js(
         "(()=>{const m=document.querySelector('#record-reminder-message');m.value='請確認報價單和交付日期。';m.dispatchEvent(new Event('input'));})()"
       );
       await snap('editor');
-      await click('#record-reminder-form .btn-primary');
+      w.setMinimumSize(640, 480);
+      w.setSize(760, 560);
+      await snap('editor-small');
+      test(
+        await js(
+          "document.querySelector('.cr-save').getBoundingClientRect().bottom<=innerHeight && document.getElementById('record-reminder-editor').clientHeight>120"
+        ),
+        'compact composer remains visible'
+      );
+      w.setSize(1440, 900);
+      await delay(150);
+      await click('#cr-preview summary');
+      await js("document.getElementById('cr-preview').scrollIntoView({block:'nearest'})");
+      await snap('preview');
+      test(
+        await js(
+          "document.getElementById('cr-preview').getBoundingClientRect().bottom<=document.querySelector('.cr-save').getBoundingClientRect().top+1"
+        ),
+        'preview clear of footer'
+      );
+      await click('.cr-save .btn-primary');
+      await wait("!document.getElementById('record-reminders-dialog').open");
+      await click('#cp-reminders');
       await wait("!!document.querySelector('.cr-row')&&!document.querySelector('#record-reminder-editor').open");
       test(
         await js(
@@ -179,6 +232,17 @@ app.on('web-contents-created', (_, c) => {
         'compact reminder list and actions'
       );
       await snap('reminders');
+      await click('#record-reminders-add');
+      await click('#cr-back');
+      test(
+        await js(
+          "document.getElementById('record-reminders-dialog').open&&!!document.querySelector('.cr-row').offsetHeight"
+        ),
+        'return to schedule manager'
+      );
+      await click('#cr-detail .cr-bottom button');
+      await snap('edit');
+      await click('#cr-back');
       await click('.cr-tools .cp-button');
       await wait("document.getElementById('record-reminder-status').textContent.includes('延後')");
       test(true, 'reminder save and snooze');
@@ -195,6 +259,9 @@ app.on('web-contents-created', (_, c) => {
         'quick actions on selected reminder'
       );
       await snap('selected');
+      test(await js("!document.getElementById('planning-overlay').offsetWidth"), 'secondary floating calendar entry');
+      await click('#cp-more');
+      await snap('more');
       await click('#planning-overlay');
       for (let i = 0; !mini && i < 55; i++) await delay(100);
       test(!!mini, 'floating window');
@@ -229,15 +296,53 @@ app.on('web-contents-created', (_, c) => {
       await js("document.getElementById('planning-options-dialog').close()");
       await click('#cp-display');
       await snap('display');
+      test(
+        await js(
+          "document.getElementById('cp-view').matches(':popover-open')&&!document.querySelector('dialog[open]')"
+        ),
+        'non-modal display options'
+      );
+      const changeOption = async (id, value) =>
+        js(
+          '(()=>{const el=document.getElementById(' +
+            JSON.stringify(id) +
+            ');el.value=' +
+            JSON.stringify(value) +
+            ";el.dispatchEvent(new Event('change'));})()"
+        );
       for (const density of ['compact', 'roomy', 'normal']) {
-        await js("document.querySelector('#planning-options-dialog select').value=" + JSON.stringify(density));
-        await click('#planning-options-dialog .cp-primary');
+        await changeOption('cp-density', density);
         test(
           await js("document.querySelector('#planning-page').dataset.density===" + JSON.stringify(density)),
           'density ' + density
         );
-        if (density !== 'normal') await click('#cp-display');
       }
+      await changeOption('cp-colors', 'sheet');
+      await click('#cp-master');
+      await wait("document.documentElement.dataset.planningDayShowMaster==='true'");
+      test(
+        await js("JSON.parse(localStorage.getItem('bfs-planning-layout-v1')).colors==='sheet'"),
+        'saved calendar colours'
+      );
+      await click('#cp-agenda');
+      await wait("document.querySelector('.planning-agenda').hidden && !document.getElementById('cp-agenda').disabled");
+      await click('#cp-agenda');
+      await wait("!document.querySelector('.planning-agenda').hidden");
+      await click('#cp-count');
+      await wait(
+        "!document.querySelector('.planning-day-heading .cp-num')&&!document.getElementById('cp-count').disabled"
+      );
+      await click('#cp-count');
+      await wait("!!document.querySelector('.planning-day-heading .cp-num')");
+      await click('#cp-display');
+      await snap('grouped');
+      test(
+        await js(
+          "!!document.querySelector('.planning-day-master') && getComputedStyle(document.querySelector('.planning-day-master')).display!=='none'"
+        ),
+        'master labels in calendar'
+      );
+      test(await js("document.getElementById('cp-view').getClientRects().length===0"), 'light dismiss view menu');
       w.setSize(1100, 740);
       await snap('medium');
       w.setMinimumSize(640, 480);

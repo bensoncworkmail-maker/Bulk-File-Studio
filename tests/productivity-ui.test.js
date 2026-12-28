@@ -191,7 +191,7 @@ test('calendar selection updates the day agenda and clears successful loading fe
  assert.match(calendar.querySelector('.planning-agenda').textContent,/客戶 A/);
  await other.dispatch('click');
  assert.equal(other.getAttribute('aria-pressed'),'true');
- assert.match(calendar.querySelector('.planning-agenda').textContent,/沒有符合條件/);
+ assert.match(calendar.querySelector('.planning-agenda').textContent,/這一天沒有行程/);
  await days.find(day=>day.dataset.today==='true').dispatch('click');
  assert.match(calendar.querySelector('.planning-agenda').textContent,/客戶 A/);
 });
@@ -227,6 +227,10 @@ test('calendar displays and searches timeline item names and opens the original 
  assert.equal(preview.children[0].textContent,'交付文件');
  assert.match(event.textContent,/交付文件.*客戶 A.*專案階段/);
  await event.dispatch('click');
+ assert.equal(event.getAttribute('aria-expanded'),'true');
+ assert.equal(preview.dataset.selected,'true');
+ assert.ok(!h.calls.some(call=>call.includes(h.record.id)));
+ await root.querySelector('.cp-open-record').dispatch('click');
  assert.ok(h.calls.some(call=>call.includes(h.record.id)));
 });
 
@@ -421,9 +425,73 @@ test('the day view keeps separate reminders for a single record and passes the c
  h.window.recordRemindersUI={open:(_,auto,p)=>{params=p}};
  const root=h.$('planning-content'),rows=root.querySelectorAll('.cp-entry');
  assert.equal(rows.length,3);
- await rows[1].querySelector('.cp-icon').dispatch('click');
+ await rows[1].querySelector('.cp-entry-head').dispatch('click');
  const detail=root.querySelector('.cp-detail');
  assert.match(detail.textContent,/項目 b/);
  await detail.querySelectorAll('button').at(-1).dispatch('click');
  assert.equal(params.id,'b');
+});
+
+test('calendar quick display keeps the layout local, sends only changed preferences and recovers from failed saves',async()=>{
+ const h=harness(), patches=[];
+ h.window.desktopAPI.configure=async patch=>{patches.push(patch);return {settings:{...h.state.preferences,...patch}};};
+ await h.load();
+ const view=h.$('cp-view');
+ await view.dispatch('beforetoggle',{newState:'open'});
+ assert.equal(h.$('cp-colors').value,'kind');
+ h.$('cp-colors').value='master';
+ await h.$('cp-colors').dispatch('change');
+ h.$('cp-density').value='roomy';
+ await h.$('cp-density').dispatch('change');
+ assert.deepEqual(JSON.parse(h.storage.get('bfs-planning-layout-v1')),{side:true,density:'roomy',colors:'master',width:0});
+ assert.equal(patches.length,0);
+ h.$('cp-count').checked=false;
+ await h.$('cp-count').dispatch('change');
+ assert.deepEqual({...patches[0]},{calendarShowCount:false});
+ assert.equal(h.$('planning-content').querySelector('.cp-num'),null);
+ h.window.desktopAPI.configure=async()=>{throw Error('拒絕寫入')};
+ h.$('cp-agenda').checked=false;
+ await h.$('cp-agenda').dispatch('change');
+ assert.equal(h.$('cp-agenda').checked,true);
+ assert.equal(h.$('cp-agenda').disabled,false);
+ assert.match(h.$('planning-status').textContent,/拒絕寫入/);
+});
+
+test('one day merges date labels once, keeps duplicate timeline entries independently selectable, and opens source on double click',async()=>{
+ const h=harness(), day=new Date().toLocaleDateString('sv-SE');
+ const key=crypto.randomUUID(), timeline=crypto.randomUUID();
+ h.sheet.fields.push({id:key,label:'下次跟進',type:'date'},{id:timeline,label:'進度',type:'timeline'});
+ h.record.values[key]=day;
+ h.record.values[timeline]=[{label:'相同名稱',date:day},{label:'相同名稱',date:day}];
+ h.record.notes='<img src=x> 內容';
+ await h.load();
+ const root=h.$('planning-content');
+ assert.equal(root.querySelector('.cp-date-summary').textContent,'3 項全天行程');
+ assert.equal(root.querySelector('.cp-agenda-body').textContent.split('下次跟進').length,2);
+ assert.equal(root.querySelector('.cp-agenda-body').querySelector('img'),null);
+ await h.click('planning-list-mode');
+ const events=root.querySelectorAll('.cp-list-item').filter(node=>node.dataset.eventKind==='timeline');
+ assert.equal(events.length,2);
+ await events[1].dispatch('click');
+ assert.equal(events[1].dataset.selected,'true');
+ assert.equal(events[0].dataset.selected,'false');
+ const open=root.querySelectorAll('.cp-entry').filter(item=>item.dataset.open==='true');
+ assert.equal(open.length,1);
+ await open[0].querySelector('.cp-entry-head').dispatch('dblclick');
+ assert.ok(h.calls.some(call=>call.includes(h.record.id)));
+});
+
+test('calendar preserves count-only mode and distinguishes an empty day from a filtered day',async()=>{
+ const h=harness();
+ h.state.preferences={calendarEventLimit:0,calendarShowCount:false};
+ await h.load();
+ const root=h.$('planning-content');
+ assert.ok(root.querySelector('.cp-num'));
+ assert.equal(root.querySelector('.planning-day-preview'),null);
+ await h.$('cp-view').dispatch('beforetoggle',{newState:'open'});
+ assert.equal(h.$('cp-count').disabled,true);
+ h.$('planning-query').value='no match';
+ await h.$('planning-query').dispatch('input');
+ assert.match(h.$('cp-tally').textContent,/符合 0 項/);
+ assert.match(root.querySelector('.planning-agenda').textContent,/沒有符合條件/);
 });

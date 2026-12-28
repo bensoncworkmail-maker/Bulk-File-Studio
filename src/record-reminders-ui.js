@@ -25,22 +25,105 @@
   function fail(error) {
     $('record-reminder-status').textContent = String(error.message || error);
   }
-  function pick(selected = $('record-reminder-record').value) {
-    const query = $('record-reminder-search').value.toLocaleLowerCase(),
-      root = $('record-reminder-record');
-    root.replaceChildren();
-    for (const item of [
-      ...records.filter((item) => item.id === selected),
-      ...records.filter(
-        (item) => item.id !== selected && (item.title + ' ' + item.sheet).toLocaleLowerCase().includes(query)
-      )
-    ].slice(0, 500)) {
-      const option = node('option', item.sheet + ' ／ ' + item.title);
-      option.value = item.id;
-      root.append(option);
-    }
-    if (selected) root.value = selected;
+  const search = $('record-reminder-search'),
+    recordKey = $('record-reminder-record'),
+    choices = $('cr-choices');
+  let active = -1,
+    matches = [];
+  function closePicker() {
+    choices.hidden = true;
+    choices.replaceChildren();
+    search.setAttribute('aria-expanded', 'false');
+    search.removeAttribute('aria-activedescendant');
+    active = -1;
+    matches = [];
   }
+  function pick(record) {
+    closePicker();
+    recordKey.value = record?.id || '';
+    search.value = record?.label || '';
+    search.removeAttribute('aria-invalid');
+  }
+  function choose(record) {
+    if (!record || saving || search.disabled) return;
+    const changed = record.id !== recordKey.value;
+    pick(record);
+    if (changed) {
+      dirty = true;
+      $('record-reminder-include-notes').checked = false;
+      messageFields();
+    }
+    $('record-reminder-status').textContent = '';
+    search.focus();
+  }
+  function showPicker() {
+    if (search.disabled || saving) return;
+    closePicker();
+    const query = recordKey.value ? '' : search.value.trim().toLocaleLowerCase();
+    let selected;
+    for (const record of records) {
+      if (record.id === recordKey.value) selected = record;
+      else if (matches.length < 500 && record.label.toLocaleLowerCase().includes(query)) matches.push(record);
+    }
+    if (selected) matches.unshift(selected);
+    matches = matches.slice(0, 500);
+    for (const [index, record] of matches.entries()) {
+      const option = node('div', record.label);
+      option.id = 'cr-option-' + index;
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', String(record === selected));
+      option.addEventListener('mousedown', (e) => e.preventDefault());
+      option.addEventListener('click', () => choose(record));
+      choices.append(option);
+    }
+    if (!matches.length)
+      choices.append(
+        node('p', records.length ? '找不到符合的紀錄，請修改關鍵字。' : '尚無可用紀錄，請先到工作區建立紀錄。')
+      );
+    else if (matches.length === 500) choices.append(node('p', '顯示前 500 筆，可輸入關鍵字縮小範圍。'));
+    choices.hidden = false;
+    search.setAttribute('aria-expanded', 'true');
+    choices.scrollTop = 0;
+  }
+  search.addEventListener('click', () => {
+    if (choices.hidden) showPicker();
+    if (recordKey.value) search.select?.();
+  });
+  search.addEventListener('blur', closePicker);
+  search.addEventListener('input', () => {
+    if (recordKey.value) {
+      recordKey.value = '';
+      $('record-reminder-include-notes').checked = false;
+      messageFields();
+    }
+    dirty = true;
+    showPicker();
+  });
+  search.addEventListener('keydown', (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === 'Escape' && !choices.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      closePicker();
+    } else if (event.key === 'Enter' && !choices.hidden) {
+      event.preventDefault();
+      if (active >= 0) choose(matches[active]);
+      else if (matches.length === 1) choose(matches[0]);
+      else if (recordKey.value) closePicker();
+      else fail('請從清單選取一筆紀錄。');
+    } else if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
+      event.preventDefault();
+      if (choices.hidden) showPicker();
+      if (!matches.length) return;
+      const n = event.key === 'ArrowDown' ? 1 : -1;
+      active = active === -1 ? (n === 1 ? 0 : matches.length - 1) : (active + n + matches.length) % matches.length;
+      for (const [i, el] of [...choices.children].slice(0, matches.length).entries())
+        el.setAttribute('aria-selected', String(i === active));
+      const current = choices.children[active];
+      search.setAttribute('aria-activedescendant', current.id);
+      current.scrollIntoView({ block: 'nearest' });
+    }
+  });
   function messageFields(selected = []) {
     const record = workspace.records.find((item) => item.id === $('record-reminder-record').value),
       sheet = workspace.sheets.find((item) => item.id === record?.sheetId),
@@ -80,8 +163,7 @@
   }
   function reset(recordId) {
     editing = null;
-    $('record-reminder-search').value = '';
-    pick(recordId);
+    pick(records.find((r) => r.id === recordId));
     $('record-reminder-at').value = local(Date.now() + 3600000);
     $('record-reminder-repeat').value = 'none';
     $('record-reminder-delivery').value = 'default';
@@ -137,7 +219,8 @@
     );
   let selected = '',
     dirty = false,
-    original = null;
+    original = null,
+    direct = false;
   function idle() {
     return window.notesUI?.canLeave?.() !== false && !document.querySelector('dialog[open]');
   }
@@ -145,14 +228,27 @@
     return !saving && (!dirty || window.confirm('尚有未儲存的提醒內容，確定捨棄變更？'));
   }
   function mode(on) {
+    closePicker();
     dirty = false;
     editor.open = on;
     editor.hidden = !on;
     detail.hidden = on;
     $('record-reminder-status').textContent = '';
   }
+  function layout(creating) {
+    modal.dataset.mode = creating ? 'new' : 'manage';
+    const heading = $('record-reminders-title');
+    heading.textContent = creating ? '新增提醒' : '全部提醒排程';
+    mark(heading, 'bell');
+    $('record-reminders-add').hidden = creating;
+    $('cr-heading').hidden = creating;
+    const grip = modal.querySelector('.dialog-size-grip');
+    if (grip) grip.setAttribute('aria-label', '調整' + heading.textContent + '尺寸');
+    $('cr-back').textContent = creating && !direct ? '返回排程' : '取消';
+  }
   function startEditor(item, recordId, date) {
     if (!mayDiscard()) return;
+    layout(!item);
     mode(true);
     detail.replaceChildren();
     original = item || null;
@@ -165,24 +261,38 @@
     if (item) {
       editing = item.id;
       if (standalone) {
-        const option = node('option', '草稿提醒 ／ ' + item.title);
-        option.value = '';
-        $('record-reminder-record').prepend(option);
-        $('record-reminder-record').value = '';
+        search.value = '草稿提醒 ／ ' + item.title;
+        recordKey.value = '';
       }
       $('record-reminder-at').value = local(item.at);
       $('record-reminder-repeat').value = item.repeat;
       $('record-reminder-delivery').value = item.delivery;
       editMessage(item);
-    } else if (date && date > local(Date.now()).slice(0, 10)) $('record-reminder-at').value = date + 'T09:00';
-    $('record-reminder-at').min = local(Date.now());
-    $('record-reminder-message-preview').parentElement?.setAttribute('open', '');
+    }
+    const now = local(Date.now()),
+      today = now.slice(0, 10),
+      hint = $('cr-date-hint');
+    const day = !item && /^\d{4}-\d\d-\d\d$/.test(date) ? date : '';
+    if (day && day > today) $('record-reminder-at').value = day + 'T09:00';
+    hint.hidden = !day || day >= today;
+    hint.textContent = hint.hidden ? '' : '所選日期 ' + day + ' 已過，預設改為從現在起 1 小時後。請確認提醒時間。';
+    $('record-reminder-at').min = now;
+    $('cr-preview').open = false;
+    $('cr-fields').open = false;
+    $('cr-fields').hidden = standalone;
+    editor.scrollTop = 0;
     $(item || recordId ? 'record-reminder-at' : 'record-reminder-search').focus();
   }
   function inspect(item) {
     detail.replaceChildren();
     if (!item) {
-      detail.append(field('p', 'cr-help', '選取提醒查看訊息，或新增提醒。'));
+      detail.append(
+        field(
+          'p',
+          'cr-help',
+          value.items.length ? '選取提醒查看訊息，或調整篩選條件。' : '新增提醒後，可以在這裡查看時間、內容及通知方式。'
+        )
+      );
       return;
     }
     const head = field('div', 'cp-line'),
@@ -318,6 +428,7 @@
     form.setAttribute('aria-busy', String(on));
     modal.setAttribute('aria-busy', String(on));
     form.inert = on;
+    modal.querySelector('.cr-save').inert = on;
   }
   async function perform(item, method, minutes, notify = fail) {
     if (saving || !item || !['ack', 'remove', 'snooze'].includes(method)) return;
@@ -369,21 +480,27 @@
       }
       preferences = prefs;
       workspace = data.document;
+      const masterLabel = window.studioProductivity?.masterLabels(workspace);
+      const tables = new Map(workspace.sheets.map((s) => [s.id, s.name]));
+      const labels = new Map();
       records = workspace.records
         .filter((record) => window.notesModel.live(workspace, record))
-        .map((record) => ({
-          id: record.id,
-          title: record.title,
-          sheet: workspace.sheets.find((sheet) => sheet.id === record.sheetId).name
-        }));
+        .map((record) => {
+          const label = [record.title, tables.get(record.sheetId), masterLabel?.(record)].filter(Boolean).join(' ／ ');
+          labels.set(label, (labels.get(label) || 0) + 1);
+          return { id: record.id, label };
+        });
+      for (const record of records) if (labels.get(record.label) > 1) record.label += ' · ' + record.id.slice(0, 8);
       const target = records.some((record) => record.id === recordId) ? recordId : undefined;
       $('record-reminders-query').value = '';
       $('record-reminders-filter').value = automatic || params.filter === 'fired' ? 'fired' : 'all';
       selected = params.id || '';
+      direct = Boolean(target || (params.newItem && !recordId));
+      layout(direct);
       mode(false);
       render(list);
       modal.showModal();
-      if (target || (params.newItem && !recordId)) startEditor(null, target, params.date);
+      if (direct) startEditor(null, target, params.date);
       else $('record-reminders-list').querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest' });
       if (recordId && !target) fail('要設定提醒的紀錄已移除。');
       if (params.id && params.id !== selected) fail('此提醒已變更或移除。');
@@ -397,10 +514,33 @@
   }
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || !editor.open || !modal.open) return;
+    if (!original?.standalone && !records.some((record) => record.id === recordKey.value)) {
+      search.setAttribute('aria-invalid', 'true');
+      editor.scrollTop = 0;
+      search.focus();
+      showPicker();
+      fail('請從清單選取有效的關聯紀錄。');
+      return;
+    }
+    closePicker();
     lock(true);
     try {
-      if (original && !value.items.some((i) => i.id === original.id && i.at === original.at))
+      if (
+        original &&
+        !value.items.some(
+          (i) =>
+            i.id === original.id &&
+            i.at === original.at &&
+            i.status === original.status &&
+            i.repeat === original.repeat &&
+            i.recordId === original.recordId &&
+            i.message === original.message &&
+            i.delivery === original.delivery &&
+            i.includeNotes === original.includeNotes &&
+            JSON.stringify(i.fieldIds) === JSON.stringify(original.fieldIds)
+        )
+      )
         throw Error('提醒已變更，請取消後再重新選取。');
       const again = event.submitter?.id === 'cr-save-more';
       const result = await api.save({
@@ -416,15 +556,20 @@
       });
       selected = editing = result.savedId || editing;
       original = result.items.find((i) => i.id === editing);
-      $('record-reminders-filter').value = 'all';
-      $('record-reminders-query').value = '';
+      if (!again && !direct) layout(false);
       mode(false);
       render(result);
       if (again) {
         lock(false);
         startEditor();
+      } else if (direct) {
+        modal.close();
+        if ($('planning-status')) $('planning-status').textContent = '提醒已儲存。';
+      } else {
+        $('record-reminders-add').focus();
       }
-      fail('提醒已儲存。');
+      const filtered = !direct && !again && result.savedId && result.savedId !== selected;
+      fail(filtered ? '提醒已儲存，但不在目前的篩選範圍。' : '提醒已儲存。');
       $('record-reminders-list').querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest' });
     } catch (error) {
       fail(error);
@@ -449,6 +594,7 @@
             d.setHours(9, 0);
           }
           $('record-reminder-at').value = local(d);
+          $('cr-date-hint').hidden = true;
           dirty = true;
         },
         'cp-button'
@@ -456,7 +602,6 @@
     );
   }
   for (const [id, name] of [
-    ['record-reminders-title', 'bell'],
     ['record-reminders-add', 'plus'],
     ['cr-settings', 'settings'],
     ['record-reminders-close', 'x']
@@ -465,12 +610,19 @@
   $('cr-heading').addEventListener('click', (e) => e.preventDefault());
   form.addEventListener('input', () => (dirty = true));
   form.addEventListener('change', () => (dirty = true));
-  $('cr-back').addEventListener('click', () => {
-    if (mayDiscard()) {
-      mode(false);
-      render(value);
+  function back() {
+    if (!mayDiscard()) return;
+    mode(false);
+    if (direct) {
+      modal.close();
+      return;
     }
-  });
+    layout(false);
+    render(value);
+    $('record-reminders-add').focus();
+  }
+  $('cr-back').addEventListener('click', back);
+  $('record-reminder-at').addEventListener('input', () => ($('cr-date-hint').hidden = true));
   $('cr-settings').addEventListener('click', () => {
     if (mayDiscard()) {
       modal.close();
@@ -478,12 +630,12 @@
     }
   });
   modal.addEventListener('cancel', (e) => {
-    if (!mayDiscard()) e.preventDefault();
+    e.preventDefault();
+    if (!choices.hidden) closePicker();
+    else if (editor.open) back();
+    else if (mayDiscard()) modal.close();
   });
-  $('record-reminder-search').addEventListener('input', () => {
-    pick('');
-    messageFields();
-  });
+  modal.addEventListener('close', closePicker);
   for (const id of ['record-reminder-new', 'record-reminders-add'])
     $(id).addEventListener('click', () => startEditor());
   $('record-reminders-query').addEventListener('input', () => render(value));
@@ -493,7 +645,6 @@
   });
   for (const id of ['notes-reminders-open', 'settings-reminders-open', 'record-reminder-review'])
     $(id).addEventListener('click', () => open());
-  $('record-reminder-record').addEventListener('change', () => messageFields());
   $('record-reminder-message').addEventListener('input', previewMessage);
   $('record-reminder-include-notes').addEventListener('change', previewMessage);
   $('record-reminder-fields').addEventListener('change', previewMessage);

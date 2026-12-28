@@ -212,8 +212,29 @@
   #record-reminder-status:empty {
     display: none;
   }
+  &[data-mode='new'] {
+    width: min(560px, 95vw);
+    height: min(690px, 91vh);
+    .cr-grid {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+    }
+    aside {
+      display: none;
+    }
+    .cr-inspect {
+      grid-area: 1 / 1 / -1 / -1;
+    }
+  }
+  .cr-inspect:has(#record-reminder-editor[open]) {
+    overflow: hidden;
+  }
   #record-reminder-editor {
-    padding: 18px 20px 0;
+    min-height: 0;
+    flex: auto;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 14px 20px 18px;
     border: 0;
   }
   #record-reminder-editor > summary {
@@ -223,7 +244,46 @@
     cursor: default;
     padding: 0 0 6px;
   }
+  .cr-picker {
+    position: relative;
+  }
+  #cr-choices {
+    position: absolute;
+    z-index: 2;
+    inset: calc(100% + 4px) 0 auto;
+    max-height: min(226px, 35vh);
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 5px;
+    box-shadow: 0 6px 17px #111c3822;
+    :is([role='option'], p) {
+      padding: 8px 10px;
+      line-height: 1.5;
+      border-radius: 6px;
+      overflow-wrap: anywhere;
+    }
+    [role='option'] {
+      cursor: pointer;
+    }
+    [role='option']:hover {
+      background: var(--cp-hover);
+    }
+    [aria-selected='true'] {
+      background: var(--cp-tint);
+      color: var(--accent);
+    }
+    p {
+      color: var(--muted);
+    }
+  }
+  #record-reminder-search[aria-invalid='true'] {
+    border-color: var(--cp-red);
+  }
   #record-reminder-form {
+    margin-top: 0;
     display: grid;
     gap: 12px;
     grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
@@ -239,9 +299,49 @@
   #record-reminder-form .field {
     display: grid;
     gap: 5px;
+    font: inherit;
+    color: var(--text);
+  }
+  #record-reminder-form .field > span,
+  .cr-picker label {
+    font-size: 0.98em;
+    font-weight: 550;
+    color: var(--text);
+  }
+  #record-reminder-form .check-row {
+    font: inherit;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    line-height: 1.5;
+    min-height: 24px;
+  }
+  #record-reminder-form .check-row span {
+    font-size: 1em;
+    color: inherit;
+  }
+  #record-reminder-form #record-reminder-fields {
+    margin-top: 8px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+    gap: 6px 8px;
   }
   #record-reminder-form :is(select, textarea, input:not([type='checkbox'])) {
     width: 100%;
+  }
+  #cr-time {
+    margin-top: -5px;
+  }
+  #cr-date-hint {
+    color: var(--cp-orange);
+  }
+  #cr-preview .reminder-message {
+    margin-top: 8px;
+  }
+  #cr-fields + p {
+    font-size: 0.93em;
+    line-height: 1.6;
   }
   #cr-time .cp-button {
     font-size: 0.91em;
@@ -253,13 +353,20 @@
     color: var(--accent);
   }
   .cr-save .btn-primary {
+    order: 1;
     background: var(--cp-primary);
     color: white;
     padding-inline: 14px;
   }
+  #record-reminder-editor:not([open]) ~ .cr-save {
+    display: none;
+  }
   .cr-save {
-    gap: 5px;
-    font-size: 0.94em;
+    position: static;
+    flex: none;
+    gap: 7px;
+    padding: 12px 20px;
+    font-size: 0.98em;
   }
   .cr-save .btn-secondary {
     margin-right: auto;
@@ -276,6 +383,18 @@
     bottom: 1px;
     right: 1px;
   }
+  @container cr (max-width:500px) {
+    .cr-save {
+      padding: 9px 14px;
+    }
+    .cr-save button {
+      white-space: normal;
+      padding: 5px 8px;
+    }
+    #record-reminder-editor {
+      padding: 12px 14px;
+    }
+  }
   @container cr (max-width:660px) {
     .cr-grid {
       grid-template-columns: 1fr;
@@ -286,7 +405,7 @@
       border-right: 0;
       border-bottom: 1px solid var(--line);
     }
-    .cr-grid:has(#record-reminder-editor[open]) {
+    &:not([data-mode='new']) .cr-grid:has(#record-reminder-editor[open]) {
       grid-template-rows: 0 1fr;
     }
     .cr-grid:has(#record-reminder-editor[open]) aside {
@@ -311,8 +430,19 @@
     #record-reminders-summary {
       padding-bottom: 4px;
     }
+  }
+  @container cr (max-width:440px) {
     #record-reminder-form .field {
       grid-column: 1/-1 !important;
+    }
+    .cr-save {
+      gap: 4px;
+    }
+    .cr-head h2 {
+      overflow-wrap: anywhere;
+    }
+    .cr-filter {
+      flex-wrap: wrap;
     }
   }
 }

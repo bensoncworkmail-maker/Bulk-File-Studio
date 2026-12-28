@@ -22,8 +22,16 @@
   const title = (e) => e.itemLabel || e.title;
   const clock = (e) =>
     e.at ? new Date(e.at).toLocaleTimeString('zh-Hant', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '';
-  const context = (e) => [e.sheet, e.master, e.itemLabel && e.title, e.label].filter(Boolean).join(' · ');
-  const uid = (e) => JSON.stringify([e.date, e.reminderId, e.recordId, e.label, e.itemLabel]);
+  const source = (e) => [...new Set([e.sheet, e.master, e.itemLabel && e.title].filter(Boolean))].join(' · ');
+  const context = (e) => [source(e), e.label].filter(Boolean).join(' · ');
+  const colors = ['kind', 'sheet', 'master'];
+  // Stable, theme-aware accents. The label and icon continue to identify the type.
+  function groupTone(key) {
+    let hash = 0;
+    for (const char of key) hash = (Math.imul(31, hash) + char.codePointAt(0)) >>> 0;
+    return ['var(--cp-blue)', 'var(--cp-teal)', 'var(--accent)', 'var(--cp-orange)'][hash % 4];
+  }
+  const uid = (e) => JSON.stringify([e.date, e.reminderId, e.recordId, e.label, e.itemLabel, e.occurrence]);
   function layout() {
     let data;
     try {
@@ -31,6 +39,7 @@
     } catch {}
     return {
       side: data?.side !== false,
+      colors: colors.includes(data?.colors) ? data.colors : colors[0],
       density: ['compact', 'normal', 'roomy'].includes(data?.density) ? data.density : 'normal',
       width: Number.isInteger(data?.width) && data.width >= 280 && data.width <= 2600 ? data.width : 0
     };
@@ -67,6 +76,7 @@
   const pill = (text, kind = '') => node('span', text, 'cp-pill ' + kind);
   const group = (cls = 'cp-line') => node('div', null, cls);
   function statusClass(el, e) {
+    if (e.tone && e.status !== 'fired') el.style.setProperty('--cp-tone', e.tone);
     el.dataset.eventKind = e.kind;
     el.dataset.due = String(e.status === 'fired');
     return el;
@@ -283,7 +293,8 @@
       const b = isBoard(),
         scope = prefs().calendarScope?.scope === 'selected' ? '指定表格範圍' : '所有表格',
         tally = n + (b ? ' 筆紀錄' : ' 項行程');
-      $('cp-tally').textContent = tally;
+      const filtered = b ? board.query.trim() || board.value !== null : hasFilter();
+      $('cp-tally').textContent = (filtered ? '符合 ' : b ? '' : '本月 ') + n + (b ? ' 筆' : ' 項');
       const filterCount = b
         ? Number(board.value !== null)
         : Number(!!filters.t) + Number(filters.kinds.size < 3) + Number(filters.sort !== 'time');
@@ -318,13 +329,31 @@
       openRecord(e.recordId);
     }
     const add = (id, date = current) => openRem({ recordId: id, newItem: true, date: isBoard() ? today() : date });
-    const eventHint = (e) => [clock(e), title(e), context(e)].filter(Boolean).join(' · ');
+    const hasFilter = () => !!(filters.query.trim() || filters.t || filters.kinds.size !== 3);
+    const message = (e) => reminders.get(e.reminderId)?.messageContent || records.get(e.recordId)?.notes || '';
+    const eventHint = (e) =>
+      [
+        title(e),
+        [e.date, clock(e), e.status === 'fired' && '待處理'].filter(Boolean).join(' · '),
+        context(e),
+        message(e).trim().slice(0, 160)
+      ]
+        .filter(Boolean)
+        .join('\n');
+    const visibleEvents = new Map();
+    function track(item, e) {
+      const key = uid(e);
+      visibleEvents.set(key, item);
+      item.dataset.selected = String(key === expanded);
+    }
+    function highlight() {
+      for (const [key, item] of visibleEvents) item.dataset.selected = String(key === expanded);
+    }
     function expandDetails(e, box) {
       const r = records.get(e.recordId),
         x = reminders.get(e.reminderId);
       const detail = node('div', null, 'cp-detail');
-      if (x?.messageContent || r?.notes)
-        detail.append(node('p', (x?.messageContent || r.notes).slice(0, 4000), 'cp-message'));
+      if (message(e)) detail.append(node('p', message(e).slice(0, 4000), 'cp-message'));
       if (x) {
         const actions = group('cp-line cp-actions'),
           mins = prefs().reminderSnoozeMinutes || 10;
@@ -345,7 +374,7 @@
         detail.append(actions);
       }
       const commands = group('cp-line cp-actions');
-      if (r) commands.append(button('開啟紀錄', () => visit(e), 'cp-link', 'external'));
+      if (r) commands.append(button('開啟紀錄', () => visit(e), 'cp-link cp-open-record', 'external'));
       if (x) commands.append(button('查看排程', () => openRem({ id: x.id }), 'cp-link', 'bell'));
       else if (r) commands.append(button('設定提醒', () => add(r.id, e.date), 'cp-link', 'bell'));
       detail.append(commands);
@@ -378,7 +407,13 @@
         heading,
         node(
           'p',
-          events.length + ' 項行程　·　' + all.length + ' 項全天　·　' + timed.length + ' 項提醒',
+          all.length && timed.length
+            ? events.length + ' 項行程'
+            : all.length
+              ? all.length + ' 項全天行程'
+              : timed.length
+                ? timed.length + ' 項提醒'
+                : '',
           'cp-sub cp-date-summary'
         ),
         body
@@ -387,52 +422,69 @@
       if (!events.length) {
         body.append(
           empty(
-            '這一天沒有符合條件的行程。',
-            '可選擇其他日期，或新增提醒。',
-            button('新增提醒', () => add(), 'cp-button', 'plus')
+            hasFilter() ? '這一天沒有符合條件的行程' : '這一天沒有行程',
+            hasFilter() ? '可調整搜尋或篩選條件。' : '',
+            hasFilter()
+              ? button('清除篩選', reset, 'cp-button', 'refresh')
+              : button('新增提醒', () => add(), 'cp-button', 'plus')
           )
         );
         return;
       }
-      const eventsByDisplay = [...timed, ...all];
+      // Keep the same button through expansion so the second click can open the source.
+      const entries = [];
+      const sync = () => {
+        highlight();
+        for (const entry of entries) entry();
+      };
       for (const [caption, items] of [
         ['提醒', timed],
         ['全天', all]
       ]) {
         if (!items.length) continue;
-        body.append(node('h3', caption + '　' + items.length, 'cp-group-label'));
+        if (timed.length && all.length) body.append(node('h3', caption + '　' + items.length, 'cp-group-label'));
         for (const e of items) {
-          const row = statusClass(node('article', null, 'cp-entry'), e),
-            show = uid(e) === expanded;
-          const top = group('cp-line cp-entry-head'),
-            toggle = icon(show ? 'up' : 'down', show ? '收合詳情' : '展開詳情', () => {
-              expanded = show ? '' : uid(e);
-              const y = body.scrollTop;
-              agenda(container, asDialog);
-              container.querySelector('.cp-agenda-body').scrollTop = y;
-              const next = container.querySelectorAll('.cp-entry')[eventsByDisplay.indexOf(e)];
-              next?.querySelector('button')?.focus({ preventScroll: true });
-              next?.scrollIntoView({ block: 'nearest' });
-            });
-
-          toggle.setAttribute('aria-expanded', String(show));
-          row.dataset.open = String(show);
+          const row = statusClass(node('article', null, 'cp-entry'), e);
+          const key = uid(e),
+            top = node('button', null, 'cp-line cp-entry-head productivity-event');
+          top.type = 'button';
+          top.title = e.standalone ? '按一下展開，按兩下查看排程' : '按一下展開，按兩下開啟紀錄';
           const mark = addIcon(node('span', null, 'cp-tile'), symbols[e.kind]);
-          const content = group('cp-entry-text');
-          const meta = node('span', e.at ? clock(e) : e.kind === 'timeline' ? '時間軸' : e.label, 'cp-meta');
+          const content = node('span', null, 'cp-entry-text');
+          content.append(node('strong', title(e)), node('small', source(e)));
+          const meta = node(
+            'span',
+            e.at ? clock(e) + ' · 提醒' : e.kind === 'timeline' ? '時間軸 · ' + e.label : e.label,
+            'cp-meta'
+          );
           if (e.status === 'fired') meta.append(pill('待處理', 'cp-due'));
-          if (e.at && e.status !== 'fired') meta.append(node('span', '提醒'));
-          const open = button(title(e), () => visit(e), 'productivity-event');
-          open.title = eventHint(e);
-          open.setAttribute('aria-label', (e.standalone ? '查看排程' : '開啟紀錄') + ' · ' + eventHint(e));
-          open.append(node('small', context(e)));
-          content.append(meta, open);
-          top.append(mark, content, toggle);
-          top.addEventListener('click', (ev) => {
-            if (!ev.target.closest('button')) toggle.click();
-          });
+          content.append(meta);
+          const note = node('span', message(e).trim().slice(0, 160), 'cp-excerpt');
+          if (note.textContent) content.append(note);
+          const arrow = addIcon(node('span', null, 'cp-chevron'), 'down', 15);
+          top.append(mark, content, arrow);
           row.append(top);
-          if (show) expandDetails(e, row);
+          const refreshRow = () => {
+            const show = expanded === key;
+            if (row.dataset.open === String(show)) return;
+            row.dataset.open = String(show);
+            top.setAttribute('aria-expanded', String(show));
+            note.hidden = show;
+            if (show) expandDetails(e, row);
+            else {
+              const detail = row.querySelector('.cp-detail');
+              if (detail) detail.remove();
+            }
+          };
+          entries.push(refreshRow);
+          refreshRow();
+          top.addEventListener('click', (ev) => {
+            if (ev.detail > 1) return;
+            expanded = expanded === key ? '' : key;
+            sync();
+            top.scrollIntoView({ block: 'nearest' });
+          });
+          top.addEventListener('dblclick', () => visit(e));
           body.append(row);
         }
       }
@@ -443,6 +495,9 @@
       if (action) el.append(action);
       return el;
     }
+    dialog.addEventListener('close', () => {
+      if (activeDay && !isBoard()) agenda(activeDay.panel);
+    });
     function showDialog() {
       agenda(dialog, true);
       if (!dialog.open) dialog.showModal();
@@ -501,7 +556,13 @@
           title(a).localeCompare(title(b), 'zh-Hant')
       );
       grouped = new Map();
+      const occurrences = new Map();
       for (const e of result) {
+        const base = uid(e);
+        e.occurrence = occurrences.get(base) || 0;
+        occurrences.set(base, e.occurrence + 1);
+        if (config.colors !== 'kind')
+          e.tone = groupTone(config.colors === 'sheet' ? e.sheetId : e.master || e.title || 'draft');
         if (!grouped.has(e.date)) grouped.set(e.date, []);
         grouped.get(e.date).push(e);
       }
@@ -510,9 +571,9 @@
     }
     function listItem(e) {
       const b = button(title(e), () => selectDay(e.date, uid(e)), 'cp-list-item');
-      b.dataset.selected = String(expanded === uid(e));
+      track(b, e);
       b.title = eventHint(e);
-      b.setAttribute('aria-label', eventHint(e));
+      b.setAttribute('aria-label', [title(e), clock(e), context(e)].filter(Boolean).join(' · '));
       b.append(node('small', [clock(e), context(e)].filter(Boolean).join(' · ')));
       b.prepend(addIcon(node('span', null, 'cp-tile'), symbols[e.kind]));
       if (e.status === 'fired') b.append(pill('待處理', 'cp-due'));
@@ -567,6 +628,7 @@
         cell.append(head);
         for (const e of events.slice(0, limit)) {
           const item = statusClass(node('span', null, 'planning-day-preview'), e);
+          track(item, e);
           item.title = eventHint(e);
           const name = node('span', title(e), 'planning-day-title');
           if (e.at) addIcon(name, e.status === 'fired' ? 'warn' : 'bell', 12);
@@ -614,6 +676,7 @@
     function renderCalendar() {
       const y = root.querySelector('.productivity-month')?.scrollTop || root.querySelector('.cp-list')?.scrollTop || 0;
       root.replaceChildren();
+      visibleEvents.clear();
       calendarCells = new Map();
       activeDay = null;
       if (!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(month.value)) {
@@ -638,7 +701,7 @@
       panel.setAttribute('aria-label', '所選日期的行程');
       const content = mode === 'calendar' ? grid() : list();
       if (!events.length) {
-        const filtered = !!filters.query || filters.t || filters.kinds.size !== 3;
+        const filtered = hasFilter();
         const action = filtered
           ? button('清除篩選', reset, 'cp-link')
           : button('日曆範圍設定', () => settings('planning'), 'cp-link');
@@ -673,10 +736,7 @@
             cell.scrollIntoView({ block: 'nearest' });
           }
         }
-        if (mode === 'list') {
-          for (const [index, b] of [...content.querySelectorAll('.cp-list-item')].entries())
-            b.dataset.selected = String(uid(events[index]) === expanded);
-        }
+        highlight();
         agenda(panel);
         update();
       }
@@ -959,8 +1019,12 @@
       $('cp-undo').hidden =
         !b || !lastMove || lastMove.revision !== state.workspace.revision || lastMove.fieldId !== board.key;
       side.replaceChildren();
-      if (b) renderBoard();
-      else renderCalendar();
+      if (b) {
+        activeDay = null;
+        split = null;
+        visibleEvents.clear();
+        renderBoard();
+      } else renderCalendar();
       side.scrollTop = scroll;
     }
     function reset() {
@@ -1082,48 +1146,71 @@
         )
       );
     }
-    function displayDialog() {
-      const body = group('cp-pop-body'),
-        density = node('select');
-      opts(
-        density,
-        [
-          ['compact', '精簡'],
-          ['normal', '標準'],
-          ['roomy', '詳細']
-        ],
-        config.density
-      );
-      const line = node('label', '內容密度');
-      line.append(density);
-      body.append(
-        line,
-        button(
-          '還原詳情面板寬度',
-          () => {
-            config.width = 0;
-            remember();
-            split?.();
-            options.close();
-          },
-          'cp-button',
-          'refresh'
-        )
-      );
-      for (const [id, name] of [
-        ['planning', '日曆範圍與顯示'],
-        ['reminders', '提醒排程設定'],
-        ['floating', '浮動工具設定'],
-        ['shortcuts', '快捷鍵設定'],
-        ['appearance', '外觀與視窗尺寸']
-      ])
-        body.append(button(name, () => settings(id), 'cp-link', 'settings'));
-      pop('檢視選項', body, () => {
-        config.density = density.value;
+    const view = $('cp-view'),
+      moreMenu = $('cp-more-menu');
+    function syncDisplay() {
+      $('cp-density').value = config.density;
+      $('cp-colors').value = config.colors;
+      $('cp-master').checked = window.settingsUI?.get?.().planningDayShowMaster === true;
+      $('cp-count').checked = prefs().calendarShowCount !== false;
+      $('cp-count').disabled = prefs().calendarEventLimit === 0;
+      $('cp-count').title = $('cp-count').disabled ? '只顯示數量的模式會保留每日總數' : '';
+      $('cp-agenda').checked = !collapsed && prefs().calendarShowAgenda !== false;
+    }
+    view.addEventListener('beforetoggle', (e) => {
+      if (e.newState === 'open') syncDisplay();
+    });
+    for (const [id, key, values] of [
+      ['cp-density', 'density', ['compact', 'normal', 'roomy']],
+      ['cp-colors', 'colors', colors]
+    ]) {
+      $(id).addEventListener('change', () => {
+        if (!values.includes($(id).value)) return;
+        config[key] = $(id).value;
         remember();
         render();
       });
     }
+    $('cp-master').addEventListener('change', () =>
+      window.settingsUI.update({ planningDayShowMaster: $('cp-master').checked })
+    );
+    for (const [id, key] of [
+      ['cp-count', 'calendarShowCount'],
+      ['cp-agenda', 'calendarShowAgenda']
+    ]) {
+      const control = $(id);
+      control.addEventListener('change', async () => {
+        const value = control.checked;
+        control.disabled = true;
+        try {
+          if (key === 'calendarShowAgenda' && value && prefs().calendarShowAgenda !== false) {
+            collapsed = false;
+            activeDay?.update();
+            return;
+          }
+          const result = await window.desktopAPI.configure({ [key]: value });
+          if (key === 'calendarShowAgenda' && value) collapsed = false;
+          // Native settings changes are also broadcast to the settings page and floating tools.
+          if (result?.settings) state.preferences = result.settings;
+          render();
+        } catch (error) {
+          report(error.message || String(error));
+        } finally {
+          control.disabled = false;
+          syncDisplay();
+        }
+      });
+    }
+    bind('cp-reset-width', 'refresh', () => {
+      config.width = 0;
+      remember();
+      split?.();
+      view.hidePopover();
+    });
+    bind('cp-advanced', 'settings', () => {
+      view.hidePopover();
+      settings('planning');
+    });
     function keys() {
       const body = group('cp-pop-body');
       for (const [name, short] of [
@@ -1184,13 +1271,14 @@
     bind('cp-hide', 'left', () => collapseSide(false));
     bind('cp-keys', 'key', keys);
     bind('planning-settings', 'settings', () => settings('planning'));
-    bind('planning-overlay', 'float');
+    bind('cp-more', 'more');
+    bind('planning-overlay', 'float', () => moreMenu.hidePopover());
     bind('cp-reminders', 'bell', () => openRem());
     bind('cp-add', 'plus', () => add());
     bind('planning-month-prev', 'prev', () => jump(-1), true);
     bind('planning-month-next', 'next', () => jump(1), true);
     bind('cp-filter', 'filter', filtersDialog);
-    bind('cp-display', 'sliders', displayDialog);
+    bind('cp-display', 'sliders');
     bind('cp-refresh', 'refresh', refresh);
     $('cp-undo').addEventListener('click', () => {
       if (lastMove) return changeStatus(lastMove, lastMove.restore, true);
@@ -1229,6 +1317,7 @@
         document.querySelector('dialog[open]')
       )
         return;
+      if (view.matches(':popover-open') || moreMenu.matches(':popover-open')) return;
       const k = e.key;
       if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'f' && !e.altKey && !e.shiftKey) {
         e.preventDefault();

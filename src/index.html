@@ -864,7 +864,10 @@
               <button type="button" id="planning-board-mode" aria-pressed="false">看板</button>
             </div>
             <span class="cp-grow"></span>
-            <button id="planning-overlay" class="cp-command" type="button" title="浮動日曆">浮動日曆</button>
+            <button id="cp-more" class="cp-command" type="button" title="更多日曆操作" aria-label="更多日曆操作" popovertarget="cp-more-menu">更多</button>
+            <div id="cp-more-menu" class="cp-flyout" popover="auto" role="group" aria-label="更多日曆操作">
+              <button id="planning-overlay" type="button" title="浮動日曆">浮動日曆</button>
+            </div>
             <button id="cp-reminders" class="cp-command" type="button" title="提醒排程">提醒排程</button>
             <button id="cp-add" type="button" class="cp-primary" title="新增提醒">新增提醒</button>
           </div>
@@ -881,8 +884,18 @@
             <span class="cp-grow"></span>
             <div class="cp-search"><input id="planning-query" type="search" maxlength="256" placeholder="搜尋行程、表格或主紀錄…" aria-label="搜尋行程或紀錄"><kbd>Ctrl + F</kbd></div>
             <button type="button" id="cp-filter" class="cp-button" title="篩選">篩選</button>
-            <button type="button" id="cp-display" class="cp-icon cp-button" title="檢視選項" aria-label="檢視選項"></button>
+            <button type="button" id="cp-display" popovertarget="cp-view" class="cp-icon cp-button" title="檢視選項" aria-label="檢視選項"></button>
           </header>
+          <section id="cp-view" popover="auto" class="cp-flyout" aria-label="檢視選項">
+            <h2>檢視選項</h2>
+            <label>內容密度<select id="cp-density"><option value="compact">精簡</option><option value="normal">標準</option><option value="roomy">詳細</option></select></label>
+            <label class="cp-calendar-only">行程顏色<select id="cp-colors"><option value="kind">依行程類型</option><option value="sheet">依表格</option><option value="master">依主紀錄</option></select></label>
+            <label class="cp-calendar-only"><input type="checkbox" id="cp-master">顯示主紀錄名稱</label>
+            <label class="cp-calendar-only"><input type="checkbox" id="cp-count">顯示每日行程數量</label>
+            <label class="cp-calendar-only"><input type="checkbox" id="cp-agenda">顯示行程詳情</label>
+            <button id="cp-reset-width" type="button" class="cp-calendar-only">還原詳情面板寬度</button>
+            <button id="cp-advanced" class="cp-link" type="button">日曆與看板設定</button>
+          </section>
           <div id="planning-content"></div>
         </section>
         <footer class="cp-foot cp-line"><span id="cp-scope"></span><span id="planning-status" role="status"></span><button type="button" id="cp-undo" hidden>復原</button><span class="cp-grow"></span><span id="cp-hints"></span><button type="button" id="cp-refresh" title="重新整理" aria-label="重新整理" class="cp-icon"></button></footer>
@@ -3725,8 +3738,26 @@
           <div id="cr-detail"></div>
           <details id="record-reminder-editor" hidden>
             <summary id="cr-heading">新增／編輯提醒</summary>
-            <form id="record-reminder-form"><input id="record-reminder-search" type="search" aria-label="搜尋紀錄與表格" placeholder="搜尋紀錄與表格…"><label class="field"><span>紀錄</span><select id="record-reminder-record" required></select></label><label class="field"><span>提醒時間（本機時間）</span><input id="record-reminder-at" type="datetime-local" required></label><div id="cr-time"></div><label class="field"><span>重複</span><select id="record-reminder-repeat"><option value="none">一次</option><option value="daily">每天（完成後排下一次）</option><option value="weekly">每週（完成後排下一次）</option></select></label><label class="field"><span>提醒方式</span><select id="record-reminder-delivery"><option value="default">依設定頁</option><option value="notification">系統通知</option><option value="overlay">程式內彈窗</option><option value="both">通知與彈窗</option><option value="attention">強提醒（獨立置頂視窗＋提示音）</option></select></label><label class="field"><span>自訂提醒訊息（選填）</span><textarea id="record-reminder-message" maxlength="1000" rows="3" placeholder="例如：請聯絡客戶確認交付日期"></textarea></label><label class="check-row"><input id="record-reminder-include-notes" type="checkbox"><span>包含紀錄筆記</span></label><details><summary>選擇要顯示的表格欄位（例如備註）</summary><div id="record-reminder-fields"></div></details><p class="notes-hint">最多選 20 個欄位。筆記與欄位使用當時最新內容，也會顯示在 Windows 通知。</p><details><summary>訊息預覽</summary><p id="record-reminder-message-preview" class="reminder-message"></p></details><div class="cr-save"><button class="btn btn-secondary" id="cr-back" type="button">取消</button><button id="record-reminder-new" class="btn btn-ghost" type="button">新增另一個</button><button class="btn cp-button" id="cr-save-more" type="submit">儲存並新增另一個</button><button class="btn btn-primary" type="submit">儲存提醒</button></div></form>
+            <form id="record-reminder-form">
+              <div class="field cr-picker">
+                <label for="record-reminder-search">關聯紀錄</label>
+                <input id="record-reminder-record" type="hidden">
+                <input id="record-reminder-search" type="search" placeholder="搜尋並選取紀錄、表格或主紀錄…" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-required="true" aria-controls="cr-choices" autocomplete="off">
+                <div id="cr-choices" role="listbox" aria-label="可選紀錄" hidden></div>
+              </div>
+              <label class="field"><span>提醒時間（本機時間）</span><input id="record-reminder-at" type="datetime-local" required></label>
+              <div id="cr-time" role="group" aria-label="快速設定時間"></div>
+              <p id="cr-date-hint" class="cr-help" hidden></p>
+              <label class="field"><span>重複</span><select id="record-reminder-repeat"><option value="none">一次</option><option value="daily">每天（完成後排下一次）</option><option value="weekly">每週（完成後排下一次）</option></select></label>
+              <label class="field"><span>提醒方式</span><select id="record-reminder-delivery"><option value="default">依設定頁</option><option value="notification">系統通知</option><option value="overlay">程式內彈窗</option><option value="both">通知與彈窗</option><option value="attention">強提醒（獨立置頂視窗＋提示音）</option></select></label>
+              <label class="field"><span>自訂提醒訊息（選填）</span><textarea id="record-reminder-message" maxlength="1000" rows="3" placeholder="例如：請聯絡客戶確認交付日期"></textarea></label>
+              <label class="check-row"><input id="record-reminder-include-notes" type="checkbox"><span>包含紀錄筆記</span></label>
+              <details id="cr-fields"><summary>選擇通知欄位（最多 20 個）</summary><div id="record-reminder-fields"></div></details>
+              <p class="cr-help">所選的筆記及欄位會使用提醒當時的最新內容，並顯示在 Windows 通知中。</p>
+              <details id="cr-preview"><summary>訊息預覽</summary><p id="record-reminder-message-preview" class="reminder-message"></p></details>
+            </form>
           </details>
+          <div class="cr-save"><button class="btn btn-secondary" id="cr-back" type="button">取消</button><button id="record-reminder-new" class="btn btn-ghost" type="button">新增另一個</button><button class="btn btn-primary" type="submit" form="record-reminder-form">儲存提醒</button><button class="btn cp-button" id="cr-save-more" type="submit" form="record-reminder-form">儲存並新增另一個</button></div>
           <p id="record-reminder-status" role="status"></p>
         </section>
       </div>

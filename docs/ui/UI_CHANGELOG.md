@@ -8,6 +8,10 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-28|v1.216.1|planning-calendar-mode|DS14、DS15、DS16、DS17、DS18、DS19、DS20、DS25、DS26、DS27、DS33、DS38、DS43、DS45、DS50、DS54|精簡工具列，從更多開啟浮動日曆。整合行程選取、摘要、著色與即時檢視選項。|[CA01～CA24 驗收矩陣](PLANNING_2161.md) · PR #201|
+|2026-12-28|v1.216.1|planning-board-mode|DS14、DS17、DS19、DS25、DS42、DS43、DS44、DS50|看板共用次要入口、密度和單欄新增提醒，原有欄位切換、移動與復原保持獨立。|[CA01～CA24 驗收矩陣](PLANNING_2161.md) · PR #201|
+|2026-12-28|v1.216.1|settings-tab-planning|DS18、DS33、DS54、DS55、DS60、DS65|快速檢視選項直接使用現有主紀錄、每日數量及詳情偏好，保留完整設定頁。|[CA01～CA24 驗收矩陣](PLANNING_2161.md) · PR #201|
+|2026-12-28|v1.216.1|settings-tab-reminders|DS10、DS19、DS20、DS31、DS32、DS33、DS38、DS52、DS55、DS56、DS58、DS59、DS60、DS64、DS65|分開單欄新增與雙欄管理，關聯紀錄須明確選取。保留通知設定、預覽、延後及循環。|[CA01～CA24 驗收矩陣](PLANNING_2161.md) · PR #201|
 |2026-12-28|v1.216.0|planning-calendar-mode|DS15、DS16、DS19、DS20、DS26、DS33、DS45、DS50、DS54|整合月曆與行程清單。可切換來源、篩選、調寬詳情及處理提醒。|[日曆及看板驗收矩陣](PLANNING_2160.md) · PR #201|
 |2026-12-28|v1.216.0|planning-board-mode|DS26、DS42、DS43、DS44、DS50|看板支援狀態專注、拖曳取消、鍵盤移動與版本保護復原。|[日曆及看板驗收矩陣](PLANNING_2160.md) · PR #201|
 |2026-12-28|v1.216.0|tool-overlay.html|DS19、DS20、DS26、DS33、DS45、DS50、DS54、DS65|浮動日曆整合月曆、行程清單、看板、分頁和主視窗定位。|[日曆及看板驗收矩陣](PLANNING_2160.md) · PR #201|
