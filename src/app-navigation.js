@@ -59,7 +59,7 @@
   function filterMore(group='全部'){
    const keys=model.categories[group];let shown=0;
    for(const [key,tab] of tabs){
-    tab.hidden=menu.contains(tab)&&(key==='rules'||(Boolean(keys)&&!keys.includes(key)));
+    tab.hidden=menu.contains(tab)&&(['rules','repair'].includes(key)||(Boolean(keys)&&!keys.includes(key)));
     if(menu.contains(tab)&&!tab.hidden)shown++;
    }
    for(const button of filters.children)button.setAttribute('aria-pressed',String(button.textContent===group));
@@ -91,7 +91,7 @@
    if(!more.contains(event.target))closeMore(menu.contains(document.activeElement));
   });
 
-  const menuTarget=view=>view==='rules'&&menu.contains(tabs.get('rules'))?'rename':view;
+  const menuTarget=view=>['rules','repair'].includes(view)&&menu.contains(tabs.get(view))?'rename':view;
   function updateActive(view){
    if(!view)return;
    const navTab=PAGES[menuTarget(view)].tab;
@@ -108,7 +108,7 @@
    const label=active?(current==='logs'?'紀錄瀏覽':current==='file-compare'?'檔案比較':model.PAGES[target]):'更多';
    const text=toggle.querySelector?.('.nav-label')||toggle;
    if(text.childNodes)for(const child of text.childNodes)if(child.nodeType===3&&child.textContent.trim()){child.textContent=label;break;}
-   toggle.setAttribute('aria-label',active?'更多頁面，目前頁面：'+label+(current==='rules'?' · 整理規則':''):'更多頁面');
+   toggle.setAttribute('aria-label',active?'更多頁面，目前頁面：'+label+(current==='rules'?' · 整理規則':current==='repair'?' · 批次修復路徑':''):'更多頁面');
   }
   function configure(value){
    const {order,collapsed}=model.normalize(value);
@@ -146,6 +146,7 @@
    updateActive(view);
    document.getElementById('search-view-global')?.setAttribute('aria-pressed',String(view==='search'));
    document.getElementById('search-view-logs')?.setAttribute('aria-pressed',String(view==='logs'));
+   document.getElementById('ft-repair-tab')?.setAttribute('aria-pressed',String(view==='repair'));
    document.getElementById('file-mode-rename')?.setAttribute('aria-pressed',String(view==='rename'));
    document.getElementById('file-compare-rules-link')?.setAttribute('aria-pressed',String(view==='rules'));
    if(current==='rules'&&view!=='rules')document.getElementById('file-tool-modes')?.dispatchEvent?.(new Event('leave-rules'));

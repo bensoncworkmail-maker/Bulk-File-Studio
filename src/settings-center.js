@@ -96,12 +96,12 @@
     window.addEventListener('resize', closer);
   }
   const sections = [
-    ['資料管理', 'data', 'sharing'],
-    ['一般', 'home', 'appearance', 'system'],
-    ['工作區工具', 'notes', 'favorites', 'search', 'workspace', 'text-compare'],
-    ['日曆提醒', 'planning', 'reminders'],
-    ['文字工具', 'snippets', 'draft', 'prompt-builder'],
+    ['一般', 'appearance', 'home', 'system'],
+    ['工作區與檔案', 'notes', 'favorites', 'search', 'workspace', 'text-compare'],
     ['快捷操作', 'shortcuts', 'floating', 'stickers'],
+    ['日曆與提醒', 'planning', 'reminders'],
+    ['文字工具', 'snippets', 'draft', 'prompt-builder'],
+    ['資料管理', 'sharing', 'data'],
   ];
   const icons = {
     data: 'db',
@@ -127,7 +127,7 @@
     appearance: ['介面樣式', '導覽列與更多', '視窗版面', '外觀與閱讀'],
     notes: ['文件預覽', '鍵盤操作', '工作區版面', '卡片顯示', '搜尋', '紀錄操作', '顯示項目'],
     search: ['浮動搜尋', '條件與日期', '表格快捷', '面板預設', '搜尋來源', '關聯與比對'],
-    workspace: ['ZIP 工具', '改名校驗', '工作區與清單', '重新命名', '副檔名'],
+    workspace: ['ZIP 工具', '改名校驗', '工作區與清單', '重新命名'],
     floating: ['工具列', '視窗行為', '快捷動作', '拖放', '獨立視窗'],
     planning: ['日曆／看板', '紀錄瀏覽'],
     stickers: ['管理便條', '外觀與釘選來源'],
@@ -147,9 +147,14 @@
     snippets: ['shortcuts', 'floating'],
     floating: ['shortcuts', 'search'],
     stickers: ['floating', 'draft'],
+    shortcuts: ['floating', 'prompt-builder', 'snippets'],
+    draft: ['stickers', 'shortcuts'],
+    'prompt-builder': ['shortcuts', 'floating'],
+    'text-compare': ['workspace', 'appearance'],
   };
   const unapplied = new Set();
-  let reveal = () => {},
+  let resetLayout = () => {},
+    reveal = () => {},
     share = () => {},
     refresh = () => {},
     paintPending = () => {};
@@ -236,7 +241,8 @@
         ),
       'sc-icon sc-index'
     );
-    indexButton.textContent = String(catalog.length);
+    indexButton.append(String(catalog.length), icon('down', 13));
+    indexButton.setAttribute('aria-haspopup', 'true');
     title.firstElementChild.append(indexButton);
     head.prepend(expand);
     title.append(collapse);
@@ -271,17 +277,26 @@
     bar.append(scopeBtn, hint, results);
     scope.hidden = true;
     $('settings-about').prepend(icon('info'));
+    const layout = window.settingsLayout.mount({ side, head, main, footer, sections });
     for (const [category, ...ids] of sections) {
       const group = el('div', 'sc-category'),
         list = el('div');
       group.setAttribute('role', 'presentation');
-      const heading = btn(category, null, () => toggle(list.hidden), 'sc-section');
+      const heading = btn(
+        category,
+        null,
+        () => {
+          toggle(list.hidden);
+          layout.fold(ids[0], list.hidden);
+        },
+        'sc-section'
+      );
       heading.append(icon('down', 14));
       function toggle(open) {
         list.hidden = !open;
         heading.setAttribute('aria-expanded', String(open));
       }
-      toggle(true);
+      toggle(!layout.folded(ids[0]));
       group.append(heading, list);
       nav.append(group);
       for (const id of ids) {
@@ -298,11 +313,12 @@
         });
         const items = [...panel(id).querySelectorAll('.settings-card')];
         cards.set(id, items);
+        positions.set(id, layout.position(id, items.length));
         for (const [idx, card] of items.entries()) {
           card.classList.add('sc-paper');
           card.id ||= `sc-card-${id}-${idx}`;
           const manual = card.querySelector(
-            '#settings-main-size-apply,#calendar-scope-save,#log-settings-save,#criteria-apply,#sticker-settings-save,#snippet-picker-save,#btn-everything-save,#quick-action-save'
+            '#settings-main-size-apply,#calendar-scope-save,#log-settings-save,#criteria-apply,#floating-date-save,#table-preset-save,#sticker-settings-save,#snippet-picker-save,#btn-everything-save,#quick-action-save'
           );
           if (manual) card.dataset.scApply = manual.id;
           if (!['data', 'sharing', 'shortcuts'].includes(id) && card.id !== 'workspace-appearance') {
@@ -339,7 +355,7 @@
     tabs.setAttribute('aria-label', '分類內設定');
     head.after(tabs);
     const actions = el('div', 'sc-actions');
-    head.append(actions);
+    head.querySelector('.sc-rail-toggle').before(actions);
     const reset = $('settings-reset-category'),
       backupActions = $('sc-backup-actions');
     $('backup-import').prepend(icon('upload'));
@@ -350,6 +366,15 @@
     const preview = el('div', 'sc-paper sc-summary'),
       links = el('div', 'sc-paper sc-links');
     rail.append(preview, links);
+    resetLayout = (scope) => {
+      if (scope !== 'all' && scope !== 'appearance') return;
+      layout.reset();
+      for (const [id, open] of groups) {
+        open(true);
+        positions.set(id, 0);
+      }
+      if (current) selectCard(0);
+    };
     const groupName = $('settings-group-title'),
       desc = $('settings-group-description');
     const changes = btn(
@@ -378,6 +403,7 @@
     );
     $('settings-save-status').before(changes);
     paintPending = () => {
+      schedule();
       changes.hidden = !unapplied.size;
       changes.replaceChildren(icon('pen', 14), document.createTextNode(unapplied.size + ' 項待套用'));
       for (const card of page.querySelectorAll('[data-sc-apply]')) {
@@ -615,48 +641,135 @@
           if (key === shareTicket) rows.textContent = e.message;
         });
     }
+    // Read only the controls that contribute to this view. Never echo form drafts, user paths or filters.
     function summaryView() {
       if (!active || rail.hidden || page.classList.contains('hidden')) return;
-      preview.replaceChildren(el('h3', '', current === 'appearance' ? '外觀預覽' : '目前設定'));
-      const sample = el('div', 'sc-sample');
+      const p = window.settingsUI.get(),
+        c = window.studioSettingsCatalog;
+      const control = (k) => $(c.controls[k] || c.nativeControls[k]);
+      const value = (k) => {
+        const n = control(k);
+        return n?.type === 'checkbox'
+          ? n.checked
+            ? '開啟'
+            : '關閉'
+          : n?.selectedOptions?.[0]?.textContent || n?.value || '—';
+      };
+      const block = el('div', 'sc-sample'),
+        list = el('dl', 'sc-list');
+      const row = (label, txt) => list.append(el('dt', '', label), el('dd', '', txt));
+      const sample = (name, entries) => {
+        block.append(icon(icons[current], 20), el('strong', '', name));
+        const grid = el('div', 'sc-mini');
+        for (const [label, txt] of entries) grid.append(el('span', '', label), el('span', '', txt));
+        block.append(grid);
+      };
+      let title = '使用說明',
+        hint = meta(current).description;
       if (current === 'appearance') {
-        sample.append(icon('layers', 22), el('strong', '', 'Bulk File Studio'));
-        const example = el('div', 'sc-mini');
-        for (const [name, symbol] of [
-          ['工作區', 'ws'],
-          ['客戶資料', 'folder'],
-          ['收藏', 'star'],
-          ['文件位置', 'file'],
-          ['搜尋', 'search'],
-          ['合約', 'sheet'],
+        title = '外觀預覽';
+        const cfg = p.notesWorkspace,
+          modern = cfg.profile === 'new';
+        const side = cfg[modern ? 'sideDensity' : 'legacyDensity'] ?? (modern ? 1 : 2);
+        sample(modern ? '現代介面' : cfg.profile === 'classic' ? '經典介面' : '原有介面', [
+          ['工作區', '客戶資料'],
+          ['收藏', '文件位置'],
+          ['搜尋', '合約'],
+        ]);
+        block.dataset.density = p.density;
+        block.style.setProperty('--preview-side', [34, 40, 46][side] + 'px');
+        block.style.fontSize = p.fontSize + 'px';
+        row('主題', value('theme'));
+        row('介面字級', p.fontSize + ' px');
+        if (modern || cfg.profile === 'classic') row('側欄密度', ['精簡', '標準', '舒適'][side]);
+        hint = '示意內容隨主題、字級與密度更新。兩種介面各自保留側欄偏好。';
+      } else if (current === 'notes') {
+        title = '工作區預覽';
+        const mode = value('notesMasterView');
+        sample(mode + ' · 主表', [
+          ['客戶', '年度合約'],
+          ['專案', p.notesCardShowDate ? '跟進日期' : '進行中'],
+        ]);
+        block.dataset.density = p.notesCompact ? 'compact' : 'standard';
+        row('側欄', value('notesPanelView'));
+        row('每頁筆數', p.notesPageSize + ' 筆');
+        row('預設卡片寬度', p.notesCardMaxWidth + ' px');
+        hint = '個別表格的顯示設定優先。可從卡片設定恢復全域排列與寬度。';
+      } else if (current === 'shortcuts') {
+        title = '快捷鍵狀態';
+        const stats = $('shortcut-overview-count').dataset;
+        row('已設定', (stats.assigned || 0) + ' / ' + (stats.total || 0));
+        row('衝突', (stats.conflicts || 0) + ' 組');
+        row('專注模式', value('focusMode'));
+        row('專注時保留', (stats.kept || 0) + ' 個');
+        hint = active.contains($('shortcut-settings'))
+          ? '收藏快捷鍵只在收藏頁生效。按下組合鍵會自動儲存，Backspace 清除，Tab 移至下一項。'
+          : '全域按鍵須保持程式執行。錄製時 Backspace 清除，Esc 取消，Tab 移至下一項。';
+      } else if (current === 'search') {
+        title = '搜尋預設';
+        const sources = window.searchCriteriaModel.SOURCES.filter((k) => p['search' + k[0].toUpperCase() + k.slice(1)]);
+        row('啟用來源', sources.length + ' / ' + window.searchCriteriaModel.SOURCES.length);
+        row('每頁結果', p.searchPageSize + ' 筆');
+        row('文字摘要', p.searchSnippetLength + ' 字');
+        row('比對方式', value('searchMatch'));
+        hint = '主視窗可暫時調整搜尋條件。浮動面板另有記憶與快捷設定。';
+      } else if (current === 'floating') {
+        title = '浮動工具預覽';
+        block.classList.add('sc-float-demo');
+        for (const [ic, label, key] of [
+          ['search', '搜尋', 'floatingGlobalSearch'],
+          ['star', '快捷', 'floatingShowQuickActions'],
+          ['key', '專注', 'floatingShowFocusButton'],
         ]) {
-          const item = el('span');
-          item.append(icon(symbol, 14), document.createTextNode(name));
-          example.append(item);
+          if (!control(key).checked) continue;
+          const n = el('span');
+          n.append(icon(ic), document.createTextNode(label));
+          block.append(n);
         }
-        sample.append(example);
-        preview.append(sample);
+        row('置頂', value('floatingOnTop'));
+        row('不透明度', value('floatingOpacity') + '%');
+        row('收合寬度', value('floatingCollapsedWidth') + ' px');
+        hint = '啟用的功能示意。獨立視窗可分別調整尺寸。';
+      } else if (current === 'planning') {
+        title = '月曆預覽';
+        const days = el('div', 'sc-week');
+        const monday = control('calendarWeekStart').value === '1';
+        for (const w of monday ? '一二三四五六日' : '日一二三四五六') days.append(el('small', '', w));
+        for (let i = 1; i <= 7; i++) days.append(el('span', i === 3 ? 'sc-today' : '', String(i)));
+        days.style.fontSize = value('calendarFontSize') + 'px';
+        block.append(days);
+        row('每日高度', value('calendarDayHeight') + ' px');
+        row('行程數量', value('calendarShowCount'));
+        hint = '日期僅供示意。表格範圍於儲存後套用。';
+      } else {
+        const hints = {
+          home: '拖曳區塊可調整首頁順序，並分別決定每個區塊的大小。',
+          workspace: '檔案工具可切換改名、整理規則和修復路徑。修復只改程式內的連結，執行前會先備份。',
+          'text-compare': '調整來源與結果區域的預設比例。視窗較小時會配合可用空間。',
+          favorites: '啟用「回到上次使用的收藏分頁」後，會優先開啟上次分頁。',
+          reminders: '設定本機的提醒方式及稍後提醒間隔。程式執行期間才會派送。',
+          system: 'Windows 整合及 Everything 需要分別設定。還原一般偏好不會變更系統註冊。',
+          draft: '獨立草稿視窗若記住上次尺寸，會優先採用該尺寸。',
+          snippets: '清單排序與常用門檻會同步至外部選單。外部選單版面需另行儲存。',
+          stickers: '便條外觀與釘選來源可分開調整。儲存偏好不會刪除已建立的便條。',
+          'prompt-builder': '快捷鍵可從全部快捷鍵查找。記住視窗尺寸時，上次尺寸優先。',
+        };
+        hint = hints[current] || hint;
       }
-      const list = el('dl', 'sc-list');
-      for (const n of active.querySelectorAll('select,input[type=checkbox],input[type=number]')) {
-        if (!n.id || n.closest('[hidden],dialog') || n.disabled || !n.closest('label') || list.children.length >= 12)
-          continue;
-        const key = n.closest('label').querySelector('span')?.textContent.trim();
-        const text =
-          n.type === 'checkbox' ? (n.checked ? '已開啟' : '已關閉') : n.selectedOptions?.[0]?.textContent || n.value;
-        if (key && text) list.append(el('dt', '', key), el('dd', '', text));
-      }
-      preview.append(list.children.length ? list : el('p', '', meta(current).description));
+      preview.replaceChildren(el('h3', '', title));
+      if (block.childElementCount) preview.append(block);
+      if (list.childElementCount) preview.append(list);
+      preview.append(el('p', 'sc-context-hint', hint));
       const manual = active.dataset.scApply ? $(active.dataset.scApply) : null;
-      const info = el(
-        'small',
-        'sc-note',
-        manual
-          ? '這部分的變更需按「' + manual.textContent.trim() + '」確認。'
-          : '一般偏好會自動儲存，個別操作請依畫面指示確認。'
-      );
-      preview.append(info);
-      if (manual)
+      if (manual) {
+        const dirty = unapplied.has(manual.id);
+        preview.append(
+          el(
+            'small',
+            'sc-note' + (dirty ? ' sc-warn' : ''),
+            (dirty ? '尚有變更。' : '') + '此處部分選項需按「' + manual.textContent.trim() + '」確認。'
+          )
+        );
         preview.append(
           btn(
             '前往套用位置',
@@ -670,6 +783,7 @@
             'sc-plain'
           )
         );
+      }
     }
     function schedule() {
       cancelAnimationFrame(frame);
@@ -680,6 +794,7 @@
         card = items[idx];
       if (!card) return;
       positions.set(current, idx);
+      layout.remember(current, idx);
       active = card;
       for (const [i, c] of items.entries()) {
         c.classList.toggle('sc-off', i !== idx);
@@ -692,10 +807,11 @@
       panels.scrollTop = main.scrollTop = 0;
       const backup = current === 'data' && idx === 0;
       main.classList.toggle('sc-vault', backup);
-      rail.hidden = ['sharing', 'data'].includes(current);
-      main.classList.toggle('sc-single', rail.hidden);
+      const hasSummary = !['sharing', 'data'].includes(current);
+      layout.rail(rail, hasSummary);
       toolbars(current, idx);
-      if (!rail.hidden) {
+      // Rebuild hidden links too, so expanding after a category change shows the right destinations.
+      if (hasSummary) {
         links.replaceChildren(el('h3', '', '相關設定'));
         for (const id of related[current] || ['appearance', 'shortcuts'])
           links.append(btn(meta(id).label, icons[id], () => goto(id), 'sc-plain'));
@@ -746,11 +862,14 @@
       }
     });
     reveal = (target) => {
-      if (!target) return;
+      if (!target || isBusy()) return;
+      const group = target.closest('.settings-tab-panel')?.id.slice('settings-panel-'.length);
+      if (group && group !== current && cards.has(group)) goto(group);
       const card = target.closest('#sc-backup-actions') ? $('productivity-backup') : target.closest('.settings-card'),
         idx = cards.get(current).indexOf(card);
       if (idx >= 0 && active !== card) selectCard(idx);
       if (narrow.matches) drawer(false);
+      for (let d = target.parentElement?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true;
       const d = target.closest('dialog');
       if (d && !d.open && d.id !== 'sb-restore') d.showModal();
     };
@@ -762,7 +881,10 @@
     };
     const observer = new MutationObserver(refresh);
     observer.observe(page, { attributes: true, attributeFilter: ['class'] });
+    window.desktopAPI.onChanged(() => schedule());
     panels.addEventListener('change', schedule);
+    panels.addEventListener('click', schedule);
+    panels.addEventListener('sc-shortcuts', schedule);
     panels.addEventListener('input', schedule);
     function focusSearch() {
       drawer(true);
@@ -773,7 +895,13 @@
       'keydown',
       (e) => {
         if (page.classList.contains('hidden') || document.querySelector('dialog[open],:popover-open')) return;
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        if (
+          e.isComposing ||
+          e.keyCode === 229 ||
+          e.target.closest?.('[data-shortcut-recorder],#shortcut-settings input,#shortcut-overview-list input')
+        )
+          return;
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') {
           e.preventDefault();
           e.stopPropagation();
           focusSearch();
@@ -825,6 +953,7 @@
     icon,
     menu,
     pending,
+    resetLayout: (scope) => resetLayout(scope),
     reveal: (target) => reveal(target),
     share: (v) => share(v),
     refresh: () => refresh(),

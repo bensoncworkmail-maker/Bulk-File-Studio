@@ -151,6 +151,136 @@ app.on('web-contents-created', (_, c) => {
       await click('#btn-settings-reset-cancel');
       await click('#settings-tab-appearance');
       await snap('appearance');
+      const navMetrics = await js(`(()=>{
+        const nav=document.querySelector('.settings-tabs'), side=nav.closest('.settings-categories');
+        return {gap:side.getBoundingClientRect().right-nav.getBoundingClientRect().right,ids:[...nav.querySelectorAll('[role=tab]')].map(b=>b.id.slice(13))};
+      })()`);
+      assert.deepEqual(navMetrics.ids, [
+        'appearance',
+        'home',
+        'system',
+        'notes',
+        'favorites',
+        'search',
+        'workspace',
+        'text-compare',
+        'shortcuts',
+        'floating',
+        'stickers',
+        'planning',
+        'reminders',
+        'snippets',
+        'draft',
+        'prompt-builder',
+        'sharing',
+        'data',
+      ]);
+      test(navMetrics.gap >= 0 && navMetrics.gap <= 2, '18 categories in task order, scroll area at right border');
+      const resize = (key) =>
+        js(
+          `document.querySelector('.sc-resize').dispatchEvent(new KeyboardEvent('keydown',{key:'${key}',bubbles:true,cancelable:true}))`
+        );
+      await resize('End');
+      test(await js("document.querySelector('.settings-categories').offsetWidth===360"), 'keyboard sidebar width');
+      await resize('Enter');
+      await click('.sc-rail-toggle');
+      test(await js("document.querySelector('.sc-rail').hidden"), 'summary can be hidden');
+      await click('#settings-tab-shortcuts');
+      await click('.sc-rail-toggle');
+      test(
+        await js("document.querySelector('.sc-links').textContent.includes('提示詞產生器')"),
+        'changing categories while the summary is closed refreshes its links'
+      );
+      await wait("document.querySelector('#shortcut-overview-list .sk-focus input')");
+      const shortcutFit = async () => {
+        test(
+          await js(`(()=>{
+          const list=document.getElementById('shortcut-overview-list');
+          const table=list.closest('table'), box=table.parentElement;
+          const row=list.querySelector('.sk-focus input').closest('tr');
+          return row.cells.length===6 && row.offsetHeight<125 &&
+            [...row.querySelectorAll('input[type=checkbox]')].every(n=>n.offsetWidth<=20) &&
+            box.scrollHeight<=box.clientHeight+2 && box.scrollWidth<=box.clientWidth+2 &&
+            document.querySelector('.sc-summary').textContent.includes('已設定') &&
+            !document.querySelector('.sc-links button[title="快捷鍵"]');
+        })()`),
+          'six aligned shortcut columns, compact checkboxes, no nested scroll'
+        );
+      };
+      await snap('shortcuts');
+      await shortcutFit();
+      const filter = (value) =>
+        js(
+          `(()=>{const f=document.getElementById('shortcut-overview-filter');f.value='${value}';f.dispatchEvent(new Event('change',{bubbles:true}))})()`
+        );
+      await filter('empty');
+      test(
+        await js("document.querySelector('#shortcut-overview-list td.sk-binding kbd').innerText==='未設定'"),
+        'unassigned filter'
+      );
+      await filter('conflict');
+      test(await js("!document.getElementById('shortcut-empty').hidden"), 'no conflicts empty state');
+      await filter('all');
+      await click('.sk-action button[aria-label*="提示詞產生器"]');
+      test(
+        await js(
+          "document.activeElement.id==='settings-promptBuilder-shortcut' && !!document.activeElement.offsetHeight"
+        ),
+        'shortcut opens its own category'
+      );
+      await click('#settings-tab-shortcuts');
+      await click('#sc-tab-shortcuts-1');
+      await snap('global');
+      test(
+        await js(`(()=>{
+        const f=document.getElementById('settings-search-shortcut');f.focus();
+        const event=new KeyboardEvent('keydown',{key:'f',code:'KeyF',ctrlKey:true,altKey:true,bubbles:true,cancelable:true});
+        f.addEventListener('keydown',e=>e.stopImmediatePropagation(),{once:true,capture:true});
+        f.dispatchEvent(event);
+        return document.activeElement===f && !event.defaultPrevented;
+      })()`),
+        'settings find does not intercept Ctrl+Alt+F in a recorder'
+      );
+      await click('#sc-tab-shortcuts-2');
+      await snap('favorite');
+      await js("window.studioShortcuts.configure({copy:'Ctrl+Shift+Y'})");
+      await click('#settings-reset-category');
+      await click('#btn-settings-reset-confirm');
+      await wait("!document.getElementById('settings-reset-dialog').open");
+      test(
+        await js(
+          "(async()=>window.studioShortcuts.getBindings().copy==='Ctrl+Shift+Y'&&(await window.desktopAPI.get()).favoriteShortcuts.copy==='Ctrl+Shift+Y')()"
+        ),
+        'category reset preserves custom favorite bindings'
+      );
+      await click('#settings-tab-search');
+      for (const [idx, key] of [
+        [1, 'floating-date'],
+        [2, 'table-preset'],
+      ]) {
+        await click('#sc-tab-search-' + idx);
+        await click('#' + key + '-list input[type=checkbox]');
+        await wait("!document.querySelector('.sc-pending').hidden");
+        await click('#' + key + '-save');
+        await wait("document.querySelector('.sc-pending').hidden");
+        test(true, 'pending and applied ' + key);
+      }
+      test(
+        await js(`(()=>{
+        const q=document.getElementById('settings-query');
+        q.value='日期範圍類型';q.dispatchEvent(new Event('input'));document.querySelector('#settings-query-results button').click();
+        return document.activeElement.getAttribute('aria-label')==='日期範圍類型' && document.activeElement.offsetHeight>0;
+      })()`),
+        'locate a rebuilt date preset without changing it'
+      );
+      await click('#settings-tab-shortcuts');
+      test(
+        await js("document.getElementById('sc-tab-shortcuts-2').getAttribute('aria-selected')==='true'"),
+        'subtab preserved'
+      );
+      await click('#sc-tab-shortcuts-0');
+      await click('#settings-tab-appearance');
+
       await click('#sc-tab-appearance-3');
       await snap('reading');
       await click('.settings-heading > .sc-icon');
@@ -211,7 +341,7 @@ app.on('web-contents-created', (_, c) => {
           return {problems,names};
         })()`);
         console.log('VISITED', report.names.length, report.problems);
-        test(report.names.length === 55, '55 sections / 18 categories');
+        test(report.names.length === 54, '54 sections / 18 categories');
         test(!report.problems.length, 'all cards visible without horizontal overflow');
       };
       await visitAll();
@@ -238,6 +368,9 @@ app.on('web-contents-created', (_, c) => {
         "window.settingsUI.update({theme:'graphite',density:'comfortable'});window.settingsUI.openCategory('notes')"
       );
       await snap('graphite');
+      await js("window.settingsUI.openCategory('shortcuts');document.getElementById('sc-tab-shortcuts-0').click()");
+      await snap('small-shortcuts');
+      await shortcutFit();
       await visitAll();
       test(!errors.length, 'no renderer errors');
       fs.writeFileSync(dest + '.json', JSON.stringify({ version: app.getVersion(), scale, steps, errors }, null, 2));

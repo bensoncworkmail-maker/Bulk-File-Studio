@@ -1519,11 +1519,9 @@
                       <option value="desc">遞減／新至舊</option>
                     </select>
                   </label>
-                </section>
-                <section class="settings-card">
-                  <h2>副檔名與檔案格式</h2>
-                  <p>可以批次修改副檔名，例如 <strong>.jpeg → .jpg</strong>、<strong>.TXT → .txt</strong>；入口在工作台上方的「副檔名」。</p>
-                  <p class="rule-hint">更改副檔名只會改名稱，不會轉換內容。將 .jpg 改成 .png 並不會產生 PNG 圖片；真正的格式轉換需使用對應的轉換工具。</p>
+                  <details class="sc-extension"><summary id="settings-extension-info">副檔名與檔案格式</summary>
+                  <p>可以批次修改副檔名，例如 <strong>.jpeg → .jpg</strong>、<strong>.TXT → .txt</strong>；入口在「批次改名與搬移」的命名規則面板內。</p>
+                  <p class="rule-hint">更改副檔名只會改名稱，不會轉換內容。將 .jpg 改成 .png 並不會產生 PNG 圖片；真正的格式轉換需使用對應的轉換工具。</p></details>
                 </section>
               </div>
               <div id="settings-panel-text-compare" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-text-compare" hidden>
@@ -1693,7 +1691,7 @@
                   </label>
                 </section>
                 <section class="settings-card">
-                  <h2>卡片顯示內容</h2><label class="field"><span>主表與明細卡片寬度</span><select id="settings-notes-card-width-mode"><option value="auto">自動排列（依筆數與可用寬度）</option><option value="fixed">固定寬度</option><option value="title">隨標題調整（有上限）</option><option value="uniform">整齊等寬</option></select></label><label class="field"><span>主表與明細卡片寬度（自動排列不套用，240–720 px）</span><input id="settings-notes-card-max-width" type="number" min="240" max="720" value="420"></label>
+                  <h2>卡片顯示內容</h2><p class="rule-hint">這裡設定全域預設值。個別表格指定的排列與寬度優先，可在該表格的卡片設定改回全域預設。</p><label class="field"><span>主表與明細卡片寬度</span><select id="settings-notes-card-width-mode"><option value="auto">自動排列（依筆數與可用寬度）</option><option value="fixed">固定寬度</option><option value="title">隨標題調整（有上限）</option><option value="uniform">整齊等寬</option></select></label><label class="field"><span>主表與明細卡片寬度（自動排列不套用，240–720 px）</span><input id="settings-notes-card-max-width" type="number" min="240" max="720" value="420"></label>
                   <label class="field">
                     <span>卡片高度（px；0 為自動）</span>
                     <input id="settings-notes-card-height" type="number" min="0" max="600" step="1" value="0">
@@ -2144,22 +2142,20 @@
                   </form>
                 </section>
               </div>
-              <div id="settings-panel-shortcuts" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-shortcuts" hidden><section class="settings-card"><h2>全部快捷鍵</h2><label class="check-row"><input id="settings-focus-mode" type="checkbox"><span>啟用專注模式</span></label><p class="rule-hint">啟用時只註冊下方勾選「專注時保留」的全域快捷鍵。其餘按鍵交還目前使用的程式，視窗內操作照常使用。專注模式切換鍵始終保留；也可從浮動工具或系統匣切換。</p><p>全域按鍵會攔截各情境中的相同按鍵。不同頁面共用 Esc／Enter 等情境按鍵可保留；重複檢查只阻止實際重疊的操作。</p><div class="shortcut-overview-filters"><label class="field"><span>搜尋功能、按鍵或來源</span><input id="shortcut-overview-query" type="search" maxlength="200"></label><label class="field"><span>使用情境</span><select id="shortcut-overview-scope"><option value="">全部</option><option value="global">全域</option><option value="favorites">收藏頁</option><option value="tracking">Everything 追蹤結果</option><option value="draft">草稿</option><option value="main">主視窗</option><option value="record">紀錄表單</option><option value="grid">工作區儲存格</option><option value="rename">檔案工具</option><option value="workspace">工作區導覽</option><option value="cards">工作區卡片</option><option value="split">版面分隔線</option><option value="auxiliary">獨立浮動視窗</option></select></label><button id="shortcut-overview-refresh" class="btn btn-ghost">重新讀取</button></div><p id="shortcut-overview-count"></p><div class="shortcut-overview-scroll"><table class="shortcut-overview-table"><thead><tr><th>功能／來源</th><th>情境</th><th>按鍵</th><th>操作</th></tr></thead><tbody id="shortcut-overview-list"></tbody></table></div><p id="shortcut-overview-status" role="status"></p></section><section class="settings-card"><h2>全域功能快捷鍵</h2><label class="field">
+              <div id="settings-panel-shortcuts" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-shortcuts" hidden><section class="settings-card"><h2>全部快捷鍵</h2><label class="check-row"><input id="settings-focus-mode" type="checkbox"><span>啟用專注模式</span></label><details class="sc-extension"><summary>專注模式與衝突檢查</summary><p class="rule-hint">啟用時只註冊下方勾選「專注時保留」的全域快捷鍵。其餘按鍵交還目前使用的程式，視窗內操作照常使用。專注模式切換鍵始終保留；也可從浮動工具或系統匣切換。</p><p>全域按鍵會攔截各情境中的相同按鍵。不同頁面共用 Esc／Enter 等情境按鍵可保留；重複檢查只阻止實際重疊的操作。</p></details><div class="shortcut-overview-filters"><label class="field"><span>搜尋快捷鍵</span><input id="shortcut-overview-query" type="search" placeholder="搜尋功能、按鍵或來源…" maxlength="200"></label><label class="field"><span>使用情境</span><select id="shortcut-overview-scope"><option value="">全部</option><option value="global">全域</option><option value="favorites">收藏頁</option><option value="tracking">Everything 追蹤結果</option><option value="draft">草稿</option><option value="main">主視窗</option><option value="record">紀錄表單</option><option value="grid">工作區儲存格</option><option value="rename">檔案工具</option><option value="workspace">工作區導覽</option><option value="cards">工作區卡片</option><option value="split">版面分隔線</option><option value="auxiliary">獨立浮動視窗</option></select></label><label class="field"><span>狀態</span><select id="shortcut-overview-filter" aria-label="篩選快捷鍵狀態"><option value="all">全部狀態</option><option value="assigned">已設定</option><option value="empty">未設定</option><option value="conflict">有衝突</option><option value="kept">專注時保留</option></select></label><button id="shortcut-overview-refresh" class="btn btn-ghost">重新讀取</button></div><p id="shortcut-overview-count" aria-live="polite"></p><div class="shortcut-overview-scroll"><table class="shortcut-overview-table"><thead><tr><th>功能／來源</th><th>情境</th><th>按鍵</th><th>專注時保留</th><th>操作</th></tr></thead><tbody id="shortcut-overview-list"></tbody></table></div><p id="shortcut-overview-status" role="status"></p></section><section class="settings-card"><h2>全域功能快捷鍵</h2><p class="rule-hint">點選欄位後直接按 Ctrl／Alt 組合或 F1–F24。Tab 離開，Esc 取消，Backspace 清除。請避開系統或其他應用程式已使用的按鍵。</p><label class="field">
                     <span>快速叫回主視窗（程式執行期間）</span>
                     <input id="settings-main-shortcut" type="text" readonly autocomplete="off" placeholder="點此後按快捷鍵" aria-label="自訂主視窗全域快捷鍵">
                     <span class="shortcut-buttons">
                       <button type="button" id="btn-main-shortcut-clear" class="btn btn-ghost">停用</button>
                       <button type="button" id="btn-main-shortcut-default" class="btn btn-ghost">還原預設</button>
                     </span>
-                    <small>點選後直接按組合鍵；Tab 離開、Esc 取消、Backspace 清除。支援 Ctrl／Alt 組合或 F1–F24。</small>
                   </label><label class="field">
-                    <span>全域快捷鍵（程式執行期間）</span>
+                    <span>顯示／隱藏浮動工具（程式執行期間）</span>
                     <input id="settings-floating-shortcut" type="text" readonly autocomplete="off" placeholder="點此後按快捷鍵" aria-label="自訂浮動工具全域快捷鍵">
                     <span class="shortcut-buttons">
                       <button type="button" id="btn-floating-shortcut-clear" class="btn btn-ghost">停用</button>
                       <button type="button" id="btn-floating-shortcut-default" class="btn btn-ghost">還原預設</button>
                     </span>
-                    <small>點選後直接按組合鍵；Tab 離開、Esc 取消、Backspace 清除。支援 Ctrl／Alt 組合或 F1–F24。</small>
                   </label><label class="field">
                     <span>浮動工具替代快捷鍵（預設停用）</span>
                     <input type="text" id="settings-collapse-shortcut" readonly placeholder="點此後按組合鍵，例如 Ctrl+Alt+Space" aria-label="浮動工具替代快捷鍵">
@@ -2612,7 +2608,7 @@
         <button type="button" id="ft-source" class="ft-b ft-icon " data-ft-icon="left" aria-label="切換來源面板" title="切換來源面板">切換來源面板</button>
         <button type="button" id="file-mode-rename" class="ft-b ft-tab" data-ft-icon="edit" >批次改名與搬移</button>
         <button type="button" id="file-compare-rules-link" class="ft-b ft-tab" data-ft-icon="list" >整理規則</button>
-        <button type="button" id="ft-repair-tab" class="ft-b ft-tab" data-ft-icon="link" aria-pressed="true" hidden>批次修復路徑</button>
+        <button type="button" id="ft-repair-tab" class="ft-b ft-tab" data-ft-icon="link" aria-pressed="false">批次修復路徑</button>
         <span class="ft-space"></span>
         <button type="button" id="ft-history" title="最近一次操作" class="ft-b ft-quiet" data-ft-icon="history" >最近一次操作</button>
         <button type="button" id="ft-more" class="ft-b ft-quiet" data-ft-icon="more" aria-haspopup="true">更多</button>
@@ -3480,8 +3476,14 @@
     </dialog>
     <dialog id="notes-card-dialog" class="modal notes-modal notes-small-modal" aria-labelledby="notes-card-dialog-title">
       <h2 id="notes-card-dialog-title">卡片版面與顯示欄位</h2>
+      <label class="field">
+        <span>表格</span>
+        <select id="notes-card-sheet"></select>
+      </label>
       <details id="notes-card-display" open>
-        <summary>所有紀錄卡片的顯示設定</summary><label class="field"><span>主表與明細卡片寬度</span><select id="notes-card-width-mode"><option value="auto">自動排列（依筆數與可用寬度）</option><option value="fixed">固定寬度</option><option value="title">隨標題調整（有上限）</option><option value="uniform">整齊等寬</option></select></label><label class="field"><span>寬度（自動排列不套用，240–720 px）</span><input id="notes-card-max-width" type="number" min="240" max="720" value="420"></label><p class="notes-hint">短標題保留基本寬度，長標題可加寬至上限並換行。主表與明細均套用此設定。跨表搜尋維持等寬。</p>
+        <summary>卡片排列與顯示設定</summary>
+        <button type="button" class="btn btn-ghost" id="notes-card-inherit">使用全域排列與寬度</button>
+        <label class="field"><span>主表與明細卡片寬度</span><select id="notes-card-width-mode"><option value="auto">自動排列（依筆數與可用寬度）</option><option value="fixed">固定寬度</option><option value="title">隨標題調整（有上限）</option><option value="uniform">整齊等寬</option></select></label><label class="field"><span>寬度（自動排列不套用，240–720 px）</span><input id="notes-card-max-width" type="number" min="240" max="720" value="420"></label><p class="notes-hint">在現代及經典介面，排列與寬度只套用到上方選取的表格。要取消個別設定，請選「使用全域排列與寬度」並按「套用」。跨表搜尋維持等寬。</p>
         <label class="field">
           <span>卡片高度（px；0 為自動）</span>
           <input id="notes-card-height" type="number" min="0" max="600" step="1" value="0">
@@ -3529,13 +3531,9 @@
           <button id="notes-card-compact" type="button" class="btn btn-ghost">精簡卡片預設</button>
           <button id="notes-card-auto" type="button" class="btn btn-ghost">自動高度</button>
         </div>
-        <p class="notes-hint">以上設定套用於所有卡片；下方資料欄位依每張表格分別設定。按「套用」後保存。</p>
+        <p class="notes-hint">高度與顯示項目套用於所有卡片，下方資料欄位依表格分別設定。按「套用」後保存。</p>
       </details>
       <p class="notes-hint">每張表格個別儲存，套用到該表格的所有紀錄卡片及全域搜尋卡片。未設定時顯示前三個有值的一般欄位。</p>
-      <label class="field">
-        <span>表格</span>
-        <select id="notes-card-sheet"></select>
-      </label>
       <label class="field">
         <span>欄位值的位置</span>
         <select id="notes-card-value-position">
@@ -3816,6 +3814,7 @@
     <dialog id="user-guide-dialog" class="modal" aria-labelledby="user-guide-title"><header class="guide-dialog-head"><h2 id="user-guide-title">新手使用指南</h2><button id="user-guide-close" type="button" class="btn btn-ghost">關閉</button></header><div id="user-guide-root"></div></dialog>
     <dialog id="function-finder-dialog" class="modal" aria-labelledby="function-finder-title"><header class="guide-dialog-head"><h2 id="function-finder-title">快速找功能</h2><button id="function-finder-close" type="button" class="btn btn-ghost">關閉</button></header><label class="field"><span>搜尋功能入口</span><input id="function-finder-search" type="search" placeholder="例如：共享、備份、副檔名" aria-describedby="function-finder-count"></label><p id="function-finder-count" role="status"></p><p class="function-finder-hint">輸入關鍵字縮小範圍，按 ↓ 選擇、Enter 開啟；Esc 關閉。</p><div id="function-finder-results" class="function-finder-results"></div></dialog>
     <script src="file-location-groups.js" defer></script>
+    <script src="settings-layout.js" defer></script>
     <script src="settings-center.js" defer></script>
     <script src="settings-backups.js" defer></script>
     <script src="settings-workbench.js" defer></script>

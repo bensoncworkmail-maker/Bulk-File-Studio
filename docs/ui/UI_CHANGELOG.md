@@ -8,6 +8,28 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-28|v1.218.1|settings-tab-home|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158|一般群組集中首頁區塊、排列和介面選項，保留既有起始頁。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|settings-tab-appearance|DS08、DS54、DS65、DS14、DS18、DS21、DS49、DS55、DS60、DS131、DS142、DS151、DS153、DS158|分類捲軸貼右、標題與搜尋對齊。側欄可調寬，摘要可收合，還原分類會清除這些版面偏好。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|settings-tab-workspace|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158|副檔名說明併入重新命名，校驗及工作清單各自定位。還原包含預覽密度及面板固定。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|settings-tab-text-compare|DS47、DS55、DS56、DS14、DS18、DS21、DS49、DS60、DS65、DS131、DS142、DS151、DS153、DS158|保留比較區域比例、閱讀和換行控制，修正相關設定連結。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|settings-tab-favorites|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158|保留收藏類型與上次分頁優先順序。收藏快捷鍵由專屬還原操作管理。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|settings-tab-notes|DS09、DS17、DS65、DS14、DS18、DS21、DS49、DS55、DS60、DS131、DS142、DS151、DS153、DS158|預覽及顯示設定以實際偏好產生摘要。說明個別表格排列與寬度優先次序。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|settings-tab-planning|DS18、DS33、DS54、DS55、DS60、DS65、DS14、DS21、DS49、DS131、DS142、DS151、DS153、DS158|以週首、行程數及字級示意月曆，保留範圍手動儲存。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|settings-tab-sharing|DS36、DS56、DS59、DS14、DS18、DS21、DS49、DS55、DS60、DS65、DS131、DS142、DS151、DS153、DS158|資料管理群組先列匯入與共享，保留範圍與衝突預覽，不套用一般摘要。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|settings-tab-reminders|DS10、DS19、DS20、DS31、DS32、DS33、DS38、DS52、DS55、DS56、DS58、DS59、DS60、DS64、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158|說明提醒生效條件及本機排程。導覽沿用既有偏好。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|settings-tab-search|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158|日期及表格快捷編輯列支援搜尋及未套用提示。修正清除記憶與實際來源統計。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|settings-tab-floating|DS19、DS54、DS65、DS14、DS18、DS21、DS49、DS55、DS60、DS131、DS142、DS151、DS153、DS158|摘要對照已啟用的工具及視窗選項，支援快捷動作編輯定位。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|settings-tab-stickers|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158|便條編輯連接待套用提示。桌面釘選與儲存偏好分開處理。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|settings-tab-snippets|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158|連結至快捷鍵與浮動工具，保留選擇窗的手動套用行為。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|settings-tab-shortcuts|DS10、DS56、DS64、DS14、DS18、DS21、DS49、DS55、DS60、DS65、DS131、DS142、DS151、DS153、DS158|分開專注保留與操作欄，統一錄製及篩選。保留跨分類定位與收藏鍵。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|settings-tab-prompt-builder|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158|支援從快捷鍵總覽定位錄製欄，尺寸異動及錯誤在本分頁回報。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|settings-tab-draft|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158|補上浮動便條及快捷鍵相關設定，避免連回相同分類。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|settings-tab-system|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158|Everything 執行個體有待套用提示。保留 Windows 登記與權限確認。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|settings-tab-data|DS36、DS59、DS65、DS14、DS18、DS21、DS49、DS55、DS60、DS56、DS131、DS142、DS151、DS153、DS158|固定關於入口，底部資料管理保留獨立備份詳情及原生確認。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|rename|DS14、DS17、DS18、DS19、DS21、DS24、DS25、DS34、DS38、DS40、DS43、DS45、DS46、DS49、DS50、DS59、DS60、DS65|三分頁固定顯示，校驗及一般設定各自定位。保留復原與預覽。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|rules|DS14、DS17、DS18、DS19、DS21、DS24、DS25、DS34、DS38、DS40、DS43、DS45、DS46、DS49、DS50、DS55、DS59、DS60、DS65|預設選單合併至檔案工具，直接釘選、操作草稿及交接確認保留。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|repair|DS14、DS18、DS19、DS21、DS25、DS34、DS46、DS49、DS50、DS55、DS59、DS60、DS65|常駐修復分頁，兼容原路由。取消與重新預覽不改原檔，自訂釘選保留。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
+|2026-12-28|v1.218.1|notes|DS18、DS26、DS41、DS48、DS65、DS101～150、DS321、DS336、DS346、DS400、DS301～320、DS401～420、DS60|沿用凍結設計，僅修正既有顯示、卡片寬度及清單開啟偏好。|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|
 |2026-12-28|v1.218.0|settings-tab-home|DS55、DS60、DS65、DS14、DS18、DS21、DS49|保留首頁區塊及排列控制，從摘要可前往導覽及啟動偏好。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
 |2026-12-28|v1.218.0|settings-tab-appearance|DS08、DS54、DS65、DS14、DS18、DS21、DS49、DS55、DS60|分開介面樣式、導覽、視窗及閱讀頁，右欄示意使用目前主題、字級及選項。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
 |2026-12-28|v1.218.0|settings-tab-workspace|DS55、DS60、DS65、DS14、DS18、DS21、DS49|ZIP、快速或完整校驗、清單、命名和副檔名各有獨立定位，沿用舊設定鍵。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|

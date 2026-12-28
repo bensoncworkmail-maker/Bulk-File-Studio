@@ -10,8 +10,8 @@
   ['系統',['home','prefs']]
  ];
  // Keep every route in the registry and pin editor. Only the default menu groups
- // omit the subpage. Explicit pins still show up in the overflow section.
- const menuGroups=groups.map(([name,keys])=>[name,keys.filter(k=>k!=='rules')]);
+ // omit the file-tool subpages. Explicit pins still show up in the overflow section.
+ const menuGroups=groups.map(([name,keys])=>[name,keys.filter(k=>!['rules','repair'].includes(k))]).filter(([,keys])=>keys.length);
  const toolLayoutKey='bfs-file-tools-layout-v1';
  function preferredTool(storage){
   try{return JSON.parse(storage.getItem(toolLayoutKey))?.lastTab==='rules'?'rules':'tools';}

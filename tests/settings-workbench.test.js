@@ -231,3 +231,17 @@ test('text comparison settings preserve saved dimensions, support search, and re
  assert.deepEqual(plain(h.ui.get().textCompareView),Settings.DEFAULTS.textCompareView);
  assert.equal(h.ui.get().theme,'light');
 });
+test('SC general resets preserve favorite shortcuts',async()=>{
+ for(const scope of ['shortcuts','all']){
+  const h=setup({settingsTab:'shortcuts'},{favoriteShortcuts:{copy:'Ctrl+Shift+Y'}});
+  await flush();
+  const before=plain(h.values().favoriteShortcuts);
+  const mark=h.patches.length;
+  await h.$(scope==='all'?'btn-settings-reset':'settings-reset-category').dispatch('click');
+  await h.$('btn-settings-reset-confirm').dispatch('click');
+  await flush();
+  assert.deepEqual(plain(h.values().favoriteShortcuts),before);
+  assert.ok(h.patches.length>mark);
+  for(const patch of h.patches.slice(mark))assert.equal(Object.hasOwn(patch,'favoriteShortcuts'),false);
+ }
+});

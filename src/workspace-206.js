@@ -208,8 +208,10 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
  const titleOf=id=>catalogue.pages[names44.get(id)][1];
  const iconOf=id=>catalogue.pages[names44.get(id)][3];
  function pressed(id){
-  if((id===header44.tools||id===header44.rules)&&$('file-compare-rules-link')?.getAttribute('aria-pressed')==='true'){
-   return id===(pins().includes(header44.rules)?header44.rules:header44.tools);
+  for(const [key,tab] of [['rules','file-compare-rules-link'],['repair','ft-repair-tab']]){
+   if((id===header44.tools||id===header44[key])&&$(tab)?.getAttribute('aria-pressed')==='true'){
+    return id===(pins().includes(header44[key])?header44[key]:header44.tools);
+   }
   }
   return $(id).getAttribute('aria-pressed')==='true';
  }
@@ -358,6 +360,7 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
   return commands;
  }
  function initToolbar(){
+  $('notes-quickbar').querySelector('.notes-wide-icon').replaceChildren(icon('download'));
   const sort=$('notes-sort'),title=sort.querySelector('[value=title]'),originalTitle=title.textContent;
   const oldest=new Option('最早修改','oldest'),reverse=new Option('標題 Z–A','reverse');
   title.before(oldest);title.after(reverse);

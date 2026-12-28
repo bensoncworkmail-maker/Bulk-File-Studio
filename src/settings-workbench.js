@@ -12,6 +12,11 @@
    for(const card of panel.querySelectorAll('.settings-card')){
     const section=card.querySelector('h2')?.textContent||group.label;
     const add=(id,label)=>entries.push({id,label,section,group:group.id,groupLabel:group.label,keywords:group.keywords});
+    // The preset editors rebuild their rows. Resolve the first current field at activation time.
+    for(const [id,labels] of [['floating-date-list',['日期範圍類型','按鈕名稱']],['table-preset-list',['表格快捷名稱','表格快捷範圍']]]){
+     if(card.querySelector('#'+id))for(const label of labels)add(id,label);
+    }
+    if(card.querySelector('#settings-extension-info'))add('settings-extension-info','副檔名與檔案格式');
     for(const label of card.querySelectorAll('label')){
      if(label.hidden)continue;
      const control=label.querySelector('input[id],select[id],textarea[id]');
@@ -25,7 +30,10 @@
    if(isBusy())return;
    clear();
    select(item.group);
-   const target=$(item.id),field=target.closest('label')||target;
+   const container=$(item.id);
+   const preset=['floating-date-list','table-preset-list'].includes(item.id);
+   const target=preset?(container.querySelector('[aria-label="'+item.label+'"]')||$(item.id.replace('-list','-add'))):container;
+   const field=target.closest('label')||target;
    for(let parent=target.parentElement;parent;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;
    center?.reveal(target);
    field.classList.add('settings-target');

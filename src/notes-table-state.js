@@ -18,7 +18,7 @@
   const saved=options.notesWorkspace?.tables?.[sheet?.id]||{};
   const d=saved.d??(/參考資料|備忘錄/.test(sheet?.name)?0:/^專案(清單)?$/.test(sheet?.name)?2:1);
   const layout=saved.layout||options.notesCardWidthMode;
-  return {d,layout,width:saved.width||300,expand:saved.expand||false,min:[220,260,320][d],gap:[8,10,14][d]};
+  return {d,layout,width:saved.width||options.notesCardMaxWidth||300,expand:saved.expand||false,min:[220,260,320][d],gap:[8,10,14][d]};
  }
  function workspaceProfile(options,profile){
   const target={notesMasterView:'cards',notesDetailView:'cards',notesTableViews:{},notesMasterToolsExpanded:true,notesDetailToolsExpanded:true,notesPanelView:'list',notesCardHeight:0,notesCardWidthMode:'auto',notesPanelWidth:224,notesDetailWidth:380,notesCardShowContext:false,notesCardShowParent:false,notesCardShowType:false};

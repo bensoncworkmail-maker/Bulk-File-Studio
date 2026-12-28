@@ -35,6 +35,7 @@
  }
  function sync(prefs){
   saved=prefs;draft=structuredClone(prefs);
+  window.settingsCenter?.pending('sticker-settings-save',false);
   $('sticker-settings-color').value=prefs.background;
   $('sticker-settings-header-color').value=prefs.headerBackground;
   $('sticker-settings-opacity').value=prefs.opacity;
@@ -72,6 +73,7 @@
  }
  function init(){
   const form=$('sticker-settings-form');
+  form.addEventListener('input',e=>{if(e.target.id!=='sticker-settings-table')window.settingsCenter?.pending('sticker-settings-save',true);});
   $('sticker-settings-table').addEventListener('change',renderHeader);
   for(const key of ['master','item'])$('sticker-settings-'+key).addEventListener('change',()=>{
    const id=$('sticker-settings-table').value;

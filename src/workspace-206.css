@@ -374,7 +374,17 @@ body.w206 #notes-page #notes-table .w-category .notes-card-footer-text:not(:has(
 body.w206 #notes-page #notes-table .notes-card-field-list{row-gap:5px}
 
 /* Appearance and sidebar controls */
-body.w206 #notes-page #notes-quickbar{display:none!important}
+body.w206 #notes-page #notes-quickbar[hidden]{display:none!important}
+body.w206 #notes-quickbar summary .notes-wide-icon{display:inline-flex;align-items:center}
+body.w206 #notes-quickbar summary svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7}
+body.w206 #notes-page #notes-quickbar .notes-overflow-menu button{width:100%;text-align:left}
+body.w206 #notes-sidebar #notes-sheets .notes-sheet-button:has(.notes-panel-summary):not([hidden]){
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3px 9px;height:auto;padding-block:6px
+}
+body.w206 #notes-sidebar #notes-sheets .notes-panel-summary{
+ display:block;grid-column:2/-1;font-size:12px;line-height:1.4;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis
+}
+body.w206.w-mini #notes-sidebar #notes-sheets .notes-panel-summary{display:none}
 :is(.w206,.w-classic) #notes-sidebar :is(#w-mini,#notes-sidebar-new-master):not([hidden]){
  display:flex;align-items:center;justify-content:center;flex:none;min-width:30px;width:30px;height:30px;min-height:30px;
  padding:6px;margin:0;border:0;background:transparent;box-shadow:none;color:var(--muted);border-radius:7px

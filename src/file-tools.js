@@ -81,7 +81,7 @@
     $('ft-focus').setAttribute('aria-pressed', String(!left && !right));
     $('ft-pin').setAttribute('aria-pressed', String(layout.pinned));
     $('ft-keep-panel').checked = layout.pinned;
-    $('ft-repair-tab').hidden = !h;
+    $('ft-repair-tab').setAttribute('aria-pressed', String(h));
     $('ft-more').setAttribute('aria-label', '更多檔案工具');
     $('file-compare-rules-link').setAttribute('aria-pressed', String(g || view === 'conditions'));
   }
@@ -237,8 +237,13 @@
       ])
     );
   }
-  function settings() {
-    window.settingsUI.openCategory('workspace');
+  function settings(event) {
+    if (window.settingsUI.openCategory('workspace') === false) return;
+    const verify = event?.currentTarget?.id === 'ft-verify';
+    const target = $(verify ? 'settings-rename-verification' : 'ft-list-density');
+    window.settingsCenter?.reveal(target);
+    target.scrollIntoView({ block: 'center' });
+    target.focus({ preventScroll: true });
   }
   async function history() {
     try {
@@ -1187,6 +1192,11 @@
   }
   window.fileTools = Object.freeze({
     init,
+    resetPreferences() {
+      layout.density = 'normal';
+      layout.pinned = false;
+      updateLayout(true);
+    },
     preferredPage: () => (layout.lastTab === 'rules' ? 'rules' : 'rename'),
     movePlan,
     renamePlan,

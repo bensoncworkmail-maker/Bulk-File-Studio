@@ -115,6 +115,17 @@ app.on('web-contents-created', (_, c) => {
         "window.settingsUI.update({theme:'light',showSource:true,showRules:true,rulesWidth:'354'});window.favoritesUI.show('rename')"
       );
       await snap('empty');
+      for (const id of ['ft-repair-tab', 'file-compare-rules-link', 'file-mode-rename']) {
+        await click('#' + id);
+        test(
+          await js(
+            "document.querySelectorAll('#file-tool-modes .ft-tab:not([hidden])').length===3 && document.querySelectorAll('#file-tool-modes .ft-tab[aria-pressed=true]').length===1 && $('" +
+              id +
+              "').getAttribute('aria-pressed')==='true'"
+          ),
+          'persistent modes: ' + id
+        );
+      }
       await click('#ft-filter-btn');
       await js("$('ft-filter').hidePopover()");
       await click('#btn-close-source');
@@ -518,17 +529,25 @@ app.on('web-contents-created', (_, c) => {
       await fill('search', '');
       await click('#ft-verify');
       test(
-        await js("!!$('ft-list-density').getClientRects().length&&!document.documentElement.dataset.ftView"),
-        'settings route releases shortcuts'
+        await js(
+          "!!$('settings-rename-verification').getClientRects().length && document.activeElement.id==='settings-rename-verification' && !document.documentElement.dataset.ftView"
+        ),
+        'verification opens its own setting and releases the file shortcuts'
       );
       await snap('settings');
+      await js("window.favoritesUI.show('rename')");
+      await click('#source-panel [data-ft-action=settings]');
+      test(
+        await js("!!$('ft-list-density').getClientRects().length && document.activeElement.id==='ft-list-density'"),
+        'general file settings open the preview controls'
+      );
       await js("window.favoritesUI.show('rules')");
       await wait("document.documentElement.dataset.ftView==='rules'&&window.fileTools.preferredPage()==='rules'");
       await js("window.favoritesUI.show('favorites');$('tab-rename').click()");
       await wait("document.documentElement.dataset.ftView==='rules'");
       test(
         await js(
-          "$('tab-rules').hidden&&$('tab-rename').getAttribute('aria-current')==='page'&&JSON.parse(localStorage.getItem('bfs-file-tools-layout-v1')).lastTab==='rules'"
+          "$('tab-rules').hidden&&$('tab-repair').hidden&&$('tab-rename').getAttribute('aria-current')==='page'&&JSON.parse(localStorage.getItem('bfs-file-tools-layout-v1')).lastTab==='rules'"
         ),
         'general menu restores last subtab without a duplicate command'
       );

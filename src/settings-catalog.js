@@ -344,7 +344,7 @@ const config={
     "notesExpandedGroups": "notes"
   },
   "numericKeys": ["snippetFrequentLimit","snippetFrequentMinUses","notesDetailPreviewLines","draftImageHeight","draftBodyLimit","calendarWeekStart","calendarDayHeight","calendarEventLimit","calendarFontSize","backupIntervalHours","draftWindowWidth","draftWindowHeight","promptBuilderWindowWidth","promptBuilderWindowHeight","notesCardMaxWidth",
-    "floatingSearchDelay","floatingSearchMinLength",
+
     "floatingSearchWidth","floatingSearchHeight",
     "reminderAttentionRepeatMinutes",
     "reminderSnoozeMinutes",

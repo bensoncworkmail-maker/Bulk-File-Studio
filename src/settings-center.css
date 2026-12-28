@@ -288,23 +288,30 @@
   }
   & .settings-categories {
     display: flex;
-    flex: 0 0 clamp(224px, 16.5vw, 250px);
+    flex: 0 0 var(--sc-width, clamp(224px, 16.5vw, 250px));
     min-height: 0;
-    gap: 10px;
-    padding: 14px 12px 8px;
+    gap: 8px;
+    padding: 12px 0 8px;
     background: var(--sc-paper);
     border-right: 1px solid var(--sc-line);
     overflow: visible;
   }
   & .settings-heading {
     margin: 0;
-    padding: 2px 3px 0 9px;
+    padding: 0 12px;
     gap: 4px;
     align-items: center;
-    min-height: 36px;
+    min-height: 34px;
+  }
+  & .settings-heading > .sc-icon {
+    width: 30px;
+    height: 30px;
+    min-height: 30px;
+    flex-basis: 30px;
   }
   & .settings-heading h1 {
-    font-size: 1.22em;
+    font-size: var(--sc-font);
+    font-weight: 600;
   }
   & .settings-heading p,
   & .settings-category-copy small,
@@ -326,6 +333,10 @@
     min-height: var(--sc-h);
     padding: 1px 7px 1px 10px;
     font-size: 1em;
+  }
+  & .settings-findbar {
+    margin: 0 12px 4px;
+    min-height: 36px;
   }
   & :is(.settings-findbar, .sc-search):focus-within {
     border-color: var(--sc-accent);
@@ -408,7 +419,10 @@
     flex: 1 1 0;
     flex-direction: column;
     gap: 6px;
-    padding: 0 1px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0 7px 0 12px;
+    scrollbar-gutter: stable;
     overflow-y: auto;
     overflow-x: hidden;
     min-height: 0;
@@ -474,7 +488,7 @@
     border-top: 1px solid var(--sc-line);
     border-radius: 0;
     margin: 0;
-    padding-top: 11px;
+    padding: 11px 22px 7px;
   }
   & .settings-save-state {
     display: flex;
@@ -677,7 +691,7 @@
     width: 35px;
     height: 20px;
     border: 1px solid transparent;
-    background: var(--sc-muted);
+    background: color-mix(in srgb, var(--sc-muted) 66%, var(--sc-paper));
     border-radius: 20px;
     position: relative;
     flex: 0 0 auto;
@@ -1670,4 +1684,300 @@ dialog.modal.sc-dialog {
 }
 #settings-page.sc [data-sc-mode='尚未套用']:after {
   background: color-mix(in srgb, var(--sc-amber) 12%, var(--sc-paper));
+}
+
+/* Keep the rail on the panel edge and the hit area on the content side. */
+#settings-page.sc {
+  & .sc-resize {
+    position: relative;
+    flex: 0 0 8px;
+    margin-right: -8px;
+    z-index: 2;
+    cursor: col-resize;
+    touch-action: none;
+  }
+  & .sc-resize:is(:hover, :focus-visible, :active)::before {
+    content: '';
+    position: absolute;
+    inset: 6px auto 6px 0;
+    width: 2px;
+    background: var(--sc-accent);
+  }
+  &.sc-fold .sc-resize {
+    display: none;
+  }
+  & .sc-index {
+    gap: 3px;
+  }
+  & .settings-save-state.sc-attention :is(svg, #settings-save-status) {
+    color: var(--sc-amber);
+  }
+  & #desktop-settings-status {
+    margin: 0;
+  }
+  & .sc-summary .sc-list {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    align-items: start;
+  }
+  & .sc-sample .sc-mini span {
+    min-height: var(--preview-side, 32px);
+  }
+  & .sc-sample[data-density='compact'] .sc-mini {
+    gap: 1px;
+  }
+  & .sc-sample[data-density='comfortable'] .sc-mini {
+    gap: 7px;
+  }
+  & .sc-float-demo {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    & span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+  }
+  & .sc-week small {
+    grid-column: auto;
+  }
+  & .sc-week {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+    text-align: center;
+    & .sc-today {
+      color: white;
+      background: var(--sc-action);
+      border-radius: 6px;
+    }
+  }
+  & .sc-context-hint {
+    margin: 14px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--sc-line);
+    color: var(--sc-muted);
+    font-size: 0.94em;
+  }
+  & #workspace-appearance {
+    max-width: none;
+  }
+  & #workspace-appearance .look > .row i {
+    font: 600 13px/1 system-ui;
+    flex: none;
+  }
+  & .sc-extension {
+    margin: 8px 0 16px;
+  }
+  & .sc-extension summary {
+    color: var(--sc-accent);
+    cursor: pointer;
+  }
+  & .sc-extension p {
+    margin-block: 6px;
+  }
+  & :is(#settings-panel-shortcuts, #settings-panel-prompt-builder) [data-shortcut-recorder] {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    background: var(--sc-paper);
+    border: 1px solid var(--sc-line);
+    border-radius: 7px;
+    min-height: var(--sc-h);
+    padding: 5px 10px;
+    font: inherit;
+    color: var(--sc-ink);
+    cursor: pointer;
+  }
+  & [data-shortcut-recorder]:focus {
+    background: var(--sc-tint);
+    outline: 2px solid var(--sc-accent);
+  }
+}
+@media (max-width: 860px) {
+  #settings-page.sc .sc-resize {
+    display: none;
+  }
+}
+#notes-card-inherit[aria-pressed='true'] {
+  background: var(--sc-tint);
+  color: var(--sc-accent);
+}
+
+/* Native table semantics and the shared row selector stay intact. Only the settings pane scrolls. */
+#settings-page.sc #settings-panel-shortcuts {
+  container: shortcuts / inline-size;
+  & .settings-card:has(.shortcut-overview-scroll) {
+    overflow: visible;
+  }
+  & .shortcut-overview-filters .field {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    min-width: min(120px, 100%);
+    padding: 0;
+    border: 0;
+    & :is(select, input) {
+      width: 100%;
+      min-width: 0;
+      max-width: none;
+    }
+    &:first-child {
+      flex: 1.7;
+    }
+  }
+  & .shortcut-overview-scroll {
+    overflow: visible;
+    max-height: none;
+  }
+  & .shortcut-overview-table {
+    table-layout: fixed;
+    min-width: 0;
+    width: 100%;
+    & :is(td, th, kbd, small) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.45;
+    }
+    & :is(td, th) {
+      padding: 8px 7px;
+      vertical-align: middle;
+      text-align: left;
+    }
+    & th {
+      z-index: 1;
+      background: var(--sc-faint);
+    }
+    & :is(td, th):first-child {
+      width: 38px;
+      text-align: center;
+    }
+    & th:nth-child(3) {
+      width: 18%;
+    }
+    & th:nth-child(4) {
+      width: 22%;
+    }
+    & :is(td, th):nth-child(5) {
+      width: max(13%, 6.5em);
+      text-align: center;
+    }
+    & :is(td, th):last-child {
+      width: 82px;
+      text-align: center;
+    }
+    & input[type='checkbox'] {
+      width: 16px;
+      min-width: 0;
+      height: 16px;
+      margin: 0;
+      vertical-align: middle;
+    }
+    & button {
+      white-space: normal;
+      min-width: 0;
+    }
+    & .sk-focus {
+      color: var(--sc-muted);
+    }
+    & tr[data-conflict='true'] .sk-binding small {
+      color: var(--sc-bad);
+    }
+  }
+  & #shortcut-empty {
+    padding: 24px 12px;
+    text-align: center;
+    color: var(--sc-muted);
+  }
+  & .settings-card > .field:has(.shortcut-buttons) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(140px, 0.85fr) max(210px, 14em);
+    gap: 8px 16px;
+    align-items: center;
+    & .shortcut-buttons {
+      grid-column: auto;
+      justify-content: flex-end;
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    & small {
+      grid-column: 1 / -1;
+    }
+  }
+  & #shortcut-settings {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 345px), 1fr));
+    gap: 0 26px;
+    & .field {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      align-items: center;
+    }
+  }
+}
+@container shortcuts (max-width:740px) {
+  #settings-page.sc #settings-panel-shortcuts {
+    & .settings-card > .field:has(.shortcut-buttons) {
+      grid-template-columns: 1fr auto;
+      & > span:first-child {
+        grid-column: 1 / -1;
+      }
+    }
+    & .shortcut-overview-table {
+      & :is(td, th) {
+        padding: 7px 4px;
+      }
+      & :is(td, th):last-child {
+        width: 62px;
+      }
+      & :is(td, th):nth-child(5) {
+        width: 6em;
+      }
+      & .sk-action button {
+        padding-inline: 5px;
+      }
+    }
+  }
+}
+@container shortcuts (max-width:525px) {
+  #settings-page.sc #settings-panel-shortcuts {
+    & .shortcut-overview-table {
+      & tr {
+        display: grid;
+        grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 62px;
+        align-items: center;
+        border-bottom: 1px solid var(--sc-line);
+      }
+      & :is(th, td):nth-child(n) {
+        width: auto;
+        border: none;
+      }
+      & :is(th, td):first-child {
+        grid-row: 1 / 3;
+      }
+      & :is(th, td):nth-child(2) {
+        grid-column: 2 / 4;
+      }
+      & :is(th, td):nth-child(6) {
+        grid-column: 4;
+        grid-row: 1;
+      }
+      & thead {
+        position: sticky;
+        top: 0;
+        background: var(--sc-faint);
+        z-index: 2;
+      }
+      & thead th {
+        position: static;
+      }
+    }
+    & .settings-card > .field:has(.shortcut-buttons) {
+      grid-template-columns: 1fr;
+    }
+  }
 }

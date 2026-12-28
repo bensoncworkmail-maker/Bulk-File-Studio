@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{create,PAGES}=require('../src/app-navigation'),{documentFromHTML}=require('./helpers/dom');
-test('one navigation controller owns page visibility and returns false for guarded or invalid transitions',()=>{const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));let blocked=false;const opened=[],nav=create({document,canNavigate:()=>!blocked,onShow:view=>opened.push(view)});for(const view of Object.keys(PAGES)){assert.equal(nav.show(view),true);for(const [key,page] of Object.entries(PAGES)){assert.equal(document.getElementById(page.tab).getAttribute('aria-current'),page.tab===PAGES[view==='rules'?'rename':view].tab?'page':null);for(const id of page.sections)assert.equal(document.getElementById(id).classList.contains('hidden'),!PAGES[view].sections.includes(id));}}blocked=true;assert.equal(nav.show('notes'),false);assert.equal(nav.current(),opened.at(-1));blocked=false;assert.equal(nav.show('invalid'),false);assert.equal(opened.length,Object.keys(PAGES).length);assert.equal(document.getElementById('btn-export').classList.contains('hidden'),true);nav.show('rename');assert.equal(document.getElementById('btn-export').classList.contains('hidden'),false);assert.equal(document.getElementById('btn-export').closest('#ft-original-tools').id,'ft-original-tools');assert.equal(document.getElementById('ft-list-options').closest('#rename-workspace').id,'rename-workspace');});
+test('one navigation controller owns page visibility and returns false for guarded or invalid transitions',()=>{const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));let blocked=false;const opened=[],nav=create({document,canNavigate:()=>!blocked,onShow:view=>opened.push(view)});for(const view of Object.keys(PAGES)){assert.equal(nav.show(view),true);for(const [key,page] of Object.entries(PAGES)){assert.equal(document.getElementById(page.tab).getAttribute('aria-current'),page.tab===PAGES[['rules','repair'].includes(view)?'rename':view].tab?'page':null);for(const id of page.sections)assert.equal(document.getElementById(id).classList.contains('hidden'),!PAGES[view].sections.includes(id));}}blocked=true;assert.equal(nav.show('notes'),false);assert.equal(nav.current(),opened.at(-1));blocked=false;assert.equal(nav.show('invalid'),false);assert.equal(opened.length,Object.keys(PAGES).length);assert.equal(document.getElementById('btn-export').classList.contains('hidden'),true);nav.show('rename');assert.equal(document.getElementById('btn-export').classList.contains('hidden'),false);assert.equal(document.getElementById('btn-export').closest('#ft-original-tools').id,'ft-original-tools');assert.equal(document.getElementById('ft-list-options').closest('#rename-workspace').id,'rename-workspace');});
 test('More reuses page controls, identifies the current page, and only closes on an accepted selection',async()=>{
  const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
  let allowed=true;
@@ -73,7 +73,14 @@ test('File tools is the one default menu entry, while promoted rules retain thei
  nav.configure();
  assert.equal(tab('rules').hidden,true);
  assert.equal(tab('rename').hidden,false);
+ assert.equal(tab('repair').hidden,true);
+ assert.equal(nav.show('repair'),true);
+ assert.equal(tab('rename').getAttribute('aria-current'),'page');
+ assert.equal(document.getElementById('ft-repair-tab').getAttribute('aria-pressed'),'true');
+ nav.configure({collapsed:[]});
  assert.equal(tab('repair').hidden,false);
+ assert.equal(tab('repair').getAttribute('aria-current'),'page');
+ nav.configure();
  assert.equal(nav.show('rules'),true);
  assert.equal(nav.current(),'rules');
  assert.equal(tab('rename').getAttribute('aria-current'),'page');
@@ -89,7 +96,9 @@ test('File tools is the one default menu entry, while promoted rules retain thei
 });
 test('App Menu B keeps the rules route, explicit shortcuts and safe fallback for unavailable or invalid preferences',()=>{
  const pages=require('../src/studio-pages');
- assert.deepEqual(pages.menuGroups.flatMap(([,keys])=>keys),pages.groups.flatMap(([,keys])=>keys).filter(k=>k!=='rules'));
+ assert.deepEqual(pages.menuGroups.flatMap(([,keys])=>keys),pages.groups.flatMap(([,keys])=>keys).filter(k=>!['rules','repair'].includes(k)));
+ assert.ok(pages.menuGroups.every(([,keys])=>keys.length));
+ assert.equal(pages.route('repair'),'repair');
  assert.equal(pages.route('rules'),'rules');
  assert.deepEqual(pages.pins(pages.config(['tools','rules','repair'])),['tools','rules','repair']);
  for(const [value,expected] of [[null,'tools'],['{','tools'],['{"lastTab":"rules"}','rules'],['{"lastTab":"repair"}','tools'],['{"lastTab":"rename"}','tools']]){

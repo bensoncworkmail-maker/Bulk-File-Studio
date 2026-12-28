@@ -12,6 +12,22 @@ header,.row,.line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{
 <div id="center"><div id="heading"><b>我的收藏</b><div><button aria-pressed="true">檔案與資料夾</button><button aria-pressed="false">工作區收藏</button></div></div>
 <div id="bulk"></div><div id="files"></div></div>
 <div id="peek" hidden><div id="bar"><b>收藏總覽</b><button title="固定詳情" aria-label="固定詳情" id="pin" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M5 2h6l-1 5 3 3H3l3-3ZM8 10v5"/></svg></button><button aria-label="關閉詳情" title="關閉詳情（Esc）" id="closeDG">×</button></div><p id="object"></p></div></div>
+<details id="settings2181"><summary>v1.218.1 · DS131、DS151、DS153、DS158 · 設定分類與側欄</summary>
+<p>拖曳捲軸查看底部分類。按收合可釋出預覽空間。</p>
+<div class="row"><button type="button" aria-expanded="true" aria-controls="sc-example-nav">收合分類</button>
+<div id="sc-example-nav" style="height:112px;overflow-y:auto;scrollbar-gutter:stable;border:1px solid currentColor"><div style="padding:0 12px;line-height:36px">一般<br>工作區與檔案<br>快捷操作<br>日曆與提醒<br>文字工具<br>資料管理</div></div>
+<span role="status">顯示分類</span></div></details>
+<script>
+(()=>{
+ const root=document.getElementById('settings2181'),button=root.querySelector('button'),nav=document.getElementById('sc-example-nav');
+ button.addEventListener('click',()=>{
+   nav.hidden=!nav.hidden;
+   button.setAttribute('aria-expanded',String(!nav.hidden));
+   button.textContent=nav.hidden?'展開分類':'收合分類';
+   root.querySelector('[role=status]').textContent=nav.hidden?'已收合分類':'顯示分類';
+ });
+})();
+</script>
 <details id="settings2180"><summary>v1.218.0 · DS18、DS36、DS49、DS59 · 備份查閱與批次選取</summary>
 <p>按名稱查閱一份備份，使用勾選決定匯出範圍。此例僅示範選取。</p>
 <div class="row"><input type="checkbox" aria-label="勾選手動備份"><button type="button" aria-pressed="true">手動備份</button></div>
