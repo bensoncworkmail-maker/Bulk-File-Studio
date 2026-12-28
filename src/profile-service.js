@@ -26,6 +26,22 @@ class ProfileService{
  backup(ui,label='手動備份',options={}){const data=this.snapshot(ui,label,options),name=new Date(this.now()).toISOString().replace(/[:.]/g,'-')+'-'+crypto.randomUUID()+'.bfsbackup';writeJSON(path.join(this.folder,name),data);return {name,createdAt:data.createdAt,label:data.label};}
  history(){assertLocalPath(this.folder);try{return fs.readdirSync(this.folder).filter(name=>/^[\w.-]+\.bfsbackup$/.test(name)).sort().reverse().map(name=>({name,size:fs.statSync(assertLocalPath(path.join(this.folder,name))).size}));}catch(error){if(error.code==='ENOENT')return [];throw error;}}
  historyPath(name){if(typeof name!=='string'||!this.history().some(value=>value.name===name))throw new Error('備份不存在');return path.join(this.folder,name);}
+ // Browsing a local backup must neither issue nor replace a restore capability.
+ async inspect(name){
+  const filename=assertLocalPath(this.historyPath(name));
+  const bytes=await require('./bounded-file-read').readStableBytesAsync(filename,{maxBytes:MAX,label:'完整備份'});
+  const data=normalizeBundle(JSON.parse(bytes.toString('utf8')));
+  const counts={records:data.workspace.records.length,favorites:data.favorites.items.length,
+   reminders:data.reminders.length,views:data.tools.views.length,rules:data.productivity.rules.length,
+   worksets:data.productivity.worksets.length,snippets:data.productivity.snippets.length};
+  let coverage=null;
+  if(data.auxiliary){
+   Object.assign(counts,{drafts:data.auxiliary.drafts.length,history:data.auxiliary.history.length,assets:data.assets.length});
+   const {historyIncluded,documentsIncluded,omittedCount}=data.coverage;
+   coverage={historyIncluded,documentsIncluded,omittedCount};
+  }
+  return {label:data.label,createdAt:data.createdAt,counts,coverage};
+ }
  deleteHistory(names){if(!Array.isArray(names)||!names.length||names.length>500||new Set(names).size!==names.length)throw new Error('請選取 1–500 份備份');const files=names.map(name=>this.historyPath(name));for(const file of files){assertLocalPath(file);if(!fs.lstatSync(file).isFile())throw new Error('備份已變更');}let count=0;const failures=[];for(const file of files)try{fs.unlinkSync(assertLocalPath(file));count++;}catch(error){failures.push(path.basename(file)+'：'+error.message);}return {count,failures};}
  preview(input){this.pending=null;const data=normalizeBundle(input),current=this.notes().get().document,before=this.favorites.read();const token=crypto.randomUUID();this.pending={token,kind:'restore',data,signature:this.signature(),expires:this.now()+600000};return {token,label:data.label,createdAt:data.createdAt,coverage:data.coverage||{drafts:'舊版備份未包含',history:'舊版備份未包含',assets:0},counts:{...(data.auxiliary?{drafts:[this.notes().draftList().length,data.auxiliary.drafts.length],history:[Extra.exportAuxiliary(this.notes()).history.length,data.auxiliary.history.length],assets:[0,data.assets.length]}:{}),records:[current.records.length,data.workspace.records.length],favorites:[before.items.length,data.favorites.items.length],reminders:[this.reminders().items.length,data.reminders.length],views:[this.tools().get().views.length,data.tools.views.length],rules:[this.productivity.get().rules.length,data.productivity.rules.length],worksets:[this.productivity.get().worksets.length,data.productivity.worksets.length],snippets:[this.productivity.get().snippets.length,data.productivity.snippets.length]},warning:'將取代目前資料（包含工作流程設定）；檔案作業歷程與追蹤差異快照不會跨電腦還原。先自動建立還原前備份。請核對草稿／歷史／封裝附件涵蓋清單；未封裝的原始文件仍為連結。不包含共享授權、系統登記與 Everything 執行程式授權。'};}
  trial(input){

@@ -1218,8 +1218,8 @@
       <section id="settings-page" class="settings-page hidden" aria-labelledby="settings-title">
         <div class="settings-heading">
           <div>
-            <h1 id="settings-title">設定</h1>
-            <p>依功能分類，搜尋即可定位設定；變更會自動儲存。</p>
+            <h1 id="settings-title">設定中心</h1>
+            <p>搜尋所有設定，或在目前分類內定位欄位。</p>
           </div>
           <div class="settings-save-state">
             <span id="settings-save-status" role="status">設定會保留至下次啟動</span>
@@ -2293,7 +2293,79 @@
                 </section>
               </div>
               <div id="settings-panel-data" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-data" hidden>
-                <section id="productivity-backup" class="settings-card productivity-panel"><h2 id="backup-title" tabindex="-1">備份與還原</h2><p id="backup-status" class="productivity-status" role="status"></p><ol class="toolbox-steps"><li>建立備份</li><li>試還原核對</li><li>需要時預覽並還原</li></ol><p>大量匯入或修改前，先建立一份備份。還原會取代目前資料，請先預覽。</p><details class="toolbox-options"><summary>備份會包含什麼？</summary><p>例如：匯入客戶 Excel 前，建立一份完整備份，先試還原核對；之後需要還原時，先預覽資料數量再確認。保存工作區、收藏、提醒、檢視、範本、設定與本頁工具；保留每次備份的歷史版本。草稿檔案自動嘗試封裝，紀錄文件可選封裝；資料夾內容、共享授權、檔案作業歷程與系統登記另行管理。</p></details><details class="toolbox-options"><summary>備份內容（選填設定）</summary><div class="productivity-actions"><label class="check-row"><input id="backup-include-history" type="checkbox" checked> 包含紀錄歷史（草稿一律包含，草稿檔案自動嘗試封裝）</label><label class="check-row"><input id="backup-include-files" type="checkbox"> 另封裝紀錄連結的文件（單檔 8 MB／合計 24 MB；未能封裝項目會列出）</label></div></details><div class="productivity-actions"><button id="backup-create" class="btn btn-primary">建立完整備份</button><button id="backup-import" class="btn btn-secondary">匯入備份，先預覽</button></div><button id="backup-open-folder" class="btn btn-ghost">開啟備份資料夾</button><p id="backup-location" class="notes-hint"></p><div class="backup-schedule"><label class="field"><span>程式執行時定時建立備份</span><select id="settings-backupIntervalHours"><option value="0">停用</option><option value="1">每小時</option><option value="6">每 6 小時</option><option value="12">每 12 小時</option><option value="24">每日</option><option value="168">每週</option></select></label><p class="rule-hint">程式執行時檢查排程，錯過時會在下次執行補做一次。</p></div><details class="toolbox-options"><summary>批次匯出／清理備份</summary><div class="productivity-actions"><label><input id="backup-select-all" type="checkbox"> 選取全部</label><button id="backup-export-selected" class="btn btn-secondary">匯出所選</button><button id="backup-delete-selected" class="btn btn-ghost">刪除所選</button><span id="backup-selection-count" role="status"></span></div></details><div id="backup-list" class="productivity-list"></div><div id="backup-preview" class="productivity-card" hidden><h3>還原預覽</h3><p id="backup-summary"></p><div id="backup-counts"></div><button id="backup-trial-preview" class="btn btn-secondary">試還原並比對</button><button id="backup-restore" class="btn btn-primary">確認還原</button><button id="backup-cancel" class="btn btn-ghost">取消預覽</button></div></section>
+                <section id="productivity-backup" class="settings-card productivity-panel">
+                  <h2 id="backup-title" tabindex="-1" class="sc-vh">備份與還原</h2>
+                  <div id="sc-backup-actions" class="sc-actions">
+                    <button id="backup-import" class="btn btn-secondary">匯入備份</button>
+                    <button id="sc-create" class="btn btn-primary">建立備份</button>
+                  </div>
+                  <p id="backup-status" class="productivity-status" role="status"></p>
+                  <div class="sb-overview sc-paper">
+                    <div><span class="sb-art" aria-hidden="true"></span><div><b id="sb-latest">備份紀錄</b><small id="sb-time">正在讀取…</small></div></div>
+                    <div><span class="sc-tile" data-sc-icon="clock"></span><div><small>定時備份</small><b id="sb-period"></b></div><button id="sb-edit" class="sc-icon" title="設定定時備份" aria-label="設定定時備份" data-sc-icon="pen"></button></div>
+                    <div><span class="sc-tile sc-blue" data-sc-icon="folder"></span><div><small>備份位置</small><b id="backup-location"></b></div><button id="backup-open-folder" class="sc-icon" title="開啟備份資料夾" aria-label="開啟備份資料夾" data-sc-icon="external"></button></div>
+                  </div>
+                  <div id="sb-matrix" class="sb-matrix">
+                    <section class="sc-paper sb-inventory">
+                      <header class="sc-toolbar">
+                        <h3>備份紀錄 <span class="sc-pill" id="sb-count">0</span></h3>
+                        <div class="sc-actions">
+                          <label class="sc-search"><span data-sc-icon="search"></span><input id="sb-query" type="search" aria-label="搜尋備份" placeholder="搜尋備份" maxlength="120"></label>
+                          <button id="sb-filter" class="sc-line" aria-expanded="false">篩選</button>
+                          <button id="sb-sort" class="sc-icon" title="排序方式" aria-label="排序方式" data-sc-icon="sort"></button>
+                          <button id="sb-toggle" class="sc-icon" title="切換備份詳情" aria-label="切換備份詳情" aria-pressed="true" data-sc-icon="panel"></button>
+                        </div>
+                      </header>
+                      <div id="sb-batch" class="sc-toolbar" hidden>
+                        <span id="backup-selection-count" role="status"></span>
+                        <div class="sc-actions"><button id="backup-export-selected" class="sc-plain">匯出所選</button><button id="backup-delete-selected" class="sc-plain sc-danger">刪除所選</button><button id="sb-clear" class="sc-icon" title="取消選取" aria-label="取消選取" data-sc-icon="x"></button></div>
+                      </div>
+                      <div class="sb-scroll">
+                        <div class="sb-row sb-head">
+                          <input id="backup-select-all" aria-label="選取全部篩選結果" type="checkbox">
+                          <button data-sb-sort="name">備份名稱</button><button data-sb-sort="time">建立時間</button><button data-sb-sort="size">大小</button><span class="sb-state">狀態</span>
+                        </div>
+                        <div id="backup-list"></div>
+                      </div>
+                      <footer class="sc-toolbar"><span id="sb-total"></span><div class="sc-actions"><button class="sc-icon" id="sb-prev" aria-label="上一頁" data-sc-icon="prev"></button><span id="sb-pages"></span><button class="sc-icon" id="sb-next" aria-label="下一頁" data-sc-icon="next"></button></div></footer>
+                    </section>
+                    <div id="sb-grip" role="separator" tabindex="0" aria-label="調整備份詳情寬度" title="拖曳調整寬度，按兩下還原" aria-orientation="vertical"></div>
+                    <aside id="sb-inspector" class="sc-paper">
+                      <header class="sc-toolbar"><h3>備份詳情</h3><div class="sc-actions"><button class="sc-icon" id="sb-pin" title="釘選備份" aria-label="釘選備份" aria-pressed="false" data-sc-icon="pin"></button><button class="sc-icon" id="sb-expand" aria-label="放大詳情" title="放大詳情" data-sc-icon="expand"></button><button class="sc-icon" id="sb-close" aria-label="關閉詳情" title="關閉詳情" data-sc-icon="x"></button></div></header>
+                      <div id="sb-details" class="sb-scroll"></div>
+                      <footer class="sc-toolbar"><button class="sc-line" id="sb-trial">試還原並比對</button><button class="sc-main" id="sb-preview">還原預覽</button></footer>
+                    </aside>
+                  </div>
+                  <dialog class="modal sc-dialog" id="sb-options" aria-labelledby="sb-options-title">
+                    <header class="sc-toolbar"><h3 id="sb-options-title">建立備份</h3><button class="sc-icon" data-sc-close aria-label="關閉" data-sc-icon="x"></button></header>
+                    <div class="sc-dialog-body">
+                      <div class="sc-note">包含本機設定、工作區、收藏、提醒、範本與草稿。完整備份檔案上限 48 MiB。</div>
+                      <label class="check-row"><input id="backup-include-history" type="checkbox" checked><span>包含紀錄歷史</span></label>
+                      <label class="check-row"><input id="backup-include-files" type="checkbox"><span>另封裝紀錄連結的文件</span></label>
+                      <p>草稿一律包含，會自動嘗試封裝草稿檔案。連結文件每個上限 8 MiB，合計 24 MiB。略過的項目可在還原預覽中查看。</p>
+                      <details class="toolbox-options"><summary>備份會包含什麼？</summary><p>例如：匯入客戶 Excel 前，建立一份完整備份，先試還原核對；之後需要還原時，先預覽資料數量再確認。保存工作區、收藏、提醒、檢視、範本、設定與本頁工具；保留每次備份的歷史版本。草稿檔案自動嘗試封裝，紀錄文件可選封裝；資料夾內容、共享授權、檔案作業歷程與系統登記另行管理。</p></details>
+                      <p class="sc-note sc-warn">備份可能包含個人資訊，請妥善保管。</p>
+                    </div>
+                    <footer class="sc-toolbar"><button class="sc-line" data-sc-close>取消</button><button id="backup-create" class="btn btn-primary">建立完整備份</button></footer>
+                  </dialog>
+                  <dialog class="modal sc-dialog" id="sb-schedule" aria-labelledby="sb-schedule-title">
+                    <header class="sc-toolbar"><h3 id="sb-schedule-title">定時備份</h3><button class="sc-icon" data-sc-close aria-label="關閉" data-sc-icon="x"></button></header>
+                    <div class="sc-dialog-body"><div class="backup-schedule"><label class="field"><span>定時備份（程式執行時）</span><select id="settings-backupIntervalHours"><option value="0">停用</option><option value="1">每小時</option><option value="6">每 6 小時</option><option value="12">每 12 小時</option><option value="24">每日</option><option value="168">每週</option></select></label><p class="rule-hint">程式執行時檢查排程，錯過時會在下次執行補做一次。</p></div><p id="sb-last"></p><span class="sc-good">變更時即時儲存</span></div>
+                    <footer class="sc-toolbar"><button class="sc-line" data-sc-close>關閉</button></footer>
+                  </dialog>
+                  <dialog id="sb-restore" class="modal sc-dialog" aria-labelledby="sb-restore-title">
+                    <header class="sc-toolbar"><h3 id="sb-restore-title">還原預覽</h3><button class="sc-icon" data-sc-close aria-label="取消預覽" data-sc-icon="x"></button></header>
+                    <div id="backup-preview" class="sc-dialog-body" hidden>
+                      <strong id="sb-from"></strong>
+                      <div class="sc-note sc-warn">還原會取代本機資料與偏好。程式會先自動備份，還原後共享將停用，需核對資料夾後重新啟用。</div>
+                      <div id="backup-counts"></div>
+                      <p id="backup-summary"></p>
+                      <p id="sb-expiry" role="status"></p>
+                      <p id="sb-test-result" role="status"></p>
+                    </div>
+                    <footer class="sc-toolbar"><button id="backup-trial-preview" class="btn btn-secondary">試還原並比對</button><button id="backup-cancel" class="btn btn-ghost">取消預覽</button><button id="backup-restore" class="btn btn-primary">確認還原</button></footer>
+                  </dialog>
+                </section>
                 <section class="settings-card">
                   <h2>錯誤紀錄與診斷</h2>
                   <label class="check-row"><input id="settings-diagnostics-enabled" type="checkbox"><span>保留本機診斷紀錄</span></label>
@@ -2305,7 +2377,14 @@
                   <label class="field"><span>紀錄資料夾</span><input id="diagnostics-folder" type="text" readonly></label>
                   <p id="diagnostics-status" role="status"></p>
                   <div class="button-row"><button id="diagnostics-refresh" class="btn btn-secondary">重新整理</button><button id="diagnostics-open" class="btn btn-secondary">開啟紀錄資料夾</button><button id="diagnostics-export" class="btn btn-secondary">匯出診斷 JSON</button><button id="diagnostics-clear" class="btn btn-ghost">清除診斷紀錄</button></div>
-                  <details id="diagnostics-recent"><summary>最近 100 筆紀錄</summary><div id="diagnostics-list"></div></details>
+                  <details id="diagnostics-recent"><summary>最近 100 筆紀錄</summary>
+                    <div class="sc-actions">
+                      <label class="sc-search"><span data-sc-icon="search"></span><input id="sc-log-query" type="search" aria-label="搜尋診斷紀錄" placeholder="搜尋模組、動作或訊息" maxlength="120"></label>
+                      <select id="sc-log-level" aria-label="紀錄等級"><option value="">全部等級</option><option value="error">錯誤</option><option value="warn">警告</option><option value="info">資訊</option></select>
+                      <span id="sc-log-info" role="status"></span>
+                    </div>
+                    <div id="diagnostics-list"></div>
+                  </details>
                 </section>
 
                 <section class="settings-card">
@@ -2316,7 +2395,13 @@
                   <p>收藏與復原紀錄保存在目前使用者的本機資料位置。收藏標籤不會寫入原檔案。</p>
                   <code id="settings-data-path">正在讀取…</code>
                   <button id="btn-settings-open-data" class="btn btn-secondary">開啟資料位置</button>
-                  <button id="btn-settings-reset" class="btn btn-ghost">還原此頁預設設定</button>
+                  <section class="sc-reset-area">
+                    <h3>還原偏好設定</h3>
+                    <p>請先確認還原範圍。保留個人資料、備份與系統整合。若要保留目前偏好，可先匯出設定 JSON。</p>
+                    <button id="sc-reset-data" class="btn btn-secondary">只還原「資料與備份」</button>
+                    <button id="btn-settings-reset" class="btn btn-ghost">還原全部偏好設定</button>
+                  </section>
+                  <button id="sc-goto-sharing" class="btn btn-ghost">前往匯入與共享</button>
                 </section>
               </div>
             </div>
@@ -3617,7 +3702,7 @@
       </div>
     </dialog>
     <dialog id="notes-transfer-dialog" class="modal notes-modal" aria-labelledby="notes-transfer-title">
-      <header class="notes-dialog-header"><h2 id="notes-transfer-title"></h2></header>
+      <header class="notes-dialog-header"><h2 id="notes-transfer-title"></h2><button type="button" id="sc-transfer-close" aria-label="關閉資料包對話框" class="sc-icon" data-sc-icon="x"></button></header>
       <div class="notes-dialog-body">
       <div id="notes-export-options">
         <label class="field">
@@ -3646,7 +3731,6 @@
       </div>
       <p id="notes-import-mode-help" class="notes-hint"></p>
       <p class="notes-hint">資料包包含欄位、紀錄、筆記及關聯；檔案只包含位置，沒有原始檔案副本。匯入前會建立 SQLite 備份；不會執行包內文字或開啟檔案。不是即時多人同步。</p>
-      <button id="notes-transfer-preview" class="btn btn-secondary">預覽內容</button>
       <p id="notes-transfer-summary" role="status" tabindex="-1"></p>
       <section id="notes-transfer-conflicts" aria-labelledby="notes-transfer-conflicts-title" hidden>
         <h3 id="notes-transfer-conflicts-title" tabindex="-1">處理共享欄位衝突</h3>
@@ -3671,6 +3755,7 @@
       </div>
       <div class="modal-buttons notes-dialog-footer">
         <button id="notes-transfer-cancel" class="btn btn-secondary">取消</button>
+        <button id="notes-transfer-preview" class="btn btn-secondary">預覽內容</button>
         <button id="notes-transfer-apply" class="btn btn-primary" disabled>確認</button>
       </div>
     </dialog>
@@ -3731,6 +3816,8 @@
     <dialog id="user-guide-dialog" class="modal" aria-labelledby="user-guide-title"><header class="guide-dialog-head"><h2 id="user-guide-title">新手使用指南</h2><button id="user-guide-close" type="button" class="btn btn-ghost">關閉</button></header><div id="user-guide-root"></div></dialog>
     <dialog id="function-finder-dialog" class="modal" aria-labelledby="function-finder-title"><header class="guide-dialog-head"><h2 id="function-finder-title">快速找功能</h2><button id="function-finder-close" type="button" class="btn btn-ghost">關閉</button></header><label class="field"><span>搜尋功能入口</span><input id="function-finder-search" type="search" placeholder="例如：共享、備份、副檔名" aria-describedby="function-finder-count"></label><p id="function-finder-count" role="status"></p><p class="function-finder-hint">輸入關鍵字縮小範圍，按 ↓ 選擇、Enter 開啟；Esc 關閉。</p><div id="function-finder-results" class="function-finder-results"></div></dialog>
     <script src="file-location-groups.js" defer></script>
+    <script src="settings-center.js" defer></script>
+    <script src="settings-backups.js" defer></script>
     <script src="settings-workbench.js" defer></script>
     <script src="floating-tool-layout.js" defer></script><script src="quick-actions-model.js" defer></script>
     <script src="quick-actions-settings.js" defer></script>
@@ -3804,6 +3891,7 @@
     <script src="everything-209.js" defer></script>
     <link rel="stylesheet" href="shared-draft-loading.css">
     <link rel="stylesheet" href="file-tools.css">
+    <link rel="stylesheet" href="settings-center.css">
     <script src="shared-draft-loading.js" defer></script>
     <script src="notes.js" defer></script>
     <script src="search-display.js" defer></script>

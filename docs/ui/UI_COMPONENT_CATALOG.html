@@ -12,6 +12,20 @@ header,.row,.line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{
 <div id="center"><div id="heading"><b>我的收藏</b><div><button aria-pressed="true">檔案與資料夾</button><button aria-pressed="false">工作區收藏</button></div></div>
 <div id="bulk"></div><div id="files"></div></div>
 <div id="peek" hidden><div id="bar"><b>收藏總覽</b><button title="固定詳情" aria-label="固定詳情" id="pin" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M5 2h6l-1 5 3 3H3l3-3ZM8 10v5"/></svg></button><button aria-label="關閉詳情" title="關閉詳情（Esc）" id="closeDG">×</button></div><p id="object"></p></div></div>
+<details id="settings2180"><summary>v1.218.0 · DS18、DS36、DS49、DS59 · 備份查閱與批次選取</summary>
+<p>按名稱查閱一份備份，使用勾選決定匯出範圍。此例僅示範選取。</p>
+<div class="row"><input type="checkbox" aria-label="勾選手動備份"><button type="button" aria-pressed="true">手動備份</button></div>
+<div class="row"><input type="checkbox" aria-label="勾選定時備份"><button type="button" aria-pressed="false">定時備份</button></div>
+<p role="status">查閱手動備份 · 已選 0 份</p></details>
+<script>
+(()=>{
+ const root=document.getElementById('settings2180'),buttons=root.querySelectorAll('button');
+ function paint(){root.querySelector('[role=status]').textContent='查閱'+root.querySelector('[aria-pressed=true]').textContent+' · 已選 '+root.querySelectorAll('input:checked').length+' 份'}
+ for(const button of buttons)button.addEventListener('click',()=>{for(const b of buttons)b.setAttribute('aria-pressed',String(button===b));paint()});
+ root.addEventListener('change',paint);
+})();
+</script>
+
 <details id="files2171"><summary>v1.217.1 · DS14、DS34、DS46、DS59 · 檔案工具與編號確認</summary>
 <p>試用一般入口、直接開啟和兩種編號。範例只在此頁記住分頁，關閉頁面後清除，沒有檔案操作。</p>
 <div class="row"><button type="button">檔案工具</button><button type="button">釘選的整理規則</button><button type="button">離開</button></div>

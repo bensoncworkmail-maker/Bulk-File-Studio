@@ -5,6 +5,8 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 原始基準 · v1.207.5 · 2026-12-22 · bb5436645f
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
+[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · 搜尋定時備份及手動套用選項。以隔離資料查閱摘要、調整詳情、試還原及取消確認，驗證過期預覽、原始檔案未變及共享基準。關閉完整路徑後重新檢視遮蔽結果。
+
 [檔案工具 v1.217.1](FILE_TOOLS_2171.md) · 用既有釘選與新設定開啟檔案工具。切換整理規則再返回，驗證預設選單沒有重複項、管理來源清單只出現一次。輸入 {name}-{n} 並切換額外編號，核對預覽及確認內容。測試 Esc、篩選外勾選、衝突、取消、復原與部分路徑修復。詳見 FT01～FT40 矩陣。
 
 [檔案工具 v1.217.0](FILE_TOOLS_2170.md) · 從 100 個檔案篩出 12 個 PDF，交接 8 個。核對取消及返回、衝突停用、進階比對、完整資料夾警告、部分修復和備份。另驗證偏好、縮放及原生選擇器。

@@ -56,6 +56,12 @@ function registerProductivity(options){
  handle('productivity-repair-preview',(_,from,to)=>{ensure();return repair.preview(from,to);});
  handle('productivity-repair-apply',(_,token,keys,ui)=>{ensure();return fileOperation(async()=>{if(!await confirm('批次修復路徑','更新 '+(keys?.length||0)+' 個收藏／紀錄位置？','只改連結與獨立路徑欄位，不搬移原始檔案。修復前會自動建立完整備份。'))return {canceled:true};ensure(true);const result=await repair.apply(token,keys,ui);changed(notes().get());notifyFavorites();return result;});});
  handle('productivity-backup-folder',async()=>{assertLocalPath(profile.folder);fs.mkdirSync(profile.folder,{recursive:true});const error=await openPath(profile.folder);if(error)throw new Error(error);return {opened:true};});
+ let inspecting=false;
+ handle('productivity-backup-inspect',async(_,name)=>{
+  ensure();if(inspecting)throw new Error('備份摘要讀取中，請稍後再試');
+  inspecting=true;
+  try{return await profile.inspect(name);}finally{inspecting=false;}
+ });
  handle('productivity-backup-trial',(_,name,token)=>{ensure();if(name)return profile.trial(readJSON(profile.historyPath(name)));const pending=profile.pending;if(!pending||pending.token!==token||pending.kind!=='restore'||pending.expires<Date.now())throw Error('請先重新預覽備份');return profile.trial(pending.data);});
  handle('productivity-backup-create',(_,ui,options)=>{ensure();return profile.backup(ui,'手動備份',options||{});});
  handle('productivity-backup-tick',(_,ui)=>{if(blocked())return {created:false,skipped:true,reason:'busy',last:schedule.last};return schedule.tick(ui);});

@@ -33,7 +33,7 @@
   function setView(view) {
     if(view==='backup'){
       const opened=window.settingsUI.openCategory('data');
-      if(opened)$('backup-title').focus();
+      if(opened){window.settingsCenter?.reveal($('backup-title'));$('backup-title').focus();}
       return opened;
     }
     return navigation?.show(view)||false;

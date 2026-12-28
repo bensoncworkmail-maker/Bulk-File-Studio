@@ -511,6 +511,7 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
  }
  function openAppearance(){
   window.settingsUI.openCategory('appearance');
+  window.settingsCenter?.reveal($('workspace-appearance'));
   $('workspace-appearance').scrollIntoView({block:'start'});
  }
  function syncAppearance(){

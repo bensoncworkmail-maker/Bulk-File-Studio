@@ -8,6 +8,25 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-28|v1.218.0|settings-tab-home|DS55、DS60、DS65、DS14、DS18、DS21、DS49|保留首頁區塊及排列控制，從摘要可前往導覽及啟動偏好。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
+|2026-12-28|v1.218.0|settings-tab-appearance|DS08、DS54、DS65、DS14、DS18、DS21、DS49、DS55、DS60|分開介面樣式、導覽、視窗及閱讀頁，右欄示意使用目前主題、字級及選項。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
+|2026-12-28|v1.218.0|settings-tab-workspace|DS55、DS60、DS65、DS14、DS18、DS21、DS49|ZIP、快速或完整校驗、清單、命名和副檔名各有獨立定位，沿用舊設定鍵。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
+|2026-12-28|v1.218.0|settings-tab-text-compare|DS47、DS55、DS56、DS14、DS18、DS21、DS49、DS60、DS65|結果顯示和來源編輯各用原有控制，保留換行、字級與焦點設定。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
+|2026-12-28|v1.218.0|settings-tab-favorites|DS55、DS60、DS65、DS14、DS18、DS21、DS49|分開追蹤、收藏類型及清單，保留欄位選擇和原有排序。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
+|2026-12-28|v1.218.0|settings-tab-notes|DS09、DS17、DS65、DS14、DS18、DS21、DS49、DS55、DS60|七個分頁保留文件顯示、鍵盤、卡片、搜尋及紀錄操作，未更動資料工作區版面。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
+|2026-12-28|v1.218.0|settings-tab-planning|DS18、DS33、DS54、DS55、DS60、DS65、DS14、DS21、DS49|日曆和紀錄瀏覽分開，保留表格範圍及手動儲存入口。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
+|2026-12-28|v1.218.0|settings-tab-sharing|DS36、DS56、DS59、DS14、DS18、DS21、DS49、DS55、DS60、DS65|資料包入口沿用匯入、匯出、還原及相容性檢查。按實際來源核對發布和接收範圍。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
+|2026-12-28|v1.218.0|settings-tab-reminders|DS10、DS19、DS20、DS31、DS32、DS33、DS38、DS52、DS55、DS56、DS58、DS59、DS60、DS64、DS65、DS14、DS18、DS21、DS49|保留原生提醒和聲音設定，可從相關分類回到日曆。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
+|2026-12-28|v1.218.0|settings-tab-search|DS55、DS60、DS65、DS14、DS18、DS21、DS49|六個分頁可直達浮動搜尋條件、日期和表格，保留來源設定和手動套用。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
+|2026-12-28|v1.218.0|settings-tab-floating|DS19、DS54、DS65、DS14、DS18、DS21、DS49、DS55、DS60|保留工具列、視窗、快捷動作、拖放及獨立視窗設定。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
+|2026-12-28|v1.218.0|settings-tab-stickers|DS55、DS60、DS65、DS14、DS18、DS21、DS49|管理便條與外觀分頁保留釘選來源及選單管理，提供手動儲存定位。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
+|2026-12-28|v1.218.0|settings-tab-snippets|DS55、DS60、DS65、DS14、DS18、DS21、DS49|片段清單與外部選單分頁保留原有設定及套用流程。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
+|2026-12-28|v1.218.0|settings-tab-shortcuts|DS10、DS56、DS64、DS14、DS18、DS21、DS49、DS55、DS60、DS65|總覽可定位全域及收藏快捷鍵控制，保留原有衝突檢查。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
+|2026-12-28|v1.218.0|settings-tab-prompt-builder|DS55、DS60、DS65、DS14、DS18、DS21、DS49|全域快捷鍵和快捷面板尺寸分開顯示，保留原有快捷操作。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
+|2026-12-28|v1.218.0|settings-tab-draft|DS55、DS60、DS65、DS14、DS18、DS21、DS49|草稿視窗和編輯附件設定分頁，保留原有行為及容量限制。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
+|2026-12-28|v1.218.0|settings-tab-system|DS55、DS60、DS65、DS14、DS18、DS21、DS49|啟動、右鍵收藏及 Everything 分頁保留 Windows 設定權限和確認。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
+|2026-12-28|v1.218.0|settings-tab-data|DS36、DS59、DS65、DS14、DS18、DS21、DS49、DS55、DS60、DS56|備份只讀摘要、篩選及試還原，保留還原確認。另設診斷與偏好管理分頁。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
+|2026-12-28|v1.218.0|tool/backup|DS36、DS58、DS59、DS14、DS18、DS21、DS49、DS55、DS60、DS65、DS56|原備份入口定位至資料與備份首個分頁，保留歷史、匯入、試還原和取消。|[設定中心及資料管理 v1.218.0](SETTINGS_2180.md) · PR #201|
 |2026-12-28|v1.217.1|rename|DS14、DS17、DS18、DS19、DS21、DS24、DS25、DS34、DS38、DS40、DS43、DS45、DS46、DS49、DS50、DS59、DS60、DS65|左欄只列來源及狀態，逐檔操作移至管理來源。區分勾選、查看與編號方式，確認時按資料夾核對差異。|[檔案工具 v1.217.1](FILE_TOOLS_2171.md) · PR #201|
 |2026-12-28|v1.217.1|rules|DS14、DS17、DS18、DS19、DS21、DS24、DS25、DS34、DS38、DS40、DS43、DS45、DS46、DS49、DS50、DS55、DS59、DS60、DS65|App Menu 改用共用入口，保留釘選及直接路由。區分儲存規則與篩選，統一來源和交接視窗。|[檔案工具 v1.217.1](FILE_TOOLS_2171.md) · PR #201|
 |2026-12-28|v1.217.1|repair|DS14、DS18、DS19、DS21、DS25、DS34、DS46、DS49、DS50、DS55、DS59|共用側欄樣式，保留獨立入口。核對部分修復及備份，不改變上次檔案工具分頁。|[檔案工具 v1.217.1](FILE_TOOLS_2171.md) · PR #201|

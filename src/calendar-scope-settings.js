@@ -26,6 +26,7 @@
       }
       selected = next;
       dirty = true;
+      window.settingsCenter?.pending('calendar-scope-save', dirty);
       render();
       status.textContent = '有尚未套用的設定。';
     }
@@ -64,6 +65,7 @@
     }
     $('calendar-scope-form').addEventListener('change', (event) => {
       dirty = true;
+      window.settingsCenter?.pending('calendar-scope-save', dirty);
       if (event.target === mode) render();
       if (list.contains(event.target)) {
         event.target.checked ? selected.add(event.target.value) : selected.delete(event.target.value);
@@ -81,6 +83,7 @@
           calendarScope: { scope: mode.value, sheetIds: [...selected], includeStandalone: standalone.checked }
         });
         dirty = false;
+        window.settingsCenter?.pending('calendar-scope-save', dirty);
         sync(result.settings.calendarScope);
         status.textContent = '已儲存日曆表格範圍。';
       } catch (error) {

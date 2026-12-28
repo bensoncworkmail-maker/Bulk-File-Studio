@@ -419,6 +419,7 @@
         if (window.settingsUI.openCategory('search') === false) return;
         requestAnimationFrame(() => {
           const target = document.getElementById(id);
+          window.settingsCenter?.reveal(target);
           target?.closest('.settings-card')?.scrollIntoView({ block: 'start' });
           target?.focus({ preventScroll: true });
         });

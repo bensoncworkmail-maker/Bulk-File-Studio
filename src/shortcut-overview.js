@@ -6,7 +6,7 @@
   const node=(tag,text)=>{const element=document.createElement(tag);if(text!==undefined)element.textContent=text;return element;};
   const status=text=>$('shortcut-overview-status').textContent=text;
   const sourceSignature=value=>JSON.stringify([window.globalShortcutModel.KEYS.map(key=>value[key]),value.floatingQuickActions,value.favoriteShortcuts,value.draftLocalShortcuts,value.focusShortcutIds]);
-  function focusEntry(row){const id=row.kind==='global'?'settings-'+row.key.replace(/Shortcut$/,'')+'-shortcut':'favorite-shortcut-'+row.key;const input=$(id);input?.scrollIntoView({block:'center'});input?.focus();}
+  function focusEntry(row){const id=row.kind==='global'?'settings-'+row.key.replace(/Shortcut$/,'')+'-shortcut':'favorite-shortcut-'+row.key;const input=$(id);window.settingsCenter?.reveal(input);input?.scrollIntoView({block:'center'});input?.focus();}
   async function save(row,input){
    if(writing)return;writing=true;const value=window.shortcutControls.get(input);
    try{

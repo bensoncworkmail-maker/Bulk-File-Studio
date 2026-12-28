@@ -8,6 +8,7 @@
   return [{id,name:value.profiles?.find(profile=>profile.id===id)?.name||'原有共用設定',reason:value.notice.reason}];
  }
  function render(value){
+  window.settingsCenter?.share(value);
   const sources=pendingSources(value);
   const pending=value.enabled&&value.receiveMode!=='ignore'&&Boolean(value.notice);
   const first=sources.find(source=>source.id===value.profileId)||sources[0];
