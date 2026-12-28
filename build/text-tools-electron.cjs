@@ -1,0 +1,310 @@
+'use strict';
+// Test entry point only. The installed app has no setting to enable automation.
+const { app, dialog, globalShortcut, BrowserWindow, webContents } = require('electron');
+const fs = require('node:fs'),
+  path = require('node:path'),
+  os = require('node:os'),
+  assert = require('node:assert/strict');
+const [home, dest] = process.argv.slice(-2);
+assert.equal(fs.realpathSync.native(path.dirname(home)), fs.realpathSync.native(os.tmpdir()));
+assert.match(path.basename(home), /^bfs-electron-check-[a-zA-Z0-9]+$/);
+assert.equal(path.dirname(dest), path.resolve('dist/preview-evidence'));
+app.setPath('appData', home);
+app.setPath('userData', home);
+app.setPath('sessionData', home);
+app.setVersion(require('../package.json').version);
+app.requestSingleInstanceLock = () => true;
+// In-memory shortcut registration keeps the acceptance test off the real desktop.
+const registered = new Set();
+globalShortcut.register = (key) => {
+  if (registered.has(key)) return false;
+  registered.add(key);
+  return true;
+};
+globalShortcut.unregister = (key) => registered.delete(key);
+globalShortcut.unregisterAll = () => registered.clear();
+globalShortcut.isRegistered = (key) => registered.has(key);
+dialog.showErrorBox = (title, s) => {
+  console.error(title, s);
+  app.exit(2);
+};
+const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+let started = false;
+const steps = [];
+const test = (condition, name) => {
+  assert.ok(condition, name);
+  steps.push(name);
+};
+
+// Isolated files and SQLite only. Disable the system tray and intercept native choosers.
+require('../src/desktop-shell').DesktopShell.prototype.ensureTray = () => false;
+// The entire fixture, including preferences, lives in the isolated profile.
+const store = new (require('../src/productivity-store').ProductivityStore)(path.join(home, 'productivity.json'));
+const demo = [
+  [
+    '跟進客戶進度',
+    '日常回覆',
+    '{{customer}} 您好，\n\n關於 {{project}} 的最新進度，已於 {{today}} 完成測試。\n請確認是否可以安排交付，謝謝。',
+  ],
+  ['會議時間確認', '日常回覆', '請確認 {{time}} 的會議時間。'],
+  ['版本更新通知', '專案管理', '已完成更新，詳情請參閱附件。'],
+  ['程式碼審查清單', '開發', 'Review {{branch}} and confirm tests.'],
+  ['查詢課程資料', 'SQL', 'SELECT * FROM TRAINING WHERE ID = :id'],
+  ['交付前檢查清單', '專案管理', '## 合併前\n- 確認測試結果\n- 更新版本紀錄'],
+  ['長標題的片段名稱與檔案記錄'.repeat(5), '開發', '<script>demo</script>'],
+  ['備份完成', '專案管理', '{{today}} 已建立備份。'],
+];
+for (const [name, category, body] of demo) store.save('snippets', { name, category, body });
+const first = store.get().snippets[0];
+const errors = [];
+const nativeConfirmations = [];
+dialog.showMessageBox = async (...args) => {
+  const options = args.at(-1);
+  nativeConfirmations.push(options);
+  return { response: options.cancelId ?? 1 };
+};
+dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] });
+dialog.showSaveDialog = async () => ({ canceled: true });
+app.on('web-contents-created', (_, c) => {
+  c.on('console-message', (e) => {
+    if (
+      e.level === 'error' &&
+      /(index|prompt-builder|snippet-capture|snippet-picker)\.html$/.test(c.getURL()) &&
+      !/frame-ancestors/.test(e.message)
+    ) {
+      errors.push(e.message);
+      console.error(e.message, e.lineNumber);
+    }
+  });
+  c.once('did-finish-load', async () => {
+    if (started || !c.getURL().endsWith('index.html')) return;
+    started = true;
+    const w = BrowserWindow.fromWebContents(c);
+    const js = (exp, target = c) => target.executeJavaScript(exp);
+    const wait = async (exp, target = c) => {
+      for (let i = 0; i < 60; i++) {
+        if (await js(exp, target)) return;
+        await delay(80);
+      }
+      throw Error('timeout ' + exp);
+    };
+    const click = async (sel, target = c) => {
+      const ref = 'document.querySelector(' + JSON.stringify(sel) + ')';
+      assert.ok(await js(ref + '?.getClientRects().length', target), 'invisible action ' + sel);
+      if (target !== c && ['#pb-close-panel', '#close', '[type=submit]'].includes(sel))
+        await js('setTimeout(()=>' + ref + '.click(),40);true', target);
+      else await js(ref + '.click()', target);
+      await delay(170);
+    };
+    const snap = async (name, target = c) => {
+      await delay(155);
+      const image = await target.capturePage();
+      fs.writeFileSync(dest + '-' + name + '.png', image.toPNG());
+    };
+    try {
+      w.setSize(1440, 900);
+      await delay(900);
+
+      const scale = await js('window.devicePixelRatio');
+      const $ = (sel, scope = 'document') => scope + '.querySelector(' + JSON.stringify(sel) + ')';
+      const shadow = $('#sn-workspace') + '.shadowRoot';
+      const input = async (sel, value, target = c, scope = 'document') => {
+        await js(
+          '(()=>{const n=' +
+            $(sel, scope) +
+            ';n.value=' +
+            JSON.stringify(value) +
+            ';n.dispatchEvent(new Event("input",{bubbles:true}));if(n.tagName==="SELECT")n.dispatchEvent(new Event("change",{bubbles:true}))})()',
+          target,
+        );
+        await delay(130);
+      };
+      const panel = async (page) => {
+        for (let i = 0; i < 80; i++) {
+          let x = webContents
+            .getAllWebContents()
+            .find((k) => k.getURL().endsWith('/' + page + '.html') && !k.isLoading());
+          if (x) return x;
+          await delay(90);
+        }
+        throw Error(page);
+      };
+      const sclick = async (name) => {
+        const element = $('[data-a="' + name + '"]', shadow);
+        test(await js(element + '?.getClientRects().length && !' + element + '.disabled'), 'action ' + name);
+        await js(element + '.click()');
+        await delay(180);
+      };
+      const fits = async (sel, target = c, scope = 'document') =>
+        js('(()=>{const n=' + $(sel, scope) + ';return n.scrollWidth<=n.clientWidth+2})()', target);
+      await js(
+        "window.settingsUI.update({theme:'light',density:'standard',notesWorkspace:{profile:'new'}});window.workspace206.refresh();window.favoritesUI.show('prompt-builder')",
+      );
+      await wait("document.querySelector('#pb-preset') && !document.querySelector('#prompt-builder-root').inert");
+      await delay(380);
+      test(await js($('#pb-copy') + '.disabled'), 'empty objective blocks copy');
+      await click('[data-jump="context"]');
+      test(await js($('[data-view-group="context"]') + '.open'), 'section navigation opens closed details');
+      await click('[data-jump="task"]');
+      await input('#pb-objective', '整理交付文件');
+      await input('#pb-req', '檢查格式。');
+      await wait($('#pb-preview') + '.value.includes("整理交付文件")');
+      test(await js('!' + $('#pb-copy') + '.disabled'), 'ready to copy');
+      await js($('#pb-editor') + '.scrollTop=0');
+      await snap('prompt');
+      await click('.pb-library-tabs button:nth-child(2)');
+      test(await js('!' + $('#pb-include-task') + '.checked'), 'default omits task');
+      await input('#pb-template-name', '交付前檢查');
+      await click('#pb-save-template');
+      await wait($('#pb-template-list') + '.options.length===1');
+      await input('#pb-objective', '本次任務');
+      await input('#pb-language', 'zh');
+      test(await js($('#pb-template-impact') + '.textContent.includes("保留目前")'), 'scope before apply');
+      await snap('templates');
+      await input('#pb-template-filter', 'task');
+      test(await js($('#pb-apply-template') + '.disabled'), 'filter empty prevents apply');
+      await input('#pb-template-filter', 'settings');
+      await click('#pb-apply-template');
+      test(await js($('#pb-objective') + '.value==="本次任務"'), 'template retains objective');
+      await click('.pb-library-tabs button:nth-child(3)');
+      await wait($('.pb-snippet-list button'));
+      await input('#pb-preview-pane input[type=search]:not(#pb-template-query)', '跟進');
+      await click('.pb-snippet-list button');
+      test(await js($('#pb-req') + '.value.includes("{{customer}}")'), 'raw tokens retained');
+      await click('#pb-other-view');
+      const q = await panel('prompt-builder');
+      const quick = BrowserWindow.fromWebContents(q);
+      quick.setSize(532, 702);
+      await wait('!' + $('#prompt-builder-root') + '.inert && ' + $('#pb-objective') + '.value==="本次任務"', q);
+      test(await js('!window.productivityAPI && !window.promptLibrary', q), 'quick window isolated');
+      await click('[data-jump="setup"]', q);
+      await snap('small', q);
+      await click('button[data-pane="preview"]', q);
+      test(
+        await js($('#pb-preview') + '.getClientRects().length && !' + $('#pb-editor') + '.getClientRects().length', q),
+        'single pane',
+      );
+      quick.setSize(938, 708);
+      await delay(420);
+      test(
+        await js($('#pb-preview') + '.getClientRects().length && ' + $('#pb-editor') + '.getClientRects().length', q),
+        'wide split',
+      );
+      await snap('wide', q);
+      await click('#pb-close-panel', q);
+      await js("window.favoritesUI.show('snippets')");
+      await wait($('[data-id]', shadow));
+      await snap('snip');
+      await sclick('scope:包含參數');
+      await sclick('use:' + first.id);
+      const smissing = $('[data-a="missing"]', shadow);
+      await wait(smissing);
+      await sclick('missing');
+      test(await js(shadow + '.activeElement.dataset.val==="customer"'), 'first missing field');
+      await input('[data-val="customer"]', 'A1', c, shadow);
+      await input('[data-val="project"]', '<script>demo</script>', c, shadow);
+      await wait('!' + $('[data-a="copyPV"]', shadow) + '.disabled');
+      test(
+        await js($('#pv', shadow) + '.textContent.includes("<script>demo</script>") && !' + $('#pv script', shadow)),
+        'literal text, ready to copy',
+      );
+      await snap('fill');
+      await input('[data-val="project"]', ' ', c, shadow);
+      test(await js($('[data-a="copyPV"]', shadow) + '.disabled'), 'parameter edited, stale output blocked');
+      if (await js($('#dlg', shadow) + '.open')) await sclick('close');
+      await sclick('capture');
+      test(await js($('[data-a="quickSave"]', shadow) + '.disabled'), 'blank quick capture blocked');
+      await input('#quickN', '臨時回覆', c, shadow);
+      await input('#quickB', '新的內容', c, shadow);
+      await sclick('quickSave');
+      await wait('window.productivityAPI.get().then(r=>r.data.snippets.length===9)');
+      await sclick('templates');
+      const parent = '#productivity-parameters .workflow-snippet-grid ';
+      const populate = parent + '.workflow-snippet-fields input';
+      await wait($(populate));
+      await input(populate, '客戶 A');
+      await input(parent + '.workflow-snippet-fields label:nth-child(2) input', '專案 A');
+      await click(parent + '.productivity-actions button');
+      await wait($(parent + 'textarea[readonly]') + '.value.includes("專案 A")');
+      await snap('params');
+      await input(populate, '客戶 B');
+      test(
+        await js(
+          $(parent + '.productivity-actions .btn-primary') +
+            '.disabled && !' +
+            $(parent + 'textarea[readonly]') +
+            '.value',
+        ),
+        'stale modal preview cleared',
+      );
+      await click('#workflow-tool-close');
+      if (await js($('#workflow-tool-dialog') + '.open')) await js($('#workflow-tool-dialog') + '.close()');
+      await js("window.desktopAPI.openFloatingTool('snippets');true");
+      const p = await panel('snippet-picker');
+      const pick = BrowserWindow.fromWebContents(p);
+      pick.setSize(360, 460);
+      await wait($('.picker-row[data-parameter]'), p);
+      await click('#only-parameters', p);
+      test(await js('!' + $('.picker-row:not([hidden]):not([data-parameter])'), p), 'filter parameterized only');
+      await snap('picker', p);
+      await js(
+        "Array.from(document.querySelectorAll('.picker-row[data-parameter]')).find(b=>b.textContent.includes('跟進客戶進度')).click()",
+        p,
+      );
+      await wait($('#parameter-fields input'), p);
+      test(await js($('#parameter-paste') + '.hidden', p), 'copy-only window never offers paste');
+      await js(
+        "document.querySelectorAll('#parameter-fields input').forEach(n=>{n.value='Sample';n.dispatchEvent(new Event('input'))})",
+        p,
+      );
+      await click('#parameter-generate', p);
+      await wait('!' + $('#parameter-copy') + '.disabled', p);
+      await snap('picker-preview', p);
+      await input('#parameter-fields input', '', p);
+      test(await js($('#parameter-copy') + '.disabled', p), 'external preview invalidated');
+      await click('#close', p);
+      const { Menu } = require('electron');
+      const build = Menu.buildFromTemplate;
+      try {
+        Menu.buildFromTemplate = (rows) => ({ popup: () => rows.at(-1).click() });
+        c.emit('context-menu', {}, { selectionText: 'Line 1\r\nLine 2', isEditable: false, pageURL: c.getURL() });
+      } finally {
+        Menu.buildFromTemplate = build;
+      }
+      const editor = await panel('snippet-capture');
+      BrowserWindow.fromWebContents(editor).setSize(436, 412);
+      await wait($('#body') + '.value.includes("Line 2")', editor);
+      test(await js($('[type=submit]') + '.disabled', editor), 'empty name blocked');
+      await input('#name', '新片段', editor);
+      test(await js($('#counter') + '.textContent.includes("2 行")', editor), 'capture count');
+      await snap('capture', editor);
+      await click('[type=submit]', editor);
+      await wait(
+        'window.productivityAPI.get().then(r=>r.data.snippets.some(i=>i.name==="新片段" && i.body==="Line 1\\r\\nLine 2"))',
+      );
+      await js("window.settingsUI.openCategory('snippets')");
+      await wait($('#snippet-picker-width') + '.value');
+      await input('#snippet-picker-width', '412');
+      test(await js($('#picker-example-size') + '.textContent.includes("412")'), 'picker size preview');
+      await js("window.settingsUI.update({theme:'graphite'});window.favoritesUI.show('snippets')");
+      await delay(350);
+      test(await fits('#shell', c, shadow), 'graphite width');
+      await snap('graphite');
+      w.setSize(1030, 768);
+      await js("window.settingsUI.update({theme:'dark'});window.favoritesUI.show('prompt-builder')");
+      await delay(420);
+      test((await fits('#pb-editor')) && (await fits('#pb-preview-pane')), 'dark narrow split width');
+      await snap('dark');
+      assert.deepEqual(errors, []);
+      fs.writeFileSync(dest + '.json', JSON.stringify({ version: app.getVersion(), scale, steps, errors }, null, 2));
+      console.log('TEXT_OK', steps);
+      app.exit(0);
+    } catch (e) {
+      console.error(steps, e);
+      await snap('error');
+      app.exit(1);
+    }
+  });
+});
+setTimeout(() => app.exit(4), 150000);
+require('../src/main');

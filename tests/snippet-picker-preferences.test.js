@@ -61,3 +61,27 @@ test('settings form saves booleans and numbers, reports invalid values and reset
  $('snippet-picker-width').value='1';await $('snippet-picker-settings').dispatch('submit');assert.match($('snippet-picker-settings-status').textContent,/設定無效/);assert.equal(current.snippetPicker.width,450);
  await $('snippet-picker-reset-groups').dispatch('click');assert.equal(resets,1);assert.equal(current.snippetPicker.width,450);
 });
+
+test('external filter skips hidden rows on keyboard navigation and never persists an implicit group change',async()=>{
+ const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/snippet-picker.html'),'utf8'));
+ const rows=[
+  {id:'1',title:'Plain',groupKey:'A',summary:'One'},
+  {id:'2',title:'Other',groupKey:'B',summary:'Two'},
+  {id:'3',title:'Template',groupKey:'B',summary:'Three',parameters:true}
+ ];
+ let navigate,saved=0;
+ const window={snippetPickerModel:M,snippetPicker:{
+  get:async()=>({theme:'light',rows,prefs:M.normalize()}),
+  ready:async()=>{},onKey:fn=>{navigate=fn;},groups:async()=>{saved++;}
+ }};
+ await vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/snippet-picker-ui.js'),'utf8'),{window,document});
+ const only=document.getElementById('only-parameters');
+ assert.equal(only.hidden,false);
+ await only.dispatch('click');
+ assert.equal(document.getElementById('count').textContent,'1 個片段');
+ navigate('Down');
+ assert.match(document.querySelector('[data-active]').textContent,/Template/);
+ await only.dispatch('click');
+ assert.equal(document.getElementById('count').textContent,'3 個片段');
+ assert.equal(saved,0);
+});

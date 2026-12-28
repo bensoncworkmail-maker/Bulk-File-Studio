@@ -94,7 +94,7 @@ class SnippetPicker {
   },250);
   this.targetTimer.unref?.();
  }
- data(){return {copyOnly:!this.target,copyFallback:this.copyFallback,keyboard:this.keyboard,escape:this.escape,rows:this.rows.map(({id,title,detail,groupKey,summary})=>({id,title,groupKey:groupKey??detail??'',summary})),editId:this.editId,theme:this.settings().theme,prefs:this.prefs,groupStates:model.history(this.groupStates?.())};}
+ data(){return {copyOnly:!this.target,copyFallback:this.copyFallback,keyboard:this.keyboard,escape:this.escape,rows:this.rows.map(({id,title,detail,groupKey,summary,parameters})=>({id,title,groupKey:groupKey??detail??'',summary,...(parameters?{parameters:true}:{})})),editId:this.editId,theme:this.settings().theme,prefs:this.prefs,groupStates:model.history(this.groupStates?.())};}
  setGroups(changes){
   model.updateGroups([],changes,this.rows.map(row=>row.groupKey??row.detail??''));
   if(!this.prefs.rememberGroups||!model.normalize(this.settings().snippetPicker).rememberGroups)return {saved:false};

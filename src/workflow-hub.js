@@ -62,16 +62,28 @@
   const preview=el('textarea');preview.readOnly=true;preview.rows=10;
   preview.placeholder='按「預覽內容」查看代入後的文字。';
   preview.setAttribute('aria-label','範本預覽');result.append(preview);
-  const cache=Object.create(null);let inputs=[],recordRows=[];
+  const original=disclosure('檢視範本原文',form);
+  const source=el('pre');original.append(source);
+  const note=el('p','','workflow-hint');form.append(note);
+  const count=el('small','','workflow-output-count');result.append(count);
+  const cache=new Map();let inputs=[],recordRows=[],generation=0;
   const args=()=>Object.fromEntries(inputs.map(([key,input])=>[key,input.value]));
   const actions=el('div',undefined,'productivity-actions');result.append(actions);
   const previewButton=button('預覽內容',async()=>{
-   preview.value=(await api.snippet(picker.value,args(),record.value,false)).text;
+   invalidate();
+   const missing=inputs.find(([,control,required])=>required&&!control.value.trim());
+   if(missing){missing[1].focus();return {notice:'請先填寫必填欄位。'};}
+   const stamp=generation;
+   const value=await api.snippet(picker.value,args(),record.value,false);
+   if(stamp!==generation)return {notice:'欄位已變更，請重新預覽。'};
+   present(value.text);
    copy.disabled=false;if(paste)paste.disabled=false;
-   return {notice:'可複製或貼上預覽內容。'};
+   return {notice:paste?'已產生預覽，可複製或貼上。':'已產生預覽，可複製內容。'};
   },actions);
   const copy=button('複製內容',async()=>{
-   preview.value=(await api.snippet(picker.value,args(),record.value,true)).text;
+   const stamp=generation;
+   const value=await api.snippet(picker.value,args(),record.value,true);
+   if(stamp===generation)present(value.text);
    return {notice:'已複製。'};
   },actions,{primary:true});
   const external=snippetOptions.external,pasteToken=snippetOptions.pasteToken;
@@ -82,7 +94,16 @@
     return value;
    },actions):null;
   if(external)detail(pasteToken?'原視窗的貼上目標保留 60 秒。':'填寫後可複製到剪貼簿。',result);
-  function invalidate(){preview.value='';copy.disabled=true;if(paste)paste.disabled=true;}
+  function present(text){
+   preview.value=text;
+   count.textContent=text.length.toLocaleString()+' 字元 · '+text.split(/\r\n?|\n/).length+' 行';
+  }
+  function invalidate(){
+   generation++;
+   if(!busy)message('');
+   preview.value='';copy.disabled=true;if(paste)paste.disabled=true;
+   count.textContent='填妥後請按「預覽內容」';
+  }
   function syncRecord(){
    previewButton.disabled=!picker.value||record.required&&!record.value;
    invalidate();
@@ -99,6 +120,12 @@
    recordFilter.value='';
    parameters.replaceChildren();inputs=[];
    const item=items.find(row=>row.id===picker.value),keys=W.parameters(item?.body||'');
+   original.open=false;original.hidden=!item;
+   source.textContent=item?.body||'';
+   note.hidden=!keys.includes('clipboard');
+   note.textContent=note.hidden?'':'預覽、複製及貼上時會重新讀取剪貼簿文字。';
+   if(!cache.has(picker.value))cache.set(picker.value,Object.create(null));
+   const values=cache.get(picker.value);
    const requiredFields=keys.filter(key=>key.startsWith('field.')).map(key=>key.slice(6));
    record.required=Boolean(requiredFields.length||keys.includes('record.title')||keys.includes('record.notes'));
    recordLabel.hidden=recordFilter.parentElement.hidden=!record.required;
@@ -118,8 +145,17 @@
     '找不到含有所需欄位的有效紀錄。可回到常用文字片段檢查欄位變數。';
    const builtIn=new Set(['today','time','year','month','day','clipboard','record.title','record.notes']);
    for(const key of keys.filter(key=>!builtIn.has(key)&&!key.startsWith('field.'))){
-    const field=input(key==='customer'?'客戶／稱呼':key,cache[key]||'','text',parameters);
-    field.addEventListener('input',()=>{cache[key]=field.value;invalidate();});inputs.push([key,field]);
+    const def=Object.hasOwn(item.defs||{},key)?item.defs[key]:null;
+    const label=def?.label||(key==='customer'?'客戶／稱呼':key);
+    const value=values[key]??def?.value??'';
+    const choices=def?.type==='是／否'?['是','否']:def?.type==='選單'?(def.choices||'').split(',').filter(Boolean):null;
+    const type=({'日期':'date','數值':'number','多行':'textarea'})[def?.type]||'text';
+    const field=choices?select(label,choices.map(id=>({id,name:id})),value,parameters):input(label,value,type,parameters);
+    if(type==='number')field.step='any';
+    if(!choices)field.maxLength=20000;
+    field.required=!def?.optional;
+    field.setAttribute('aria-required',String(field.required));
+    field.addEventListener('input',()=>{values[key]=field.value;invalidate();});inputs.push([key,field,field.required]);
    }
    if(!inputs.length)detail(record.required?'選好紀錄後即可預覽。':'可直接預覽，日期等內建值會自動填入。',parameters);
    syncRecord();

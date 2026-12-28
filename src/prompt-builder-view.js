@@ -35,6 +35,13 @@
   </div>
   <div class="pb-layout">
    <section id="pb-editor" class="pb-column" aria-label="提示詞編輯" tabindex="0">
+    <nav class="pb-jump" aria-label="編輯區段">
+     <button type="button" data-jump="setup">範本與格式</button>
+     <button type="button" data-jump="task">任務</button>
+     <button type="button" data-jump="delivery">交付</button>
+     <button type="button" data-jump="context">背景與原則</button>
+     <button type="button" data-jump="validation">驗證</button>
+    </nav>
     <details class="pb-card pb-group" data-view-group="setup">
      <summary>範本、語言與格式 <small id="pb-output-summary"></small></summary>
      <div id="pb-setup-size" class="pb-group-body pb-setup" data-pb-size="setup" data-size-label="範本、語言與格式">
@@ -55,7 +62,7 @@
      <div id="pb-task-size" class="pb-stack" data-pb-size="task" data-size-label="任務與需求">
       <div>
        <div class="pb-field-header">
-        <label for="pb-objective">任務目標 <small class="pb-warning">必填</small></label>
+        <label for="pb-objective">任務目標 <small class="pb-warning">必填</small></label><small id="pb-task-length"></small>
        </div>
        <textarea id="pb-objective" data-pb-size="objective" data-size-label="任務目標" aria-keyshortcuts="Control+Alt+1 Meta+Alt+1" rows="2" placeholder="例如：修正收合浮動工具後，搜尋面板無法開啟的問題。"></textarea>
       </div>
@@ -151,6 +158,7 @@
    <aside id="pb-preview-pane" class="pb-column" aria-label="預覽與常用範本" tabindex="0">
     <section class="pb-card pb-stack pb-preview-card" aria-labelledby="pb-preview-title">
      <div class="pb-field-header"><h2 id="pb-preview-title"><label for="pb-preview">即時預覽</label></h2><small id="pb-char-count"></small></div>
+     <div id="pb-output-tags" aria-label="目前輸出設定"></div>
      <textarea id="pb-preview" data-pb-size="preview" data-size-label="即時預覽" readonly rows="13" spellcheck="false"></textarea>
      <div class="pb-actions">
       <button class="btn btn-ghost" id="pb-select" type="button">全選</button>
@@ -162,17 +170,23 @@
     <details class="pb-card pb-group" data-view-group="templates">
      <summary>我的常用範本 <small id="pb-saved-count"></small></summary>
      <div class="pb-group-body pb-stack" id="pb-templates-size" data-pb-size="templates" data-size-label="我的常用範本">
-      <div class="pb-field"><label for="pb-template-query">搜尋範本</label><input id="pb-template-query" type="search" maxlength="80" placeholder="按名稱篩選"></div>
+      <div class="pb-find-row">
+       <input id="pb-template-query" type="search" maxlength="80" aria-label="搜尋範本" placeholder="搜尋範本名稱">
+       <select id="pb-template-filter" aria-label="範本內容"><option value="">所有範本</option><option value="settings">僅設定</option><option value="task">含任務文字</option></select>
+      </div>
       <div class="pb-field"><label for="pb-template-list">已儲存的範本</label><select id="pb-template-list" size="4"></select></div>
-      <p id="pb-template-summary" role="status"></p>
-       <label class="pb-template-option"><input id="pb-include-task" type="checkbox" aria-describedby="pb-template-help">儲存或取代時一併包含任務文字</label>
-       <small id="pb-template-help">預設只儲存設定，套用時會保留目前的任務目標與具體需求。</small>
+      <div class="pb-impact">
+       <p id="pb-template-summary" role="status"></p>
+       <p id="pb-template-impact"></p>
+      </div>
       <div class="pb-actions" role="group" aria-label="所選範本">
        <button class="btn btn-primary" id="pb-apply-template" type="button">套用所選</button>
        <button class="btn btn-secondary" id="pb-replace-template" type="button">用目前設定取代</button>
        <button class="btn btn-ghost" id="pb-delete-template" type="button">刪除</button>
       </div>
       <form id="pb-template-form" class="pb-stack">
+       <label class="pb-template-option"><input id="pb-include-task" type="checkbox" aria-describedby="pb-template-help">儲存或取代時一併包含任務文字</label>
+       <small id="pb-template-help">預設只儲存設定，套用時會保留目前的任務目標與具體需求。</small>
        <div class="pb-actions pb-template-fields">
         <div class="pb-field">
          <label for="pb-template-name">範本名稱</label>

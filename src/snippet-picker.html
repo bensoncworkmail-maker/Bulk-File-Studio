@@ -15,7 +15,8 @@
  <p id="copy-notice" hidden>未能確認貼上目標，已切換為複製。選取片段後，可到目標欄位按 Ctrl+V。</p>
  <nav class="picker-toolbar" aria-label="分類清單操作">
   <button id="expand-all" type="button">全部展開</button><button id="collapse-all" type="button">全部收合</button>
-  <span id="count" class="picker-total"></span>
+  <button id="only-parameters" type="button" aria-pressed="false" hidden title="只顯示會開啟參數面板的片段">參數範本</button>
+  <span id="count" role="status" class="picker-total"></span>
  </nav>
  <main id="items" aria-label="依分類選取文字片段"><p id="empty" class="picker-empty" hidden>沒有符合條件的片段。<br>可到常用文字片段新增內容。</p></main>
  <form id="parameter-form" class="picker-parameters" hidden>
@@ -24,6 +25,7 @@
    <div id="parameter-records"><label>篩選紀錄<input id="parameter-record-filter" type="search" placeholder="依表格或紀錄名稱"></label><label>帶入工作區紀錄<select id="parameter-record"></select></label></div>
    <div id="parameter-fields"></div>
   </section>
+  <p id="parameter-state" role="status"></p>
   <label>預覽文字<textarea id="parameter-preview" rows="5" readonly placeholder="填好後按「預覽」"></textarea></label>
   <div class="picker-parameter-actions"><button id="parameter-generate" type="submit">預覽</button><button id="parameter-copy" type="button" disabled>複製</button><button id="parameter-paste" type="button" disabled>貼回原視窗</button></div>
  </form>

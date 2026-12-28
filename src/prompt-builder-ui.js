@@ -44,6 +44,16 @@
    const text=model.generate(state,rules);
    if($('preview').value!==text)$('preview').value=text;
    $('char-count').textContent=text.length.toLocaleString()+' 字元';
+   $('task-length').textContent=state.objective.length.toLocaleString()+' 字元';
+   const tags=[state.language==='zh'?'繁體中文':'English',state.format==='structured'?'Markdown':'精簡文字',
+    ...Array.from(root.querySelectorAll('[data-delivery][aria-pressed="true"]'),x=>x.textContent.trim())];
+   if(state.deliverables.length>tags.length-2)tags.push('共 '+state.deliverables.length+' 項交付');
+   const bar=$('output-tags');
+   if(bar.dataset.value!==tags.join('|')){
+    bar.dataset.value=tags.join('|');
+    bar.replaceChildren(...tags.map(text=>{const badge=document.createElement('span');badge.textContent=text;return badge;}));
+   }
+   describeImpact();
    $('output-summary').textContent=(state.language==='zh'?'繁體中文':'English')+' · '+
     (state.format==='structured'?'Markdown 分段':'精簡文字');
    $('validation-count').textContent=state.validation.length+' 項';
@@ -69,10 +79,10 @@
    const status=$('preview-notice'),action=$('fix-field');
    fixField=!hasObjective?'objective':!validUrl?'gitUrl':!validBase?'gitBase':null;
    const feedback=fieldFeedback[fixField];
-   const statusText=feedback?.[0]??(conflict?'「只分析，不修改」與目前選取的交付項目可能衝突。':'可按 '+commandKey+'+Enter 複製提示詞。');
-   status.classList.toggle('pb-warning',fixField==='gitUrl'||fixField==='gitBase'||(!fixField&&conflict));
+   const statusText=ruleBusy?'正在讀取規範，完成後即可檢查輸出。':ruleError?'讀取規範失敗，請重新載入或移除有問題的規範。':feedback?.[0]??(conflict?'「只分析，不修改」與目前選取的交付項目可能衝突。':'可按 '+commandKey+'+Enter 複製提示詞。');
+   status.classList.toggle('pb-warning',ruleError||fixField==='gitUrl'||fixField==='gitBase'||(!fixField&&conflict));
    if(status.textContent!==statusText)status.textContent=statusText;
-   action.hidden=!fixField;
+   action.hidden=ruleBusy||ruleError||!fixField;
    if(feedback&&action.textContent!==feedback[1])action.textContent=feedback[1];
   }
 
@@ -275,6 +285,20 @@
    return control;
   }
   function selectedTemplate(){return library.find(item=>item.id===templateId);}
+  function describeImpact(){
+   const item=selectedTemplate(),target=$('template-impact');
+   if(!item){target.textContent='';return;}
+   const next=model.applyTemplate(state,item);
+   const groups=[
+    ['任務文字',['objective','req']],['語言與格式',['language','format']],['任務範本',['preset','presetChoice']],
+    ['背景與原則',['context','constraints','principles']],['分析與驗證',['acceptance','validation']],
+    ['交付內容',['deliverables','extra']],['Git 設定',['gitUrl','gitBase','gitMerge']]
+   ];
+   const changed=groups.filter(([,keys])=>keys.some(key=>Array.isArray(next[key])?next[key].join('|')!==state[key].join('|'):next[key]!==state[key])).map(([label])=>label);
+   const message=(changed.length?'套用將更新 '+changed.join('、')+'。':'目前設定與範本相同。')+
+    (!item.includeTask?'保留目前的任務目標與具體需求。':'')+(next.gitMerge&&next.deliverables.includes('git')?'此範本含合併要求。':'');
+   if(target.textContent!==message)target.textContent=message;
+  }
   function describeTemplate(visibleCount){
    const item=selectedTemplate(),summary=$('template-summary');
    if(!item){
@@ -287,13 +311,14 @@
   }
   function renderLibrary(){
    const query=$('template-query').value.trim().toLocaleLowerCase();
-   const items=library.filter(item=>item.name.toLocaleLowerCase().includes(query)),list=$('template-list');
+   const filter=$('template-filter').value;
+   const items=library.filter(item=>(!filter||item.includeTask===(filter==='task'))&&item.name.toLocaleLowerCase().includes(query)),list=$('template-list');
    if(!items.some(item=>item.id===templateId))templateId=items[0]?.id||null;
    list.replaceChildren(...items.map(item=>{
-    const option=document.createElement('option');option.value=item.id;option.textContent=item.name;return option;
+    const option=document.createElement('option');option.value=item.id;option.textContent=item.name;option.title=item.name;return option;
    }));
    list.value=templateId||'';list.disabled=!items.length;
-   $('saved-count').textContent=(query?items.length+'／':'')+library.length+' 筆';
+   $('saved-count').textContent=(query||filter?items.length+'／':'')+library.length+' 筆';
    describeTemplate(items.length);
   }
   async function applySelectedTemplate(){
@@ -314,7 +339,7 @@
    if(item&&!confirm('以目前表單取代「'+name+'」？'))return;
    if(!item&&library.some(entry=>entry.name===name)){
     const existing=library.find(entry=>entry.name===name);
-    $('template-query').value='';templateId=existing.id;renderLibrary();refresh();
+    $('template-filter').value='';$('template-query').value='';templateId=existing.id;renderLibrary();refresh();
     notice('已選取同名範本，可按「用目前設定取代」更新。');return;
    }
    savingTemplate=true;
@@ -323,7 +348,7 @@
     try{
      const updated=await api.update({type:'save-template',value:{name,includeTask,replaceId:item?.id??null,replaceDate:item?.date}});
      if(updated)received(updated);
-     $('template-query').value='';
+     $('template-filter').value='';$('template-query').value='';
      templateId=library.find(entry=>entry.name===name)?.id??null;
      renderLibrary();
      if(!item&&field.value.trim()===name)field.value='';
@@ -435,6 +460,16 @@
     }
    });
   }
+  for(const button of root.querySelectorAll('[data-jump]')){
+   const key=button.dataset.jump;
+   const target=key==='task'?$('objective'):key==='delivery'?root.querySelector('[data-delivery]'):
+    root.querySelector('[data-view-group="'+key+'"] summary');
+   button.addEventListener('click',()=>{
+    if(target.matches('summary')&&!target.parentElement.open)void toggleGroup(target.parentElement);
+    target.focus({preventScroll:true});
+    target.closest('.pb-card').scrollIntoView({block:'start'});
+   });
+  }
   $('fix-field').addEventListener('click',()=>{if(fixField)focusEditor(fixField);});
   for(const group of groups)group.querySelector('summary').addEventListener('click',event=>{
    event.preventDefault();
@@ -492,6 +527,15 @@
   }));
   $('include-task').addEventListener('change',refresh);
   $('template-name').addEventListener('input',refresh);
+  $('template-filter').addEventListener('change',()=>{renderLibrary();refresh();});
+  $('template-query').addEventListener('keydown',event=>{
+   if(event.isComposing||event.keyCode===229)return;
+   if(event.key==='Escape'&&event.currentTarget.value){
+    event.preventDefault();event.currentTarget.value='';renderLibrary();refresh();
+   }else if(event.key==='ArrowDown'&&!$('template-list').disabled){
+    event.preventDefault();$('template-list').focus();
+   }
+  });
   $('template-query').addEventListener('input',()=>{renderLibrary();refresh();});
   $('template-list').addEventListener('change',()=>{
    templateId=$('template-list').value;describeTemplate($('template-list').children.length);refresh();

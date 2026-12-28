@@ -306,3 +306,37 @@ kbd{white-space:nowrap;flex:none}
 #shell .search:has(#sq){background:var(--studio-sidebar,var(--h));border-color:var(--studio-border,var(--l))}
 #shell .search :is(#sq,#q){background:transparent!important;border:0!important;box-shadow:none!important;font-size:14px}
 #shell .search:focus-within{outline:2px solid var(--a);outline-offset:1px}
+/* Shared DS navigation and parameter controls inside the isolated workspace. */
+:host-context([data-theme="graphite"]) #shell:not(.dark) {
+ --bg:#101215;--p:#191d23;--h:#202630;--s:#29394c;--a:#a7c6ee;--t:#e5eaf1;
+ --m:#a9b8ce;--l:#3c4655;--blue:#81b6ff;--r:#f29591;--y:#e8c486;--g:#79cbb2;color-scheme:dark;
+}
+:host-context([data-theme="graphite"]) .primary {background:#334862;color:#f0f6ff;border-color:#8fadd3}
+#shell .sideTitle {padding:0 14px 0 18px;flex:none}
+#shell .sideList {padding:10px 9px;scrollbar-gutter:stable;overscroll-behavior:contain}
+#shell .sideList button {padding-inline:10px;gap:9px}
+#shell .sideList button:focus-visible {outline-offset:-2px}
+#shell .sideList .count {min-width:20px;padding:1px 5px;text-align:center;border-radius:5px;background:var(--h)}
+#shell .sideList .active .count {color:var(--a);background:var(--p)}
+#shell .sideBottom {padding:6px 9px}
+#shell .sideBottom button {font-size:13px;padding:0 9px;color:var(--m);gap:10px}
+#shell .sideBottom button:hover {color:var(--a)}
+#shell .sideBottom svg {width:16px;height:16px}
+#shell :is(.top,.tools) {background:var(--bg);border:0}
+#shell .card {box-shadow:none}
+#shell .tools .search {background:var(--p)}
+#shell .item:focus-visible {outline-offset:-2px}
+#shell .tabs .on {border-radius:0}
+#shell .param-progress {padding:5px 10px;font-size:13px;background:var(--s);color:var(--a);border-radius:7px;min-height:38px}
+#shell .param-progress .grow {flex-basis:132px}
+#shell .source summary {color:var(--m);cursor:pointer;font-size:13px}
+#shell .source .reading {max-height:180px;overflow:auto;margin-top:6px}
+#shell .source summary:focus-visible {outline:2px solid var(--a)}
+#shell .preview {overflow-wrap:anywhere}
+#shell #pane :is(h2,.flex small),#shell [data-slot] :is(label,small) {overflow-wrap:anywhere}
+#shell #err {font-size:13px}
+#shell #dlg #quickB {min-height:116px}
+@media(max-height:500px) {
+ #shell .sideBottom {display:flex;padding:2px 7px}
+ #shell .sideBottom button {font-size:0;gap:0;justify-content:center}
+}

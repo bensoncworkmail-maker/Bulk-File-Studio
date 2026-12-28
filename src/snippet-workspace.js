@@ -45,7 +45,7 @@ function highlight(value){
 function result(){let f=filter,a=scoped(scope).filter(r=>words().every(w=>[r.name,r.body,r.hot,r.cat,r.tags].join(' ').toLowerCase().includes(w))&&(!f.type||f.type===(keys(r).length?'含變數':'純文字'))&&(!f.rec||recordNeeded(r))&&(!f.pin||r.pin)&&(!f.hot||r.hot)&&(!f.unused||!r.n)&&(!f.tag||r.tags?.includes(f.tag))&&(!f.days||Date.now()-(f.when==='最近修改'?r.mod:r.at)<+f.days*86400000));
 let cmp=[null,(a,b)=>a.name.localeCompare(b.name,'zh-Hant'),(a,b)=>b.name.localeCompare(a.name,'zh-Hant'),(a,b)=>b.at-a.at,(a,b)=>b.n-a.n,(a,b)=>b.mod-a.mod][sorts.indexOf(pref.sort)];return cmp?a.sort(cmp):a}
 function color(c){return /^#[0-9a-f]{6}$/i.test(colors[c])?colors[c]:pal[cats.indexOf(c)%7]||'#8491a3'}
-function sidebar(){let nav=(s,i,n='')=>`<button class="ghost ${s===scope?'active':''}" data-a="scope:${esc(s)}" ${n?'data-cat="'+esc(s)+'"':''}>${n?'<i class="dot" data-style="background:'+color(s)+'"></i>':I(i)}<span class="ell">${esc(s)}</span>${pinned.includes(s)?I('pin'):''}<span class="count">${scoped(s).length}</span></button>`;
+function sidebar(){let nav=(s,i,n='')=>!n&&s==='常用'&&!showFrequent?'':`<button aria-pressed="${s===scope}" title="${esc(s)}" class="ghost ${s===scope?'active':''}" data-a="scope:${esc(s)}" ${n?'data-cat="'+esc(s)+'"':''}>${n?'<i class="dot" data-style="background:'+color(s)+'"></i>':I(i)}<span class="ell">${esc(s)}</span>${pinned.includes(s)?I('pin'):''}<span class="count">${scoped(s).length}</span></button>`;
 $('sideList').innerHTML=scopes.map((s,i)=>nav(s,['grid','pin','star','clock','param','folder','edit'][i])).join('')+'<hr><div class="flex">'+B('cats',pref.fold?'next':'down','我的分類','ghost grow muted')+X('catNew','plus','新增分類')+'</div>'+(!pref.fold?cats.slice().sort((a,b)=>pinned.includes(b)-pinned.includes(a)).filter(s=>s.toLowerCase().includes(sq.toLowerCase())).map(s=>nav(s,'',1)).join(''):'')}
 // Store offsets only. Never persist parameter values or clipboard text.
 const positions=saved.positions||{};
@@ -100,17 +100,18 @@ function render(){
 let sy=$('sideList')?.scrollTop||0,ry=$('rows')?.scrollTop||0;
 rememberPosition();shell.className=(pref.dark?'dark ':'')+(wide&&shown?'focused':'');
 for(let [k,v] of Object.entries({left:pref.left+'px',right:pref.right?pref.right+'px':'38%',fs:pref.font+'px'}))shell.style.setProperty('--'+k,v);
-app.innerHTML=`<div class="desk"><aside class="${pref.hide?'hide':''} ${mobile?'mobile':''}"><div class="sideTitle flex"><h3 class="grow">片段分類</h3>${X('catNew','plus','新增分類')+X('side','collapse','收合側欄')}</div><div data-style="padding:0 12px">${search('sq','搜尋分類',sq)}</div><div id="sideList" class="sideList"></div><div class="sideBottom">${B('prefs','gear','片段與外觀設定','ghost')}</div><div tabindex="0" role="separator" aria-label="側欄寬度" class="grip" data-grip="left"></div></aside>
-<main><div class="top">${pref.hide||innerWidth<=1030?X('side','expand','展開分類'):''}<h1>常用文字片段</h1><span class="trail flex muted">${I('next')} <b class="ell" data-style="max-width:170px">${esc(scope)}</b></span><i class="grow"></i>${X('log','clock','操作紀錄','hideN')+X('more','more','更多操作')}<span class="split hideN"></span>${B('new','plus','新增片段','primary')}</div>
+app.innerHTML=`<div class="desk"><aside class="${pref.hide?'hide':''} ${mobile?'mobile':''}"><div class="sideTitle flex"><h3 class="grow">片段分類</h3>${X('catNew','plus','新增分類')+X('side','collapse','收合側欄')}</div><div data-style="padding:0 12px">${search('sq','搜尋分類',sq)}</div><div id="sideList" class="sideList"></div><div class="sideBottom">${B('prefs','gear','片段與外觀設定','ghost')+B('textSettings','settings','設定中心','ghost')+B('keys','help','鍵盤快捷鍵','ghost')}</div><div tabindex="0" role="separator" aria-label="側欄寬度" class="grip" data-grip="left"></div></aside>
+<main><div class="top">${pref.hide||innerWidth<=1030?X('side','expand','展開分類'):''}<h1>常用文字片段</h1><span class="trail flex muted">${I('next')} <b class="ell" data-style="max-width:170px">${esc(scope)}</b></span><i class="grow"></i>${B('templates','param','參數範本','ghost hideN','選擇已儲存的片段，填寫參數及預覽')+B('capture','plus','快速新增','ghost hideN','快速新增文字片段')+X('log','clock','操作紀錄','hideN')+X('more','more','更多操作')}<span class="split hideN"></span>${B('new','plus','新增片段','primary')}</div>
 <div class="flex tools">${search('q','搜尋名稱、內容、分類、標籤或參數…',q,'Ctrl F')+B('filter','filter','<span class="flabel">篩選</span>'+(Object.keys(filter).length||''),Object.keys(filter).length?'active':'','進階篩選')+B('sort','sort','<span class="sorttext">'+pref.sort+'</span>','','排序')}<span class="split"></span><div class="seg">${densities.map((s,i)=>B('density:'+i,'',s,pref.density===i?'active':'ghost')).join('')}</div>${X('group','list','依分類分組',pref.groups?'active':'')+X('panel','panel','顯示或關閉總覽',shown?'active':'')}</div>
 <div class="work ${wide&&shown?'wide':''}"><section class="card list ${['compact','','detailRows'][pref.density]}"><div class="selectbar flex" id="selection"></div><div class="rows" id="rows"></div><div class="status" id="bottom"></div></section>
 <article class="detail card ${mode==='編輯'?'edit':''}" ${shown?'':'hidden'} id="detail"></article></div></main></div>`;
+for(const button of root.querySelectorAll('.seg button,[data-a="panel"],[data-a="group"]'))button.setAttribute('aria-pressed',String(button.classList.contains('active')));
 sidebar();drawList();drawDetail();$('sideList').scrollTop=sy;$('rows').scrollTop=ry;restorePosition();persist()}
 const sensitive=r=>pref.mask&&/密碼|機密|敏感|password|secret/i.test([r.cat,r.tags,r.name].join(' '));
 function drawList(){
 
 let a=result(),s=$('rows').scrollTop,html='';order=[];
-function row(r){order.push(r.id);let c=manual(r).length,k=r.cat==='SQL'?'db':['Flutter','Git','C# API'].includes(r.cat)?'code':recordNeeded(r)?'stack':c?'param':r.cat==='日常回覆'?'message':'file';return `<div role="button" tabindex="0" data-id="${r.id}" aria-current="${r.id===id}" class="item ${id===r.id?'current':''} ${checked.has(r.id)?'checked':''}"><input type="checkbox" aria-label="勾選 ${esc(r.name)}" ${checked.has(r.id)?'checked':''}><div class="tile" data-style="--color:${color(r.cat)}">${I(k)}</div><div class="grow"><div class="flex"><strong class="ell">${highlight(r.name||'未命名片段')}</strong>${draft[r.id]?'<span class="pill warn">草稿</span>':''}${keys(r).length?'<span class="pill accent">'+(recordNeeded(r)?'工作區':c?'參數 '+c:'動態')+'</span>':''}</div><div class="ell sub" ${!sensitive(r)&&r.name===r.body?'hidden':''}>${sensitive(r)?'••••••••':highlight(r.body.replace(/\s+/g,' ').slice(0,165))}</div>${pref.density===2?'<small>'+esc(cat(r))+'　'+r.n+' 次使用　'+esc(r.hot||'')+'</small>':''}</div><small class="cat ell" data-style="width:82px">${esc(cat(r))}</small><div class="flex" data-style="gap:1px">${X('pin:'+r.id,'pin',r.pin?'取消釘選':'釘選',r.pin?'pin':'')+X('use:'+r.id,c?'play':'copy',c?'填寫參數':'複製')+X('row:'+r.id,'more','片段操作')}</div></div>`}
+function row(r){order.push(r.id);let c=manual(r).length,k=r.cat==='SQL'?'db':['Flutter','Git','C# API'].includes(r.cat)?'code':recordNeeded(r)?'stack':c?'param':r.cat==='日常回覆'?'message':'file';return `<div role="button" tabindex="0" data-id="${r.id}" aria-current="${r.id===id&&shown}" class="item ${id===r.id&&shown?'current':''} ${checked.has(r.id)?'checked':''}"><input type="checkbox" aria-label="勾選 ${esc(r.name)}" ${checked.has(r.id)?'checked':''}><div class="tile" data-style="--color:${color(r.cat)}">${I(k)}</div><div class="grow"><div class="flex"><strong class="ell" title="${esc(r.name)}">${highlight(r.name||'未命名片段')}</strong>${draft[r.id]?'<span class="pill warn">草稿</span>':''}${keys(r).length?'<span class="pill accent">'+(recordNeeded(r)?'工作區':c?'參數 '+c:'動態')+'</span>':''}</div><div class="ell sub" ${!sensitive(r)&&r.name===r.body?'hidden':''}>${sensitive(r)?'••••••••':highlight(r.body.replace(/\s+/g,' ').slice(0,165))}</div>${pref.density===2?'<small>'+esc(cat(r))+'　'+r.n+' 次使用　'+esc(r.hot||'')+'</small>':''}</div><small class="cat ell" data-style="width:82px">${esc(cat(r))}</small><div class="flex" data-style="gap:1px">${X('pin:'+r.id,'pin',r.pin?'取消釘選':'釘選',r.pin?'pin':'')+X('use:'+r.id,c?'play':'copy',c?'填寫參數':'複製')+X('row:'+r.id,'more','片段操作')}</div></div>`}
 if(pref.groups){for(let c of new Set([...cats,'未分類',...a.map(cat)])){let list=a.filter(x=>cat(x)===c);if(list.length){html+=B('fold:'+c,folds.includes(c)?'next':'down',esc(c)+' · '+list.length,'group',c);if(!folds.includes(c))html+=list.map(row).join('')}}}else html=a.map(row).join('');
 $('rows').innerHTML=html||`<div class="empty">${I(a.length?'folder':'search')}<h2>${a.length?'分類已收合':q||Object.keys(filter).length?'找不到符合的片段':'這裡還沒有片段'}</h2><p>${a.length?'展開分類查看片段。':'試試其他分類，或新增一段常用文字。'}</p>${B(a.length?'unfold':q||Object.keys(filter).length?'clear':'new',a.length?'down':'plus',a.length?'展開全部':q||Object.keys(filter).length?'清除篩選':'新增片段','primary')}</div>`;
 $('rows').scrollTop=s;
@@ -122,8 +123,10 @@ $('bottom').innerHTML=`<span class="good">${I('check')} 本機片段</span><span
 function activate(i,m='內容',force=false){if(!by(i)&&!draft[i])return;id=i;mode=m;shown=true;wide=force;checked.clear();anchor=id;render();root.querySelector('.current')?.scrollIntoView({block:'nearest'});if(m==='編輯')$('body')?.focus({preventScroll:true})}
 let workingKeys=[],snapshot=null;
 function fields(r,slot,extra=''){
-let ks=manual(r),o=args[slot]??=Object.create(null),def=r.defs||{};let parts=ks.filter(k=>!recKey(k)&&k!=='clipboard').map(k=>{let d=def[k]||{},type=d.type||'單行',v=o[k]??d.value??'';o[k]=v;let a=`data-val="${esc(k)}" maxlength="20000"`;return `<label>${esc(d.label||labels[k]||k)} ${d.optional?'':'<span class="accent">*</span>'}${type==='選單'?'<select '+a+'>'+opt(['',...(d.choices||'').split(',')],v)+'</select>':type==='多行'?'<textarea '+a+'>'+esc(v)+'</textarea>':type==='是／否'?'<select '+a+'>'+opt(['','是','否'],v)+'</select>':`<input ${a} value="${esc(v)}" placeholder="${esc(k)}" type="${type==='日期'||k==='date'?'date':type==='數值'?'number':'text'}">`}</label>`}).join('');
-return `<div class="stack" data-slot="${slot}">${extra}${recordNeeded(r)?`<label>工作區紀錄<input type="search" id="recordQ" placeholder="篩選資料表或紀錄"><select id="record" data-style="width:100%"><option value="">選擇紀錄</option>${records.map((x,i)=>`<option value="${esc(x.id)}" ${selectedRecord[slot]===x.id?'selected':''}>${esc(x.owner)} · ${esc(x.title)}</option>`).join('')}</select></label><small>帶入欄位　${ks.filter(recKey).map(k=>esc(labels[k]||k)).join('、')}</small>`:''}${ks.includes('clipboard')?`<div class="box stack"><label>剪貼簿文字（僅本次）<textarea data-val="clipboard" placeholder="貼上文字，或按下方按鈕讀取">${esc(o.clipboard||'')}</textarea></label>${B('readClip','clip','讀取剪貼簿')}</div>`:''}<div class="columns">${parts}</div><div class="flex"><h3 class="grow">代入結果</h3>${X('resetArgs','reset','重設參數')+X('refresh','sync','重新產生預覽')}</div><div class="preview" id="pv" aria-live="polite"></div><small id="err"></small></div>`}
+let ks=manual(r),o=args[slot]??=Object.create(null),def=r.defs||{};let parts=ks.filter(k=>!recKey(k)&&k!=='clipboard').map(k=>{let d=def[k]||{},type=d.type||'單行',v=o[k]??d.value??'';o[k]=v;let a=`data-val="${esc(k)}" aria-required="${!d.optional}" maxlength="20000"`;return `<label>${esc(d.label||labels[k]||k)} ${d.optional?'':'<span class="accent">*</span>'}${type==='選單'?'<select '+a+'>'+opt(['',...(d.choices||'').split(',')],v)+'</select>':type==='多行'?'<textarea '+a+'>'+esc(v)+'</textarea>':type==='是／否'?'<select '+a+'>'+opt(['','是','否'],v)+'</select>':`<input ${a} value="${esc(v)}" placeholder="${esc(k)}" type="${type==='日期'||k==='date'?'date':type==='數值'?'number':'text'}">`}</label>`}).join('');
+return `<div class="stack" data-slot="${slot}">${extra}
+<div class="param-progress flex wrap"><span id="param-count" class="grow" role="status"></span>${B('missing','next','前往待填欄位','ghost accent')}</div>
+${sensitive(r)||(slot==='combo'&&mergeRows.some(sensitive))?'':`<details class="source"><summary>檢視範本原文</summary><div class="reading">${esc(r.body)}</div></details>`}${recordNeeded(r)?`<label>工作區紀錄<input type="search" id="recordQ" placeholder="篩選資料表或紀錄"><select id="record" data-style="width:100%"><option value="">選擇紀錄</option>${records.map((x,i)=>`<option value="${esc(x.id)}" ${selectedRecord[slot]===x.id?'selected':''}>${esc(x.owner)} · ${esc(x.title)}</option>`).join('')}</select></label><small>帶入欄位　${ks.filter(recKey).map(k=>esc(labels[k]||k)).join('、')}</small>`:''}${ks.includes('clipboard')?`<div class="box stack"><label>剪貼簿文字（僅本次）<textarea data-val="clipboard" placeholder="貼上文字，或按下方按鈕讀取">${esc(o.clipboard||'')}</textarea></label>${B('readClip','clip','讀取剪貼簿')}</div>`:''}<div class="columns">${parts}</div><div class="flex"><h3 class="grow">代入結果</h3>${X('resetArgs','reset','重設參數')+X('refresh','sync','重新產生預覽')}</div><div class="preview" id="pv" aria-live="polite"></div><small id="err"></small></div>`}
 function produce(r,slot){let d=new Date(),rec=records.find(x=>x.id===selectedRecord[slot]),map={today:day(d),time:d.toTimeString().slice(0,8),year:d.getFullYear(),month:pad(d.getMonth()+1),day:pad(d.getDate()),...args[slot]},missing=new Set();if(rec)Object.assign(map,{'record.title':rec.title,'record.notes':rec.notes,...rec.fields()});
 let total=0;
 for(const [,key] of r.body.matchAll(regex)){
@@ -133,7 +136,33 @@ for(const [,key] of r.body.matchAll(regex)){
 let html='',i=0,text=r.body.replace(regex,(raw,k,at)=>{let value=Object.hasOwn(map,k)?map[k]:'';if(!String(value??'').trim()&&!r.defs?.[k]?.optional){missing.add(k);value=raw}html+=esc(r.body.slice(i,at))+'<em>'+esc(value??'')+'</em>';i=at+raw.length;return value??''});return {html:html+esc(r.body.slice(i)),text,missing:[...missing],slot,ok:!missing.size&&text.length<=100000}}
 let formModel,formSlot,timeout;
 function prepare(r,slot){formModel=r;formSlot=slot;updatePreview()}
-function updatePreview(){clearTimeout(timeout);if(!formModel)return;let root=dlg.open?dlg:$('detail'),pv=root.querySelector('#pv'),err=root.querySelector('#err');if(!pv)return;snapshot=produce(formModel,formSlot);pv.innerHTML=snapshot.html;err.textContent=snapshot.missing.length?'尚待填寫　'+snapshot.missing.map(k=>labels[k]||k).join('、'):snapshot.ok?'已代入 '+keys(formModel).length+' 個變數 · '+snapshot.text.length+' 字':'產出超過 100,000 字';err.className=snapshot.ok?'good':'warn';root.querySelectorAll('[data-a="copyPV"],[data-a="pastePV"]').forEach(b=>b.disabled=!snapshot.ok)}
+function missingInput(container,key){
+ return recKey(key)?container.querySelector('#record'):
+  Array.from(container.querySelectorAll('[data-val]')).find(field=>field.dataset.val===key);
+}
+function paramProgress(container){
+ const needed=manual(formModel).filter(key=>!formModel.defs?.[key]?.optional);
+ const remaining=needed.filter(key=>snapshot.missing.includes(key));
+ const count=container.querySelector('#param-count');
+ count.textContent=needed.length?'必填欄位已完成 '+(needed.length-remaining.length)+' / '+needed.length:'無必填欄位';
+ const jump=container.querySelector('[data-a="missing"]');
+ jump.hidden=!remaining.some(key=>missingInput(container,key));
+ for(const field of container.querySelectorAll('[data-val]')){
+  field.setAttribute('aria-invalid',String(remaining.includes(field.dataset.val)));
+ }
+}
+function updatePreview(){
+ clearTimeout(timeout);
+ if(!formModel)return;
+ const root=dlg.open?dlg:$('detail'),pv=root.querySelector('#pv'),err=root.querySelector('#err');
+ if(!pv)return;
+ snapshot=produce(formModel,formSlot);
+ paramProgress(root);
+ pv.innerHTML=snapshot.html;
+ err.textContent=snapshot.missing.length?'尚待填寫　'+snapshot.missing.map(k=>formModel.defs?.[k]?.label||labels[k]||k).join('、'):snapshot.ok?'已代入 '+keys(formModel).length+' 個變數 · '+snapshot.text.length+' 字':'產出超過 100,000 字';
+ err.className=snapshot.ok?'good':'warn';
+ root.querySelectorAll('[data-a="copyPV"],[data-a="pastePV"]').forEach(b=>b.disabled=!snapshot.ok);
+}
 function drawDetail(){clearTimeout(timeout);
 let r=cur(),d=$('detail');if(!shown){d.innerHTML='';return;}
 if(!r){d.innerHTML='<div class="empty">'+I('file')+'<h2>選擇片段查看內容</h2>'+B('new','plus','建立片段','primary')+'</div>';return}
@@ -144,6 +173,7 @@ ${ks.length?`<div class="flex wrap"><h3 class="grow">範本變數 · ${ks.length
 <div class="flex wrap">${(r.tags||'').split(',').filter(Boolean).map(v=>B('tag:'+v,'tag',esc(v),'ghost muted',v)).join('')}</div><hr data-style="margin:0"><div class="flex muted between"><span>使用 ${r.n} 次</span><span>${r.at?'最近使用 '+new Date(r.at).toLocaleString('zh-TW'):'尚未使用'}</span></div>`);
 d.innerHTML=`<div class="grip" data-grip="right" role="separator" aria-label="總覽寬度" tabindex="0"></div><div class="tabs">${['內容','填寫參數','編輯'].filter(m=>m!=='填寫參數'||keys(r).length||m===mode).map(m=>B('mode:'+m,'',m,m===mode?'on':'')).join('')}<i class="grow"></i>${X('stay','pin','固定總覽',pref.stay?'active':'')+X('wide',wide?'restore':'wide',wide?'還原寬度 (F11)':'專注模式 (F11)')+'<span class="split"></span>'+X('panel','x','關閉總覽')}</div><div id="pane" class="scroll stack">${body}</div>
 <footer>${edit?X('draftCopy','copy','複製目前內容')+X('versions','more','版本操作')+'<i class="grow"></i>'+B('cancelEdit','','取消編輯','ghost')+B('save','save','儲存片段','primary'):params?X('raw:'+id,'file','複製原文')+'<i class="grow"></i>'+B('pastePV','send','貼上')+B('copyPV','copy','複製結果','primary'):X('row:'+id,'more','更多操作')+'<i class="grow"></i>'+B('edit:'+id,'edit','編輯')+B('use:'+id,manual(r).length?'param':'copy',manual(r).length?'填寫參數':'複製內容','primary')}</footer>`;
+for(const button of d.querySelectorAll('.tabs [data-a^="mode:"]'))button.setAttribute('aria-pressed',String(button.classList.contains('on')));
 if(params)prepare(r,id);if(edit){editMeta();$('live').parentElement.ontoggle=()=>{if($('live'))editMeta()}}}
 function editor(r){return `<div class="columns"><label>名稱 *<input id="name" maxlength="100" value="${esc(r.name)}"></label><label>分類<input id="cat" list="cats" maxlength="60" value="${esc(r.cat)}"></label></div><datalist id="cats">${opt(cats)}</datalist><div class="flex wrap"><h3 class="grow">文字內容</h3>${X('find','search','尋找與取代')+X('mono','code','等寬字型',pref.mono?'active':'')+X('wrap','list','自動換行',pref.wrap?'active':'')+X('height','reset','還原自動高度')+'<span class="split"></span>'+B('insert','param','插入變數')}</div>
 <div id="findbar" class="flex wrap" hidden><input class="grow" id="find" placeholder="搜尋"><input class="grow" id="replacement" placeholder="替換成">${B('replace','','全部取代')}</div>
@@ -190,7 +220,13 @@ async function put(text,ids){
  try{await window.workflowAPI.pasteResult(text);countUse(ids);toast('已貼上')}
  catch(error){toast(error.message)}
 }
-function capture(){modal('快速新增片段',`<label>名稱<input id="quickN" maxlength="100"></label><label>分類<input id="quickC" maxlength="60" list="qcats" value="${esc(cats.includes(scope)?scope:'')}"></label><datalist id="qcats">${opt(cats)}</datalist><label>文字內容<textarea maxlength="100000" rows="7" id="quickB"></textarea></label>`,B('close','','取消')+B('quickSave','save','儲存','primary'))}
+function quickStatus(){
+ const name=$('quickN').value.trim(),cat=$('quickC').value.trim(),body=$('quickB').value;
+ const message=all().length>=500?'已達 500 個片段上限':!name?'請輸入名稱':scopes.includes(cat)?'請使用其他分類名稱':!body.trim()?'請輸入文字內容':'';
+ $('quickState').textContent=(message||'可儲存')+' · '+body.length.toLocaleString()+' / 100,000 字元';
+ dlg.querySelector('[data-a="quickSave"]').disabled=Boolean(message);
+}
+function capture(){modal('快速新增片段',`<label>名稱（必填）<input id="quickN" required maxlength="100"></label><label>分類<input id="quickC" maxlength="60" list="qcats" value="${esc(cats.includes(scope)?scope:'')}"></label><datalist id="qcats">${opt(cats)}</datalist><label>文字內容（必填）<textarea maxlength="100000" required rows="7" id="quickB"></textarea></label><small id="quickState" role="status"></small>`,B('close','','取消')+B('quickSave','save','儲存','primary','儲存片段（Ctrl+Enter）'));quickStatus();$('quickN').focus()}
 
 
 const formats=['JSON','CSV','Excel','TXT','Markdown'],flag=k=>!!root.querySelector('[data-c="'+k+'"]')?.checked;
@@ -215,7 +251,8 @@ switch(a){
 case 'close':closeDlg();break;
 case 'side':if(innerWidth<=1030)mobile=!mobile;else pref.hide=!pref.hide;render();break;
 case 'theme':pref.dark=!pref.dark;render();break;
-case 'more':return menu(el,[['capture','plus','快速新增'],['browser','message','瀏覽器右鍵新增'],['picker','panel','外部選擇窗'],null,['import','upload','匯入片段'],['export','download','匯出目前範圍'],['log','clock','操作紀錄'],['keys','help','快捷鍵'],['prefs','settings','片段與外觀設定'],['classic','list','舊版片段管理']]);
+case 'more':return menu(el,[['capture','plus','快速新增'],['templates','param','參數範本'],['browser','message','瀏覽器右鍵新增'],['picker','panel','外部選擇窗'],null,['import','upload','匯入片段'],['export','download','匯出目前範圍'],['log','clock','操作紀錄'],['keys','help','快捷鍵'],['prefs','settings','片段與外觀設定'],['classic','list','舊版片段管理']]);
+case 'textSettings':return window.settingsUI.openCategory('snippets');
 case 'keys':return modal('鍵盤操作',shortcuts.map(([k,t])=>'<div class="flex between">'+t+'<kbd>'+k+'</kbd></div>').join('')+'<small>編輯文字時保留系統文字操作快捷鍵。</small>');
 case 'scope':return switchScope(v);
 case 'cats':pref.fold=!pref.fold;changed();break;
@@ -245,6 +282,12 @@ case 'height':pref.editorHeight=0;render();break;
 case 'markdown':pref.markdown=!pref.markdown;render();break;
 case 'wide':case 'mono':case 'wrap':{let t=$('body'),pos=t?[t.selectionStart,t.selectionEnd,t.scrollTop]:null;if(a==='wide')wide=!wide;else pref[a]=!pref[a];render();$('detail').querySelector('[data-a=wide]')?.focus({preventScroll:true});if(pos){$('body').focus();$('body').setSelectionRange(...pos.slice(0,2));$('body').scrollTop=pos[2]}break}
 case 'mode':mode=v;render();break;
+case 'missing':{
+ updatePreview();
+ const container=dlg.open?dlg:$('detail');
+ const field=snapshot?.missing.map(key=>missingInput(container,key)).find(Boolean);
+ field?.focus();field?.scrollIntoView({block:'nearest'});break;
+}
 case 'params':activate(id,'填寫參數');break;
 case 'row':rowMenu(el,v);break;
 case 'pin':pin([v]);break;
@@ -288,6 +331,12 @@ case 'deleteAll':del(ids);break;
 case 'class':case 'singleClass':tempIds=v?[v]:ids;modal('移動 '+tempIds.length+' 個片段','<label>目標分類<input maxlength="60" id="newClass" list="listCat" placeholder="空白代表未分類"></label><datalist id="listCat">'+opt(cats)+'</datalist>',B('close','','取消')+B('move','','套用分類','primary'));break;
 case 'move':{let c=$('newClass').value.trim();if(scopes.includes(c))return toast('請使用其他名稱');backup();if(c&&!cats.includes(c))cats.push(c);for(let i of tempIds)for(let item of [by(i),draft[i]])if(item)item.cat=c;closeDlg();log('移動 '+tempIds.length+' 項');switchScope(c||'未分類');break}
 case 'capture':capture();break;
+case 'templates':{
+ const selected=by(id);
+ if(draft[id])return toast('請先儲存片段，或在草稿的「填寫參數」分頁預覽。');
+ const item=selected&&keys(selected).length?selected:rows.find(item=>keys(item).length)||selected;
+ return window.productivityUI.openSection('parameters',{snippetId:item?.id});
+}
 case 'browser':api.setupBrowserSnippets().then(()=>toast('請在瀏覽器載入擴充功能')).catch(err=>toast(err.message));break;
 case 'classic':page.classList.remove('sn-ready');break;
 case 'quickSave':{let name=$('quickN').value.trim(),cat=$('quickC').value.trim(),body=$('quickB').value;if(!name||!body.trim()||scopes.includes(cat)||all().length>=500)return toast('請檢查名稱、分類、內容或容量');if(cat&&!cats.includes(cat))cats.push(cat);let i=uid();rows.unshift({name,cat,body,id:i,n:0,at:0,mod:Date.now(),defs:{}});closeDlg();switchScope('全部片段');activate(i);break}
@@ -316,6 +365,7 @@ root.addEventListener('click',e=>{let t=e.target,b=t.closest('[data-a]');if(!pop
 let lastClick={};function dbl(i){if(pref.double==='複製')use(draft[i]||by(i));else activate(i,pref.double)}
 root.addEventListener('contextmenu',e=>{if(e.target.closest('input,textarea,select,[contenteditable]'))return;let b=e.target.closest('[data-cat],[data-id]');if(!b)return;e.preventDefault();let v=b.dataset.cat,i=b.dataset.id;if(v)return menu(b,[['catAdd:'+v,'plus','在此新增片段'],['catEdit:'+v,'edit','管理、合併或移除分類'],['catPin:'+v,'pin','切換分類釘選'],['catSelect:'+v,'check','勾選整個分類'],['catExport:'+v,'download','匯出分類']],e);if(!checked.has(i)){checked.clear();id=i;mode='內容';drawList();drawDetail()}rowMenu(b,i,e)});
 root.addEventListener('input',e=>{let t=e.target,k=t.id;
+if(['quickN','quickC','quickB'].includes(k))quickStatus();
 if(k==='q'){q=t.value;drawList();$('rows').scrollTop=0}
 if(k==='sq'){sq=t.value;sidebar()}
 if(['name','cat','body','tags','hot'].includes(k)){editInput();if(k==='body'&&e.inputType==='insertText'&&!e.isComposing&&t.value.slice(t.selectionStart-2,t.selectionStart)==='{{')variable(2)}
@@ -347,6 +397,9 @@ if(!pop.hidden){
  return
 }
 if(!input&&(k==='contextmenu'||k==='f10'&&e.shiftKey)&&t.closest('[data-cat],[data-id]')){stop();t.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));return}
+if(dlg.open&&k==='enter'&&ctrl&&!e.repeat&&!e.shiftKey&&e.keyCode!==229&&dlg.querySelector('#quickB')){
+ stop();dlg.querySelector('[data-a="quickSave"]').click();return;
+}
 if(dlg.open){if(k==='enter'&&ctrl&&dlg.querySelector('#pv')){stop();action(e.shiftKey?'pastePV':snapshot?.ok?'copyPV':'refresh')}return}
 if(k==='f11'&&shown&&cur()){stop();action('wide');return}
 if(k==='escape'){stop();if(wide)return action('wide');if(checked.size)action('cancelSel');else if(mobile)action('side');else if(wide)action('wide');else if(mode!=='內容')action('mode:內容');else if(shown)action('panel');return}
@@ -375,6 +428,8 @@ function pullPreferences(state){
  }
  if(lastSort&&lastSort!==ui.snippetSort)pref.sort=sorts[sortNames.indexOf(ui.snippetSort)]||sorts[0];
  lastSort=ui.snippetSort;
+ showFrequent=ui.snippetFrequent!==false;
+ if(!showFrequent&&scope==='常用')scope='全部片段';
  Object.assign(pref,{limit:ui.snippetFrequentLimit||5,min:ui.snippetFrequentMinUses||2,
   pwidth:p.width,pheight:p.height,pfont:p.fontSize,spacing:p.density==='compact'?'精簡':'標準',
   theme:({accent:'主題強調色',strong:'實色高對比',neutral:'中性灰'})[p.groupTone],
@@ -429,7 +484,7 @@ function sync(state,focus){
  else if(!app.firstChild||mode!=='編輯'||!cur())render();else changed();
  if(!classic)page.classList.add('sn-ready');
 }
-let classic=false,lastSort;
+let classic=false,lastSort,showFrequent=true;
 const back=document.createElement('button');
 back.className='btn';back.textContent='返回新版片段';back.hidden=true;
 back.onclick=()=>{classic=false;back.hidden=true;page.classList.add('sn-ready');window.productivityUI.refreshSnippets()};

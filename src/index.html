@@ -2130,6 +2130,7 @@
               <div id="settings-panel-snippets" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-snippets" hidden>
                 <section class="settings-card">
                   <h2>片段清單</h2>
+                  <p class="rule-hint">排序與常用門檻會套用到片段清單和外部選單。外部選單的版面請在下一個分頁另行套用。</p>
                   <label class="field"><span>片段排序</span><select id="settings-snippet-sort">
                     <option value="name-asc">名稱升序</option><option value="name-desc">名稱降序</option>
                     <option value="recent">最近使用</option><option value="frequent">使用次數</option>
@@ -2163,6 +2164,14 @@
                       <label class="check-row"><input id="snippet-picker-showHint" type="checkbox"><span>顯示底部操作提示</span></label>
                       <label class="check-row"><input id="snippet-picker-rememberGroups" type="checkbox"><span>記住各分類展開／收合狀態（重新啟動後保留）</span></label>
                       <p class="rule-hint">停用記憶時，每次依預設狀態顯示。分類改名視為新分類；設定共用於所有立即貼上快捷按鈕。</p>
+                      <div class="picker-example">
+                        <div><strong>選單預覽</strong><small id="picker-example-size"></small></div>
+                        <div class="picker-sample" id="picker-sample">
+                          <div class="picker-sample-head">日常回覆 <span id="picker-example-count">1</span></div>
+                          <div>跟進進度<small id="picker-example-text">您好，測試已完成。請確認是否可以安排交付，謝謝。</small></div>
+                          <div id="picker-example-hint">↑ ↓ 移動　Enter 選取　Esc 關閉</div>
+                        </div>
+                      </div>
                       <div class="snippet-picker-settings-actions"><button type="submit" id="snippet-picker-save" class="btn btn-secondary">套用選擇窗設定</button><button type="button" id="snippet-picker-reset-groups" class="btn btn-ghost">重設分類展開狀態</button></div>
                     </fieldset>
                     <p id="snippet-picker-settings-status" role="status"></p>
@@ -2207,6 +2216,7 @@
                 </section></div><div id="settings-panel-prompt-builder" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-prompt-builder" hidden>
                 <section class="settings-card">
                   <h2>快捷面板的全域快捷鍵</h2>
+                  <p class="rule-hint">快捷面板與完整頁面共用草稿和常用範本，分別記住區段的展開狀態。完整頁面另可插入文字片段。</p>
                   <label class="field">
                     <span>開啟快捷面板</span>
                     <input id="settings-promptBuilder-shortcut" type="text" readonly autocomplete="off" placeholder="點此後按組合鍵">

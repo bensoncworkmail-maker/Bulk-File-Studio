@@ -265,3 +265,15 @@ tr.table-row-selected>:first-child{box-shadow:inset 3px 0 var(--accent)}
 #more-filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 #more-filters button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--surface-2)}
 .app-nav-menu .studio-tab[hidden]{display:none}
+
+#settings-page .picker-example {margin:14px 0;background:var(--bg);border-radius:9px;padding:12px;font-size:13px}
+#settings-page .picker-example>div:first-child {display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#settings-page #picker-example-size {color:var(--muted);font-size:12px}
+#settings-page .picker-sample {font-size:var(--sample-size);width:min(100%,var(--sample-width));margin:10px auto 0;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#settings-page .picker-sample>div {padding:6px 10px}
+#settings-page .picker-sample[data-density=comfortable]>div {padding-block:10px}
+#settings-page .picker-sample-head {background:color-mix(in srgb,var(--sample-accent) 12%,var(--panel));display:flex;justify-content:space-between}
+#settings-page .picker-sample[data-tone=strong] .picker-sample-head {background:var(--sample-accent);color:var(--sample-ink)}
+#settings-page .picker-sample[data-tone=neutral] .picker-sample-head {background:var(--surface)}
+#settings-page #picker-example-text:not([hidden]) {display:-webkit-box;-webkit-line-clamp:var(--sample-lines);-webkit-box-orient:vertical;overflow:hidden;color:var(--muted)}
+#settings-page #picker-example-hint {font-size:12px;color:var(--muted);border-top:1px solid var(--line)}

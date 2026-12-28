@@ -1,6 +1,6 @@
 # 應用程式功能與模組盤點
 
-版本：v1.219.0。以 `npm run audit:functions` 重新產生。
+版本：v1.220.0。以 `npm run audit:functions` 重新產生。
 
 讀取 src 全部 396 個 JS／HTML／CSS 檔案；核對 17 個頁面、7 個工具入口、31 項功能導覽與 254 個介面／桌面偏好。
 
@@ -117,7 +117,7 @@
 | [prompt-builder-model.js](../src/prompt-builder-model.js) | `addDevelopmentChecklist`、`applyPreset`、`applyTemplate`、`backup`、`bullets`、`changeLanguage`、`defaultState`、`generate`、`gitBase`、`gitUrl`、`isGroupOpen`、`normalize`、`normalizeAppearance`、`normalizeGitUrl`、`normalizeLibrary`、`normalizeViewGroups`、`readBackup`、`rememberableGitUrl`、`selected`、`setupOnly`、`templateState`、`validBackground`、`viewSize` |
 | [prompt-builder-preload.js](../src/prompt-builder-preload.js) | `invoke` |
 | [prompt-builder-store.js](../src/prompt-builder-store.js) | `apply`、`create`、`flush`、`hydrate`、`persist`、`publish`、`replace`、`saveDraft`、`saveLocal` |
-| [prompt-builder-ui.js](../src/prompt-builder-ui.js) | `$`、`appendField`、`applySelectedTemplate`、`button`、`chooseDelivery`、`chooseFile`、`closePanel`、`copy`、`describeTemplate`、`edit`、`editDelivery`、`focusEditor`、`legacyBackup`、`loadRules`、`mount`、`notice`、`pane`、`pasteRequirements`、`received`、`refresh`、`refreshGitMemory`、`refreshRules`、`renderDraft`、`renderLibrary`、`renderOptions`、`run`、`saveCurrentTemplate`、`saveGitMemory`、`selectedTemplate`、`switchEditorPreview`、`sync`、`syncGroups`、`toggleGroup`、`usePreset` |
+| [prompt-builder-ui.js](../src/prompt-builder-ui.js) | `$`、`appendField`、`applySelectedTemplate`、`button`、`chooseDelivery`、`chooseFile`、`closePanel`、`copy`、`describeImpact`、`describeTemplate`、`edit`、`editDelivery`、`focusEditor`、`legacyBackup`、`loadRules`、`mount`、`notice`、`pane`、`pasteRequirements`、`received`、`refresh`、`refreshGitMemory`、`refreshRules`、`renderDraft`、`renderLibrary`、`renderOptions`、`run`、`saveCurrentTemplate`、`saveGitMemory`、`selectedTemplate`、`switchEditorPreview`、`sync`、`syncGroups`、`toggleGroup`、`usePreset` |
 | [prompt-builder-view.js](../src/prompt-builder-view.js) | 宣告、設定或共用模型 |
 | [prompt-builder.css](../src/prompt-builder.css) | 版面、主題與互動狀態樣式 |
 | [prompt-builder.html](../src/prompt-builder.html) | 視窗／頁面結構及本機資源引用 |
@@ -164,7 +164,7 @@
 | [web-link-model.js](../src/web-link-model.js) | `links`、`normalize`、`valid` |
 | [workflow-guide-model.js](../src/workflow-guide-model.js) | 宣告、設定或共用模型 |
 | [workflow-hub.css](../src/workflow-hub.css) | 版面、主題與互動狀態樣式 |
-| [workflow-hub.js](../src/workflow-hub.js) | `args`、`button`、`canLeave`、`chosen`、`detail`、`discardChanges`、`disclosure`、`doc`、`el`、`explanations`、`fields`、`filterRecords`、`go`、`input`、`invalidate`、`isVisible`、`message`、`mount`、`ocr`、`open`、`openModal`、`output`、`paint`、`render`、`renderGuide`、`requestClose`、`rules`、`run`、`scan`、`section`、`select`、`selectionContext`、`sheets`、`showDetails`、`snippets`、`sourceTools`、`syncRecord`、`trackEditor`、`watch` |
+| [workflow-hub.js](../src/workflow-hub.js) | `args`、`button`、`canLeave`、`chosen`、`detail`、`discardChanges`、`disclosure`、`doc`、`el`、`explanations`、`fields`、`filterRecords`、`go`、`input`、`invalidate`、`isVisible`、`message`、`mount`、`ocr`、`open`、`openModal`、`output`、`paint`、`present`、`render`、`renderGuide`、`requestClose`、`rules`、`run`、`scan`、`section`、`select`、`selectionContext`、`sheets`、`showDetails`、`snippets`、`sourceTools`、`syncRecord`、`trackEditor`、`watch` |
 | [workflow-ipc.js](../src/workflow-ipc.js) | `ensure`、`registerWorkflow` |
 | [workflow-model.js](../src/workflow-model.js) | `condition`、`definition`、`evaluate`、`evaluateNode`、`expand`、`id`、`ids`、`legacyRule`、`matches`、`needsParameterForm`、`parameters`、`prepare`、`text`、`values` |
 | [workflow-service.js](../src/workflow-service.js) | `constructor`、`remember`、`select`、`selection`、`snippet`、`snippetFields`、`state`、`take`、`token` |
@@ -287,7 +287,7 @@
 | [snippet-browser-host.js](../src/snippet-browser-host.js) | `deliverToApp` |
 | [snippet-browser-setup.js](../src/snippet-browser-setup.js) | `installBrowserSnippetExtension`、`refreshBrowserSnippetExtension`、`writeBridge`、`writeBridgeFile` |
 | [snippet-capture-preload.js](../src/snippet-capture-preload.js) | 宣告、設定或共用模型 |
-| [snippet-capture-ui.js](../src/snippet-capture-ui.js) | `close`、`showError` |
+| [snippet-capture-ui.js](../src/snippet-capture-ui.js) | `close`、`refresh`、`showError` |
 | [snippet-capture.css](../src/snippet-capture.css) | 版面、主題與互動狀態樣式 |
 | [snippet-capture.html](../src/snippet-capture.html) | 視窗／頁面結構及本機資源引用 |
 | [snippet-capture.js](../src/snippet-capture.js) | `close`、`commit`、`constructor`、`data`、`open`、`openFromShortcut`、`owner`、`snippetContextMenu` |
@@ -297,7 +297,7 @@
 | [snippet-paste.js](../src/snippet-paste.js) | `capture`、`close`、`isCurrentTarget`、`paste`、`warm`、`worker` |
 | [snippet-picker-model.js](../src/snippet-picker-model.js) | `accentForeground`、`grouped`、`history`、`normalize`、`updateGroups` |
 | [snippet-picker-preload.js](../src/snippet-picker-preload.js) | 宣告、設定或共用模型 |
-| [snippet-picker-settings.js](../src/snippet-picker-settings.js) | `init`、`receive` |
+| [snippet-picker-settings.js](../src/snippet-picker-settings.js) | `init`、`preview`、`readControls`、`receive` |
 | [snippet-picker-ui.js](../src/snippet-picker-ui.js) | `activate`、`editParameters`、`failure`、`invalidate`、`navigate`、`persist`、`records`、`selectRow`、`submit` |
 | [snippet-picker.css](../src/snippet-picker.css) | 版面、主題與互動狀態樣式 |
 | [snippet-picker.html](../src/snippet-picker.html) | 視窗／頁面結構及本機資源引用 |
@@ -306,7 +306,7 @@
 | [snippet-selection-message.js](../src/snippet-selection-message.js) | `encodeMessage`、`readMessage`、`selectionFromMessage`、`selectionText` |
 | [snippet-selection-reader.js](../src/snippet-selection-reader.js) | `readFocusedText`、`readWindowSelection` |
 | [snippet-workspace.css](../src/snippet-workspace.css) | 版面、主題與互動狀態樣式 |
-| [snippet-workspace.js](../src/snippet-workspace.js) | `$`、`P`、`accept`、`action`、`activate`、`addVar`、`advanced`、`all`、`backup`、`batchMenu`、`blank`、`by`、`capture`、`categoryDialog`、`changeCat`、`changed`、`chosen`、`closeDlg`、`color`、`connectRecords`、`copyText`、`countUse`、`dbl`、`define`、`del`、`drawDetail`、`drawList`、`editInput`、`editMeta`、`editor`、`exportNow`、`exporting`、`fields`、`focusSearch`、`highlight`、`importUI`、`invalidate`、`joinItems`、`key`、`listVars`、`log`、`mapCols`、`markdown`、`menu`、`merge`、`modal`、`nav`、`parse`、`perform`、`persist`、`picker`、`pin`、`prepare`、`produce`、`pullPreferences`、`put`、`queuePosition`、`readFile`、`rememberPosition`、`render`、`resize`、`restorePosition`、`result`、`reviewImport`、`row`、`rowMenu`、`saveFile`、`saveItem`、`saveSettings`、`scoped`、`search`、`sensitive`、`serialize`、`settingsDialog`、`sidebar`、`stats`、`switchScope`、`sync`、`tableFor`、`toast`、`toggleCheck`、`updatePreview`、`use`、`variable`、`words` |
+| [snippet-workspace.js](../src/snippet-workspace.js) | `$`、`P`、`accept`、`action`、`activate`、`addVar`、`advanced`、`all`、`backup`、`batchMenu`、`blank`、`by`、`capture`、`categoryDialog`、`changeCat`、`changed`、`chosen`、`closeDlg`、`color`、`connectRecords`、`copyText`、`countUse`、`dbl`、`define`、`del`、`drawDetail`、`drawList`、`editInput`、`editMeta`、`editor`、`exportNow`、`exporting`、`fields`、`focusSearch`、`highlight`、`importUI`、`invalidate`、`joinItems`、`key`、`listVars`、`log`、`mapCols`、`markdown`、`menu`、`merge`、`missingInput`、`modal`、`nav`、`paramProgress`、`parse`、`perform`、`persist`、`picker`、`pin`、`prepare`、`produce`、`pullPreferences`、`put`、`queuePosition`、`quickStatus`、`readFile`、`rememberPosition`、`render`、`resize`、`restorePosition`、`result`、`reviewImport`、`row`、`rowMenu`、`saveFile`、`saveItem`、`saveSettings`、`scoped`、`search`、`sensitive`、`serialize`、`settingsDialog`、`sidebar`、`stats`、`switchScope`、`sync`、`tableFor`、`toast`、`toggleCheck`、`updatePreview`、`use`、`variable`、`words` |
 ### 設定與桌面整合
 
 | 原始檔 | 函式索引／用途 |

@@ -12,6 +12,21 @@ header,.row,.line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{
 <div id="center"><div id="heading"><b>我的收藏</b><div><button aria-pressed="true">檔案與資料夾</button><button aria-pressed="false">工作區收藏</button></div></div>
 <div id="bulk"></div><div id="files"></div></div>
 <div id="peek" hidden><div id="bar"><b>收藏總覽</b><button title="固定詳情" aria-label="固定詳情" id="pin" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M5 2h6l-1 5 3 3H3l3-3ZM8 10v5"/></svg></button><button aria-label="關閉詳情" title="關閉詳情（Esc）" id="closeDG">×</button></div><p id="object"></p></div></div>
+<details id="text2200"><summary>v1.220.0 · DS31、DS37、DS56、DS64 · 參數預覽與重新填寫</summary>
+<p>先輸入稱呼並預覽，再更改稱呼。舊結果會清除。示例僅顯示文字，不會寫入剪貼簿。</p>
+<div><label>稱呼 <input maxlength="100" autocomplete="off"></label> <button type="button" disabled>預覽</button>
+<output aria-live="polite">請先填寫稱呼</output></div></details>
+<script>
+(()=>{
+ const demo=document.getElementById('text2200');
+ const field=demo.querySelector('input'),preview=demo.querySelector('button'),result=demo.querySelector('output');
+ field.oninput=()=>{
+  preview.disabled=!field.value.trim();
+  result.textContent=preview.disabled?'請先填寫稱呼':'請重新預覽';
+ };
+ preview.onclick=()=>{result.textContent=field.value.trim()+'，您好。'};
+})();
+</script>
 <details id="home2190"><summary>v1.219.0 · DS11、DS21、DS39、DS64、DS65 · 首頁快速入口</summary>
 <p>全站快捷導覽　資料工作區　我的收藏</p>
 <p>首頁預覽　<span>資料工作區　我的收藏</span></p>

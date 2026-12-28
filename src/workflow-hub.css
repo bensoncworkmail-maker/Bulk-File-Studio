@@ -37,3 +37,23 @@
 .workflow-snippet-grid textarea { font-family:Consolas,monospace; }
 #repair-location-search .field:first-child { flex:2 1 240px; }
 #repair-location-search .field:not(:first-child) { flex:1 1 135px; min-width:135px; }
+/* Parameter templates use the same labels and spacing in the hub and modal. */
+#workflow-tool-dialog:has(.workflow-snippet-grid) {width:min(900px,94vw);text-align:start}
+#workflow-content:has(.workflow-snippet-grid) {text-align:start}
+#workflow-content:has(.workflow-snippet-grid) :is(.workflow-intro,h2,.toolbox-steps,.workflow-status) {text-align:start;justify-content:start}
+#workflow-content .workflow-snippet-grid .workflow-card {
+ min-width:0;text-align:start;box-shadow:none;border:1px solid var(--line);padding:16px;
+ border-radius:11px;background:var(--panel)}
+#workflow-content .workflow-snippet-grid h3 {text-align:start;margin:0 0 16px}
+#workflow-content .workflow-snippet-grid label {text-align:start;align-items:stretch;font-size:13px;gap:6px;margin-bottom:14px}
+.workflow-snippet-grid .workflow-snippet-fields label:has([aria-required=true])>span::after {content:' *';color:var(--bad)}
+.workflow-snippet-grid .workflow-snippet-fields textarea {min-height:74px;resize:vertical}
+.workflow-snippet-grid .workflow-options {text-align:start;padding:8px 10px;font-size:13px}
+.workflow-snippet-grid pre {
+ max-height:160px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-family:inherit}
+.workflow-snippet-grid .workflow-output-count {display:block;text-align:end;color:var(--muted);font-size:12px}
+.workflow-snippet-grid .productivity-actions {justify-content:flex-end;flex-wrap:wrap}
+.workflow-snippet-grid textarea[readonly] {min-height:200px;background:var(--bg);font-family:inherit;padding:12px;line-height:1.65}
+@media(min-width:800px){
+ .workflow-snippet-grid .workflow-card:last-child {position:sticky;top:0;align-self:start}
+}

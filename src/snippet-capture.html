@@ -13,14 +13,14 @@
   <h1>新增常用文字片段</h1>
   <fieldset disabled>
    <div class="fields">
-    <label>名稱<input id="name" maxlength="100" required autofocus></label>
+    <label>名稱（必填）<input id="name" maxlength="100" required autofocus></label>
     <label>分類<input id="category" maxlength="60" list="categories" placeholder="選填"><datalist id="categories"></datalist></label>
    </div>
-   <label class="body">文字內容<textarea id="body" maxlength="20000" required spellcheck="false"></textarea></label>
+   <label class="body"><span class="body-title">文字內容 <small id="counter"></small></span><textarea id="body" aria-describedby="counter" maxlength="20000" required spellcheck="false"></textarea></label>
    <div class="footer">
     <p id="status" role="alert"></p>
     <button id="cancel" type="button">取消</button>
-    <button class="primary" type="submit">儲存</button>
+    <button class="primary" type="submit" aria-keyshortcuts="Control+Enter" title="儲存（Ctrl+Enter）">儲存片段</button>
    </div>
   </fieldset>
  </form>
