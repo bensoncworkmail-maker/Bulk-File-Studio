@@ -17,3 +17,6 @@ for(const scale of [1,1.5,2]){
   console.log(JSON.stringify(log));
  }finally{fs.rmSync(dir,{recursive:true,force:true,maxRetries:15,retryDelay:200});}
 }
+
+// Keep the auxiliary-window evidence separate from the main-window desktop-* series.
+if(process.platform==='win32')require('./run-desktop-tools-ci');

@@ -8,6 +8,13 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-28|v1.221.0|floating.html|DS07、DS24、DS30、DS08、DS10、DS45、DS50、DS54、DS55、DS56、DS64、DS65|保留單列與左右調寬。加入溢出捲動鍵、Home／End、焦點返回與重複操作防護。|[浮動工具及桌面整合 v1.221.0](DESKTOP_TOOLS_2210.md) · PR #201|
+|2026-12-28|v1.221.0|floating-capture.html|DS31、DS55、DS56、DS08、DS19、DS28、DS35、DS36、DS48、DS54、DS59、DS65|固定步驟與狀態，預覽定位。過濾選項不清除預覽，改值仍需重驗。|[浮動工具及桌面整合 v1.221.0](DESKTOP_TOOLS_2210.md) · PR #201|
+|2026-12-28|v1.221.0|floating-tool-panel.html|DS12、DS19、DS65、DS14、DS16、DS20、DS28、DS45、DS50、DS54、DS55、DS56、DS64|統一獨立及主程式清單、搜尋與空狀態。加入分批顯示、清空確認、收合後位置記憶。|[浮動工具及桌面整合 v1.221.0](DESKTOP_TOOLS_2210.md) · PR #201|
+|2026-12-28|v1.221.0|tool-overlay.html|DS19、DS20、DS26、DS33、DS45、DS50、DS54、DS65、DS08、DS55、DS56|說明固定和置頂差異，收合時保留展開尺寸與新位置。沿用原日曆、查看紀錄及專用控制。|[浮動工具及桌面整合 v1.221.0](DESKTOP_TOOLS_2210.md) · PR #201|
+|2026-12-28|v1.221.0|log-sticker.html|DS20、DS36、DS65、DS08、DS28、DS50、DS55、DS56、DS64|桌面便條增加選單、草稿字元數與附件篩選。保留縮圖、附件原始索引、權限與單雙擊。|[浮動工具及桌面整合 v1.221.0](DESKTOP_TOOLS_2210.md) · PR #201|
+|2026-12-28|v1.221.0|settings-tab-floating|DS19、DS54、DS65、DS14、DS18、DS21、DS49、DS55、DS60、DS131、DS142、DS151、DS153、DS158、DS31、DS32、DS35、DS56、DS59|快捷按鈕預覽與過濾。獨立視窗按工具分組，保留未套用尺寸，切回獨立視窗時解除固定。|[浮動工具及桌面整合 v1.221.0](DESKTOP_TOOLS_2210.md) · PR #201|
+|2026-12-28|v1.221.0|settings-tab-stickers|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158、DS19、DS31、DS32、DS35、DS56、DS59|便條設定可切換收合示意。顏色、尺寸、握把、透明度、附件依畫面輸入更新，仍須手動儲存。|[浮動工具及桌面整合 v1.221.0](DESKTOP_TOOLS_2210.md) · PR #201|
 |2026-12-28|v1.220.0|prompt-builder|DS15、DS37、DS55、DS65、DS08、DS14、DS16、DS19、DS20、DS26、DS28、DS38、DS48、DS50、DS54、DS56、DS59、DS64、DS67|完整頁與快捷面板共用區段導覽、交付摘要及套用前差異。只在完整頁提供片段搜尋與原文附加。|[文字工具及範本管理 v1.220.0](TEXT_TOOLS_2200.md) · PR #201|
 |2026-12-28|v1.220.0|snippets|DS01～DS300、DS321、DS336、DS346、DS400、DS301～320、DS12、DS13、DS14、DS15、DS18、DS43、DS45、DS55、DS56、DS64、DS65、DS131、DS151、DS153、DS158|保留專用分類、密度與批次操作。直接開啟快速新增和參數範本，提供必填進度及缺值定位。|[文字工具及範本管理 v1.220.0](TEXT_TOOLS_2200.md) · PR #201|
 |2026-12-28|v1.220.0|tool/parameters|DS31、DS35、DS56、DS19、DS32、DS33、DS37、DS38、DS48、DS59、DS64|依已儲存的欄位定義顯示控制項，分開本次填值。修改輸入時清除舊預覽。|[文字工具及範本管理 v1.220.0](TEXT_TOOLS_2200.md) · PR #201|

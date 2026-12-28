@@ -268,7 +268,9 @@
    overlay.dataset.planning=String(active);maximize.hidden=!active;maximize.disabled=presentation.collapsed===true;
    if(!window.searchStudio)return;
    for(const [control,icon,label]of [[tabButtons.planning,'calendar','浮動日曆'],[toggles.pin,'pin','固定'],[toggles.topmost,'layers','置頂'],[toggles.collapse,presentation.collapsed?'down':'up',presentation.collapsed?'展開':'收合'],[minimize,'minus','最小化'],[maximize,'expand','最大化／還原'],[close,'x','關閉']]){
-    control.title=label;control.setAttribute('aria-label',label);
+    const purpose=control===toggles.pin?(presentation.pinnedWindow?'取消固定，隨工具列關閉':'固定面板，工具列隱藏時保留'):control===toggles.topmost?(presentation.topmost?'取消置頂':'置頂於其他視窗之上'):label;
+    control.title=purpose;control.setAttribute('aria-label',label);control.setAttribute('aria-description',purpose);
+    if(control===toggles.collapse)control.setAttribute('aria-expanded',String(!presentation.collapsed));
     if(active){control.replaceChildren(window.searchStudio.ic(icon,16));if(control===tabButtons.planning)control.append(node('span',label))}
     else control.textContent=control===tabButtons.planning?'日曆／看板':label;
    }

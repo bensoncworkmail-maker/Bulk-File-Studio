@@ -2014,6 +2014,11 @@
                   <label class="field"><span>新增與匯入快捷動作的開啟位置</span><select id="settings-floating-quick-mode"><option value="popup">浮動工具旁的獨立彈出表單</option><option value="main">主視窗</option></select></label><label class="check-row"><input id="settings-capture-keep-values" type="checkbox"><span>快捷表單連續新增時，預設保留欄位與標籤（名稱與筆記清空）</span></label>
                   <label class="check-row"><input id="settings-floating-keep-quick" type="checkbox"><span>快捷動作轉到主視窗後，保留浮動工具（已置頂時一律保留）</span></label>
                   <p class="rule-hint">「開啟指定表格」仍使用主視窗；獨立表單不會叫出主視窗，離開焦點也保留未完成輸入。</p>
+                  <div id="quick-layout-demo" aria-label="快捷按鈕預覽"></div>
+                  <div class="desktop-action-filter">
+                    <input type="search" id="desktop-action-query" placeholder="搜尋快捷動作或類型…" aria-label="搜尋快捷動作或類型" autocomplete="off">
+                    <span id="desktop-action-count" role="status"></span>
+                  </div>
                   <div id="quick-action-list"></div>
                   <div class="notes-tools"><button id="quick-action-add" type="button" class="btn btn-secondary">＋ 新增快捷動作</button><button id="quick-action-refresh" type="button" class="btn btn-ghost">重新讀取表格</button></div>
                   <details id="quick-action-editor"><summary>編輯快捷動作</summary>
@@ -2036,7 +2041,7 @@
                 </section>
                 <section class="settings-card">
                   <h2>獨立工具視窗</h2>
-                  <label class="check-row"><input id="settings-floating-restore-panels" type="checkbox">重新啟動時恢復已釘選的獨立工具視窗</label>
+                  <label class="check-row"><input id="settings-floating-restore-panels" type="checkbox">重新啟動時恢復上次顯示的獨立工具視窗</label>
                   <div id="settings-floating-tool-layout"></div>
                 </section>
               </div>
@@ -2053,6 +2058,14 @@
                 </section>
                 <form id="sticker-settings-form" class="settings-card">
                   <h2>外觀與釘選來源</h2>
+                  <div id="sticker-demo">
+                    <div class="sticker-demo-actions"><strong>便條預覽</strong><button id="sticker-demo-toggle" class="btn btn-secondary" type="button" aria-expanded="true" aria-controls="sticker-demo-content">預覽收合</button></div>
+                    <div id="sticker-demo-surface" aria-hidden="true">
+                      <div id="sticker-demo-heading"></div>
+                      <div id="sticker-demo-content"><strong>跟進工作</strong><p>確認文件並回覆客戶</p><small id="sticker-demo-files"></small></div>
+                    </div>
+                    <small id="sticker-demo-caption"></small>
+                  </div>
                   <label class="field"><span>程式啟動時的便條顯示方式</span><select id="sticker-settings-startup">
                     <option value="visible" selected>只顯示未個別隱藏的便條</option>
                     <option value="previous">依上次顯示狀態</option>
@@ -3980,5 +3993,5 @@
     <script src="layout-editor.js" defer></script><script src="function-directory.js" defer></script><script src="home.js" defer></script><script src="user-guide-model.js" defer></script><script src="user-guide-ui.js" defer></script><script src="app-help.js" defer></script>
     <script src="search-table-presets-settings.js" defer></script><script src="floating-date-settings.js" defer></script><script src="search-criteria-settings.js" defer></script><script src="sticker-settings.js" defer></script><script src="file-tools.js" defer></script><script src="renderer.js" defer></script>
   <dialog id="operation-dialog" class="operation-dialog" aria-labelledby="operation-title" aria-describedby="operation-detail"><span class="operation-spinner" aria-hidden="true"></span><h2 id="operation-title">正在處理…</h2><p id="operation-detail" role="status" aria-live="polite"></p><ul id="operation-list" hidden></ul><button id="operation-cancel-move" hidden type="button" class="btn btn-ghost">取消尚未套用的搬移</button><small>開始套用路徑後會完成整批；取消會在安全檢查點生效。</small></dialog>
-<script src="workflow-guide-model.js" defer></script><script src="workflow-hub.js" defer></script><script src="everything-result-columns.js" defer></script><script src="floating-tools-settings.js" defer></script><script src="floating-clipboard-ui.js" defer></script><script src="floating-tool-views.js" defer></script><script src="floating-main-tool.js" defer></script><dialog id="floating-main-tool-dialog" class="modal"><header><h2 id="floating-main-tool-title"></h2><button id="floating-main-tool-close" class="btn btn-ghost">關閉</button></header><section id="floating-main-tool-content"></section></dialog></body>
+<script src="workflow-guide-model.js" defer></script><script src="workflow-hub.js" defer></script><script src="everything-result-columns.js" defer></script><script src="floating-tools-settings.js" defer></script><script src="floating-clipboard-ui.js" defer></script><script src="floating-tool-views.js" defer></script><script src="floating-main-tool.js" defer></script><dialog id="floating-main-tool-dialog" class="modal" aria-labelledby="floating-main-tool-title"><header><h2 id="floating-main-tool-title"></h2><button id="floating-main-tool-close" class="btn btn-ghost">關閉</button></header><section id="floating-main-tool-content"></section></dialog></body>
 </html>

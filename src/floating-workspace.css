@@ -5,3 +5,78 @@
 #settings-floating-tool-layout fieldset label{display:flex;align-items:center;gap:8px;margin:6px 0}
 #settings-floating-tool-layout fieldset input{width:110px;max-width:100%}
 #settings-floating-tool-layout fieldset button{margin:4px 6px 0 0}
+
+/* DS B · auxiliary windows and their shared in-app views */
+#floating-extra-panel { display:flex; flex-direction:column; overflow:hidden; }
+#floating-extra-panel .workspace-panel-heading { flex:none; padding:6px 10px 6px 14px; gap:3px; background:var(--panel); }
+#floating-extra-panel .workspace-panel-heading strong { font-size:1.1rem; }
+#floating-extra-panel .workspace-panel-heading button { display:grid; place-items:center; border:1px solid transparent; background:none; border-radius:7px; width:30px; height:30px; color:var(--muted); }
+#floating-extra-panel .workspace-panel-heading button:is(:hover,[aria-pressed=true]), .desktop-deck .workspace-actions>button:first-child {
+ color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,var(--panel)); border-color:transparent;
+}
+#floating-extra-panel[data-collapsed=true] header { flex:1; }
+#floating-extra-panel>p { margin:0; padding:6px 12px; overflow-wrap:anywhere; }
+#floating-extra-panel>p:empty {display:none}
+#floating-extra-panel>section.desktop-deck { padding:0; flex:1; }
+#floating-main-tool-dialog { padding:0; overflow:hidden; }
+#floating-main-tool-dialog>header { padding:10px 14px; border-bottom:1px solid var(--line); }
+#floating-main-tool-content.desktop-deck {height:min(62vh,580px)}
+.desktop-deck { min-height:0; display:flex; flex-direction:column; overflow:auto; }
+.desktop-deck>* { flex:none; }
+.desktop-deck>.workspace-actions { margin:10px 12px 8px; align-items:center; justify-content:space-between; }
+.desktop-deck>input[type=search] { margin:0 12px; padding:6px 10px; height:34px; width:calc(100% - 24px); background:var(--panel); border:1px solid var(--line); border-radius:7px; }
+.desktop-deck>p { font-size:max(.92rem,12px); line-height:1.4; padding:7px 12px; margin:0; color:var(--muted); overflow-wrap:anywhere; }
+.desktop-deck>.workspace-hint {padding-bottom:0}
+.desktop-deck>.workspace-results { overflow:auto; flex:1; min-height:88px; padding:0 12px 12px; }
+.desktop-deck .workspace-card { padding:10px 12px; border-radius:10px; margin:0 0 8px; overflow-wrap:anywhere; }
+.desktop-deck .workspace-card:first-child { margin-top:1px; }
+.desktop-deck .workspace-card strong {font-size:1rem;}
+.desktop-deck .workspace-card p { font-size:max(.92rem,12px); margin:4px 0; line-height:1.6; }
+.desktop-deck .workspace-card .workspace-actions { margin:8px 0 0; gap:4px; }
+.desktop-deck .workspace-card button { color:var(--accent); border:1px solid transparent; background:transparent; font-size:max(12px,.92rem); padding:5px 8px; }
+.desktop-deck .workspace-card button:hover { background:var(--bg); }
+.desktop-deck .workspace-clip-text{margin:0 0 6px;line-height:1.55}
+.desktop-deck .workspace-clip-text.expanded {max-height:none}
+.desktop-deck .workspace-results>p { text-align:center; padding:20px 10px 4px; color:var(--muted); }
+.desktop-deck .workspace-results>button {display:block; margin:8px auto}
+.desktop-deck button[aria-busy=true]{cursor:progress}
+.desktop-deck :is(input,button):focus-visible {outline:2px solid var(--accent);outline-offset:1px;}
+
+
+/* DS B · settings, scoped to the two existing categories */
+#settings-floating-tool-layout {container:tool-options / inline-size}
+#settings-floating-tool-layout>p[role=status]:not(:empty){position:sticky;top:0;z-index:1;background:var(--panel);padding:8px 0;color:var(--accent)}
+.desktop-tool-preferences {padding-block:12px;border-top:1px solid var(--line)}
+.desktop-tool-preferences h3{font-size:1.06em;margin:0 0 8px}
+.desktop-tool-preferences>div {display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
+.desktop-tool-preferences>div>label:not(.check-row){display:grid;gap:5px;min-width:0}
+.desktop-tool-preferences .check-row{grid-column:1/-1}
+#settings-floating-tool-layout .desktop-tool-preferences fieldset{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;margin-bottom:0}
+.desktop-tool-preferences legend{color:var(--muted);padding-inline:6px}
+.desktop-tool-preferences span[role=status]{font-size:12px;color:var(--accent)}
+#quick-layout-demo,.desktop-action-filter,.sticker-demo-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}
+#quick-layout-demo {background:var(--bg);border-radius:8px;padding:8px}
+#quick-layout-demo span{background:var(--panel);padding:4px 8px;border-radius:6px;max-width:100%;overflow-wrap:anywhere}
+.desktop-action-filter input{flex:1;min-width:140px}
+#desktop-action-count,#sticker-demo-caption{font-size:12px;color:var(--muted)}
+#sticker-demo{padding:12px;background:var(--bg);border-radius:10px;margin:8px 0 14px}
+.sticker-demo-actions{justify-content:space-between;margin-top:0}
+#sticker-demo-surface{border:1px solid var(--line);border-radius:7px;max-width:100%;overflow:hidden;margin:0 auto 8px}
+#sticker-demo-heading{display:grid;align-items:center;text-align:center;padding-inline:6px}
+#sticker-demo-content{padding:10px}
+#sticker-demo-content :is(p,small,strong){color:inherit;margin:5px 0}
+@container tool-options (max-width:430px){.desktop-tool-preferences>div{grid-template-columns:1fr}}
+
+
+.desktop-deck [hidden], #quick-action-list [hidden], #sticker-demo [hidden] {display:none!important}
+#floating-main-tool-dialog h2 {margin:0;font-size:1.12em}
+#floating-main-tool-dialog .desktop-deck {background:var(--bg)}
+#floating-main-tool-dialog .desktop-deck button {font:inherit;line-height:1.35;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 10px;cursor:pointer}
+#floating-main-tool-dialog .desktop-deck button:disabled {opacity:.52;cursor:default}
+#floating-main-tool-dialog .desktop-deck button:is(:enabled:hover,:focus-visible),
+#floating-main-tool-dialog .desktop-deck .workspace-actions>button:first-of-type {background:color-mix(in srgb,var(--accent) 10%,var(--panel));border-color:transparent;color:var(--accent)}
+#floating-main-tool-dialog .desktop-deck input[type=search] {font:inherit;color:var(--text)}
+.desktop-deck input[type=search]::placeholder {color:var(--muted);opacity:1}
+.desktop-deck .workspace-confirm {justify-content:flex-end;background:color-mix(in srgb,var(--accent) 6%,var(--panel));border:1px solid var(--line);padding:8px;border-radius:8px}
+.desktop-deck .workspace-confirm span {margin-right:auto}
+#settings-floating-tool-layout button:focus-visible,#sticker-demo-toggle:focus-visible {outline:2px solid var(--accent);outline-offset:2px}

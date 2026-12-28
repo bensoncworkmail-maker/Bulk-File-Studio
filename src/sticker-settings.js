@@ -33,6 +33,32 @@
   choices(item,table?.itemFields||[],rule.item);
   master.disabled=!table?.masterFields.length;item.disabled=!table;
  }
+ let collapsed=false;
+ // Same perceived luminance threshold as desktop-sticker-model.colorText.
+ function palette(node,hex){
+  if(!/^#[a-f0-9]{6}$/i.test(hex))return;
+  const [r,g,b]=hex.slice(1).match(/../g).map(pair=>{
+   const c=parseInt(pair,16)/255;
+   return c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4);
+  });
+  node.style.backgroundColor=hex;
+  node.style.color=r*.2126+g*.7152+b*.0722>.179?'#000':'#fff';
+ }
+ function preview(){
+  const field=key=>$('sticker-settings-'+key),surface=$('sticker-demo-surface'),head=$('sticker-demo-heading');
+  const width=Number(field(collapsed?'collapsedWidth':'width').value),height=Number(field(collapsed?'collapsedHeight':'height').value);
+  const opacity=Math.min(100,Math.max(40,Number(field('opacity').value)||100));
+  palette(surface,field('color').value);palette(head,field('header-color').value);
+  surface.style.width=Math.min(1200,Math.max(120,width))+'px';
+  surface.style.opacity=String(opacity/100);
+  head.style.minHeight=Math.min(96,Math.max(24,Number(field('collapsedHeight').value)))+'px';
+  head.textContent=(field('grip').checked?'☰　':'')+(field('show-type').value==='type-and-name'?'紀錄 · ':'')+'工作項目';
+  $('sticker-demo-content').hidden=collapsed;
+  $('sticker-demo-files').textContent=[field('attachment-view').value==='table'?'附件':'▧',field('attachment-name').checked?'報價單.pdf':'',field('attachment-location').checked?'文件':''].filter(Boolean).join('　');
+  $('sticker-demo-caption').textContent=(collapsed?'收合':'展開')+' '+width+' × '+height+' px · 未聚焦 '+opacity+'% · 示意尺寸，儲存後套用';
+  $('sticker-demo-toggle').textContent=collapsed?'預覽展開':'預覽收合';
+  $('sticker-demo-toggle').setAttribute('aria-expanded',String(!collapsed));
+ }
  function sync(prefs){
   saved=prefs;draft=structuredClone(prefs);
   window.settingsCenter?.pending('sticker-settings-save',false);
@@ -50,7 +76,7 @@
   for(const key of dimensions)$('sticker-settings-'+key).value=prefs.size[key];
   for(const key of sources)$('sticker-settings-'+key).checked=prefs.sources[key];
   for(const kind of ['favorite','tracking'])for(const key of ['prefix','title'])$('sticker-settings-'+kind+'-'+key).value=prefs[kind][key];
-  renderHeader();
+  renderHeader();preview();
  }
  function renderCounts(counts){
   const total=counts.records+counts.files,visibility=$('sticker-settings-visibility');
@@ -73,6 +99,8 @@
  }
  function init(){
   const form=$('sticker-settings-form');
+  $('sticker-demo-toggle').addEventListener('click',()=>{collapsed=!collapsed;preview();});
+  form.addEventListener('input',preview);
   form.addEventListener('input',e=>{if(e.target.id!=='sticker-settings-table')window.settingsCenter?.pending('sticker-settings-save',true);});
   $('sticker-settings-table').addEventListener('change',renderHeader);
   for(const key of ['master','item'])$('sticker-settings-'+key).addEventListener('change',()=>{

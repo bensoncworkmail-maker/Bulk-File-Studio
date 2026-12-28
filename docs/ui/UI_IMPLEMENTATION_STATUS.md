@@ -4,7 +4,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
 
-應用版本 v1.220.0
+應用版本 v1.221.0
 
 本表是頁面進度的唯一登記處。版本欄只記錄已導入的設計基準。規劃中的版本放在下一步。批次沿用差距報告，0 代表凍結。待遷移的項目仍有既有功能，未取得新版驗收證據。各列的版本和提交只在該頁改動時更新。
 
@@ -39,8 +39,8 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |settings-tab-sharing|設定 ／ 匯入與共享|1|v1.218.1|待驗收|DS36、DS56、DS59、DS14、DS18、DS21、DS49、DS55、DS60、DS65、DS131、DS142、DS151、DS153、DS158|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|離線或權限不足時停用寫入。|
 |settings-tab-reminders|設定 ／ 提醒排程|2|v1.218.1|待驗收|DS10、DS19、DS20、DS31、DS32、DS33、DS38、DS52、DS55、DS56、DS58、DS59、DS60、DS64、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|以 Windows 實測通知權限、輸入法、跨日循環及強提醒焦點。|
 |settings-tab-search|設定 ／ 搜尋|2|v1.218.1|待驗收|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|只更新日期快捷，表格預設不變。|
-|settings-tab-floating|設定 ／ 浮動工具|2|v1.218.1|待驗收|DS19、DS54、DS65、DS14、DS18、DS21、DS49、DS55、DS60、DS131、DS142、DS151、DS153、DS158|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|多視窗開關和快捷排序。|
-|settings-tab-stickers|設定 ／ 桌面便條|2|v1.218.1|待驗收|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|重新開啟既有便條。|
+|settings-tab-floating|設定 ／ 浮動工具|2|v1.221.0|待驗收|DS19、DS54、DS65、DS14、DS18、DS21、DS49、DS55、DS60、DS131、DS142、DS151、DS153、DS158、DS31、DS32、DS35、DS56、DS59|[浮動工具及桌面整合 v1.221.0](DESKTOP_TOOLS_2210.md) · PR #201|重新啟動核對不同視窗的尺寸、顯示位置、不透明度和快捷鍵。|
+|settings-tab-stickers|設定 ／ 桌面便條|2|v1.221.0|待驗收|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158、DS19、DS31、DS32、DS35、DS56、DS59|[浮動工具及桌面整合 v1.221.0](DESKTOP_TOOLS_2210.md) · PR #201|核對使用者自訂顏色、附件顯示、來源開關與啟動可見性。|
 |settings-tab-snippets|設定 ／ 常用文字片段|2|v1.220.0|待驗收|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158、DS08、DS31、DS32、DS35、DS56、DS59|[文字工具及範本管理 v1.220.0](TEXT_TOOLS_2200.md) · PR #201|以舊版快照核對分類記憶、切換主題、取消及套用。|
 |settings-tab-shortcuts|設定 ／ 快捷鍵|2|v1.218.1|待驗收|DS10、DS56、DS64、DS14、DS18、DS21、DS49、DS55、DS60、DS65、DS131、DS142、DS151、DS153、DS158|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|設定衝突後取消，舊鍵仍可用。|
 |settings-tab-prompt-builder|設定 ／ 提示詞產生器|2|v1.220.0|待驗收|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158、DS30、DS53、DS54、DS64|[文字工具及範本管理 v1.220.0](TEXT_TOOLS_2200.md) · PR #201|核對 Windows 全域快捷鍵衝突、啟動及位置記憶。|
@@ -48,15 +48,15 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |settings-tab-system|設定 ／ 啟動與系統|2|v1.218.1|待驗收|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|更換啟動頁後重開確認。|
 |settings-tab-data|設定 ／ 資料與備份|1|v1.218.1|待驗收|DS36、DS59、DS65、DS14、DS18、DS21、DS49、DS55、DS60、DS56、DS131、DS142、DS151、DS153、DS158|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|隔離副本測無效備份及取消。|
 |draft-notes.html|草稿筆記|3|v1.217.1|待驗收|DS14、DS20、DS24、DS40、DS43、DS48、DS60、DS101～150、DS438、DS449|[切換驗收](DRAFT_2146.md) · [草稿驗收](DRAFT_2145.md) · DN01～DN60、UI16、550 情境、首幀、版本說明及畫布輸出 · [檔案工具 v1.217.1](FILE_TOOLS_2171.md) FT33～FT36|實機覆核中文語言套件、外部程式、實體移動、熱鍵及跨視窗捷徑。|
-|floating-capture.html|浮動快捷表單|3|—|待遷移|DS31、DS55、DS56|靜態 · 舊基準|以鍵盤貼多行，取消不新增。|
+|floating-capture.html|浮動快捷表單|3|v1.221.0|待驗收|DS31、DS55、DS56、DS08、DS19、DS28、DS35、DS36、DS48、DS54、DS59、DS65|[浮動工具及桌面整合 v1.221.0](DESKTOP_TOOLS_2210.md) · PR #201|以中文輸入法連續新增、拖放位置，核對取消、錯誤恢復。|
 |floating-search.html|浮動搜尋|3|v1.215.3|待驗收|DS15、DS16、DS19、DS45、DS50、DS54、DS64、DS65|[FS01～FS20 驗收矩陣](SEARCH_2153.md)|實機驗收跨螢幕、Windows 高對比、輸入法及檔案操作。|
-|floating-tool-panel.html|獨立工具面板|3|—|待遷移|DS12、DS19、DS65|靜態 · 舊基準|同時開兩個面板，分別縮放。|
-|floating.html|浮動工具列|3|—|待遷移|DS07、DS24、DS30|靜態 · 舊基準|兩側拖曳後逐個核對快捷動作。|
-|log-sticker.html|桌面便條|3|—|待遷移|DS20、DS36、DS65|靜態 · 舊基準|最窄寬度開啟附件及取消釘選。|
+|floating-tool-panel.html|獨立工具面板|3|v1.221.0|待驗收|DS12、DS19、DS65、DS14、DS16、DS20、DS28、DS45、DS50、DS54、DS55、DS56、DS64|[浮動工具及桌面整合 v1.221.0](DESKTOP_TOOLS_2210.md) · PR #201|核對固定、置頂、重新啟動、跨屏幕及焦點。|
+|floating.html|浮動工具列|3|v1.221.0|待驗收|DS07、DS24、DS30、DS08、DS10、DS45、DS50、DS54、DS55、DS56、DS64、DS65|[浮動工具及桌面整合 v1.221.0](DESKTOP_TOOLS_2210.md) · PR #201|在 80、230、800 px 拖曳兩端，跨屏幕驗證焦點與原目標貼上。|
+|log-sticker.html|桌面便條|3|v1.221.0|待驗收|DS20、DS36、DS65、DS08、DS28、DS50、DS55、DS56、DS64|[浮動工具及桌面整合 v1.221.0](DESKTOP_TOOLS_2210.md) · PR #201|在最窄尺寸測試輸入法、視窗拖曳、右鍵、縮圖與 OCR。|
 |reminder-attention.html|到期強提醒|3|v1.216.0|待驗收|DS26、DS33、DS59、DS64|[日曆及看板驗收矩陣](PLANNING_2160.md)|核對 Windows 工作列閃爍、提示音、重播與原生焦點。|
 |snippet-capture.html|快速新增片段|3|v1.220.0|待驗收|DS31、DS35、DS56、DS08、DS19、DS51、DS52、DS59、DS64|[文字工具及範本管理 v1.220.0](TEXT_TOOLS_2200.md) · PR #201|Windows 以輸入法、瀏覽器及快捷鍵確認上限、取消和錯誤重試。|
 |snippet-picker.html|外部片段選取|3|v1.220.0|待驗收|DS15、DS37、DS64、DS08、DS16、DS19、DS20、DS26、DS27、DS38、DS43、DS50、DS56、DS65|[文字工具及範本管理 v1.220.0](TEXT_TOOLS_2200.md) · PR #201|Windows 切換目標、逾時、複製備援、鍵盤和多螢幕驗收。|
-|tool-overlay.html|工具浮層|3|v1.216.0|進行中|DS19、DS20、DS26、DS33、DS45、DS50、DS54、DS65|[日曆及看板驗收矩陣](PLANNING_2160.md)|核對多螢幕位置、釘選、置頂與浮動紀錄快捷鍵。|
+|tool-overlay.html|工具浮層|3|v1.221.0|待驗收|DS19、DS20、DS26、DS33、DS45、DS50、DS54、DS65、DS08、DS55、DS56|[浮動工具及桌面整合 v1.221.0](DESKTOP_TOOLS_2210.md) · PR #201|確認日曆與其他視窗並用，核對置頂順序和編輯中關閉保護。|
 |tool/parameters|參數範本|2|v1.220.0|待驗收|DS31、DS35、DS56、DS19、DS32、DS33、DS37、DS38、DS48、DS59、DS64|[文字工具及範本管理 v1.220.0](TEXT_TOOLS_2200.md) · PR #201|檢查現有紀錄與欄位、改值後重試、快速切換及外部貼上。|
 |tool/ocr|文字辨識|2|—|待遷移|DS36、DS58、DS60|入口 · 舊基準|空圖、讀取失敗、完成後複製。|
 |tool/conditions|條件與衝突|2|—|待遷移|DS28、DS34、DS59|入口 · 舊基準|兩條規則命中同一檔，取消後保留原設定。|

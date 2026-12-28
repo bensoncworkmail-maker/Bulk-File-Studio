@@ -322,7 +322,7 @@
           );
           if (manual) card.dataset.scApply = manual.id;
           if (!['data', 'sharing', 'shortcuts'].includes(id) && card.id !== 'workspace-appearance') {
-            card.querySelector('h2').dataset.scMode = manual ? '部分需套用' : '一般設定自動儲存';
+            card.querySelector('h2').dataset.scMode = manual || card.dataset.scApply ? '部分需套用' : '一般設定自動儲存';
           }
         }
       }

@@ -12,6 +12,31 @@ header,.row,.line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{
 <div id="center"><div id="heading"><b>我的收藏</b><div><button aria-pressed="true">檔案與資料夾</button><button aria-pressed="false">工作區收藏</button></div></div>
 <div id="bulk"></div><div id="files"></div></div>
 <div id="peek" hidden><div id="bar"><b>收藏總覽</b><button title="固定詳情" aria-label="固定詳情" id="pin" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M5 2h6l-1 5 3 3H3l3-3ZM8 10v5"/></svg></button><button aria-label="關閉詳情" title="關閉詳情（Esc）" id="closeDG">×</button></div><p id="object"></p></div></div>
+<details id="desktop2210"><summary>v1.221.0 · DS19、DS30、DS55、DS56 · 獨立視窗控制</summary>
+<p>分別切換固定、置頂與收合。這裡只示範按鈕狀態。</p>
+<div role="group" aria-label="獨立視窗控制">
+<button type="button" aria-pressed="false">固定</button>
+<button type="button" aria-pressed="false">置頂</button>
+<button type="button" aria-expanded="true" aria-controls="desktop2210body">收合</button></div>
+<p id="desktop2210body">面板內容</p><output aria-live="polite"></output></details>
+<script>
+(()=>{
+ const root=document.getElementById('desktop2210');
+ const [pin,topmost,fold]=root.querySelectorAll('button');
+ const pressed=button=>button.getAttribute('aria-pressed')==='true';
+ const update=()=>{
+  root.querySelector('output').textContent=[pressed(pin)?'工具列隱藏時保留':'隨工具列隱藏',pressed(topmost)?'置頂':'一般層級',fold.getAttribute('aria-expanded')==='true'?'展開':'收合'].join(' · ');
+ };
+ for(const button of [pin,topmost])button.onclick=()=>{button.setAttribute('aria-pressed',String(!pressed(button)));update();};
+ fold.onclick=()=>{
+  const open=fold.getAttribute('aria-expanded')!=='true';
+  fold.setAttribute('aria-expanded',String(open));
+  document.getElementById('desktop2210body').hidden=!open;
+  fold.textContent=open?'收合':'展開';update();
+ };
+ update();
+})();
+</script>
 <details id="text2200"><summary>v1.220.0 · DS31、DS37、DS56、DS64 · 參數預覽與重新填寫</summary>
 <p>先輸入稱呼並預覽，再更改稱呼。舊結果會清除。示例僅顯示文字，不會寫入剪貼簿。</p>
 <div><label>稱呼 <input maxlength="100" autocomplete="off"></label> <button type="button" disabled>預覽</button>

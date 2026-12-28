@@ -13,8 +13,13 @@
 <body>
   <main id="mini-header" aria-label="浮動工具" title="拖曳空白處移動工具列">
     <span class="resize resize-left" data-resize="left" aria-hidden="true"></span>
+    <button class="mini-step" id="mini-prev" type="button" aria-label="向左捲動" title="向左捲動" hidden>‹</button>
+    <div id="mini-rail">
     <button id="mini-focus" type="button" aria-pressed="false" title="切換專注模式" hidden>專注：關</button>
     <div id="mini-quick-actions" role="group" aria-label="浮動快捷動作"></div>
+    <button id="mini-menu" type="button" title="工具列選單（Shift + F10）" aria-label="工具列選單" hidden>⋯</button>
+    </div>
+    <button class="mini-step" id="mini-next" type="button" aria-label="向右捲動" title="向右捲動" hidden>›</button>
     <span class="resize resize-right" data-resize="right" aria-hidden="true"></span>
     <p id="mini-status" role="status" hidden></p>
   </main>

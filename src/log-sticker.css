@@ -68,3 +68,22 @@ button{cursor:pointer;font:inherit}
 .sticker-image-button{display:grid;place-items:center;width:100%;height:96px;padding:4px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:5px;background:transparent}
 .sticker-image-button img{display:block;max-width:100%;max-height:86px;object-fit:contain}
 #image-previews figcaption{font-size:.88em;margin-top:3px;overflow-wrap:anywhere}
+
+/* Preserve the user's title colours, grip and compact height. */
+#sticker-menu {display:none}
+@media(min-width:216px){
+ #sticker-header {grid-template-columns:30px minmax(0,1fr) 28px 28px}
+ #sticker-menu {grid-column:3;grid-row:1;display:block;background:none;border:0;color:inherit;font-size:17px;padding:0}
+ #sticker-header #close {grid-column:4;padding:0}
+ #sticker-menu:hover {background:color-mix(in srgb,currentColor 12%,transparent)}
+}
+#sticker-header button:focus-visible,#attachment-search:focus-visible {outline:2px solid currentColor;outline-offset:-3px}
+#draft-length {margin-left:auto;font-variant-numeric:tabular-nums;opacity:.8}
+#draft-status:empty + #draft-length {margin-left:0}
+#attachment-tools {display:flex;flex-wrap:wrap;gap:5px;align-items:center;position:sticky;top:0;background:var(--sticker-background);z-index:1}
+#attachment-search {font:inherit;color:inherit;background:color-mix(in srgb,currentColor 5%,transparent);border:1px solid color-mix(in srgb,currentColor 28%,transparent);border-radius:6px;padding:5px 7px;min-width:0;flex:1 1 100px}
+#attachment-search::placeholder{color:inherit;opacity:.8}
+#attachment-matches,#attachment-empty {font-size:.92em;font-variant-numeric:tabular-nums}
+#attachment-count {border-radius:5px;padding:1px 5px;background:color-mix(in srgb,currentColor 9%,transparent)}
+#image-previews .sticker-filtered {display:none}
+@media(max-height:180px){#attachment-tools {position:static}}

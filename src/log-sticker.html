@@ -12,6 +12,7 @@
  <header id="sticker-header">
   <span id="sticker-grip" class="drag-handle" aria-hidden="true" hidden><span></span></span>
   <div id="heading" role="button" tabindex="0" aria-controls="record" aria-expanded="true" aria-haspopup="menu"></div>
+  <button id="sticker-menu" type="button" aria-label="便條選單" aria-haspopup="menu" title="便條選單（Shift + F10）">⋯</button>
   <button id="close" type="button" aria-label="關閉並取消釘選" title="取消釘選">×</button>
  </header>
  <main id="record">
@@ -20,15 +21,21 @@
    <textarea id="draft-body" rows="1" spellcheck="false" aria-label="草稿正文" placeholder="輸入草稿正文" title="可貼上 PNG 圖片或拖入檔案／資料夾"></textarea>
    <div class="draft-status-row">
     <span id="draft-status" role="status"></span>
+    <span id="draft-length"></span>
     <button id="recover-draft" class="sticker-link" type="button" hidden></button>
    </div>
   </section>
   <p id="notes"></p>
   <dl id="fields"></dl>
   <ul id="tag-items" hidden></ul>
+  <div id="attachment-tools" hidden>
+   <input id="attachment-search" type="search" autocomplete="off" placeholder="篩選附件…" aria-label="篩選附件顯示的名稱或位置" aria-controls="attachments image-previews">
+   <span id="attachment-matches" role="status"></span>
+  </div>
   <section id="image-previews" aria-label="圖片預覽" hidden></section>
   <section id="attachments" aria-labelledby="attachments-title" hidden>
    <h2 id="attachments-title">附件 <span id="attachment-count"></span></h2>
+   <p id="attachment-empty" hidden>找不到符合的附件。清除搜尋即可顯示全部。</p>
    <p id="attachment-hint" hidden></p>
    <table id="attachment-table" aria-labelledby="attachments-title">
     <thead><tr><th id="attachment-name-column" scope="col">檔案名稱</th><th id="attachment-location-column" scope="col">所在位置</th></tr></thead>

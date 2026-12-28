@@ -62,3 +62,19 @@ test('continuous long-text entry keeps values when requested and restores its de
  const initial='預設\n說明',h=await harness({...base,kind:'new-record',sheet:{name:'紀錄',fields:[{id:'detail',label:'詳細內容',type:'longtext',options:[]}]},form:{defaults:{detail:initial}},relations:{},paths:[]}),text=h.$('capture-fields').querySelector('textarea');
  assert.ok(text);h.$('capture-title').value='第一筆';text.value='保留的多行\n內容';await h.$('capture-save-add').dispatch('click');assert.equal(text.value,'保留的多行\n內容');assert.equal(text.disabled,false);h.$('capture-keep-values').checked=false;h.$('capture-title').value='第二筆';await h.$('capture-save-add').dispatch('click');assert.equal(text.value,initial);assert.equal(h.calls.filter(call=>call[0]==='commit').length,2);assert.equal(h.$('capture-title').value,'');
 });
+
+test('searching choices keeps the preview and composition or repeat cannot commit it',async()=>{
+ const { $,calls }=await harness(base);
+ const form=$('capture-form');
+ await form.dispatch('submit');
+ for(const id of ['capture-favorite-search','capture-tag-search','capture-keep-values']){
+  await form.dispatch('input',{target:$(id)});
+  await form.dispatch('change',{target:$(id)});
+  assert.equal($('capture-confirm').disabled,false);
+ }
+ const before=calls.length;
+ for(const flag of ['repeat','isComposing'])await form.dispatch('keydown',{key:'Enter',ctrlKey:true,[flag]:true});
+ assert.equal(calls.length,before);
+ await form.dispatch('input',{target:$('capture-tags')});
+ assert.equal($('capture-confirm').disabled,true);
+});

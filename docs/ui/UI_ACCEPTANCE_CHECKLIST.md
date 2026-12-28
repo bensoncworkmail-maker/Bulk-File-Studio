@@ -5,6 +5,8 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 原始基準 · v1.207.5 · 2026-12-22 · bb5436645f
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
+[浮動工具及桌面整合 v1.221.0](DESKTOP_TOOLS_2210.md) · 同時開啟日曆、草稿和便條。切換固定與置頂，收合後拖到另一個螢幕再展開。檢查快捷表單確認、搜尋篩選、附件索引、剪貼簿清空取消及設定待套用提示。獨立測試使用暫存資料。
+
 [文字工具及範本管理 v1.220.0](TEXT_TOOLS_2200.md) · 依序操作僅設定及含任務文字的範本、切換快捷面板、插入片段。檢查缺值、重新預覽、快速新增、換行、貼上目標切換、過期與複製備援。分開記錄自動化結果及實機驗收。
 
 [工作首頁及功能導覽 v1.219.0](HOME_2190.md) · 自訂版面及快速入口後分別取消、套用、復原、重啟，檢查全站導覽未改動。以 Ctrl+K 找設定，F1 搜尋指南、切章及列印。搜尋最舊版本後返回原設定分類。確認窄視窗與 125% 下溢出入口可用鍵盤操作。

@@ -103,6 +103,7 @@
    figure.append(button);
    if(showName)figure.append(text('figcaption',label));
    if(data.attachmentMenuEnabled||data.imageOcrEnabled)attachmentContext(figure,[button],()=>imageArgs(index));
+   figure.dataset.linkIndex=String(index);
    root.append(figure);
    loaders.set(figure,async()=>{
     const [i,version,location]=imageArgs(index);
@@ -161,12 +162,39 @@
   $('record').hidden=data.collapsed;
   renderAttachments(data);
  }
+ const attachmentSearch=$('attachment-search');
+ let itemsForFilter=[];
+ function filterAttachments(){
+  // Filter the rendered controls, keeping the original link index, revision and location guards.
+  const query=attachmentSearch.value?.trim().toLocaleLowerCase()||'';
+  const visible=new Set();
+  for(const {element,key,index} of itemsForFilter){
+   element.hidden=Boolean(query&&!key.includes(query));
+   if(!element.hidden)visible.add(String(index));
+  }
+  for(const figure of $('image-previews').children){
+   figure.classList.toggle('sticker-filtered',!visible.has(figure.dataset.linkIndex));
+  }
+  const empty=Boolean(query&&!visible.size);
+  $('attachment-empty').hidden=!empty;
+  $('attachment-matches').textContent=visible.size+' / '+itemsForFilter.length;
+  $('attachment-hint').hidden=empty||current.showAttachmentHint!==true;
+  $('attachment-table').hidden=empty||!$('attachment-rows').children.length;
+  $('attachment-icons').hidden=empty||!$('attachment-icons').children.length;
+ }
+ attachmentSearch.addEventListener('input',filterAttachments);
+ attachmentSearch.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!event.isComposing){
+   event.preventDefault();event.stopPropagation?.();attachmentSearch.value='';filterAttachments();
+  }
+ });
  function renderAttachments(data){
   const attachments=data.links;
   const showName=data.showAttachmentName!==false,showLocation=data.showAttachmentLocation!==false;
   const iconsWithPreviews=data.attachmentView==='icons-preview';
   const icons=iconsWithPreviews||data.attachmentView==='icons'||(!showName&&!showLocation);
   const rows=[],iconButtons=[],links=[];
+  itemsForFilter=[];
   for(const [index,{kind,label,location,ref,type,image}] of attachments.entries()){
    if(location!==undefined){
     const open=()=>kind==='item'?api.openItem().catch(report):api.openLink(index,ref??data.version,'open',location).catch(report);
@@ -184,6 +212,8 @@
      if(data.attachmentMenuEnabled||image&&data.imageOcrEnabled)attachmentContext(row,[...row.querySelectorAll('button')],args);
      rows.push(row);
     }
+    const key=[showName?label:'',showLocation?location:''].join(' ').toLocaleLowerCase();
+    itemsForFilter.push({index,key,element:icons?iconButtons.at(-1):rows.at(-1)});
    }else links.push(linkButton(label,()=>api.openLink(index,data.version).catch(report)));
   }
   const openGesture=data.openClick==='single'?'單擊':'雙擊',locateGesture=data.locationClick==='single'?'單擊':'雙擊';
@@ -205,16 +235,24 @@
   $('links').replaceChildren(...links);
   $('links').hidden=!links.length;
   renderImages({...data,links:attachments},iconsWithPreviews||!icons,showName);
+  $('attachment-tools').hidden=count<4||(!showName&&!showLocation);
+  if($('attachment-tools').hidden)attachmentSearch.value='';
+  filterAttachments();
  }
  function draftStatus(message,recovery=''){
   $('draft-status').textContent=message;
   recoverDraft.textContent=recovery;
   recoverDraft.hidden=!recovery;
  }
+ function draftLength(){
+  const value=draftBody.value||'';
+  $('draft-length').textContent=value.length+' 字元';
+ }
  function adoptDraft(draft){
   editSession=draft;
   const body=normalizeLines(draft.body);
   if(draftBody.value!==body)draftBody.value=body;
+  draftLength();
   if(draft.maxLength===null)draftBody.removeAttribute('maxlength');
   else draftBody.maxLength=draft.maxLength;
  }
@@ -295,7 +333,7 @@
    void addDraftAttachment(version=>api.attachDraft(version,paths));
   }catch(failure){draftStatus(failure.message);}
  });
- draftBody.addEventListener('input',queueDraft);
+ draftBody.addEventListener('input',()=>{draftLength();queueDraft();});
  draftBody.addEventListener('compositionstart',()=>{composing=true;clearTimeout(saveTimer);});
  draftBody.addEventListener('compositionend',()=>{composing=false;queueDraft();});
  draftBody.addEventListener('blur',()=>void flushDraft());
@@ -331,14 +369,18 @@
   finally{changing=false;}
  }
 
- const isClose=event=>Boolean(event.target?.closest?.('#close'));
+ const headerAction=event=>Boolean(event.target?.closest?.('#close')||event.target?.closest?.('#sticker-menu'));
+ $('sticker-menu').addEventListener('click',event=>{
+  const {left,bottom}=$('sticker-menu').getBoundingClientRect();
+  return openHeaderMenu(event,{x:left,y:bottom});
+ });
  function openHeaderMenu(event,point){
   event.preventDefault();lastTap=null;
   return api.menu(point).catch(report);
  }
  header.addEventListener('contextmenu',event=>openHeaderMenu(event,{x:event.clientX,y:event.clientY}));
  header.addEventListener('dblclick',event=>{
-  if(isClose(event)||event.timeStamp-lastPointerToggle<100)return;
+  if(headerAction(event)||event.timeStamp-lastPointerToggle<100)return;
   return toggleAt(event);
  });
  heading.addEventListener('keydown',event=>{
@@ -351,8 +393,8 @@
   event.preventDefault();return toggle();
  });
  header.addEventListener('pointerdown',event=>{
-  if(isClose(event))lastTap=null;
-  if(event.button!==0||event.isPrimary===false||isClose(event)||drag)return;
+  if(headerAction(event))lastTap=null;
+  if(event.button!==0||event.isPrimary===false||headerAction(event)||drag)return;
   drag={id:event.pointerId,x:event.screenX,y:event.screenY,moved:false,queue:finishedDrag};
  });
  function moveDrag(session,dx,dy){
@@ -385,7 +427,7 @@
    if(event.type==='pointerup')moveDrag(session,event.screenX-session.x,event.screenY-session.y);
    finishedDrag=session.queue.then(()=>api.drag('end')).catch(report);
    lastPointerToggle=event.timeStamp; // Ignore any trailing native double-click after a drag.
-  }else if(event.type==='pointerup'&&!isClose(event)){
+  }else if(event.type==='pointerup'&&!headerAction(event)){
    const tap={x:event.screenX,y:event.screenY,time:event.timeStamp};
    if(lastTap&&tap.time-lastTap.time<=500&&Math.hypot(tap.x-lastTap.x,tap.y-lastTap.y)<=6){
     lastTap=null;lastPointerToggle=tap.time;

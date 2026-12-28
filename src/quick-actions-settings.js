@@ -61,6 +61,31 @@
    const allowed=actions.filter(item=>['new-record','import-paths'].includes(item.type)&&(dropMode!=='records'||item.type==='new-record')&&(dropMode!=='import'||item.type==='import-paths'));for(const item of allowed){const option=node('option',item.label+' · '+M.TYPES[item.type]);option.value=item.id;select.append(option);}
    if(dropTarget&&!allowed.some(item=>item.id===dropTarget)){const missing=node('option','原動作已移除或與用途不符，請重新選擇');missing.value=dropTarget;select.append(missing);}select.value=dropTarget;select.disabled=saving||['favorites','ask'].includes(dropMode);
   }
+  const query=$('desktop-action-query');
+  let showButtons=true;
+  function filterActions(){
+   const key=query.value?.toLocaleLowerCase().trim()||'';
+   let count=0;
+   for(const [index,item]of actions.entries()){
+    const row=$('quick-action-list').children[index];
+    row.hidden=!([item.label,item.icon,M.TYPES[item.type],item.shortcut].join(' ').toLocaleLowerCase().includes(key));
+    if(!row.hidden)count++;
+   }
+   const enabled=actions.filter(item=>item.enabled);
+   $('desktop-action-count').textContent=(key?'符合 '+count+' / '+actions.length+' 項':'共 '+actions.length+' 項')+' · 已啟用 '+enabled.length+' 項';
+   const strip=$('quick-layout-demo');
+   strip.replaceChildren();
+   if(!showButtons||!enabled.length){
+    strip.append(node('small',showButtons?'勾選動作後，在這裡預覽按鈕順序。':'目前已關閉自訂快捷按鈕。'));
+    return;
+   }
+   for(const item of enabled){
+    const example=node('span',item.buttonDisplay==='icon'?item.icon||item.label:item.buttonDisplay==='text'?item.label:[item.icon,item.label].filter(Boolean).join(' '));
+    example.title=item.label;
+    strip.append(example);
+   }
+  }
+  query.addEventListener('input',filterActions);
   function render(){dropOptions();
    const root=$('quick-action-list');root.replaceChildren();for(const [index,item] of actions.entries()){
     const row=node('div');row.className='quick-action-row';const visible=node('input');visible.type='checkbox';visible.checked=item.enabled;visible.disabled=saving;visible.title='在浮動工具列顯示按鈕';visible.setAttribute('aria-label','顯示 '+item.label+' 按鈕');visible.addEventListener('change',()=>persist(actions.map(value=>value.id===item.id?{...value,enabled:visible.checked}:value)));
@@ -69,6 +94,7 @@
     const down=actionButton('↓',()=>{if(index===actions.length-1)return;const next=[...actions];[next[index+1],next[index]]=[next[index],next[index+1]];return persist(next);});down.disabled=saving||index===actions.length-1;down.setAttribute('aria-label','下移 '+item.label);
     row.append(visible,label,actionButton('編輯',()=>edit(item)),up,down,actionButton('移除',()=>persist(actions.filter(value=>value.id!==item.id))));root.append(row);
    }
+   filterActions();
    if(!actions.length)root.append(node('p','尚無快捷動作。勾選要在浮動工具列顯示的按鈕。'));
    $('quick-action-add').disabled=saving||actions.length>=M.LIMIT;$('quick-action-save').disabled=saving;$('quick-action-refresh').disabled=saving;
   }
@@ -76,7 +102,7 @@
   $('quick-action-snippet-action').addEventListener('change',fields);
   $('quick-action-tag').addEventListener('change',()=>{$('quick-action-tag-choices').hidden=$('quick-action-tag').value!=='selected';});
   async function refresh(){
-   try{const [settings,data]=await Promise.all([window.desktopAPI.get(),window.desktopAPI.quickActionOptions()]);actions=settings.floatingQuickActions||[];dropTarget=settings.floatingDropActionId||'';dropMode=settings.floatingDropMode||'favorites';choices=data;const tracking=$('quick-action-tracking'),trackingValue=tracking.value;tracking.replaceChildren();appendOptions(tracking,[['','全部追蹤（僅開啟／選單）'],...(data.trackingQueries||[]).map(item=>[item.id,item.name+(item.enabled?'':'（已暫停）')])]);if(trackingValue&&!data.trackingQueries?.some(item=>item.id===trackingValue)){const missing=node('option','原追蹤已移除，請重新選擇');missing.value=trackingValue;tracking.append(missing);}tracking.value=trackingValue||'';$('quick-action-snippet').replaceChildren();appendOptions($('quick-action-snippet'),(data.snippets||[]).map(item=>[item.id,(item.category?item.category+' ／ ':'')+item.name]));const tagSelect=$('quick-action-tag'),oldTag=tagSelect.value;tagSelect.replaceChildren();for(const item of [{key:null,name:'全部收藏'},{key:'',name:'未分類'},...(choices.tags||[])]){const option=node('option',item.name);option.value=JSON.stringify(item.key);tagSelect.append(option);}const multiple=node('option','勾選多個標籤…');multiple.value='selected';tagSelect.append(multiple);renderTagChecks(tagChecks.filter(item=>item.check.checked).map(item=>item.key));for(const action of actions)if(['open-tag-menu','copy-tag-paths'].includes(action.type)&&!Array.from(tagSelect.children).some(option=>option.value===JSON.stringify(action.tag))){const option=node('option',action.tag+'（目前不存在）');option.value=JSON.stringify(action.tag);tagSelect.append(option);}tagSelect.value=oldTag||'null';const selected=$('quick-action-sheet').value;const select=$('quick-action-sheet');select.replaceChildren();for(const item of choices.sheets){const option=node('option',item.area+' ／ '+item.name);option.value=item.id;select.append(option);}select.value=choices.sheets.some(item=>item.id===selected)?selected:choices.sheets[0]?.id||'';masters();render();}
+   try{const [settings,data]=await Promise.all([window.desktopAPI.get(),window.desktopAPI.quickActionOptions()]);showButtons=settings.floatingShowQuickActions!==false;actions=settings.floatingQuickActions||[];dropTarget=settings.floatingDropActionId||'';dropMode=settings.floatingDropMode||'favorites';choices=data;const tracking=$('quick-action-tracking'),trackingValue=tracking.value;tracking.replaceChildren();appendOptions(tracking,[['','全部追蹤（僅開啟／選單）'],...(data.trackingQueries||[]).map(item=>[item.id,item.name+(item.enabled?'':'（已暫停）')])]);if(trackingValue&&!data.trackingQueries?.some(item=>item.id===trackingValue)){const missing=node('option','原追蹤已移除，請重新選擇');missing.value=trackingValue;tracking.append(missing);}tracking.value=trackingValue||'';$('quick-action-snippet').replaceChildren();appendOptions($('quick-action-snippet'),(data.snippets||[]).map(item=>[item.id,(item.category?item.category+' ／ ':'')+item.name]));const tagSelect=$('quick-action-tag'),oldTag=tagSelect.value;tagSelect.replaceChildren();for(const item of [{key:null,name:'全部收藏'},{key:'',name:'未分類'},...(choices.tags||[])]){const option=node('option',item.name);option.value=JSON.stringify(item.key);tagSelect.append(option);}const multiple=node('option','勾選多個標籤…');multiple.value='selected';tagSelect.append(multiple);renderTagChecks(tagChecks.filter(item=>item.check.checked).map(item=>item.key));for(const action of actions)if(['open-tag-menu','copy-tag-paths'].includes(action.type)&&!Array.from(tagSelect.children).some(option=>option.value===JSON.stringify(action.tag))){const option=node('option',action.tag+'（目前不存在）');option.value=JSON.stringify(action.tag);tagSelect.append(option);}tagSelect.value=oldTag||'null';const selected=$('quick-action-sheet').value;const select=$('quick-action-sheet');select.replaceChildren();for(const item of choices.sheets){const option=node('option',item.area+' ／ '+item.name);option.value=item.id;select.append(option);}select.value=choices.sheets.some(item=>item.id===selected)?selected:choices.sheets[0]?.id||'';masters();render();}
    catch(error){$('quick-action-status').textContent=String(error.message||error);}
   }
   $('quick-action-drop-target').addEventListener('change',async()=>{if(saving)return;try{const result=await window.desktopAPI.configure({floatingDropActionId:$('quick-action-drop-target').value});dropTarget=result.settings.floatingDropActionId||'';$('quick-action-drop-status').textContent='拖放目標已儲存。';dropOptions();}catch(error){showFailure('拖放設定未完成',error);dropOptions();}});
@@ -97,7 +123,7 @@
    catch(error){showFailure('快捷動作設定未完成',error);}
   });
   window.everythingAPI?.onTrackingChanged(()=>{if(!$('quick-action-editor').open)void refresh();});
-  window.desktopAPI.onChanged(payload=>{if(payload.settings){actions=payload.settings.floatingQuickActions||[];dropTarget=payload.settings.floatingDropActionId||'';dropMode=payload.settings.floatingDropMode||'favorites';render();}});render();refresh();
+  window.desktopAPI.onChanged(payload=>{if(payload.settings){showButtons=payload.settings.floatingShowQuickActions!==false;actions=payload.settings.floatingQuickActions||[];dropTarget=payload.settings.floatingDropActionId||'';dropMode=payload.settings.floatingDropMode||'favorites';render();}});render();refresh();
  }
  window.quickActionsSettingsUI=Object.freeze({init});
 })();

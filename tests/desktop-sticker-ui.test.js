@@ -329,3 +329,34 @@ test('sticker attachment visibility and compact icons keep menu access and leave
  assert.equal($('image-previews').hidden,true);
  assert.equal($('attachment-icons').children.length,1);
 });
+
+test('desktop attachment filtering keeps original index, revision, location and hidden columns private',async()=>{
+ const document=documentFromHTML(fs.readFileSync(require.resolve('../src/log-sticker.html'),'utf8'));
+ const $=id=>document.getElementById(id);
+ const links=[{kind:'url',label:'project'},...Array.from({length:4},(_,i)=>({kind:'file',label:'sample-'+i,location:'hidden-path',ref:50+i}))];
+ const data={heading:'工作',title:'核對',links,version:9,notes:'',fields:[],showAttachmentLocation:false,showAttachmentName:true};
+ const calls=[];
+ let render;
+ const window={logSticker:{get:async()=>data,onChanged:f=>render=f,onError(){},openLink:async(...args)=>calls.push(args)}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../src/log-sticker-ui'),'utf8'),{window,document,setTimeout,clearTimeout});
+ await Promise.resolve();
+ const search=$('attachment-search');
+ assert.equal($('attachment-tools').hidden,false);
+ search.value='hidden-path';
+ await search.dispatch('input');
+ assert.equal($('attachment-empty').hidden,false);
+ search.value='SAMPLE-3';
+ await search.dispatch('input');
+ assert.equal($('attachment-matches').textContent,'1 / 4');
+ const rows=$('attachment-rows').children;
+ assert.ok(rows[0].hidden&&!rows[3].hidden);
+ await rows[3].querySelector('button').dispatch('click',{detail:0});
+ assert.deepEqual(calls,[[4,53,'open','hidden-path']]);
+ assert.equal($('links').children.length,1);
+ render({...data,attachmentView:'icons'});
+ assert.ok($('attachment-icons').children[0].hidden);
+ await search.dispatch('keydown',{key:'Escape'});
+ assert.equal($('attachment-matches').textContent,'4 / 4');
+ render({...data,showAttachmentName:false});
+ assert.equal($('attachment-tools').hidden,true);
+});
