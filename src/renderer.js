@@ -38,14 +38,14 @@ const optionsMap = {
   'extension-mode':'extensionMode','extension-value':'extensionValue','sort-by':'sortBy','sort-direction':'sortDirection'
 };
 
-let files = [];
+let files = [], previousList = null;
 let selected = new Set(),fileAnchor=null,previewSort=null;
 let latest = { rows: [], counts: { total:0, ready:0, same:0, error:0 } };
 let history = null;
 let rules = { ...defaults };
 let busy = false;
 let debounceTimer = null;
-let revision = 0;
+let revision = 0, confirmedRevision = -1;
 let noticeTimeout;
 let pendingAction = 'rename',pendingRenameVerification='fast';
 let previewPending = false;
@@ -91,6 +91,10 @@ function groupHeader(rows,source,table=false){
  actions.append(move);
  if(groupMode==='folder'&&!/^(?:[a-z]:\/?|\/)$/i.test(group.label)){
   const folder=element('button','text-action','搬移整個資料夾');folder.type='button';folder.disabled=busy;folder.title='直接使用此來源資料夾，包含未載入清單的全部子項目，先預覽再搬移';folder.addEventListener('click',()=>moveListedSelection([group.label],'完整來源資料夾（包含未載入清單的子項目）',{scope:'folders'}));actions.append(folder);
+ }
+ if(window.fileTools&&table){
+   actions.replaceChildren(...window.fileTools.groupActions(move,actions.children[1],marked.length,members.length,()=>check.click()));
+   toggle.prepend(window.searchStudio.ic('folder',15));
  }
  content.append(check,toggle,actions);return header;
 }
@@ -233,7 +237,7 @@ function initPresets() {
   $('preset-name').addEventListener('input',()=>$('preset-name').setCustomValidity(''));
 }
 function saveRulePreferences() {
-  if(!window.settingsUI.get().rememberRules)return;
+  if(previousList||!window.settingsUI.get().rememberRules)return;
   try { localStorage.setItem('brs-rules-v1', JSON.stringify(rules)); } catch {} 
 }
 function enqueuePreview(resetPage=false) {
@@ -300,13 +304,13 @@ function clearFiles() {
   if (busy) return;
   files = []; selected.clear(); sourcePage=0;previewPage=0;enqueuePreview(); render();
 }
-function filterFiles() {
+function filterFiles(unfiltered=false) {
   const q = $('search').value.trim().toLocaleLowerCase();
   const current=new Set(files.map(norm));
   const active=latest.rows.filter(row=>current.has(norm(row.source))&&selected.has(norm(row.source)));
   const shown=new Set(active.map(row=>norm(row.source)));
   const filtered = [...active,...files.filter(p=>!shown.has(norm(p))).map(p=>({ source:p, name:basename(p), dir:dirname(p), targetName:basename(p), status:'off', message:selected.has(norm(p))?'等待預覽':'未選取' }))]
-    .filter(row => !q || row.name.toLocaleLowerCase().includes(q) || row.targetName.toLocaleLowerCase().includes(q) || row.dir.toLocaleLowerCase().includes(q));
+    .filter(row => unfiltered || ((!window.fileTools||window.fileTools.matches(row,selected.has(norm(row.source))))&&(!q || row.name.toLocaleLowerCase().includes(q) || row.targetName.toLocaleLowerCase().includes(q) || row.dir.toLocaleLowerCase().includes(q))));
   return filtered;
 }
 function element(tag, className, text, title) {
@@ -383,12 +387,26 @@ function renderTable() {
     bindFileSelection(tr,checkbox,row.source,true);checkTd.appendChild(checkbox);
     const originalTd = document.createElement('td');
     originalTd.append(element('span','filename',row.name,row.source),element('div','full-dir full-dir-path',row.dir,row.dir));
+    if(window.fileTools){
+      const text=element('div','ft-filename');
+      text.append(...originalTd.childNodes);
+      const line=element('div','ft-file-cell');line.append(window.fileTools.fileIcon(row.name),text);originalTd.append(line);
+    }
     const arrowTd = document.createElement('td'); arrowTd.appendChild(element('span','row-arrow','→'));
     const newTd = document.createElement('td');newTd.appendChild(element('span','filename target',row.targetName,row.destination));
+    if(window.fileTools){
+      const target=newTd.firstChild;
+      if(row.status==='off')target.textContent=on?'等待預覽':'—';
+      else if(row.status!=='error')target.replaceChildren(window.fileTools.difference(row.name,row.targetName));
+    }
     const stateTd = document.createElement('td');
     const tag = element('span','status-tag status-' + row.status, ({ready:'可執行',same:'不變',error:'衝突',off:'未選取'})[row.status] || '不明');
     tag.title = row.message;
     stateTd.appendChild(tag);
+    if(window.fileTools){
+      const state=element('div','ft-state');state.append(tag,window.fileTools.rowAction(row));stateTd.append(state);
+      tr.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target===tr)window.fileTools.inspect('檔案詳情',window.fileTools.describe([['原始路徑',row.source],['新位置',row.destination],['狀態',row.message]]))});
+    }
     if (row.status === 'error') newTd.appendChild(element('div','full-dir',row.message));
     tr.append(checkTd,originalTd,arrowTd,newTd,stateTd);fragment.appendChild(tr);
   }
@@ -438,7 +456,7 @@ function render() {
   $('btn-run').disabled = !canRun;
   $('btn-move-selected').disabled=busy||!selected.size;$('btn-move-selected').textContent='搬移已選（'+selected.size+'）';$('btn-move-folders').disabled=busy;
   const shownSelection=new Set(filterFiles().map(row=>norm(row.source))),outside=[...selected].filter(key=>!shownSelection.has(key)).length;
-  $('file-selection-summary').textContent='已選 '+selected.size+' 項'+(outside?' · 搜尋外 '+outside+' 項':'');
+  $('file-selection-summary').textContent='已選 '+selected.size+' 項';
   $('file-selection-summary').title='搬移使用全部勾選項目，包含收合、跨頁及目前搜尋以外的項目。';
   $('btn-undo').disabled = busy || !history;
   $('btn-export').disabled = busy || !selCount;
@@ -475,7 +493,10 @@ function render() {
     $('footer-title').textContent = '準備開始';
     $('footer-desc').textContent = '請先選擇檔案並設定重新命名規則';
   }
-  renderWorkspaceControls();renderFiles(); renderTable();
+  renderWorkspaceControls();renderFiles();renderTable();
+  $('footer-title').title=$('footer-desc').textContent;
+  window.fileTools?.rename({all:filterFiles(true),scoped:filtered,count:selCount,outside,
+    ready:counts.ready,errors:counts.error,pending:previewPending,prev:previousList,locked:busy});
 }
 function bindFileSelection(row,check,file,preview){
   window.tableSelection?.guard(row);
@@ -486,6 +507,7 @@ function bindFileSelection(row,check,file,preview){
   let checkEvent={};
   function choose(event={},checked){
     if(busy||event.button>0||event.detail>1)return;
+    window.fileTools?.focusFile(file);
     const modified=event.ctrlKey||event.metaKey;
     const span=event.shiftKey?window.tableSelection?.range(order(),fileAnchor,id):null;
     if(span){
@@ -527,11 +549,19 @@ function selectFiltered(all) {
 async function confirmRename() {
   if (busy || previewPending || $('confirm-modal').open || $('error-dialog').open || $('preset-dialog').open || window.favoritesUI.hasOpenDialog() || !latest.counts.ready || latest.counts.error) return;
   try{const settings=await window.desktopAPI.get();pendingRenameVerification=settings.renameVerification||'fast';}catch(error){showFailure('無法讀取改名校驗設定',error);return;}
-  if(busy||previewPending||$('confirm-modal').open||!latest.counts.ready||latest.counts.error)return;
+  if(busy||previewPending||$('rename-workspace').classList.contains('hidden')||document.querySelector('dialog[open]')||!latest.counts.ready||latest.counts.error)return;
+  confirmedRevision=revision;
   pendingAction = 'rename';
   const ready = latest.counts.ready;
+  const shown=new Set(filterFiles().map(row=>norm(row.source)));
+  const outside=latest.rows.filter(row=>row.status==='ready'&&!shown.has(norm(row.source))).length;
   $('modal-title').textContent = pendingRenameVerification==='full'?'確認完整校驗並重新命名？':'確認快速重新命名？';
   $('modal-description').textContent = `即將對 ${ready} 個檔案重新命名。操作只會更改檔案名稱，不會改動檔案內容。`;
+  if(outside)$('modal-description').textContent+=' 其中 '+outside+' 項不在目前的篩選結果內，也會一併改名。';
+  const review=$('ft-plan');review.replaceChildren();review.hidden=false;
+  for(const row of latest.rows.filter(r=>r.status==='ready')){
+    const line=element('div');line.append(element('span','',row.source),element('span','','→'),window.fileTools.difference(row.name,row.targetName));review.append(line);
+  }
   if(rules.extensionMode!=='keep')$('modal-description').textContent+=' 副檔名變更亦不會轉換檔案格式。';
   $('modal-note').textContent = pendingRenameVerification==='full'?'完整模式會讀取全部內容並建立 SHA-256 校驗紀錄；大型檔案需要較長時間，執行時顯示實際讀取進度。':'快速模式不讀取全部內容，改用檔案身分、大小及修改時間檢查與復原。無法可靠偵測同大小且修改時間被還原的內容變更。';
   $('btn-confirm').textContent = '確認並執行';
@@ -539,13 +569,16 @@ async function confirmRename() {
 }
 async function executeRename() {
   $('confirm-modal').close();
-  if (busy) return;
-  setBusy(true);
+  if (busy || previewPending || !latest.counts.ready || latest.counts.error || confirmedRevision!==revision) {
+    showToast('預覽已變更，請重新核對改名範圍。','error');return;
+  }
+  confirmedRevision=-1;setBusy(true);
   try {
     const plan=latest.rows.filter(row=>row.status==='ready').map(({source,destination})=>({source,destination}));
     const result = await api.rename(files.filter(p => selected.has(norm(p))), rules, plan,pendingRenameVerification);
     const map = new Map(result.moves.map(m => [norm(m.source),m.destination]));
     if (result.changed) {
+      syncPrevious(map);
       files = [...new Set(files.map(p => map.get(norm(p)) || p))].sort((a,b)=>collator.compare(a,b));
       selected.clear();
       if(window.settingsUI.get().resetRulesAfterRename)applyRules(defaults);saveRulePreferences();
@@ -558,7 +591,7 @@ async function executeRename() {
 }
 function undo() {
   if (busy || !history || $('confirm-modal').open || $('error-dialog').open || $('preset-dialog').open || window.favoritesUI.hasOpenDialog()) return;
-  pendingAction = 'undo';
+  pendingAction = 'undo';$('ft-plan').replaceChildren();$('ft-plan').hidden=true;
   $('modal-title').textContent = '復原上一批操作？';
   $('modal-description').textContent = `即將檢查並復原 ${history.count} 個檔案的${history.kind==='move'?'位置':'名稱'}。不會還原檔案內容；若檔案檢查未通過或原位置被占用，會整批停止。`;
   $('modal-note').textContent = history.verification==='fast'?'此批使用快速模式：只檢查檔案身分、大小及修改時間，無法可靠偵測同大小且修改時間被還原的內容變更。屬性變更或原名稱被佔用時會停止，保留紀錄供修正後重試。':'此批使用完整內容校驗；檔案修改、替換、移走或原名稱被佔用時會停止。紀錄會保留供修正後重試。';
@@ -572,6 +605,7 @@ async function executeUndo() {
   try {
     const result = await api.undo();
     const map = new Map(result.moves.map(m => [norm(m.source),m.destination]));
+    syncPrevious(map);
     files = [...new Set(files.map(p => map.get(norm(p)) || p))].sort((a,b)=>collator.compare(a,b));
     selected.clear(); history = null;
     if(window.settingsUI.get().resetRulesAfterRename)applyRules(defaults);saveRulePreferences();
@@ -590,20 +624,15 @@ function wireEvents() {
   $('file-mode-rename').addEventListener('click',()=>{
     if(!busy&&$('rename-workspace').classList.contains('hidden')&&window.favoritesUI.show('rename'))enqueuePreview();
   });
-  $('file-mode-move').addEventListener('click',()=>{
-    if(busy||window.productivityUI?.isWorking?.()||window.movingUI.hasOpenDialog())return;
-    const chosen=chosenFiles();
-    window.productivityUI?.leaveRules?.();
-    if(!chosen.length){window.movingUI.chooseSources();return;}
-    moveListedSelection(chosen,'檔案清單已勾選');
-  });
   $('file-compare-rules-link').addEventListener('click',()=>{
-    if(busy||window.movingUI.hasOpenDialog())return;
-    if(!$('rename-workspace').classList.contains('hidden'))window.productivityUI.openFileRules(chosenFiles());
-    else window.productivityUI.openSection('rules');
+    if(!busy&&!window.movingUI.hasOpenDialog())window.productivityUI.openSection('rules');
   });
   $('file-tool-modes').addEventListener('leave-rules',()=>window.productivityUI?.leaveRules?.());
-  $('btn-move-selected').addEventListener('click',()=>moveListedSelection(files.filter(p=>selected.has(norm(p)))));
+  $('btn-move-selected').addEventListener('click',()=>{
+    const shown=new Set(filterFiles().map(r=>norm(r.source)));
+    const outside=chosenFiles().filter(p=>!shown.has(norm(p))).length;
+    moveListedSelection(chosenFiles(),'清單已勾選'+(outside?'（含篩選外 '+outside+' 項）':''));
+  });
   $('btn-move-folders').addEventListener('click',()=>window.movingUI.chooseSources());
   $('file-group-mode').value=groupMode;
   $('btn-file-groups-expand').addEventListener('click',()=>expandGroups(true));
@@ -632,7 +661,7 @@ function wireEvents() {
   $('dropzone').addEventListener('click',chooseFiles);
   $('dropzone').addEventListener('keydown', e => { if (e.key==='Enter' || e.key===' ') {e.preventDefault();chooseFiles();} });
   $('btn-add-folder').addEventListener('click',chooseFolder);
-  $('btn-clear').addEventListener('click',clearFiles);
+  $('btn-clear').addEventListener('click',()=>{if(window.confirm('從本次清單移除全部 '+files.length+' 個項目？不會刪除檔案。')){window.fileTools.restoreFilter({status:'',folder:'',ext:'',search:''});clearFiles()}});
   $('btn-select-all').addEventListener('click',()=>selectFiltered(true));
   $('btn-select-none').addEventListener('click',()=>selectFiltered(false));
   $('check-all').addEventListener('change',e=>selectFiltered(e.target.checked));
@@ -662,7 +691,7 @@ function wireEvents() {
   }
   document.addEventListener('keydown',e=>{
     if(e.defaultPrevented||e.isComposing||$('rename-workspace').classList.contains('hidden'))return;
-    if ($('confirm-modal').open || $('error-dialog').open || $('preset-dialog').open || window.favoritesUI.hasOpenDialog() || window.settingsUI.hasOpenDialog()) return;
+    if (document.querySelector('dialog[open]') || $('confirm-modal').open || $('error-dialog').open || $('preset-dialog').open || window.favoritesUI.hasOpenDialog() || window.settingsUI.hasOpenDialog()) return;
     if(window.favoritesUI.isSettings())return;
     if(window.favoritesUI.isActive())return;
     if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='o') {e.preventDefault();e.shiftKey?chooseFolder():chooseFiles();}
@@ -714,6 +743,58 @@ function wireEvents() {
     }catch(error){showToast(withoutPrefix(error),'error');}
   });
 }
+// A handoff is a separate working list. Never retain approvals or a previous preview.
+function syncPrevious(map){
+  if(!previousList)return;
+  const chosen=previousList.files.filter(p=>previousList.selected.has(norm(p)));
+  const relocate=p=>map.get(norm(p))||p;
+  previousList.files=[...new Set(previousList.files.map(relocate))];
+  previousList.selected=new Set(chosen.map(p=>norm(relocate(p))));
+}
+async function receiveSelection(paths,prefix,valid=()=>true){
+  if(busy||!valid())return;
+  const requested=new Set(paths.map(norm));
+  const result=await api.addPaths(paths,false);
+  if(!valid()||busy||window.productivityUI.currentSection()!=='rules'||$('productivity-page').classList.contains('hidden'))return;
+  const returned=new Set(result.paths.map(norm));
+  if(result.ignored||result.capped||requested.size!==paths.length||result.paths.length!==paths.length||returned.size!==requested.size||result.paths.some(p=>!requested.has(norm(p)))){
+    throw Error('來源已變更，請回到整理規則重新預覽。原清單已保留。');
+  }
+  if(!window.favoritesUI.show('rename'))throw Error('請先完成目前的操作。');
+  if(!previousList)previousList={files,selected,rules:getRules(),filter:window.fileTools.getFilter(),previewPage,sourcePage,previewSort,tab:document.documentElement.dataset.ruleTab};
+  files=[...paths];selected=requested;fileAnchor=previewSort=null;sourcePage=previewPage=0;
+  window.fileTools.restoreFilter({status:'',folder:'',ext:'',search:''});
+  applyRules({...defaults,prefix});setRuleTab('name');enqueuePreview();
+}
+function fileActions(){
+  const chosen=()=>files.filter(p=>selected.has(norm(p)));
+  const select=mode=>{
+    if(busy)return;
+    const matches=filterFiles();
+    if(mode!=='invert')selected.clear();
+    if(mode!=='none')for(const {source} of matches){
+      const key=norm(source);if(selected.has(key))selected.delete(key);else selected.add(key);
+    }
+    fileAnchor=null;enqueuePreview();
+  };
+  return {
+    files:()=>files,chosen,undo,fail:showFailure,toast:showToast,move:moveListedSelection,
+    // Rendering action states must not ask to discard unsaved workflow edits.
+    busy:()=>busy||window.productivityUI.isBusy()||window.workflowHub?.isBusy?.(),
+    filter:()=>{sourcePage=previewPage=0;render()},
+    unsort:()=>{previewSort=null;previewPage=0;renderTable()},
+    send:()=>{if(!busy&&selected.size)window.productivityUI.openFileRules(chosen())},
+    only:()=>select('only'),invert:()=>select('invert'),none:()=>select('none'),
+    remove:file=>{if(!busy){files=files.filter(p=>p!==file);selected.delete(norm(file));enqueuePreview()}},
+    revert:()=>{
+      if(!previousList||busy)return;
+      const prev=previousList;previousList=null;fileAnchor=null;
+      ({files,selected,previewPage,sourcePage,previewSort}=prev);
+      window.fileTools.restoreFilter(prev.filter);applyRules(prev.rules);setRuleTab(prev.tab);enqueuePreview();
+    },
+    ...window.productivityUI.fileActions
+  }
+}
 async function init() {
   applyTheme(document.documentElement.dataset.theme);
   applyFontSize(document.documentElement.dataset.fontSize);
@@ -722,6 +803,7 @@ async function init() {
   $('recursive').checked=initialSettings.recursiveDefault;$('favorite-recursive').checked=initialSettings.recursiveDefault;
   window.settingsUI.init({isBusy:()=>busy,showFailure,getConfiguration:()=>({rules:getRules(),presets:savedPresets}),onChange:(settings,changed)=>{
     if(changed.every(key=>['everythingSelections','zipBatchSelections'].includes(key)))return;
+    if(changed.some(key=>['showSource','showRules','showFileIcons','rulesWidth'].includes(key)))window.fileTools?.updateLayout();
     if(changed.includes('theme'))applyTheme(settings.theme);
     if(changed.includes('fontSize'))applyFontSize(settings.fontSize);
     if(changed.includes('recursiveDefault')){$('recursive').checked=settings.recursiveDefault;$('favorite-recursive').checked=settings.recursiveDefault;}
@@ -734,10 +816,10 @@ async function init() {
   }});
   window.quickActionsSettingsUI?.init({showFailure});window.searchCriteriaSettingsUI?.init();window.floatingDateSettingsUI?.init();window.searchTablePresetsSettingsUI?.init();
   window.diagnosticsSettingsUI?.init({showFailure});
-  setRuleTab('presets');initPresets();wireEvents();render();
+  setRuleTab('name');initPresets();wireEvents();
   window.movingUI.init({showFailure,isBusy:()=>busy,onMoved:async result=>{
     const destinations=new Map(result.moves.map(move=>[norm(move.source),move.destination]));
-    files=files.map(file=>destinations.get(norm(file))||file);selected.clear();history=await api.history().catch(()=>null);await updatePreview();await window.favoritesUI.refresh();showToast(`已搬移 ${result.changed} 個項目`,'success');
+    syncPrevious(destinations);files=files.map(file=>destinations.get(norm(file))||file);selected.clear();history=await api.history().catch(()=>null);await updatePreview();await window.favoritesUI.refresh();showToast(`已搬移 ${result.changed} 個項目`,'success');
   }});
   window.sidebarResize.initSource({getWidth:()=>window.settingsUI.get().sourcePanelWidth,save:value=>window.settingsUI.update({sourcePanelWidth:value}),isBusy:()=>busy});
   window.sidebarResize.initRules({getWidth:()=>Number(window.settingsUI.get().rulesWidth),save:value=>window.settingsUI.update({rulesWidth:String(value)}),isBusy:()=>busy});
@@ -750,8 +832,13 @@ async function init() {
   window.dialogSizesUI?.init();
   window.logViewSettingsUI?.init();window.stickerSettingsUI?.init();window.calendarScopeSettingsUI?.init();
   window.snippetPickerSettings?.init();
-  window.productivityUI?.init({showFailure,isBusy:()=>busy,configuration:()=>({rules:getRules(),presets:savedPresets}),rename:async(paths,prefix)=>{const result=await api.addPaths(paths,false);selected.clear();addFromResult(result);applyRules({...defaults,prefix});enqueuePreview();window.favoritesUI.show('rename');}});
-  const favoriteReady=window.favoritesUI.init({isBusy:()=>busy,onTrashed:paths=>{files=files.filter(file=>!paths.some(p=>norm(file)===norm(p)||norm(file).startsWith(norm(p).replace(/[\\/]$/,'')+(p.includes('\\')?'\\':'/'))));selected=new Set([...selected].filter(p=>files.some(file=>norm(file)===p)));enqueuePreview();},getSelectedPaths:()=>files.filter(p=>selected.has(norm(p))),addToRename:addFromResult,showToast,showFailure});
+  window.productivityUI?.init({showFailure,isBusy:()=>busy,configuration:()=>({rules:getRules(),presets:savedPresets}),rename:receiveSelection,sourceCount:()=>files.length});
+  window.fileTools.init(fileActions());
+  render();
+  const favoriteReady=window.favoritesUI.init({isBusy:()=>busy,onTrashed:paths=>{if(previousList){
+    previousList.files=previousList.files.filter(file=>!paths.some(p=>norm(file)===norm(p)||norm(file).replaceAll('\\','/').startsWith(norm(p).replaceAll('\\','/').replace(/\/$/,'')+'/')));
+    syncPrevious(new Map());
+  }files=files.filter(file=>!paths.some(p=>norm(file)===norm(p)||norm(file).startsWith(norm(p).replace(/[\\/]$/,'')+(p.includes('\\')?'\\':'/'))));selected=new Set([...selected].filter(p=>files.some(file=>norm(file)===p)));enqueuePreview();},getSelectedPaths:()=>files.filter(p=>selected.has(norm(p))),addToRename:addFromResult,showToast,showFailure});
   try { history = await api.history();render(); } catch(e) {showToast('無法讀取復原紀錄：'+withoutPrefix(e),'error');}
   await favoriteReady;
   window.everythingUI.init({isBusy:()=>busy,showToast,showFailure,onFavorite:async()=>{await window.favoritesUI.refresh();window.favoritesUI.show('favorites');},onRename:result=>{addFromResult(result);window.favoritesUI.show('rename');}});

@@ -129,6 +129,8 @@
  function rules(){
   const fromOrganizer=window.productivityUI.ruleSources?.();
   const tools=section('比對來源');
+  tools.classList.add('ft-compare-source');
+  button('返回整理預覽',()=>window.productivityUI.openSection('rules'),tools,{direct:true});
   const actions=el('div',undefined,'organize-toolbar');tools.append(actions);
   detail('同一檔案符合多條規則，而且目的地不同時，會標記為衝突。每次最多比對 1,000 個檔案，資料夾只掃描第一層。',tools);
   const root=section('比對結果'),metrics=el('p',undefined,'workflow-hint'),list=el('div'),inspect=el('div');
@@ -140,6 +142,9 @@
   ],'all',filters);
   const paging=el('div',undefined,'organize-toolbar'),pageLabel=el('span');
   pageLabel.setAttribute('role','status');
+  root.classList.add('ft-compare-results');list.classList.add('ft-compare-list');inspect.classList.add('ft-compare-inspect');
+  const query=input('搜尋來源檔名或路徑','','search',filters);
+  query.addEventListener('input',()=>{if(result){page=0;paint();}});
   root.append(metrics,filters,list,paging,inspect);root.hidden=true;
   let result,page=0,viewRevision=0;
   const previous=button('上一頁',()=>{page--;paint();},paging,{direct:true});
@@ -148,7 +153,8 @@
   const size=25;
   function paint(){
    viewRevision++;
-   const rows=result.rows.filter(row=>({
+   const keyword=query.value.trim().toLocaleLowerCase();
+   const rows=result.rows.filter(row=>(!keyword||[row.source,row.name].some(x=>x?.toLocaleLowerCase().includes(keyword)))&&({
     all:true,conflict:row.conflict,matched:row.matched>0,unmatched:!row.error&&row.matched===0,error:Boolean(row.error)
    }[filter.value]));
    list.replaceChildren();inspect.replaceChildren();
@@ -156,9 +162,13 @@
    for(const row of rows.slice(page*size,(page+1)*size)){
     const line=el('div',undefined,'workflow-row organize-conflict-row');
     const name=el('strong',row.name),resultText=el('span',row.error?'無法比對':row.conflict?'目的地衝突 · '+row.matched+' 條規則':'符合 '+row.matched+' 條規則');
+    line.dataset.state=row.error?'error':row.conflict?'conflict':row.matched?'matched':'none';
     name.title=row.source;line.append(name,resultText);
     if(!row.error){
-     const view=button('查看比對原因',()=>showDetails(row),line);
+     const view=button('查看比對原因',()=>{
+      for(const other of list.querySelectorAll('button'))other.setAttribute('aria-pressed',String(view===other));
+      return showDetails(row);
+     },line);
      view.setAttribute('aria-label','查看 '+row.name+' 的比對原因');
     }
     const location=el('small',row.source+(row.error?' · '+row.error:''));line.append(location);list.append(line);
@@ -186,7 +196,7 @@
   }
   async function scan(input){
    root.hidden=true;viewRevision++;
-   result=await api.rulesPreview(input);page=0;filter.value='all';root.hidden=false;
+   result=await api.rulesPreview(input);page=0;filter.value='all';query.value='';root.hidden=false;
    const rows=result.rows;
    metrics.textContent='共 '+rows.length+' 個檔案 · '+rows.filter(row=>row.conflict).length+' 個目的地衝突 · '+rows.filter(row=>row.error).length+' 個無法比對';
    paint();metrics.tabIndex=-1;metrics.focus();

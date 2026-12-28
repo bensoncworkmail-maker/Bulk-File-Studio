@@ -12,6 +12,29 @@ header,.row,.line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{
 <div id="center"><div id="heading"><b>我的收藏</b><div><button aria-pressed="true">檔案與資料夾</button><button aria-pressed="false">工作區收藏</button></div></div>
 <div id="bulk"></div><div id="files"></div></div>
 <div id="peek" hidden><div id="bar"><b>收藏總覽</b><button title="固定詳情" aria-label="固定詳情" id="pin" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M5 2h6l-1 5 3 3H3l3-3ZM8 10v5"/></svg></button><button aria-label="關閉詳情" title="關閉詳情（Esc）" id="closeDG">×</button></div><p id="object"></p></div></div>
+<details id="files2170"><summary>v1.217.0 · DS14、DS34、DS46、DS59 · 檔案範圍與交接</summary>
+<p>勾選檔案，搜尋其中一個檔名，再核對範圍。這個示例不讀寫檔案。</p>
+<label>篩選檔名 <input type="search" autocomplete="off"></label>
+<div class="row"><label><input type="checkbox" checked>合約.pdf</label><label><input type="checkbox" checked>報價.pdf</label><label><input type="checkbox">會議.docx</label></div>
+<div class="row"><button type="button">只選篩選結果</button><button type="button">交給改名</button><button type="button">取消</button></div>
+<p role="status"></p></details>
+<script>
+(()=>{
+ const box=document.getElementById('files2170'),q=box.querySelector('input'),items=[...box.querySelectorAll('[type=checkbox]')],result=box.querySelector('[role=status]');
+ const [only,review,cancel]=box.querySelectorAll('button');
+ function paint(){
+  for(const item of items)item.parentElement.hidden=!item.parentElement.textContent.includes(q.value.trim());
+  const chosen=items.filter(x=>x.checked);
+  review.disabled=!chosen.length;
+  result.textContent='已選 '+chosen.length+' 項，篩選外 '+chosen.filter(x=>x.parentElement.hidden).length+' 項。';
+ }
+ box.addEventListener('input',paint);
+ only.addEventListener('click',()=>{for(const item of items)item.checked=!item.parentElement.hidden;paint()});
+ review.addEventListener('click',()=>{paint();result.textContent+=' 帶入預覽前請核對全部已選項目。'});
+ cancel.addEventListener('click',()=>{paint();result.textContent+=' 已取消，保留原勾選。'});
+ paint();
+})();
+</script>
 <details id="planning2161"><summary>v1.216.1 · DS18、DS25、DS38、DS56 · 行程詳情與提醒</summary>
 <p>按行程展開動作，新增提醒前先確認關聯紀錄。這個示例只顯示操作結果。</p>
 <div class="row"><button type="button" aria-expanded="false" aria-controls="ca-example">開會 · 客戶跟進</button>

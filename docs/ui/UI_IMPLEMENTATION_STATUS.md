@@ -4,14 +4,14 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
 
-應用版本 v1.216.1
+應用版本 v1.217.0
 
 本表是頁面進度的唯一登記處。版本欄只記錄已導入的設計基準。規劃中的版本放在下一步。批次沿用差距報告，0 代表凍結。待遷移的項目仍有既有功能，未取得新版驗收證據。各列的版本和提交只在該頁改動時更新。
 
 |畫面 ID|名稱|批次|導入版本|狀態|對應規範|依據或阻塞|下一步|
 |---|---|---|---|---|---|---|---|
 |home|工作首頁|2|—|待遷移|DS11、DS21、DS42|實測 · 舊基準|調整小工具再重開，保留排序與隱藏狀態。|
-|rename|批次改名與搬移|1|—|待遷移|DS14、DS34、DS46、DS59|實測 · 舊基準|加入同名檔案，核對衝突、預覽、取消和復原。|
+|rename|批次改名與搬移|1|v1.217.0|待驗收|DS14、DS17、DS18、DS19、DS21、DS25、DS34、DS38、DS46、DS49、DS50、DS59、DS65|[檔案工具驗收矩陣](FILE_TOOLS_2170.md)|Windows 核對檔案總管拖放、鎖定檔、跨磁碟搬移及復原。|
 |tracking|Everything 追蹤|1|v1.213.4|待驗收|DS09、DS12、DS15、DS16、DS18、DS24、DS45、DS64、DS68、DS101～165、DS321、DS336、DS346、DS400、DS301～320、DS401～420|共用預覽保留追蹤流程|PR #201 · 真實程式關聯與讀屏須實機確認|
 |favorites|我的收藏|1|v1.213.4|待驗收|DS09、DS12、DS14、DS18、DS24、DS28、DS34、DS45、DS64、DS65、DS68、DS101～150、DS321、DS336、DS346、DS400、DS301～320、DS401～420|共用預覽保留收藏流程|PR #201 · 真實程式關聯與讀屏須實機確認|
 |notes|資料工作區|0|v1.214.6|凍結|DS18、DS26、DS41、DS48、DS65、DS101～150、DS321、DS336、DS346、DS400、DS301～320、DS401～420|凍結，沿用共用導覽與分類選單。DS58、DS59 目標頁就緒後切換，慢速可取消，失敗可重試|PR #201 · 真實程式關聯與讀屏須實機確認|
@@ -27,11 +27,11 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |snippets|常用文字片段|1|v1.213.2|進行中|DS01～DS300、DS321、DS336、DS346、DS400、DS301～320|沿用原操作，共用選單樣式與鍵盤|PR #201 · Windows 實機、縮放及讀屏待驗|
 |prompt-builder|提示詞產生器|2|—|待遷移|DS15、DS37、DS55、DS65|實測 · 舊基準|換範本再返回，核對語言、格式、個人內容及複製全文。|
 |info|關於與更新紀錄|3|—|待遷移|DS20、DS38、DS39|實測 · 舊基準|閱讀最舊紀錄後返回原設定分類。|
-|repair|批次修復路徑|1|—|待遷移|DS21、DS49、DS59|實測 · 舊基準|測相似前綴、無效路徑與部分勾選，取消不改連結。|
-|rules|檔案整理規則|1|—|待遷移|DS14、DS46、DS59|實測 · 舊基準|調整順序、相同目標衝突、試算及取消後重開。|
+|repair|批次修復路徑|1|v1.217.0|待驗收|DS14、DS18、DS19、DS21、DS25、DS34、DS46、DS49、DS50、DS55、DS59|[檔案工具驗收矩陣](FILE_TOOLS_2170.md)|Windows 核對磁碟代號轉 UNC、網路斷線及真實資料備份還原。|
+|rules|檔案整理規則|1|v1.217.0|待驗收|DS14、DS17、DS18、DS19、DS21、DS25、DS34、DS38、DS46、DS49、DS50、DS55、DS59、DS65|[檔案工具驗收矩陣](FILE_TOOLS_2170.md)|核對 Everything 搜尋、實際規則順序與部分操作後重開。|
 |settings-tab-home|設定 ／ 首頁|2|v1.211.3|待遷移|DS55、DS60、DS65|PR #201 · UX01～80 · 設定搜尋快捷鍵|隱藏、復原及重開首頁。|
 |settings-tab-appearance|設定 ／ 外觀與版面|2|—|待遷移|DS08、DS54、DS65|實測 · 舊基準|切換主題後還原單一視窗尺寸。|
-|settings-tab-workspace|設定 ／ 檔案工具|2|—|待遷移|DS55、DS60、DS65|實測 · 舊基準|切換改名及搬移，檢視預設值。|
+|settings-tab-workspace|設定 ／ 檔案工具|2|v1.217.0|待驗收|DS55、DS60、DS65|[檔案工具驗收矩陣](FILE_TOOLS_2170.md)|以原偏好重啟 Windows，驗證設定匯入及不同螢幕的面板寬度。|
 |settings-tab-text-compare|設定 ／ 文字比較|2|—|待遷移|DS47、DS55、DS56|實測 · 舊基準|最小寬度與分隔比例的邊界值。|
 |settings-tab-favorites|設定 ／ 收藏與標籤|2|—|待遷移|DS55、DS60、DS65|實測 · 舊基準|重開收藏後核對檢視偏好。|
 |settings-tab-notes|設定 ／ 資料工作區|2|—|待遷移|DS09、DS17、DS65|實測 · 舊基準|更改主表後確認明細偏好保持。|

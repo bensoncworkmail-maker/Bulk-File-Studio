@@ -57,7 +57,7 @@ test('tool shortcuts and direct navigation open the same independent pages',asyn
  assert.equal(h.$('worksets-page'),null);
  assert.equal(h.failure(),null);
 });
-test('repair UI sends only checked valid rows and invalidates preview when roots change',async()=>{const h=harness();await h.load();h.$('repair-from').value='/old';h.$('repair-to').value='/new';await h.submit('repair-form');const checks=h.$('repair-list').querySelectorAll('input');assert.equal(checks[0].checked,true);assert.equal(checks[1].disabled,true);await h.click('repair-apply');assert.deepEqual(Array.from(h.calls.find(value=>value[0]==='repair')[2]),['a']);await h.submit('repair-form');h.$('repair-to').value='/other';await h.$('repair-to').dispatch('input');assert.equal(h.$('repair-apply').disabled,true);});
+test('repair UI sends only checked valid rows and invalidates preview when roots change',async()=>{const h=harness();await h.load();h.$('repair-from').value='/old';h.$('repair-to').value='/new';await h.submit('repair-form');const checks=h.$('repair-list').querySelectorAll('input');assert.equal(checks[0].checked,false);assert.equal(checks[1].disabled,true);assert.equal(h.$('repair-apply').disabled,true);await h.click('repair-select');assert.equal(checks[0].checked,true);assert.equal(checks[1].checked,false);await h.click('repair-apply');assert.deepEqual(Array.from(h.calls.find(value=>value[0]==='repair')[2]),['a']);await h.submit('repair-form');h.$('repair-to').value='/other';await h.$('repair-to').dispatch('input');assert.equal(h.$('repair-apply').disabled,true);});
 test('backup UI shows restore counts and restores persisted interface settings before reload',async()=>{const h=harness();await h.load();await h.click('backup-create');assert.match(h.$('backup-list').textContent,/new.bfsbackup/);await h.click('backup-import');assert.equal(h.$('backup-preview').hidden,false);assert.match(h.$('backup-counts').textContent,/1 → 3/);h.setRestore({settings:{theme:'light'},shortcuts:{x:'F1'},naming:{presets:[],activeRules:{prefix:'R_'}}});await h.click('backup-restore');assert.equal(JSON.parse(h.storage.get('brs-settings-v1')).theme,'light');assert.equal(JSON.parse(h.storage.get('brs-rules-v1')).prefix,'R_');assert.equal(h.reloaded(),1);assert.equal(h.failure(),null);});
 test('rule editor uses its own prefix field and forwards move target and rename prefix',async()=>{const h=harness();await h.load();await h.click('tab-rules');h.$('rule-name').value='文件';h.$('rule-extensions').value='txt';h.$('organize-prefix').value='P_';h.$('rule-tags').value='文件';await h.submit('rule-form');assert.equal(h.state.data.rules[0].prefix,'P_');assert.equal(h.$('rule-prefix').value,'');await h.click('rule-add-files');await h.listeners['rule-source-drop'](['/data/folder','/data/a.txt']);await tick();assert.match(h.$('rule-source-count').textContent,/2 個位置/);await h.click('rule-preview');assert.equal(h.$('rule-result-table').hidden,false);await h.click('rule-move');const move=h.calls.find(value=>value[0]==='move-ui');assert.equal(move[2].targetFolder,'/new');assert.ok(h.$('rule-rename').disabled);await h.click('rule-preview');await h.click('rule-rename');assert.equal(h.calls.find(value=>value[0]==='rename-ui')[2],'P_');assert.equal(h.failure(),null);});
 test('snippet search combines category and text while preview and copy expand the saved text safely',async()=>{
@@ -371,6 +371,17 @@ test('file tool selection is transferred without directory expansion or stale ap
  assert.equal(h.$('rule-result-table').hidden,true);
 });
 
+test('file handoff over the configured limit preserves the original sources and explains the limit',async()=>{
+ const h=harness();
+ h.state.ruleLimit=1;
+ await h.load();
+ const ui=h.window.productivityUI;
+ assert.equal(ui.openFileRules(['/data/one.txt']),true);
+ assert.equal(ui.openFileRules(['/data/a.txt','/data/b.txt']),false);
+ assert.match(h.failure().message,/最多可帶入 1 個檔案/);
+ assert.deepEqual(Array.from(ui.ruleSources().paths),['/data/one.txt']);
+});
+
 test('month agenda can collapse and re-open without changing display preferences',async()=>{
  const h=harness();
  await h.load();
@@ -494,4 +505,42 @@ test('calendar preserves count-only mode and distinguishes an empty day from a f
  await h.$('planning-query').dispatch('input');
  assert.match(h.$('cp-tally').textContent,/符合 0 項/);
  assert.match(root.querySelector('.planning-agenda').textContent,/沒有符合條件/);
+});
+
+test('returning to a rule renews its preview, retains only still matching checks and never selects newly matched paths',async()=>{
+ const h=harness(),rule=P.entry('rules',{id:crypto.randomUUID(),name:'報表',prefix:'R_'});
+ h.state.data.rules=[rule];
+ const paths=['/reports/1.pdf','/reports/2.pdf','/reports/3.pdf'];
+ let generation=0,invalidated=0;
+ h.api.rulesChoose=async()=>paths;
+ h.api.rulesInvalidate=async()=>{invalidated++};
+ h.api.rulesPreview=async()=>{
+  generation++;
+  return {token:String(generation),rule,rows:paths.map((source,i)=>({
+   source,name:source.split('/').at(-1),matched:generation===1?i!==2:i!==0,tags:[]
+  }))};
+ };
+ await h.click('tab-rules');await h.click('rule-add-files');await h.click('rule-preview');
+ const checks=h.$('rule-results').querySelectorAll('input');
+ checks[1].checked=false;await checks[1].dispatch('change');
+ h.$('rule-result-query').value='1.pdf';await h.$('rule-result-query').dispatch('input');
+ h.window.productivityUI.leaveRules();
+ assert.equal(invalidated,1);assert.equal(h.$('rule-rename').disabled,true);
+ await h.window.productivityUI.activate('rules');
+ assert.equal(generation,2);assert.equal(h.$('rule-result-query').value,'1.pdf');
+ assert.match(h.$('rule-result-summary').textContent,/已選 0/);
+ assert.equal(h.$('rule-rename').disabled,true);
+});
+
+test('reset restores saved rule and clears dirty state without applying an edited plan',async()=>{
+ const h=harness();
+ h.state.data.rules=[P.entry('rules',{id:crypto.randomUUID(),name:'公司報價',prefix:'OK_'})];
+ await h.load();await h.click('tab-rules');
+ h.$('organize-prefix').value='NEW_';await h.$('rule-form').dispatch('input');
+ assert.equal(h.$('rule-form').dataset.dirty,'true');
+ h.window.productivityUI.fileActions.resetRule();
+ assert.equal(h.$('organize-prefix').value,'OK_');
+ assert.equal(h.$('rule-form').dataset.dirty,'false');
+ assert.equal(h.$('rule-rename').disabled,true);
+ assert.equal(h.calls.some(call=>['tag','rename','move'].includes(call[0])),false);
 });

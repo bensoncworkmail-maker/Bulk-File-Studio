@@ -20,7 +20,7 @@
   'prompt-builder':{tab:'tab-prompt-builder',sections:['prompt-builder-root']},
   settings:{tab:'tab-settings',sections:['settings-page']},
   info:{tab:'tab-settings',sections:['info-page']},
-  ...Object.fromEntries(Object.keys(toolPages).map(key=>[key,{tab:'tab-'+key,sections:key==='rules'?['file-tool-modes','productivity-page']:['productivity-page']}]))
+  ...Object.fromEntries(Object.keys(toolPages).map(key=>[key,{tab:'tab-'+key,sections:['rules','repair'].includes(key)?['file-tool-modes','productivity-page']:['productivity-page']}]))
  });
  const sectionIds=new Set(Object.values(PAGES).flatMap(page=>page.sections));
  const tabIds=new Set(Object.values(PAGES).map(page=>page.tab));
@@ -141,6 +141,7 @@
    document.getElementById('file-mode-rename')?.setAttribute('aria-pressed',String(view==='rename'));
    document.getElementById('file-compare-rules-link')?.setAttribute('aria-pressed',String(view==='rules'));
    if(current==='rules'&&view!=='rules')document.getElementById('file-tool-modes')?.dispatchEvent?.(new Event('leave-rules'));
+   if(typeof window!=='undefined'&&!['rules','repair'].includes(view))window.fileTools?.navigate(view);
    current=view;
    updateMore();
    closeMore(more.contains(document.activeElement));
