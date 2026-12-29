@@ -19,7 +19,9 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
  const manager=new LogStickers({...windowOptions,linkRef,appearance:()=>{
   const {radius,statusMode,headerPosition,showCount,background,headerBackground,opacity,showGrip,size,openClick,locationClick,showAttachmentHint,imageOpen,
    attachmentView,showAttachmentName,showAttachmentLocation,attachmentMenu}=config();
-  return {radius,statusMode,headerPosition,showCount,background,foreground:model.colorText(background),headerBackground,headerForeground:model.colorText(headerBackground),
+  const design=preferences().toolDesign||'improved';
+  const corner=design==='legacy'?0:design==='v2211'?radius:config().improvedRadius??0;
+  return {design,radius:corner,statusMode,headerPosition,showCount,background,foreground:model.colorText(background),headerBackground,headerForeground:model.colorText(headerBackground),
    opacity,showGrip,size,openClick,locationClick,showAttachmentHint,imageOpen,attachmentView,showAttachmentName,showAttachmentLocation,
    attachmentMenuEnabled:Object.values(attachmentMenu).some(Boolean),imageOcrEnabled:Boolean(imageOcrItem&&process.platform==='win32')};
  },read,pinnedIds:()=>{

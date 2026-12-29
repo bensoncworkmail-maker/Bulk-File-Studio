@@ -31,4 +31,21 @@ function directory(settings){
   ...listed.map(([id,label])=>({id,label}))
  ];
 }
-module.exports={initial,directory};
+// Keep independently scoped commands (including log filters and tagged imports).
+// User-defined shortcuts remain ordered and individually available in All Tools.
+const icons={snippets:'file',notebook:'draft',planning:'calendar',prompt:'edit',add:'plus',
+ files:'folder',drafts:'book',clipboard:'copy',logs:'sheet',import:'list',stickers:'layout'};
+function sections(settings,visible){
+ const groups=[[],[],[]],actions=new Map(settings.floatingQuickActions.map(item=>[item.id,item]));
+ const genericImport=settings.floatingShowQuickActions&&settings.floatingQuickActions.some(item=>
+  item.enabled&&item.type==='import-paths'&&!item.useClipboard&&!item.tags?.length&&settings.floatingQuickMode==='popup');
+ for(const row of directory(settings)){
+  if(visible.has(row.id)||row.id==='import'&&genericImport)continue;
+  const item=actions.get(row.id);
+  const key=item?tools.find(([key,,type])=>type===item.type&&(type!=='open-floating-tool'||key===item.tool))?.[0]:row.id;
+  const group=row.custom||row.id==='focus'?0:['snippets','notebook','prompt','drafts','clipboard','stickers'].includes(key)?1:2;
+  groups[group].push({...row,icon:icons[key]||'float'});
+ }
+ return groups.filter(group=>group.length);
+}
+module.exports={initial,directory,sections};

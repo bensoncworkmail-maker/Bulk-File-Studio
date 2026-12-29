@@ -172,6 +172,24 @@ app.on('web-contents-created', (_, c) => {
       await wait('innerWidth>=229 && innerWidth<=232', bar);
       await wait("document.querySelectorAll('[data-action-id]').length===5", bar);
       await snap('toolbar', bar);
+      // Build the real Electron native menu, substituting only the blocking popup.
+      const {Menu}=require('electron');
+      const build=Menu.buildFromTemplate;
+      let rows;
+      try{
+        Menu.buildFromTemplate=function(template){
+          const menu=build.call(Menu,template);
+          if(template.some(r=>r.label==='全部工具…')){
+            rows=template;
+            menu.popup=options=>options.callback();
+          }
+          return menu;
+        };
+        await click('#mini-menu',bar);
+        for(let i=0;i<20&&!rows;i++)await delay(70);
+        test(rows?.some(r=>r.label==='全部工具…'&&r.icon&&!r.icon.isEmpty()),'native menu with local icon');
+        test(rows.filter(r=>r.type==='separator').length>=3,'menu separates related actions');
+      } finally {Menu.buildFromTemplate=build;}
       test(await js("!document.querySelector('#mini-menu').hidden&&document.querySelector('#mini-next').hidden&&document.querySelector('#mini-rail').scrollWidth<=document.querySelector('#mini-rail').clientWidth+1",bar),'fit keeps more and avoids clipping');
       await js("window.desktopAPI.configure({floatingToolbarOverflow:'scroll'})");
       await wait("!document.querySelector('#mini-next').hidden",bar);
@@ -338,6 +356,27 @@ app.on('web-contents-created', (_, c) => {
       await delay(600);
       test(await js("!document.querySelector('#copy-draft').getClientRects().length&&!!document.querySelector('.window-size-grip').getClientRects().length",sticker),'sticker grip and initial safety');
       await snap('sticker', sticker);
+      const note = BrowserWindow.fromWebContents(sticker);
+      const original = note.getBounds();
+      for(const design of ['legacy','v2211','improved']){
+        await input('#settings-tool-design',design);
+        await wait('document.body.dataset.design==='+JSON.stringify(design),sticker);
+        await wait('document.documentElement.dataset.toolDesign==='+JSON.stringify(design));
+        await delay(160);
+        const expected=design==='v2211'?8:0;
+        test(await js("parseInt(getComputedStyle(document.body).getPropertyValue('--sticker-radius'))==="+expected,sticker),'corner '+design);
+        test(await js("document.querySelector('#draft-body').value==='核對附件與文件內容'",sticker),'keep note '+design);
+        test(await fits('#sticker-header',sticker),'header fits '+design);
+        if(design!=='v2211'){
+          test(await js("(()=>{const box=document.querySelector('#heading').getBoundingClientRect();return Math.abs(box.left+box.right-innerWidth)<2&&getComputedStyle(document.querySelector('#heading')).textAlign==='center'})()",sticker),'symmetrical header '+design);
+        }
+        test(Math.abs(note.getBounds().width-original.width)<2,'preserve width '+design);
+        if(process.platform==='win32')await require('./sticker-native.cjs')(note,dest,design,scale);
+        await snap('sticker-'+design,sticker);
+        await resize(sticker,160,160);
+        test(await fits('#sticker-header',sticker),'tiny header '+design);
+        await resize(sticker,original.width,original.height);
+      }
       test(
         await js("document.querySelector('#draft-length').textContent.includes('9')", sticker),
         'sticker input count',
@@ -377,6 +416,13 @@ app.on('web-contents-created', (_, c) => {
       await snap('prefs');
       await click('[data-corner="4"]');
       test(await js("document.getElementById('sticker-demo-surface').style.borderRadius==='4px'"),'preview sticker corner without applying');
+      await input('#sticker-design','v2211');
+      await wait("document.getElementById('sticker-settings-radius').value==='8'");
+      await input('#sticker-design','legacy');
+      await wait("document.getElementById('sticker-settings-radius').disabled");
+      await input('#sticker-design','improved');
+      await wait("document.getElementById('sticker-settings-radius').value==='4'");
+      test(await js("window.desktopAPI.get().then(s=>s.desktopStickers.improvedRadius===0&&s.desktopStickers.radius===8)"),'design switch does not save pending radii');
       await click('#sticker-demo-toggle');
       test(await js($('#sticker-demo-content') + '.hidden'), 'sticker preview');
       await js("window.settingsUI.update({theme:'graphite'})");

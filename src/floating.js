@@ -115,6 +115,7 @@
 
   function render(next) {
     document.documentElement.dataset.theme = next.theme;
+    document.documentElement.dataset.design = next.toolDesign || 'improved';
     opacity = (next.floatingOpacity ?? 100) / 100;
     opaqueOnFocus = next.floatingOpaqueOnFocus;
     renderOpacity();
@@ -129,7 +130,8 @@
     const itemsToRender = next.floatingShowQuickActions ? next.floatingQuickActions.filter(item => item.enabled) : [];
 
     actions.hidden = !itemsToRender.length;
-    const signature = JSON.stringify(itemsToRender);
+    const active = item => item.type==='open-floating-tool' && next.floatingToolLayout?.[item.tool]?.visible===true;
+    const signature = JSON.stringify([next.toolDesign,itemsToRender,itemsToRender.map(active)]);
     if (signature === quickSignature) return measure();
     first=0;
     quickSignature = signature;
@@ -143,7 +145,8 @@
       button.textContent = item.buttonDisplay === 'icon' ? item.icon || item.label
         : item.buttonDisplay === 'text' ? item.label : [item.icon, item.label].filter(Boolean).join(' ');
       if(item.icon&&item.buttonDisplay==='both')button.dataset.symbol=item.icon;
-      button.title = item.label;
+      if(active(item))button.dataset.open='true';
+      button.title = active(item)&&next.toolDesign==='improved'?item.label+'（已開啟）':item.label;
       button.setAttribute('aria-label', item.label);
       button.addEventListener('click', async () => {
         if (pending.has(item.id)) return;

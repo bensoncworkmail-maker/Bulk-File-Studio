@@ -2011,6 +2011,8 @@
                 </section>
                 <section class="settings-card"><h2>浮動快捷動作</h2><label class="check-row"><input id="settings-floating-quick-enabled" type="checkbox"><span>顯示自訂快捷按鈕</span></label>
                   <p class="rule-hint">在下方新增要顯示的快捷按鈕，例如全域搜尋、草稿筆記、桌面便條或新增主檔。每列的勾選只控制按鈕顯示，已設定的全域快捷鍵仍可使用。最多可設定 12 項。</p>
+                  <label class="field"><span>文字與浮動工具介面</span><select id="settings-tool-design"><option value="legacy">舊版</option><option value="v2211">v1.221.1</option><option value="improved" selected>改善版</option></select></label>
+                  <p class="rule-hint">同步切換桌面便條、提示詞、文字片段及浮動工具列的外觀。內容與快捷鍵不變。</p>
                   <label class="field"><span>工具列寬度不足時</span><select id="settings-floating-overflow"><option value="fit">收進更多工具</option><option value="scroll">水平捲動（極窄時收進更多）</option></select></label>
                   <label class="field"><span>新增與匯入快捷動作的開啟位置</span><select id="settings-floating-quick-mode"><option value="popup">浮動工具旁的獨立彈出表單</option><option value="main">主視窗</option></select></label><label class="check-row"><input id="settings-capture-keep-values" type="checkbox"><span>快捷表單連續新增時，預設保留欄位與標籤（名稱與筆記清空）</span></label>
                   <label class="check-row"><input id="settings-floating-keep-quick" type="checkbox"><span>快捷動作轉到主視窗後，保留浮動工具（已置頂時一律保留）</span></label>
@@ -2059,6 +2061,8 @@
                 </section>
                 <form id="sticker-settings-form" class="settings-card">
                   <h2>外觀與釘選來源</h2>
+                  <label class="field"><span>文字與浮動工具介面</span><select id="sticker-design" data-design-select><option value="legacy">舊版</option><option value="v2211">v1.221.1</option><option value="improved" selected>改善版</option></select></label>
+                  <p class="rule-hint">切換介面立即生效。舊版使用直角，另外兩種介面分別記住圓角。其他調整請按「儲存便條設定」。</p>
                   <div id="sticker-demo">
                     <div class="sticker-demo-actions"><strong>便條預覽</strong><button id="sticker-demo-toggle" class="btn btn-secondary" type="button" aria-expanded="true" aria-controls="sticker-demo-content">預覽收合</button></div>
                     <div id="sticker-demo-surface" aria-hidden="true">
@@ -2076,7 +2080,7 @@
                   <label class="field"><span>內容背景色</span><input id="sticker-settings-color" type="color" value="#ffffff"></label>
                   <label class="field"><span>標題列顏色</span><input id="sticker-settings-header-color" type="color" value="#d5eaf8"></label>
                   <label class="field"><span>失去焦點時的不透明度（%）</span><input id="sticker-settings-opacity" type="number" min="40" max="100" value="100" required></label>
-                  <label class="field"><span>外框圓角</span><select id="sticker-settings-radius"><option value="0">0 px（直角）</option><option value="4">4 px</option><option value="6">6 px</option><option value="8">8 px（預設）</option></select></label>
+                  <label class="field"><span>外框圓角</span><select id="sticker-settings-radius"><option value="0">0 px（直角）</option><option value="4">4 px</option><option value="6">6 px</option><option value="8">8 px</option></select></label>
                   <div class="sticker-corners" role="group" aria-label="比較外框圓角">
                     <button class="btn" type="button" data-corner="0">0 px</button><button class="btn" type="button" data-corner="4">4 px</button>
                     <button class="btn" type="button" data-corner="6">6 px</button><button class="btn" type="button" data-corner="8">8 px</button>

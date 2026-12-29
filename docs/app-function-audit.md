@@ -1,8 +1,8 @@
 # 應用程式功能與模組盤點
 
-版本：v1.221.1。以 `npm run audit:functions` 重新產生。
+版本：v1.221.2。以 `npm run audit:functions` 重新產生。
 
-讀取 src 全部 399 個 JS／HTML／CSS 檔案；核對 17 個頁面、7 個工具入口、31 項功能導覽與 255 個介面／桌面偏好。
+讀取 src 全部 400 個 JS／HTML／CSS 檔案；核對 17 個頁面、7 個工具入口、31 項功能導覽與 256 個介面／桌面偏好。
 
 ## 盤點與整合結果
 
@@ -99,7 +99,7 @@
 | [launch-navigation.js](../src/launch-navigation.js) | `itemArguments`、`launchArguments`、`launchTarget` |
 | [list-pagination.js](../src/list-pagination.js) | `paginate` |
 | [location-options.js](../src/location-options.js) | 宣告、設定或共用模型 |
-| [main.js](../src/main.js) | `actOnTool`、`actionBinding`、`actionBindings`、`applyMainBounds`、`bounded`、`bytes`、`captureController`、`checkSnippetShortcuts`、`checkTool`、`chooseCaptureSheet`、`closeFloatingMenu`、`closeSnippetPicker`、`completeShellHandoff`、`configureDesktop`、`configuredQuick`、`confirmBatch`、`confirmTrackedBatch`、`confirmTrackedTrash`、`confirmTrash`、`copyLaunchItem`、`createSnippetPicker`、`createWindow`、`deliverLaunch`、`draftNavigate`、`draftNotes`、`dropCapture`、`endShortcutRecording`、`fileOperation`、`finishRenameJob`、`floatingAction`、`floatingSearchController`、`floatingTags`、`focusMain`、`go`、`handle`、`hideFloating`、`historyFile`、`invalidateNotesImport`、`invalidateSharedImport`、`isSnippetMenu`、`item`、`journal`、`keepFloatingAfterQuick`、`launchFloatingCommand`、`launchWithShell`、`log`、`logSnippetShortcutStatus`、`loggedInvocation`、`menuLabel`、`monitorException`、`move`、`navigateWorkspace`、`newWorkspaceMaster`、`notesChanged`、`notesStore`、`notifyFavorites`、`onError`、`openBrowserSnippet`、`openDrafts`、`openFavorite`、`openInMainWindow`、`openMainTool`、`openParameterPicker`、`openPromptBuilder`、`openQuickSearch`、`openQuickToolMenu`、`openSettings`、`openSnippetSelection`、`openToolOverlay`、`outputDialog`、`overflowMenu`、`overlayAction`、`parameterMenuLabel`、`performMovePlan`、`popupFloatingMenu`、`preparePasteWorker`、`quote`、`readHistory`、`receiveFavorites`、`recoverFloatingPins`、`refreshSnippetShortcuts`、`registerShortcut`、`rememberAuxSize`、`renameProgress`、`reportFloatingBatch`、`reportSnippetPasteFailure`、`resolve`、`resolveTrackingLaunch`、`restoreDesktopStickers`、`runShortcutQuickAction`、`saveHistory`、`saveToolLayout`、`saveWorkspaceRecord`、`searchLocalData`、`secureWindow`、`send`、`sendDraftSelection`、`shareIdle`、`shellHandoffActive`、`showCategories`、`showFloating`、`showMonth`、`showStickerMenu`、`showTagMenu`、`showToolRows`、`snippetInboxFolder`、`snippetMenuGroups`、`snippetPickerParameters`、`snippetPickerRow`、`startApp`、`stickerMenuItems`、`syncFavoriteMoves`、`toggle`、`toolsChanged`、`toolsStore`、`trackingChanged`、`undoJournalOperation`、`updateSharedNotification`、`validatedLinkPaths`、`workspaceAttachmentSheet`、`workspaceImages` |
+| [main.js](../src/main.js) | `actOnTool`、`actionBinding`、`actionBindings`、`applyMainBounds`、`bounded`、`bytes`、`captureController`、`checkSnippetShortcuts`、`checkTool`、`chooseCaptureSheet`、`closeFloatingMenu`、`closeSnippetPicker`、`completeShellHandoff`、`configureDesktop`、`configuredQuick`、`confirmBatch`、`confirmTrackedBatch`、`confirmTrackedTrash`、`confirmTrash`、`copyLaunchItem`、`createSnippetPicker`、`createWindow`、`deliverLaunch`、`draftNavigate`、`draftNotes`、`dropCapture`、`endShortcutRecording`、`fileOperation`、`finishRenameJob`、`floatingAction`、`floatingSearchController`、`floatingTags`、`focusMain`、`go`、`handle`、`hideFloating`、`historyFile`、`icon`、`invalidateNotesImport`、`invalidateSharedImport`、`isSnippetMenu`、`item`、`journal`、`keepFloatingAfterQuick`、`launchFloatingCommand`、`launchWithShell`、`log`、`logSnippetShortcutStatus`、`loggedInvocation`、`menuLabel`、`monitorException`、`move`、`navigateWorkspace`、`newWorkspaceMaster`、`notesChanged`、`notesStore`、`notifyFavorites`、`onError`、`openBrowserSnippet`、`openDrafts`、`openFavorite`、`openInMainWindow`、`openMainTool`、`openParameterPicker`、`openPromptBuilder`、`openQuickSearch`、`openQuickToolMenu`、`openSettings`、`openSnippetSelection`、`openToolOverlay`、`outputDialog`、`overflowMenu`、`overlayAction`、`parameterMenuLabel`、`performMovePlan`、`popupFloatingMenu`、`preparePasteWorker`、`quote`、`readHistory`、`receiveFavorites`、`recoverFloatingPins`、`refreshSnippetShortcuts`、`registerShortcut`、`rememberAuxSize`、`renameProgress`、`reportFloatingBatch`、`reportSnippetPasteFailure`、`resolve`、`resolveTrackingLaunch`、`restoreDesktopStickers`、`runShortcutQuickAction`、`saveHistory`、`saveToolLayout`、`saveWorkspaceRecord`、`searchLocalData`、`secureWindow`、`send`、`sendDraftSelection`、`shareIdle`、`shellHandoffActive`、`showCategories`、`showFloating`、`showMonth`、`showStickerMenu`、`showTagMenu`、`showToolRows`、`snippetInboxFolder`、`snippetMenuGroups`、`snippetPickerParameters`、`snippetPickerRow`、`startApp`、`stickerMenuItems`、`syncFavoriteMoves`、`toggle`、`toolsChanged`、`toolsStore`、`trackingChanged`、`undoJournalOperation`、`updateSharedNotification`、`validatedLinkPaths`、`workspaceAttachmentSheet`、`workspaceImages` |
 | [menu-dismiss.js](../src/menu-dismiss.js) | `closeOutside` |
 | [navigation-model.js](../src/navigation-model.js) | `known`、`normalize`、`normalizeTarget` |
 | [navigation-settings.js](../src/navigation-settings.js) | `mount`、`render` |
@@ -117,12 +117,12 @@
 | [prompt-builder-model.js](../src/prompt-builder-model.js) | `addDevelopmentChecklist`、`applyPreset`、`applyTemplate`、`backup`、`bullets`、`changeLanguage`、`defaultState`、`generate`、`gitBase`、`gitUrl`、`isGroupOpen`、`normalize`、`normalizeAppearance`、`normalizeGitUrl`、`normalizeLibrary`、`normalizeViewGroups`、`readBackup`、`rememberableGitUrl`、`selected`、`setupOnly`、`templateState`、`validBackground`、`viewSize` |
 | [prompt-builder-preload.js](../src/prompt-builder-preload.js) | `invoke` |
 | [prompt-builder-store.js](../src/prompt-builder-store.js) | `apply`、`create`、`flush`、`hydrate`、`persist`、`publish`、`replace`、`saveDraft`、`saveLocal` |
-| [prompt-builder-ui.js](../src/prompt-builder-ui.js) | `$`、`appendField`、`applySelectedTemplate`、`button`、`chooseDelivery`、`chooseFile`、`closePanel`、`copy`、`describeImpact`、`describeTemplate`、`edit`、`editDelivery`、`focusEditor`、`legacyBackup`、`loadRules`、`mount`、`notice`、`pane`、`pasteRequirements`、`received`、`refresh`、`refreshGitMemory`、`refreshRules`、`renderDraft`、`renderLibrary`、`renderOptions`、`run`、`saveCurrentTemplate`、`saveGitMemory`、`selectedTemplate`、`setCurrent`、`switchEditorPreview`、`sync`、`syncGroups`、`toggleGroup`、`trackSection`、`usePreset` |
+| [prompt-builder-ui.js](../src/prompt-builder-ui.js) | `$`、`appendField`、`applySelectedTemplate`、`button`、`chooseDelivery`、`chooseFile`、`closePanel`、`copy`、`describeImpact`、`describeTemplate`、`docked`、`edit`、`editDelivery`、`editorTop`、`failed`、`focusEditor`、`initialise`、`legacyBackup`、`loadRules`、`mount`、`notice`、`pane`、`pasteRequirements`、`received`、`refresh`、`refreshGitMemory`、`refreshRules`、`renderDraft`、`renderLibrary`、`renderOptions`、`run`、`saveCurrentTemplate`、`saveGitMemory`、`selectedTemplate`、`setCurrent`、`switchEditorPreview`、`sync`、`syncGroups`、`toggleGroup`、`trackSection`、`usePreset` |
 | [prompt-builder-view.js](../src/prompt-builder-view.js) | 宣告、設定或共用模型 |
 | [prompt-builder.css](../src/prompt-builder.css) | 版面、主題與互動狀態樣式 |
 | [prompt-builder.html](../src/prompt-builder.html) | 視窗／頁面結構及本機資源引用 |
 | [prompt-builder.js](../src/prompt-builder.js) | `broadcast`、`checkText`、`close`、`dataStore`、`defaults`、`open`、`readRule`、`register`、`renderPromptHtml`、`resetSize`、`rulesFor`、`send` |
-| [prompt-library.js](../src/prompt-library.js) | `filter`、`mount`、`select` |
+| [prompt-library.js](../src/prompt-library.js) | `$`、`decorate`、`display`、`filter`、`icon`、`make`、`mount`、`reset`、`select`、`update` |
 | [quick-actions-model.js](../src/quick-actions-model.js) | `displayOptions`、`entry`、`form`、`normalize` |
 | [quick-actions-settings.js](../src/quick-actions-settings.js) | `$`、`actionButton`、`actionPending`、`appendOptions`、`displayFields`、`dropOptions`、`edit`、`fields`、`filterActions`、`formFields`、`init`、`masters`、`move`、`node`、`persist`、`refresh`、`render`、`renderTagChecks`、`sheet` |
 | [record-browser.css](../src/record-browser.css) | 版面、主題與互動狀態樣式 |
@@ -140,7 +140,7 @@
 | [smart-preview-ui.js](../src/smart-preview-ui.js) | `btn`、`call`、`check`、`choose`、`draw`、`el`、`failure`、`find`、`jump`、`locate`、`modal`、`move`、`notice`、`open`、`paint`、`preferences`、`reader`、`route`、`row`、`save`、`select`、`settings`、`shell`、`shortcut`、`zoom` |
 | [smart-preview.css](../src/smart-preview.css) | 版面、主題與互動狀態樣式 |
 | [smart-preview.js](../src/smart-preview.js) | `candidate`、`classify`、`editorLocations`、`openEditor`、`readInline`、`request`、`route`、`signedCode`、`verifiedEditor` |
-| [sticker-settings.js](../src/sticker-settings.js) | `$`、`choices`、`enabled`、`field`、`init`、`palette`、`pin`、`pinTag`、`preview`、`refresh`、`renderCounts`、`renderHeader`、`status`、`sync` |
+| [sticker-settings.js](../src/sticker-settings.js) | `$`、`choices`、`design`、`enabled`、`field`、`init`、`palette`、`pin`、`pinTag`、`preview`、`refresh`、`renderCounts`、`renderHeader`、`status`、`sync`、`updateDesign` |
 | [studio-find.js](../src/studio-find.js) | `focus`、`schedule`、`target`、`update`、`visible` |
 | [studio-layout.css](../src/studio-layout.css) | 版面、主題與互動狀態樣式 |
 | [studio-pages.js](../src/studio-pages.js) | `config`、`pins`、`preferredTool`、`route`、`unique` |
@@ -166,7 +166,7 @@
 | [web-link-model.js](../src/web-link-model.js) | `links`、`normalize`、`valid` |
 | [workflow-guide-model.js](../src/workflow-guide-model.js) | 宣告、設定或共用模型 |
 | [workflow-hub.css](../src/workflow-hub.css) | 版面、主題與互動狀態樣式 |
-| [workflow-hub.js](../src/workflow-hub.js) | `args`、`button`、`canLeave`、`chosen`、`detail`、`discardChanges`、`disclosure`、`doc`、`el`、`explanations`、`fields`、`filterRecords`、`go`、`input`、`invalidate`、`isVisible`、`message`、`mount`、`ocr`、`open`、`openModal`、`output`、`paint`、`present`、`render`、`renderGuide`、`requestClose`、`rules`、`run`、`scan`、`section`、`select`、`selectionContext`、`sheets`、`showDetails`、`snippets`、`sourceTools`、`syncRecord`、`trackEditor`、`watch` |
+| [workflow-hub.js](../src/workflow-hub.js) | `args`、`button`、`canLeave`、`chosen`、`clearFooter`、`constrain`、`detail`、`discardChanges`、`disclosure`、`doc`、`el`、`explanations`、`fields`、`filterRecords`、`go`、`input`、`invalidate`、`isVisible`、`message`、`mount`、`ocr`、`open`、`openModal`、`output`、`paint`、`present`、`render`、`renderGuide`、`requestClose`、`rules`、`run`、`scan`、`section`、`select`、`selectionContext`、`sheets`、`showDetails`、`snippets`、`sourceTools`、`syncRecord`、`trackEditor`、`watch` |
 | [workflow-ipc.js](../src/workflow-ipc.js) | `ensure`、`registerWorkflow` |
 | [workflow-model.js](../src/workflow-model.js) | `condition`、`definition`、`evaluate`、`evaluateNode`、`expand`、`id`、`ids`、`legacyRule`、`matches`、`needsParameterForm`、`parameters`、`prepare`、`text`、`values` |
 | [workflow-service.js](../src/workflow-service.js) | `constructor`、`remember`、`select`、`selection`、`snippet`、`snippetFields`、`state`、`take`、`token` |
@@ -324,11 +324,12 @@
 | [floating-capture.html](../src/floating-capture.html) | 視窗／頁面結構及本機資源引用 |
 | [floating-capture.js](../src/floating-capture.js) | `addAttachments`、`assertAvailable`、`captureBounds`、`checkedPaths`、`choose`、`clearAttachments`、`close`、`commit`、`constructor`、`data`、`destroy`、`key`、`open`、`owns`、`pathsUnchanged`、`preview`、`save`、`target` |
 | [floating-clipboard-ui.js](../src/floating-clipboard-ui.js) | `button`、`dismiss`、`dispose`、`mount`、`node`、`refresh`、`render` |
-| [floating-commands.js](../src/floating-commands.js) | `directory`、`initial` |
+| [floating-commands.js](../src/floating-commands.js) | `directory`、`initial`、`sections` |
 | [floating-date-settings.js](../src/floating-date-settings.js) | `$`、`apply`、`changed`、`control`、`field`、`init`、`load`、`node`、`render`、`status` |
 | [floating-displays.js](../src/floating-displays.js) | `close`、`recover` |
 | [floating-header.js](../src/floating-header.js) | `control`、`finish`、`init`、`menu`、`move`、`queue` |
 | [floating-main-tool.js](../src/floating-main-tool.js) | 宣告、設定或共用模型 |
+| [floating-menu-icons.js](../src/floating-menu-icons.js) | `menuIcon` |
 | [floating-menu.js](../src/floating-menu.js) | `activeFor`、`bind`、`close`、`closeAndWait`、`done`、`release` |
 | [floating-pin.js](../src/floating-pin.js) | `failed`、`refresh`、`reloadCrashedRenderer`、`rendererGone` |
 | [floating-tag-menu.js](../src/floating-tag-menu.js) | `entry`、`escape`、`tagListMenu`、`tagMenu` |
@@ -343,11 +344,11 @@
 | [floating-workspace.js](../src/floating-workspace.js) | `createClipboardHistory` |
 | [floating.css](../src/floating.css) | 版面、主題與互動狀態樣式 |
 | [floating.html](../src/floating.html) | 視窗／頁面結構及本機資源引用 |
-| [floating.js](../src/floating.js) | `$`、`anchor`、`edges`、`isFileDrag`、`measure`、`notify`、`render`、`renderOpacity`、`report`、`run`、`shown` |
+| [floating.js](../src/floating.js) | `$`、`active`、`anchor`、`edges`、`isFileDrag`、`measure`、`notify`、`render`、`renderOpacity`、`report`、`run`、`shown` |
 | [global-shortcuts.js](../src/global-shortcuts.js) | `fromEvent`、`normalize`、`validatePair` |
 | [layout-editor.js](../src/layout-editor.js) | `bind`、`main` |
 | [log-sticker-preload.js](../src/log-sticker-preload.js) | 宣告、設定或共用模型 |
-| [log-sticker-ui.js](../src/log-sticker-ui.js) | `addDraftAttachment`、`adoptDraft`、`args`、`attachmentContext`、`attachmentGesture`、`attachmentIcon`、`draftCanAttach`、`draftDirty`、`draftLength`、`draftStatus`、`error`、`fileCell`、`filterAttachments`、`finishClose`、`finishDrag`、`flushDraft`、`headerAction`、`imageArgs`、`linkButton`、`locate`、`moveDrag`、`normalizeLines`、`open`、`openHeaderMenu`、`queueDraft`、`render`、`renderAttachments`、`renderImages`、`report`、`show`、`text`、`toggle`、`toggleAt` |
+| [log-sticker-ui.js](../src/log-sticker-ui.js) | `addDraftAttachment`、`adoptDraft`、`args`、`attachmentContext`、`attachmentGesture`、`attachmentIcon`、`draftCanAttach`、`draftDirty`、`draftLength`、`draftStatus`、`error`、`fileCell`、`filterAttachments`、`findAttachments`、`finishClose`、`finishDrag`、`flushDraft`、`headerAction`、`imageArgs`、`linkButton`、`locate`、`moveDrag`、`normalizeLines`、`open`、`openHeaderMenu`、`queueDraft`、`render`、`renderAttachments`、`renderImages`、`report`、`show`、`smallList`、`text`、`toggle`、`toggleAt` |
 | [log-sticker.css](../src/log-sticker.css) | 版面、主題與互動狀態樣式 |
 | [log-sticker.html](../src/log-sticker.html) | 視窗／頁面結構及本機資源引用 |
 | [log-stickers.js](../src/log-stickers.js) | `applyOpacity`、`bounds`、`checkpoint`、`clear`、`close`、`constructor`、`currentBounds`、`drag`、`loadLayout`、`open`、`owner`、`payload`、`persist`、`recover`、`refresh`、`remember`、`resize`、`restoreOnStartup`、`reveal`、`scheduleOpacity`、`setAllCollapsed`、`setCollapsed`、`setHidden`、`show`、`showAll`、`syncOpacity`、`syncTopmost`、`toggle`、`updateCorners`、`visibleCount` |
@@ -362,7 +363,7 @@
 | [settings-layout.js](../src/settings-layout.js) | `clamp`、`fold`、`mount`、`paint`、`rail`、`read`、`remember`、`reset`、`save`、`status`、`width` |
 | [settings-model.js](../src/settings-model.js) | `applyRoot`、`comparisonPatch`、`entries`、`load`、`normalize`、`readLast`、`readLayout`、`readTables` |
 | [settings-workbench.js](../src/settings-workbench.js) | `$`、`add`、`category`、`clear`、`create`、`inCategory`、`reveal`、`search` |
-| [settings.js](../src/settings.js) | `$`、`checkPackage`、`compareField`、`draw`、`el`、`filter`、`init`、`initInfo`、`loginMessage`、`readLogin`、`refreshInfo`、`refreshTagOptions`、`releaseCard`、`renderTags`、`requestReset`、`reveal`、`save`、`saveNative`、`showReleaseHistory`、`showToolDirectory`、`status`、`syncComparePreferences`、`syncControls`、`syncLogin`、`syncNative`、`update` |
+| [settings.js](../src/settings.js) | `$`、`applyToolDesign`、`checkPackage`、`compareField`、`draw`、`el`、`filter`、`init`、`initInfo`、`loginMessage`、`readLogin`、`refreshInfo`、`refreshTagOptions`、`releaseCard`、`renderTags`、`requestReset`、`reveal`、`save`、`saveNative`、`showReleaseHistory`、`showToolDirectory`、`status`、`syncComparePreferences`、`syncControls`、`syncLogin`、`syncNative`、`update` |
 | [shortcut-controls.js](../src/shortcut-controls.js) | `bind`、`capture`、`set` |
 | [shortcut-inventory-model.js](../src/shortcut-inventory-model.js) | `assertGlobal`、`canonical`、`conflicts`、`overlap`、`rows` |
 | [shortcut-menu-trigger.js](../src/shortcut-menu-trigger.js) | `abort`、`close`、`finish`、`input` |

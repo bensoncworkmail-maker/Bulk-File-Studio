@@ -335,7 +335,9 @@ test('desktop attachment filtering keeps original index, revision, location and 
  const document=documentFromHTML(fs.readFileSync(require.resolve('../src/log-sticker.html'),'utf8'));
  const $=id=>document.getElementById(id);
  const links=[{kind:'url',label:'project'},...Array.from({length:4},(_,i)=>({kind:'file',label:'sample-'+i,location:'hidden-path',ref:50+i}))];
- const data={heading:'工作',title:'核對',links,version:9,notes:'',fields:[],showAttachmentLocation:false,showAttachmentName:true};
+ let keyboard;
+ document.addEventListener=(event,fn)=>{if(event==='keydown')keyboard=fn;};
+ const data={design:'v2211',heading:'工作',title:'核對',links,version:9,notes:'',fields:[],showAttachmentLocation:false,showAttachmentName:true};
  const calls=[];
  let render;
  const window={logSticker:{get:async()=>data,onChanged:f=>render=f,onError(){},openLink:async(...args)=>calls.push(args)}};
@@ -358,6 +360,15 @@ test('desktop attachment filtering keeps original index, revision, location and 
  assert.ok($('attachment-icons').children[0].hidden);
  await search.dispatch('keydown',{key:'Escape'});
  assert.equal($('attachment-matches').textContent,'4 / 4');
+ render({...data,design:'improved'});
+ assert.equal($('attachment-tools').hidden,true);
+ keyboard({ctrlKey:true,key:'f',preventDefault(){}});
+ assert.equal($('attachment-tools').hidden,false);
+ await search.dispatch('keydown',{key:'Escape'});
+ assert.equal($('attachment-tools').hidden,true);
+ render({...data,design:'improved',links:[...links,...links.slice(1)]});
+ assert.equal($('attachment-tools').hidden,false);
+ assert.equal($('attachment-matches').textContent,'8 / 8');
  render({...data,showAttachmentName:false});
  assert.equal($('attachment-tools').hidden,true);
 });

@@ -211,7 +211,23 @@
       select.value=selected;
     };
     $('settings-floating-search-forget').addEventListener('click',()=>saveNative({floatingSearchLastState:null}));
-    const syncNative=values=>{nativeValues=values;renderTags();$('settings-floating-opacity-value').textContent=values.floatingOpacity+'%';for(const [key,id] of Object.entries(nativeControls)){if(key==='floatingCollapsedWidth'&&editingWidth)continue;if(typeof values[key]==='boolean')$(id).checked=values[key];else $(id).value=window.globalShortcutModel.KEYS.includes(key)?window.globalShortcutModel.display(values[key]):values[key];}if(values.shortcutWarning){$('desktop-settings-status').textContent=values.shortcutWarning;$('desktop-shell-status').textContent=values.shortcutWarning;}};
+    function applyToolDesign(value){
+      const root=document.documentElement;
+      const design=value||'improved';
+      for(const el of document.querySelectorAll?.('[data-design-select]')||[])el.value=design;
+      if(root.dataset.toolDesign===design)return;
+      root.dataset.toolDesign=design;
+      document.dispatchEvent?.(new CustomEvent('tool-design-change',{detail:design}));
+    }
+    document.addEventListener?.('change',async event=>{
+      const input=event.target;
+      if(!input.matches?.('[data-design-select]'))return;
+      input.disabled=true;
+      try{const result=await window.desktopAPI.configure({toolDesign:input.value});syncNative(result.settings);}
+      catch(e){applyToolDesign(nativeValues?.toolDesign);callbacks.showFailure('無法切換工具介面',e);}
+      finally{input.disabled=false;}
+    });
+    const syncNative=values=>{applyToolDesign(values.toolDesign);nativeValues=values;renderTags();$('settings-floating-opacity-value').textContent=values.floatingOpacity+'%';for(const [key,id] of Object.entries(nativeControls)){if(key==='floatingCollapsedWidth'&&editingWidth)continue;if(typeof values[key]==='boolean')$(id).checked=values[key];else $(id).value=window.globalShortcutModel.KEYS.includes(key)?window.globalShortcutModel.display(values[key]):values[key];}if(values.shortcutWarning){$('desktop-settings-status').textContent=values.shortcutWarning;$('desktop-shell-status').textContent=values.shortcutWarning;}};
     window.desktopAPI.get().then(syncNative).catch(e=>{$('desktop-settings-status').textContent=String(e.message||e);});
     const refreshTagOptions=()=>window.desktopAPI.floatingTagOptions().then(tags=>{availableTags=tags;renderTags();}).catch(e=>{$('desktop-settings-status').textContent=String(e.message||e);});refreshTagOptions();window.favoritesAPI.onChanged(refreshTagOptions);
     window.desktopAPI.onChanged(result=>{if(result.settings)syncNative(result.settings);$('desktop-settings-status').textContent=result.error||result.warning||'視窗與浮動工具設定已儲存';$('desktop-shell-status').textContent=result.error||result.warning||'設定已儲存';});

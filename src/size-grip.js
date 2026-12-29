@@ -20,7 +20,7 @@
  }
  grip.addEventListener('pointerdown',event=>{
   if(event.button!==0||!event.isPrimary)return;
-  event.preventDefault();grip.focus();
+  event.preventDefault();
   drag={id:event.pointerId,x:event.screenX,y:event.screenY};
   grip.setPointerCapture(event.pointerId);
  });

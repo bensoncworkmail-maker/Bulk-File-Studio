@@ -5,6 +5,8 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 原始基準 · v1.207.5 · 2026-12-22 · bb5436645f
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
+[桌面便條及文字工具 v1.221.2](TEXT_DESKTOP_2212.md) · 依 UI01～UI130 核對三種設計、首次顯示、欄位記憶及原生視窗。Windows 分別讀取區域、用戶區及 DWM 資訊。實際陰影依桌面設定複核。
+
 [文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · 依 UX01～UX125 檢查兩欄捲動、窄幅收納、草稿副本、尺寸及偏好。檢查三種縮放和三種主題。外部貼上、Windows 邊框及跨螢幕位置需實機確認。
 
 [浮動工具及桌面整合 v1.221.0](DESKTOP_TOOLS_2210.md) · 同時開啟日曆、草稿和便條。切換固定與置頂，收合後拖到另一個螢幕再展開。檢查快捷表單確認、搜尋篩選、附件索引、剪貼簿清空取消及設定待套用提示。獨立測試使用暫存資料。

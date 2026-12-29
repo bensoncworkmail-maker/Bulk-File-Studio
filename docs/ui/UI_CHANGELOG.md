@@ -8,6 +8,16 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-29|v1.221.2|snippets|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UI101～UI103 工具按鈕、快速新增入口。|[桌面便條及文字工具 v1.221.2](TEXT_DESKTOP_2212.md) · PR #201|
+|2026-12-29|v1.221.2|prompt-builder|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UI46～UI85 首次載入、三種導覽和即時預覽。|[桌面便條及文字工具 v1.221.2](TEXT_DESKTOP_2212.md) · PR #201|
+|2026-12-29|v1.221.2|settings-tab-floating|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UI116～UI130 工具介面即時切換，保留快捷動作。|[桌面便條及文字工具 v1.221.2](TEXT_DESKTOP_2212.md) · PR #201|
+|2026-12-29|v1.221.2|settings-tab-stickers|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UI116～UI130 三種外觀及獨立圓角偏好。|[桌面便條及文字工具 v1.221.2](TEXT_DESKTOP_2212.md) · PR #201|
+|2026-12-29|v1.221.2|floating-capture.html|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UI36～UI45 右下角尺寸調整及鍵盤焦點。|[桌面便條及文字工具 v1.221.2](TEXT_DESKTOP_2212.md) · PR #201|
+|2026-12-29|v1.221.2|floating-tool-panel.html|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UI36～UI45 滑鼠調整尺寸保留輸入焦點。|[桌面便條及文字工具 v1.221.2](TEXT_DESKTOP_2212.md) · PR #201|
+|2026-12-29|v1.221.2|floating.html|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UI86～UI100 工具列狀態與原生選單分組。|[桌面便條及文字工具 v1.221.2](TEXT_DESKTOP_2212.md) · PR #201|
+|2026-12-29|v1.221.2|log-sticker.html|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UI01～UI45 便條標題、附件搜尋及原生裁切驗證。|[桌面便條及文字工具 v1.221.2](TEXT_DESKTOP_2212.md) · PR #201|
+|2026-12-29|v1.221.2|tool-overlay.html|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UI36～UI45 共用尺寸握把與收合行為。|[桌面便條及文字工具 v1.221.2](TEXT_DESKTOP_2212.md) · PR #201|
+|2026-12-29|v1.221.2|tool/parameters|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UI104～UI115 參數篩選、預覽及統一操作區。|[桌面便條及文字工具 v1.221.2](TEXT_DESKTOP_2212.md) · PR #201|
 |2026-12-29|v1.221.1|floating-capture.html、floating-tool-panel.html、tool-overlay.html、log-sticker.html|DS19、DS20、DS36、DS55、DS56、DS65|UX66～UX69 修正 Windows 尺寸偏移。方向鍵與拖曳傳遞相對位移，由原生視窗依工作區及尺寸上下限調整，避免重複計算視窗外框。125% 縮放時保留每一軸的上次要求值，視窗尺寸或螢幕變動後再校準。|[文字及浮動工具驗收](TEXT_DESKTOP_2211.md) · PR #201|
 |2026-12-29|v1.221.1|favorites|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UX91～UX99 工作區收藏詳情以圖釘標示便條。|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|
 |2026-12-29|v1.221.1|notes|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UX91～UX99 只同步紀錄選單的便條圖示，保留凍結基準。|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|

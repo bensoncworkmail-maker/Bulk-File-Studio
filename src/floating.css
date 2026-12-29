@@ -114,3 +114,16 @@ button[aria-busy="true"] { cursor: progress; background: var(--button) !importan
 #mini-rail button.condensed::before{content:attr(data-symbol);font-size:15px}
 #mini-header .mini-grip{width:9px;height:16px;flex:none;background:radial-gradient(circle,currentColor 1px,transparent 1.4px) 0 0/4px 5px;opacity:.48}
 @media(max-width:130px){#mini-header .mini-grip{display:none}#mini-menu{width:26px}}
+
+:root[data-design=legacy] #mini-quick-actions button{border-color:var(--border);background:var(--button)}
+:root[data-design=improved] #mini-header{border-radius:8px}
+:root[data-design=improved] #mini-header button{border-radius:6px}
+:root[data-design=improved] #mini-quick-actions button[data-open=true]{
+ color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+:root[data-design=improved] #mini-header button:not(:disabled):active{background:var(--accent);color:var(--surface)}
+:root[data-design=improved] #mini-menu{position:relative}
+:root[data-design=improved] #mini-menu::before{
+ content:'';position:absolute;left:-2px;top:5px;bottom:5px;border-left:1px solid var(--border)}
+:root[data-design=improved] #mini-focus[aria-pressed=false]{color:var(--ink);background:var(--button);border-color:transparent}
+:root[data-design=improved] #mini-focus[aria-pressed=false]:hover{color:var(--accent)}
+@media(forced-colors:active){#mini-quick-actions button[data-open=true]{text-decoration:underline}}

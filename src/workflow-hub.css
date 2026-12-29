@@ -66,3 +66,30 @@
 
 #workflow-tool-dialog:has(.workflow-snippet-grid)>.modal-buttons{display:flex;justify-content:flex-end}
 #workflow-tool-dialog:has(.workflow-snippet-grid) #workflow-tool-close{flex:0 0 auto;width:auto;min-width:88px}
+
+/* Keep actions within the modal and let the content scroll independently. */
+#workflow-tool-dialog.parameter-compact[open]{
+ display:flex;flex-direction:column;width:min(930px,94vw);padding:22px 24px 16px;overflow:hidden}
+.parameter-compact #productivity-parameters{min-height:0;overflow:auto;padding-inline:3px 6px}
+.parameter-compact #workflow-content{padding:0;gap:9px}
+.parameter-compact #workflow-heading{margin:0 0 5px}
+.parameter-compact .workflow-body{min-height:0;overflow:visible}
+.parameter-compact .workflow-guide{margin-block:0 10px}
+.parameter-compact .workflow-snippet-grid textarea[readonly]{min-height:124px;max-height:40vh;resize:vertical}
+.parameter-compact .workflow-snippet-grid label.workflow-template-toggle{
+ display:flex;flex-direction:row;align-items:center;margin:0 0 12px;gap:8px;cursor:pointer}
+.parameter-compact .workflow-template-toggle input{width:auto;margin:0;accent-color:var(--accent)}
+#workflow-tool-dialog.parameter-compact>.modal-buttons{
+ gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:12px 0 0;
+ padding:13px 10px 3px 2px;border-top:1px solid var(--line)}
+#workflow-tool-dialog.parameter-compact .productivity-actions{
+ display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin:0 0 0 auto}
+#workflow-tool-dialog.parameter-compact .productivity-actions button{width:auto;flex:none}
+@media(max-width:620px),(max-height:470px){
+ #workflow-tool-dialog.parameter-compact[open]{padding:12px 10px;overflow:auto}
+ .parameter-compact #productivity-parameters{overflow:visible;flex:none}
+}
+
+#workflow-tool-dialog.parameter-compact #workflow-content>.toolbox-steps[hidden],
+#workflow-tool-dialog.parameter-compact #workflow-content>.workflow-intro[hidden],
+#workflow-tool-dialog.parameter-compact #workflow-content>p:empty{display:none}

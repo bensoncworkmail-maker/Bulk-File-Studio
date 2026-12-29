@@ -97,7 +97,7 @@ function markdown(value){
  return out.join('');
 }
 function newHeaderActions(){
-return '<div class="clusterMain flex">'+B('templates','param','參數範本','ghost secLabel','選擇片段及預覽代入結果')+'<div class="miniCluster">'+X('log','clock','操作紀錄','secLabel')+X('more','more','更多操作')+'</div><span class="split"></span><div class="splitAdd flex">'+B('new','plus','新增片段','primary')+X('newOptions','down','其他新增方式','primary')+'</div></div>'
+return '<div class="clusterMain flex">'+B('templates','param','參數範本','ghost secLabel','選擇片段及預覽代入結果')+B('legacyCapture','plus','快速新增','ghost legacyCapture','快速新增')+'<div class="miniCluster">'+X('log','clock','操作紀錄','secLabel')+X('more','more','更多操作')+'</div><span class="split"></span><div class="splitAdd flex">'+B('new','plus','新增片段','primary')+X('newOptions','down','其他新增方式','primary')+'</div></div>'
 }
 function render(){
 let sy=$('sideList')?.scrollTop||0,ry=$('rows')?.scrollTop||0;
@@ -335,7 +335,7 @@ case 'mergeRaw':copyText(merged.body,mergeRows.map(x=>x.id));break;
 case 'deleteAll':del(ids);break;
 case 'class':case 'singleClass':tempIds=v?[v]:ids;modal('移動 '+tempIds.length+' 個片段','<label>目標分類<input maxlength="60" id="newClass" list="listCat" placeholder="空白代表未分類"></label><datalist id="listCat">'+opt(cats)+'</datalist>',B('close','','取消')+B('move','','套用分類','primary'));break;
 case 'move':{let c=$('newClass').value.trim();if(scopes.includes(c))return toast('請使用其他名稱');backup();if(c&&!cats.includes(c))cats.push(c);for(let i of tempIds)for(let item of [by(i),draft[i]])if(item)item.cat=c;closeDlg();log('移動 '+tempIds.length+' 項');switchScope(c||'未分類');break}
-case 'capture':capture();break;
+case 'legacyCapture':case 'capture':capture();break;
 case 'templates':{
  const selected=by(id);
  if(draft[id])return toast('請先儲存片段，或在草稿的「填寫參數」分頁預覽。');

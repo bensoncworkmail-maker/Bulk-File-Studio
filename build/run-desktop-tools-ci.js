@@ -5,7 +5,7 @@ const fs = require('node:fs'),
   path = require('node:path');
 const out = path.resolve('dist/preview-evidence');
 fs.mkdirSync(out, { recursive: true });
-for (const scale of process.env.BFS_HIGH_SCALE==='1'?[1,1.25,1.5]:[1,1.25]) {
+for (const scale of process.env.BFS_HIGH_SCALE==='1'||process.platform==='win32'?[1,1.25,1.5]:[1,1.25]) {
   const dir = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'bfs-electron-check-'));
   const dest = path.join(out, 'desktop-tools-' + scale);
   const args = [

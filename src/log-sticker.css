@@ -90,7 +90,7 @@ button{cursor:pointer;font:inherit}
 
 body{border-radius:var(--sticker-radius,8px);overflow:hidden}
 #sticker-header{border-radius:0}
-#sticker-header:not(:has(.drag-handle:not([hidden]))) #heading{grid-column:1/3;text-align:start;padding-inline-start:12px}
+:where(body[data-design=v2211]) #sticker-header:not(:has(.drag-handle:not([hidden]))) #heading{grid-column:1/3;text-align:start;padding-inline-start:12px}
 .header-at-bottom #sticker-header{border:0;border-top:1px solid color-mix(in srgb,currentColor 20%,transparent)}
 .draft-status-row{transition:opacity .15s;outline-offset:2px}
 .draft-status-row:not(.persistent,.active,:focus-within){opacity:0;max-height:0;overflow:hidden;margin:0}
@@ -103,4 +103,49 @@ body{border-radius:var(--sticker-radius,8px);overflow:hidden}
 #go-source:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
 #sticker-header:has(#go-source:not([hidden])) #heading{grid-column:2;text-align:start;padding-inline:2px}
 #sticker-header:has(#sticker-grip:not([hidden])) #go-source{display:none}
-#sticker-header:has(#sticker-grip:not([hidden])) #heading{grid-column:2}
+:where(body[data-design=v2211]) #sticker-header:has(#sticker-grip:not([hidden])) #heading{grid-column:2}
+
+/* A symmetric title never shifts when the contextual menu becomes visible. */
+body:is([data-design=improved],[data-design=legacy]) #sticker-header{
+ --end-control:min(32px,var(--sticker-header-height,36px));
+ grid-template-columns:var(--end-control) minmax(0,1fr) var(--end-control);
+ position:relative;
+}
+body:is([data-design=improved],[data-design=legacy]) #sticker-header #heading{
+ grid-column:2;text-align:center;padding:2px;line-height:1.3;
+}
+body:is([data-design=improved],[data-design=legacy]) #sticker-header #close{
+ grid-column:3;display:grid;place-items:center;padding:0;font:16px/1 system-ui;
+}
+body:not([data-design=v2211]) #sticker-menu{display:none}
+body:not([data-design=v2211]) #attachment-count{background:none;padding:0;margin-inline-start:4px}
+body:not([data-design=v2211]) #attachment-tools{gap:6px}
+body:not([data-design=v2211]) #heading:focus-visible,
+body:not([data-design=v2211]) #sticker-header button:focus-visible{
+ outline:2px solid color-mix(in srgb,currentColor 62%,transparent);outline-offset:-2px;border-radius:4px;
+}
+body[data-design=improved] #record{padding:11px 14px 22px;gap:7px}
+body[data-design=improved] #attachment-search{padding:4px 7px;border-radius:5px;background:transparent}
+body[data-design=improved] .sticker-attachment-icon{border-radius:4px}
+body[data-design=improved] #attachments-title{font-weight:600}
+body[data-design=improved] #attachment-count{font-weight:500;opacity:.78}
+@media(min-width:216px){
+ body[data-design=improved] #sticker-header{
+  grid-template-columns:var(--end-control) 25px minmax(0,1fr) 25px var(--end-control);
+ }
+ body[data-design=improved] #sticker-header #heading{grid-column:3}
+ body[data-design=improved] #sticker-header #close{grid-column:5}
+ body[data-design=improved] #sticker-header #sticker-menu{
+  display:block;grid-column:4;opacity:0;pointer-events:none;min-width:0;padding:0;
+ }
+ body[data-design=improved] #sticker-header:is(:hover,:focus-within) #sticker-menu{
+  opacity:1;pointer-events:auto;
+ }
+}
+@media(max-width:160px),(max-height:135px){
+ body[data-design=improved] #record{padding:5px 7px 19px;gap:3px}
+ body:not([data-design=v2211]) #sticker-header{--end-control:24px}
+}
+@media(forced-colors:active){
+ body:not([data-design=v2211]) #sticker-header :focus-visible{outline:2px solid Highlight!important}
+}

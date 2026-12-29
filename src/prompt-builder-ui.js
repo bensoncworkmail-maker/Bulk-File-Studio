@@ -7,6 +7,11 @@
  function mount(){
   if(mounted)return;
   mounted=true;
+  // Read concurrently with DOM construction. Never expose defaults as a live frame.
+  root.setAttribute('aria-busy','true');
+  const skeleton=setTimeout(()=>root.classList.add('pb-loading'),160);
+  const read=async()=>api.get();
+  const initialRead=read();
   window.promptBuilderView.render(root);
   const $=id=>root.querySelector('#pb-'+id);
   const commandKey=navigator.platform.startsWith('Mac')?'⌘':'Ctrl';
@@ -165,7 +170,7 @@
    return true;
   });
   function pane(name){
-   if(!quick&&name==='preview')showPreview?.();
+   if(!quick&&(name==='preview'||root.dataset.resource))showPreview?.();
    if(root.dataset.pane===name)return;
    root.dataset.pane=name;
    root.querySelector('.pb-layout').scrollTop=0;
@@ -453,18 +458,21 @@
    button.addEventListener('click',()=>$(button.dataset.advanced).click());
   }
   const editor=$('editor'),jumpBar=editor.querySelector('.pb-jump');
+  const docked=()=>root.hasAttribute('data-side');
+  const editorTop=()=>docked()?editor.getBoundingClientRect().top:jumpBar.getBoundingClientRect().bottom;
   const jumps=Array.from(jumpBar.querySelectorAll('[data-jump]'),button=>{
    const key=button.dataset.jump;
    const target=key==='task'?$('objective'):key==='delivery'?root.querySelector('[data-delivery]'):
     key==='advanced'?$('advanced').querySelector('summary'):root.querySelector('[data-view-group="'+key+'"] summary');
    const card=target.closest('.pb-card');
    button.addEventListener('click',()=>{
+    if(docked())showPreview?.();
     if(target.matches('summary')&&!card.open){
      if(key==='advanced')card.open=true;
      else void toggleGroup(card);
     }
     target.focus({preventScroll:true});
-    editor.scrollTop+=card.getBoundingClientRect().top-jumpBar.getBoundingClientRect().bottom-12;
+    editor.scrollTop+=card.getBoundingClientRect().top-editorTop()-12;
     setCurrent(button);
    });
    return {button,card};
@@ -475,14 +483,16 @@
     if(button===current)button.setAttribute('aria-current','location');
     else button.removeAttribute('aria-current');
    }
+   if(docked())return;
    const bar=jumpBar.getBoundingClientRect(),area=current.getBoundingClientRect();
    jumpBar.scrollLeft+=Math.min(0,area.left-bar.left)+Math.max(0,area.right-bar.right);
   }
   function trackSection(){
    if(!editor.clientHeight)return;
-   const start=jumpBar.getBoundingClientRect().bottom+16;
-   let active=jumps[0];
-   for(const entry of jumps){
+   if(root.dataset.resource)return;
+   const start=editorTop()+16;
+   let active=root.dataset.design==='legacy'?jumps[1]:jumps[0];
+   for(const entry of (root.dataset.design==='legacy'?[jumps[1],jumps[0],...jumps.slice(2)]:jumps)){
     const bounds=entry.card.getBoundingClientRect();
     if(bounds.top<=start)active=entry;
     if(editor.scrollTop+editor.clientHeight>=editor.scrollHeight-1&&editor.scrollTop>0){
@@ -495,9 +505,10 @@
   editor.addEventListener('scroll',trackSection,{passive:true});
   editor.addEventListener('focusin',event=>{
    if(jumpBar.contains(event.target))return;
-   const delta=event.target.getBoundingClientRect().top-jumpBar.getBoundingClientRect().bottom;
+   const delta=event.target.getBoundingClientRect().top-editorTop();
    if(delta<0)editor.scrollTop+=delta-8;
   });
+  if(!quick)window.promptWorkspace?.(root,jumps,showPreview,trackSection);
   const trackSize=new ResizeObserver(trackSection);
   trackSize.observe(editor);
   for(const {card} of jumps)trackSize.observe(card);
@@ -678,8 +689,8 @@
   pane('edit');
   api.onChanged(received);
   api.onTheme(theme=>{appTheme=theme;sync();});
-  run(async()=>{
-   const initial=await api.get();
+  async function initialise(request){
+   const initial=await request;
    ready=true;
    appTheme=initial.theme;
    received(initial);
@@ -691,10 +702,25 @@
      if(backup)await api.update({type:'legacy',value:backup});
     }
    }finally{
+    clearTimeout(skeleton);
+    root.classList.remove('pb-loading');
+    root.removeAttribute('aria-busy');
     root.inert=false;
     if(quick)$('objective').focus();
    }
-  });
+  }
+  function failed(error){
+   clearTimeout(skeleton);
+   if(!root.inert){notice(String(error.message||error));return;}
+   root.classList.remove('pb-loading');
+   const retry=document.createElement('button');
+   retry.type='button';retry.className='btn btn-secondary pb-retry';
+   retry.textContent='提示詞設定載入失敗，重新讀取';
+   retry.title=String(error.message||error);
+   retry.onclick=()=>{retry.remove();root.inert=true;initialise(read()).catch(failed);};
+   root.inert=false;root.append(retry);
+  }
+  initialise(initialRead).catch(failed);
  }
  if(quick)mount();
  else{

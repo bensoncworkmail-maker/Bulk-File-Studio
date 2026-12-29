@@ -135,6 +135,7 @@
  function render(data){
   if(data.draft&&current?.draft?.version>data.draft.version)data={...data,draft:current.draft};
   updated=true;current=data;
+  document.body.dataset.design=data.design||'improved';
   const style=document.documentElement.style;
   style.setProperty('--sticker-background',data.background);
   style.setProperty('--sticker-foreground',data.foreground);
@@ -151,7 +152,7 @@
   heading.title=data.heading+' ／ 雙擊'+(data.collapsed?'展開':'收合')+' · 拖曳移動 · 右鍵選單';
   heading.setAttribute('aria-expanded',String(!data.collapsed));
   const title=$('title'),source=$('go-source');
-  source.hidden=!data.visit;
+  source.hidden=!data.visit||data.design!=='v2211';
   source.title=data.visit||'開啟來源';source.setAttribute('aria-label',source.title);
   title.hidden=!!data.draft&&!!data.visit&&data.heading.includes(data.title);
   const label=data.visit?linkButton(data.title,()=>api.visit().catch(report)):text('span',data.title);
@@ -170,6 +171,19 @@
   renderAttachments(data);
  }
  const attachmentSearch=$('attachment-search');
+ let manualSearch=false;
+ function smallList(){
+  return Number($('attachment-count').textContent)<(current?.design==='v2211'?4:8);
+ }
+ function findAttachments(event){
+  if(event.isComposing||!current||current.collapsed||$('attachments').hidden)return;
+  if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key?.toLowerCase()==='f'){
+   event.preventDefault();manualSearch=true;
+   $('attachment-tools').hidden=false;
+   attachmentSearch.focus();attachmentSearch.select?.();
+  }
+ }
+ document.addEventListener?.('keydown',findAttachments);
  let itemsForFilter=[];
  function filterAttachments(){
   // Filter the rendered controls, keeping the original link index, revision and location guards.
@@ -193,6 +207,11 @@
  attachmentSearch.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&!event.isComposing){
    event.preventDefault();event.stopPropagation?.();attachmentSearch.value='';filterAttachments();
+   manualSearch=false;
+   if(smallList()){
+    $('attachment-tools').hidden=true;
+    heading.focus?.({preventScroll:true});
+   }
   }
  });
  function renderAttachments(data){
@@ -242,7 +261,9 @@
   $('links').replaceChildren(...links);
   $('links').hidden=!links.length;
   renderImages({...data,links:attachments},iconsWithPreviews||!icons,showName);
-  $('attachment-tools').hidden=count<4||(!showName&&!showLocation);
+  if(!count)manualSearch=false;
+  $('attachments-title').title='搜尋附件（Ctrl+F）';
+  $('attachment-tools').hidden=!count||(!manualSearch&&!attachmentSearch.value&&(smallList()||(!showName&&!showLocation)));
   if($('attachment-tools').hidden)attachmentSearch.value='';
   filterAttachments();
  }

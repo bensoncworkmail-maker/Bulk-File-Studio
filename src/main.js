@@ -1164,6 +1164,7 @@ app.whenReady().then(() => {
     if(Object.hasOwn(patch,'floatingQuickActions'))quickActions.normalize(patch.floatingQuickActions,true);
     if(Object.hasOwn(patch,'floatingDropActionId')&&patch.floatingDropActionId!==''&&!quickActions.ID.test(patch.floatingDropActionId))throw new Error('拖放目標無效');
     if(Object.hasOwn(patch,'globalSearchCriteria')||Object.hasOwn(patch,'searchDisplay'))floatingSearch?.invalidate();
+    if(Object.hasOwn(patch,'toolDesign')&&!['legacy','v2211','improved'].includes(patch.toolDesign))throw Error('工具介面版本無效');
     if(Object.hasOwn(patch,'floatingToolLayout'))require('./floating-tool-layout').normalize(patch.floatingToolLayout,true);
     const candidate=normalizeDesktop({...previous,...patch});
     const actionBindings=settings=>JSON.stringify(settings.floatingQuickActions.filter(item=>item.shortcut).map(item=>[item.id,item.shortcut]).sort());
@@ -1186,7 +1187,7 @@ app.whenReady().then(() => {
     if(previous.trayAlwaysVisible!==settings.trayAlwaysVisible||previous.closeToTray!==settings.closeToTray||previous.startHidden!==settings.startHidden){shellWarning='';desktopShell.syncTray();}
     const warning=[shortcutWarning,shellWarning].filter(Boolean).join('\n');
     if(floating&&!floating.isDestroyed()){floating.pinController?.sync();floatingWindow.apply();}
-    if(Object.hasOwn(patch,'desktopStickers')||Object.hasOwn(patch,'draftBodyLimit'))logStickers?.refresh();
+    if(Object.hasOwn(patch,'desktopStickers')||Object.hasOwn(patch,'draftBodyLimit')||previous.toolDesign!==settings.toolDesign)logStickers?.refresh();
     drafts?.updateSettings();promptBuilder?.updateSettings(previous);floatingSearch?.updateSettings();toolOverlay?.updateSettings(previous);recordAttention?.sync();const result={settings,warning};send(win,'desktop-settings-changed',result);send(floating,'desktop-settings-changed',result);return result;
   };
   function saveToolLayout(kind,patch){const layout=require('./floating-tool-layout').normalize({...desktop.settings.floatingToolLayout,[kind]:{...desktop.settings.floatingToolLayout[kind],...patch}},true),settings=desktop.update({floatingToolLayout:layout});send(win,'desktop-settings-changed',{settings});send(floating,'desktop-settings-changed',{settings});return settings;}
@@ -1239,19 +1240,25 @@ app.whenReady().then(() => {
   function overflowMenu(anchor,settings){
     const visible=new Set(anchor.visible.slice(0,13));
     const all=commands.directory(settings);
-    const hidden=all.filter(row=>!visible.has(row.id));
-    const choices=hidden.map(row=>({
-      label:menuLabel(row.label),click:floatingAction(()=>launchFloatingCommand(row.id)),
-      ...(row.id==='focus'?{type:'checkbox',checked:row.checked}:{})
-    }));
+    const improved=settings.toolDesign==='improved';
+    const icon=name=>improved?require('./floating-menu-icons')(nativeImage,name,nativeTheme.shouldUseDarkColors):{};
+    const groups=improved?commands.sections(settings,visible):[all.filter(row=>!visible.has(row.id))];
+    const choices=[];
+    for(const group of groups){
+      if(choices.length)choices.push({type:'separator'});
+      for(const row of group)choices.push({
+        label:menuLabel(row.label),click:floatingAction(()=>launchFloatingCommand(row.id)),
+        ...(row.id==='focus'?{type:'checkbox',checked:row.checked}:icon(row.icon))
+      });
+    }
     const openSettings=section=>floatingAction(()=>openInMainWindow('open-app-page',{settingsTab:'floating',section}));
     popupFloatingMenu([
-      ...choices,{type:'separator'},
-      {label:'全部工具…',click:floatingAction(()=>openInMainWindow('open-app-page',{floatingDirectory:all}))},
-      {label:'顯示與寬度…',click:openSettings('width')},
-      {label:'自訂快捷動作…',click:openSettings('actions')},
-      {label:'浮動工具設定…',click:openSettings()},
-      {type:'separator'},{label:'隱藏工具列',click:floatingAction(hideFloating)}
+      ...choices,...(choices.length?[{type:'separator'}]:[]),
+      {...icon('all'),label:'全部工具…',click:floatingAction(()=>openInMainWindow('open-app-page',{floatingDirectory:all}))},
+      {...icon('layout'),label:'顯示與寬度…',click:openSettings('width')},
+      {...icon('sliders'),label:'自訂快捷動作…',click:openSettings('actions')},
+      {...icon('settings'),label:'浮動工具設定…',click:openSettings()},
+      {type:'separator'},{...icon('minus'),label:'隱藏工具列',click:floatingAction(hideFloating)}
     ],{anchor:{x:anchor.x,y:anchor.y}});
     return {menu:true};
   }

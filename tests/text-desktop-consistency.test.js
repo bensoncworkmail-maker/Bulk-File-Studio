@@ -96,3 +96,44 @@ test('UX68–UX69 Windows fractional rounding cannot compound on the other axis'
  adjust(-9999,9999);
  assert.deepEqual([box.width,box.height],[320,800]);
 });
+
+test('shared tool design validates modes without replacing old radii or shortcuts',()=>{
+ const custom=commands.initial().slice(1,4).reverse();
+ const settings={desktopStickers:{radius:6,improvedRadius:4},floatingQuickActions:custom};
+ for(const toolDesign of ['legacy','v2211','improved']){
+  const next=desktop.normalize({...settings,toolDesign});
+  assert.equal(next.toolDesign,toolDesign);
+  assert.equal(next.desktopStickers.radius,6);
+  assert.equal(next.desktopStickers.improvedRadius,4);
+  assert.deepEqual(next.floatingQuickActions,custom);
+ }
+ assert.equal(desktop.normalize({toolDesign:'unexpected'}).toolDesign,'improved');
+ assert.equal(model.settings({radius:6}).improvedRadius,6);
+ assert.equal(model.settings({radius:8}).improvedRadius,0);
+ assert.throws(()=>model.settings({improvedRadius:5},true));
+});
+
+test('overflow skips visible tools while keeping scoped imports and selectors',()=>{
+ const custom=commands.initial();
+ const first=custom[0].id;
+ const tagged={id:'2fd99f61-492f-4e9b-a9aa-43f0aabcbed2',type:'import-paths',tags:['客戶'],label:'案件',enabled:true};
+ const next=desktop.normalize({floatingQuickActions:[...custom,tagged]});
+ const visible=new Set([first,'focus']);
+ const groups=commands.sections(next,visible);
+ assert.ok(groups.length>=2);
+ const ids=groups.flat().map(r=>r.id);
+ assert.ok(!ids.includes('snippets')&&!ids.includes(first)&&!ids.includes('focus'));
+ for(const id of ['drafts','import','files','clipboard',tagged.id])assert.ok(ids.includes(id));
+ assert.ok(commands.directory(next).some(r=>r.id===first));
+ assert.equal(new Set(ids).size,ids.length);
+});
+test('native menu icons use bounded, local alpha masks',()=>{
+ const makeIcon=require('../src/floating-menu-icons');
+ const mock={createFromBitmap:(buf,opts)=>({buf,opts})};
+ for(const night of [false,true]){
+  const {icon}=makeIcon(mock,'folder',night);
+  assert.equal(icon.buf.length,16*16*4);
+  assert.ok(icon.buf.some(b=>b>0));
+ }
+ assert.deepEqual(makeIcon(mock,'../../not-an-icon',false),{});
+});

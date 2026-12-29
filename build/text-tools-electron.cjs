@@ -137,9 +137,21 @@ app.on('web-contents-created', (_, c) => {
       };
       const fits = async (sel, target = c, scope = 'document') =>
         js('(()=>{const n=' + $(sel, scope) + ';return n.scrollWidth<=n.clientWidth+2})()', target);
-      await js(
-        "window.settingsUI.update({theme:'light',density:'standard',notesWorkspace:{profile:'new'}});window.workspace206.refresh();window.favoritesUI.show('prompt-builder')",
-      );
+      await js("window.promptBuilderAPI.update({type:'view-size',value:{mode:'full',key:'objective',size:158}}).then(()=>true)");
+      const frames=await js(`(async()=>{
+        window.settingsUI.update({theme:'light',density:'standard',notesWorkspace:{profile:'new'}});
+        window.workspace206.refresh();window.favoritesUI.show('prompt-builder');
+        const root=document.querySelector('#prompt-builder-root'),samples=[];
+        for(let frame=0;frame<90;frame++){
+          await new Promise(resolve=>requestAnimationFrame(resolve));
+          const objective=document.getElementById('pb-objective');
+          if(!objective||getComputedStyle(objective).visibility!=='visible')continue;
+          samples.push({inert:root.inert,height:objective.getBoundingClientRect().height,chars:document.getElementById('pb-preview').value.length});
+          if(samples.length===3)break;
+        }
+        return samples;
+      })()`);
+      test(frames.length===3&&frames.every(s=>!s.inert&&s.chars>0&&Math.abs(s.height-158)<2),'first visible frames use saved size and preview');
       await wait("document.querySelector('#pb-preset') && !document.querySelector('#prompt-builder-root').inert");
       await delay(380);
       test(await js($('#pb-copy') + '.disabled'), 'empty objective blocks copy');
@@ -157,6 +169,28 @@ app.on('web-contents-created', (_, c) => {
       test(await js('!' + $('#pb-copy') + '.disabled'), 'ready to copy');
       await js($('#pb-editor') + '.scrollTop=0');
       await snap('prompt');
+      const chooseDesign=async design=>{
+        await input('.pb-design-choice select',design);
+        await wait("document.querySelector('#prompt-builder-root').dataset.design==="+JSON.stringify(design));
+        test(await js("document.getElementById('pb-objective').value==='整理交付文件'&&document.querySelector('#settings-tool-design').value==="+JSON.stringify(design)),'retain task and sync '+design);
+      };
+      await chooseDesign('legacy');
+      test(await js("document.querySelectorAll('.pb-legacy-exports [data-export]').length===3&&document.querySelector('#pb-side').hidden"),'legacy inline exports');
+      await snap('legacy');
+      await chooseDesign('v2211');
+      test(await js("document.querySelector('#pb-editor .pb-jump')&&document.querySelectorAll('.pb-menu-items [data-export]').length===3"),'v1.221.1 pinned navigation');
+      await snap('2211');
+      await chooseDesign('improved');
+      await click('.pb-fold');
+      test(await js("document.querySelector('#pb-side').offsetWidth<80"),'rail collapse');
+      await click('.pb-fold');
+      test(await js("document.querySelector('#pb-side').offsetWidth>=190"),'rail expand');
+      w.setSize(900,760);
+      await wait("document.querySelector('#pb-side').hidden");
+      test(await js("!!document.querySelector('.pb-switch').getClientRects().length&&!document.querySelector('#pb-preview-pane').getClientRects().length"),'narrow edit mode');
+      await snap('narrow');
+      w.setSize(1440,900);
+      await wait("!document.querySelector('#pb-side').hidden");
       await click('.pb-library-tabs button:nth-child(2)');
       test(await js('!' + $('#pb-include-task') + '.checked'), 'default omits task');
       await input('#pb-template-name', '交付前檢查');
@@ -165,6 +199,7 @@ app.on('web-contents-created', (_, c) => {
       await input('#pb-objective', '本次任務');
       await input('#pb-language', 'zh');
       test(await js($('#pb-template-impact') + '.textContent.includes("保留目前")'), 'scope before apply');
+      test(await js("document.querySelector('#pb-preview').getClientRects().length&&document.querySelector('#pb-template-name').getClientRects().length"),'resource and preview together');
       await snap('templates');
       await input('#pb-template-filter', 'task');
       test(await js($('#pb-apply-template') + '.disabled'), 'filter empty prevents apply');
@@ -173,7 +208,7 @@ app.on('web-contents-created', (_, c) => {
       test(await js($('#pb-objective') + '.value==="本次任務"'), 'template retains objective');
       await click('.pb-library-tabs button:nth-child(3)');
       await wait($('.pb-snippet-list button'));
-      await input('#pb-preview-pane input[type=search]:not(#pb-template-query)', '跟進');
+      await input('input[type=search][aria-label*=搜尋片段]', '跟進');
       await click('.pb-snippet-list button');
       test(await js($('#pb-req') + '.value.includes("{{customer}}")'), 'raw tokens retained');
       await click('#pb-other-view');
@@ -246,9 +281,14 @@ app.on('web-contents-created', (_, c) => {
       const parent = '#productivity-parameters .workflow-snippet-grid ';
       const populate = parent + '.workflow-snippet-fields input';
       await wait($(populate));
+      test(await js("!!document.querySelector('.workflow-template-toggle input:checked')&&!document.querySelector('#workflow-content .toolbox-steps').getClientRects().length"),'prioritize snippets with parameters');
+      await click('.workflow-template-toggle input');
+      test(await js("!document.querySelector('.workflow-snippet-grid select option[hidden]')"),'ordinary snippets still accessible');
+      await click('.workflow-template-toggle input');
       await input(populate, '客戶 A');
       await input(parent + '.workflow-snippet-fields label:nth-child(2) input', '專案 A');
-      await click(parent + '.productivity-actions button');
+      const actions='#workflow-tool-dialog.parameter-compact>.modal-buttons .productivity-actions ';
+      await click(actions+'button');
       await wait($(parent + 'textarea[readonly]') + '.value.includes("專案 A")');
       await snap('params');
       const changeTemplate = (offset) => js("(()=>{const picker=document.querySelector('.workflow-snippet-grid select');picker.selectedIndex=(picker.selectedIndex+picker.options.length+"+offset+")%picker.options.length;picker.dispatchEvent(new Event('change',{bubbles:true}))})()");
@@ -257,7 +297,7 @@ app.on('web-contents-created', (_, c) => {
       await input(populate, '客戶 B');
       test(
         await js(
-          $(parent + '.productivity-actions .btn-primary') +
+          $(actions+'.btn-primary') +
             '.disabled && !' +
             $(parent + 'textarea[readonly]') +
             '.value',

@@ -358,3 +358,12 @@ kbd{white-space:nowrap;flex:none}
 #shell .top .clusterMain .splitAdd button[data-a="newOptions"] svg{display:block!important;width:14px;height:14px}
 :host([data-t="graphite"]) #shell .clusterMain .splitAdd .primary,:host([data-t="dark"]) #shell .clusterMain .splitAdd .primary{color:#172030;background:var(--a)}
 :host([data-t="graphite"]) #shell .clusterMain .splitAdd .ico.primary,:host([data-t="dark"]) #shell .clusterMain .splitAdd .ico.primary{border-left:1px solid #121c4866}
+
+.clusterMain .legacyCapture{display:none}
+@media(min-width:1100px){
+ :host-context(html[data-tool-design=legacy]) .clusterMain .legacyCapture{display:inline-flex}
+}
+:host-context(html[data-tool-design=improved]) .clusterMain .miniCluster,
+:host-context(html[data-tool-design=improved]) .tools .miniCluster{
+ gap:1px;border:1px solid var(--line);background:var(--p);border-radius:8px;padding:1px}
+:host-context(html[data-tool-design=improved]) .miniCluster button{border-radius:6px;box-shadow:none}
