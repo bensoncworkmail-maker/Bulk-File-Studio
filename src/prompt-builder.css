@@ -461,3 +461,11 @@
  .pb[data-design=improved] .pb-layout{grid-template-columns:minmax(0,1fr)}
  .pb[data-design=improved] #pb-split,.pb[data-design=improved][data-pane=preview] #pb-editor,.pb[data-design=improved][data-pane=edit] #pb-preview-pane{display:none}
 }
+
+/* No transient dark canvas while loading a light workspace. */
+.pb[data-mode=full]:not([data-theme]){background:inherit}
+.pb[data-side] .pb-resources #pb-template-list{padding:4px;border-radius:8px;height:auto;min-height:144px}
+.pb[data-side] .pb-resources #pb-template-list option{padding:7px 9px;border-radius:5px}
+.pb[data-side] .pb-resources .pb-snippet-list{gap:2px}
+.pb[data-side] .pb-resources .pb-snippet-list .btn{border-color:transparent;border-radius:6px}
+.pb[data-side] .pb-resources .pb-snippet-list .btn:is(:hover,:focus-visible){background:var(--pb-tint);color:var(--accent)}

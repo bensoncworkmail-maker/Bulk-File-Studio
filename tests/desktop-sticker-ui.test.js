@@ -372,3 +372,68 @@ test('desktop attachment filtering keeps original index, revision, location and 
  render({...data,showAttachmentName:false});
  assert.equal($('attachment-tools').hidden,true);
 });
+
+test('UC01–40 attachment-only content uses one interactive preview, searchable display names and fresh refs',async()=>{
+ const document=documentFromHTML(fs.readFileSync(require.resolve('../src/log-sticker.html'),'utf8'));
+ const $=id=>document.getElementById(id);
+ const image={kind:'draft-file',label:'aaabbbcc-ab12-4182-8420-bca32151ab32-000002.png',image:true,location:'not searchable',ref:'old'};
+ const data={design:'improved',heading:'草稿筆記 · 簡報',title:'簡報',draft:{version:1,body:''},fields:[],notes:'',visit:'開啟草稿',
+  showAttachmentName:true,showAttachmentLocation:false,attachmentView:'icons-preview',openClick:'single',
+  links:[image,{kind:'draft-file',label:'附件資料夾',location:'not searchable',type:'folder',ref:'dir'}]};
+ let render;
+ const calls=[];
+ const window={logSticker:{get:async()=>data,onChanged:f=>render=f,onError(){},openLink:async(...args)=>{
+  calls.push(args);
+  if(args[2]==='preview')throw Error('missing');
+ }}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../src/log-sticker-ui'),'utf8'),{window,document,setTimeout,clearTimeout});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal($('title').hidden,true);
+ assert.equal($('draft-body').hidden,true);
+ assert.equal($('content-source').hidden,false);
+ assert.equal($('attachment-icons').children.length,1);
+ const figure=$('image-previews').children[0];
+ assert.equal(figure.children[0].disabled,true);
+ assert.equal(figure.children[1].textContent,'貼上的圖片 2.png');
+ assert.equal(figure.textContent.includes('not searchable'),false);
+ render({...data,links:[{...image,ref:'current'},data.links[1]]});
+ await figure.children[1].dispatch('click',{detail:0});
+ assert.deepEqual(calls.at(-1),[0,'current','open','not searchable']);
+ const search=$('attachment-search');
+ for(const [value,expected] of [['not searchable','0 / 2'],['aaabbbcc','0 / 2'],['圖片 2','1 / 2']]){
+  search.value=value;await search.dispatch('input');
+  assert.equal($('attachment-matches').textContent,expected);
+ }
+ await search.dispatch('keydown',{key:'Escape'});
+ render({...data,attachmentView:'icons'});
+ assert.equal($('image-previews').hidden,true);
+ assert.equal($('attachment-icons').children.length,2);
+ render({...data,design:'legacy'});
+ assert.equal($('draft-body').hidden,false);
+ assert.equal($('attachment-icons').children.length,2);
+ assert.equal($('content-actions').hidden,true);
+});
+test('UC41–50 URL reader uses validated offsets, never sends arbitrary text and keeps raw editing',async()=>{
+ const document=documentFromHTML(fs.readFileSync(require.resolve('../src/log-sticker.html'),'utf8'));
+ const $=id=>document.getElementById(id);
+ const body='https://example.com/a?x=2&b=3\nhttps://example.org/b';
+ const data={design:'improved',heading:'網址',title:'網址',draft:{version:5,body},notes:'',fields:[],links:[]};
+ const calls=[];let render;
+ const window={webLinkModel:require('../src/web-link-model'),logSticker:{get:async()=>data,onChanged:f=>render=f,onError(){},
+  draftLink:async(...args)=>calls.push(args)}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../src/log-sticker-ui'),'utf8'),{window,document,setTimeout,clearTimeout,URL});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal($('draft-reader').hidden,false);
+ const buttons=$('draft-reader').querySelectorAll('button');
+ assert.equal(buttons.length,4);
+ assert.equal(buttons[0].title,'https://example.com/a?x=2&b=3');
+ await buttons[2].dispatch('click');
+ assert.deepEqual(calls,[[5,1,'open',undefined]]);
+ await $('draft-mode').dispatch('click');
+ assert.equal($('draft-body').value,body);
+ assert.equal($('draft-reader').hidden,true);
+ render({...data,draft:{version:6,body:'javascript:fake\nhttps://user:pass@example.org'}});
+ assert.equal($('draft-reader').hidden,true);
+ assert.equal($('draft-body').hidden,false);
+ assert.equal(calls.length,1);
+});

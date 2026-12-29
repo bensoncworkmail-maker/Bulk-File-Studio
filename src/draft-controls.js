@@ -13,7 +13,11 @@ function anchorPreview(){
  let el=$('stBody');if(!el)return
  let v=el.value,before=bodyPlain(doc),changed=before!==v;el.spellcheck=!!p.spell
  q('[data-a=syncSticky]').disabled=!changed
- if(!changed){html('anchorPreview',hint('文字與草稿相同，無需同步。','ok'));return}
+ if(!changed){
+  if(el.closest('.sticky-review'))$('anchorPreview').textContent='文字與草稿相同，無需同步。'
+  else html('anchorPreview',hint('文字與草稿相同，無需同步。','ok'))
+  return
+ }
  prev_anchorPreview()
  let a=doc.body,b=remoteBody(v),h=0,t=0
  while(h<a.length&&a[h]===b[h])h++

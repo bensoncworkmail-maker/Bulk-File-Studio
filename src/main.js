@@ -584,7 +584,7 @@ app.whenReady().then(() => {
    captureSnippet:body=>{if(typeof body!=='string'||!body.trim()||body.length>100000)throw Error('文字片段無效');snippetCapture.open(body);},
    ...draftPanel,choose:(...args)=>fileOperation(()=>draftPanel.choose(...args)),output:(...args)=>fileOperation(()=>draftPanel.output(...args)),
    data:()=>{
-    try{return {...drafts.data(),target:drafts.target,inMain:!!drafts.window.inMain,stickerIds:stickerService.draftPins()};}
+    try{return {...drafts.data(),appVersion:app.getVersion(),target:drafts.target,inMain:!!drafts.window.inMain,stickerIds:stickerService.draftPins()};}
     catch(error){
      // Preserve the request identity even if the first read failed before
      // the renderer received a target. Never initialize an empty notebook.

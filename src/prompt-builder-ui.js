@@ -3,9 +3,14 @@
  const root=document.getElementById('prompt-builder-root'),model=window.promptBuilderModel,api=window.promptBuilderAPI;
  if(!root||!api)return;
  const mode=root.dataset.mode,quick=mode==='quick';
- let mounted=false;
+ let mounted=false,loading,arrange;
+ function prepare(){
+  if(!mounted)mount();
+  return loading;
+ }
  function mount(){
-  if(mounted)return;
+  if(mounted){arrange?.();return;}
+  root.dataset.theme=document.documentElement.dataset.theme||'light';
   mounted=true;
   // Read concurrently with DOM construction. Never expose defaults as a live frame.
   root.setAttribute('aria-busy','true');
@@ -26,7 +31,7 @@
   let viewGroups=model.normalizeViewGroups();
   let state=model.defaultState(),draft=state,library=[],preferences={autosave:false,theme:null};
   let rules=[],ruleBusy=false,ruleError=false;
-  let appTheme='light',revision=-1,issue='',migrating=false,noticeTimer,ready=false,closing=false;
+  let appTheme=root.dataset.theme,revision=-1,issue='',migrating=false,noticeTimer,ready=false,closing=false;
   let fixField=null,rememberedGitUrl=null,savingGitUrl=false,savingTemplate=false,templateId=null;
   root.inert=true;
   const layout=window.promptBuilderLayout.mount(root,{
@@ -489,7 +494,13 @@
   }
   function trackSection(){
    if(!editor.clientHeight)return;
-   if(root.dataset.resource)return;
+   if(root.dataset.resource){
+    for(const {button} of jumps){
+     button.classList.remove('jumpActive');
+     button.removeAttribute('aria-current');
+    }
+    return;
+   }
    const start=editorTop()+16;
    let active=root.dataset.design==='legacy'?jumps[1]:jumps[0];
    for(const entry of (root.dataset.design==='legacy'?[jumps[1],jumps[0],...jumps.slice(2)]:jumps)){
@@ -508,7 +519,10 @@
    const delta=event.target.getBoundingClientRect().top-editorTop();
    if(delta<0)editor.scrollTop+=delta-8;
   });
-  if(!quick)window.promptWorkspace?.(root,jumps,showPreview,trackSection);
+  if(!quick){
+   arrange=window.promptWorkspace?.(root,jumps,showPreview,trackSection);
+   root.addEventListener('pb-resource-change',trackSection);
+  }
   const trackSize=new ResizeObserver(trackSection);
   trackSize.observe(editor);
   for(const {card} of jumps)trackSize.observe(card);
@@ -720,11 +734,11 @@
    retry.onclick=()=>{retry.remove();root.inert=true;initialise(read()).catch(failed);};
    root.inert=false;root.append(retry);
   }
-  initialise(initialRead).catch(failed);
+  loading=initialise(initialRead).catch(failed).finally(()=>{loading=null;});
  }
  if(quick)mount();
  else{
   document.getElementById('tab-prompt-builder').addEventListener('click',()=>window.favoritesUI.show('prompt-builder'));
-  window.promptBuilderUI=Object.freeze({activate:mount});
+  window.promptBuilderUI=Object.freeze({activate:mount,prepare});
  }
 })();

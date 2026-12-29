@@ -8,6 +8,12 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-29|v1.221.3|notes|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UC116～UC125 共用主選單列出兩個草稿入口，資料工作區內頁維持凍結。|[便條內容及文字工具 v1.221.3](TEXT_DESKTOP_2213.md) · PR #201|
+|2026-12-29|v1.221.3|snippets|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UC61～UC75 分組與總覽獨立切換，整合新增入口。|[便條內容及文字工具 v1.221.3](TEXT_DESKTOP_2213.md) · PR #201|
+|2026-12-29|v1.221.3|prompt-builder|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UC86～UC115 修正首次過渡畫面、區段與資源選取狀態。|[便條內容及文字工具 v1.221.3](TEXT_DESKTOP_2213.md) · PR #201|
+|2026-12-29|v1.221.3|draft-notes.html|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UC51～UC60、UC116～UC125 同步預覽、內嵌頁面及獨立視窗入口。|[便條內容及文字工具 v1.221.3](TEXT_DESKTOP_2213.md) · PR #201|
+|2026-12-29|v1.221.3|log-sticker.html|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UC01～UC50、UC126～UC140 改善便條內容與逐幀驗證。|[便條內容及文字工具 v1.221.3](TEXT_DESKTOP_2213.md) · PR #201|
+|2026-12-29|v1.221.3|tool/parameters|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UC76～UC85 無參數提示與未儲存範例。|[便條內容及文字工具 v1.221.3](TEXT_DESKTOP_2213.md) · PR #201|
 |2026-12-29|v1.221.2|snippets|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UI101～UI103 工具按鈕、快速新增入口。|[桌面便條及文字工具 v1.221.2](TEXT_DESKTOP_2212.md) · PR #201|
 |2026-12-29|v1.221.2|prompt-builder|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UI46～UI85 首次載入、三種導覽和即時預覽。|[桌面便條及文字工具 v1.221.2](TEXT_DESKTOP_2212.md) · PR #201|
 |2026-12-29|v1.221.2|settings-tab-floating|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UI116～UI130 工具介面即時切換，保留快捷動作。|[桌面便條及文字工具 v1.221.2](TEXT_DESKTOP_2212.md) · PR #201|

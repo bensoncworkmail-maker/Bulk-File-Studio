@@ -108,7 +108,12 @@ app.innerHTML=`<div class="desk"><aside class="${pref.hide?'hide':''} ${mobile?'
 <div class="flex tools">${search('q','搜尋名稱、內容、分類、標籤或參數…',q,'Ctrl F')+B('filter','filter','<span class="flabel">篩選</span>'+(Object.keys(filter).length||''),Object.keys(filter).length?'active':'','進階篩選')+B('sort','sort','<span class="sorttext">'+pref.sort+'</span>','','排序')}<span class="split"></span><div class="seg">${densities.map((s,i)=>B('density:'+i,'',s,pref.density===i?'active':'ghost')).join('')}</div><div class="miniCluster">${X('group','list','依分類分組',pref.groups?'active':'')+X('panel','panel','顯示或關閉總覽',shown?'active':'')}</div></div>
 <div class="work ${wide&&shown?'wide':''}"><section class="card list ${['compact','','detailRows'][pref.density]}"><div class="selectbar flex" id="selection"></div><div class="rows" id="rows"></div><div class="status" id="bottom"></div></section>
 <article class="detail card ${mode==='編輯'?'edit':''}" ${shown?'':'hidden'} id="detail"></article></div></main></div>`;
-for(const button of root.querySelectorAll('.seg button,[data-a="panel"],[data-a="group"]'))button.setAttribute('aria-pressed',String(button.classList.contains('active')));
+for(const button of root.querySelectorAll('.seg button,[data-a="panel"],[data-a="group"]')){
+ const active=button.classList.contains('active');
+ button.setAttribute('aria-pressed',String(active));
+ if(button.dataset.a==='panel')button.title=active?'關閉總覽':'顯示總覽';
+ if(button.dataset.a==='group')button.title=active?'取消依分類分組':'依分類分組';
+}
 sidebar();drawList();drawDetail();$('sideList').scrollTop=sy;$('rows').scrollTop=ry;restorePosition();persist()}
 const sensitive=r=>pref.mask&&/密碼|機密|敏感|password|secret/i.test([r.cat,r.tags,r.name].join(' '));
 function drawList(){
@@ -191,7 +196,7 @@ editMeta();sidebar();drawList();persist()}
 
 
 function changed(){sidebar();drawList();persist()}
-function blank(src,category){if(all().length>=500)return toast('已達 500 項上限');let i=uid();draft[i]={id:i,name:src?(src.name.slice(0,96)+' 副本'):'',cat:category??src?.cat??(cats.includes(scope)?scope:''),tags:src?.tags||'',body:src?.body||'',hot:'',defs:structuredClone(src?.defs||{}),n:0,at:0,mod:Date.now()};if(!pref.stay)wide=false;q='';filter={};scope='草稿';activate(i,'編輯')}
+function blank(src,category,example=''){if(all().length>=500)return toast('已達 500 項上限');let i=uid();draft[i]={id:i,name:src?(src.name.slice(0,96)+' 副本'):'',cat:category??src?.cat??(cats.includes(scope)?scope:''),tags:src?.tags||'',body:src?.body||example,hot:'',defs:structuredClone(src?.defs||{}),n:0,at:0,mod:Date.now()};if(!pref.stay)wide=false;q='';filter={};scope='草稿';activate(i,'編輯')}
 let cursor=[0,0],recentVars=[],varPrefix=0,defKey,tempIds=[],oldRows,menuCat,saveCopy;
 function saveItem(){let r=structuredClone(cur());if(r.base&&r.base!==JSON.stringify(baseline.find(x=>x.id===id))){if(confirm('原片段已變更，是否改存為副本？'))blank(r);return}delete r.base;r.name=r.name.trim();r.cat=r.cat.trim();if(!r.name||!r.body.trim()){toast('請填寫名稱和文字內容');return $(!r.name?'name':'body').focus()}if(scopes.includes(r.cat))return toast('請改用其他分類名稱，或留空表示未分類');if(r.hot&&all().some(x=>x.id!==id&&x.hot?.toLowerCase()===r.hot.toLowerCase()))return toast('快捷鍵已被其他片段使用');if(rows.some(x=>x.id!==id&&x.name===r.name&&x.cat===r.cat)&&!confirm('同分類已有同名片段，仍要保留兩份？'))return;
 r.mod=Date.now();let idx=rows.findIndex(x=>x.id===id);if(idx<0)rows.unshift(r);else rows[idx]=r;if(r.cat&&!cats.includes(r.cat))cats.push(r.cat);delete draft[id];delete args[id];if(!result().includes(r)){scope='全部片段';q='';filter={}}log('儲存 · '+r.name);activate(id);toast('已儲存片段')}
@@ -256,7 +261,10 @@ case 'side':if(innerWidth<=1030)mobile=!mobile;else pref.hide=!pref.hide;render(
 case 'theme':pref.dark=!pref.dark;render();break;
 case 'newOptions':return menu(el,[['capture','plus','快速新增'],['fromBuffer','copy','從剪貼簿新增'],['browser','message','瀏覽器右鍵新增'],null,['import','upload','匯入片段']]);
 case 'fromBuffer':return captureClipboard();
-case 'more':return menu(el,[...(innerWidth<950?[['templates','param','參數範本'],['log','clock','操作紀錄'],null]:[]),['browser','message','瀏覽器右鍵新增'],['picker','panel','外部選擇窗'],null,['import','upload','匯入片段'],['export','download','匯出目前範圍'],['keys','help','快捷鍵'],['prefs','settings','片段與外觀設定'],['classic','list','舊版片段管理']]);
+case 'more':{
+ const improved=document.documentElement.dataset.toolDesign==='improved';
+ return menu(el,[...(innerWidth<950?[['templates','param','參數範本'],['log','clock','操作紀錄'],null]:[]),...(improved?[]:[['browser','message','瀏覽器右鍵新增']]),['picker','panel','外部選擇窗'],null,...(improved?[]:[['import','upload','匯入片段']]),['export','download','匯出目前範圍'],null,['keys','help','快捷鍵'],['prefs','settings','片段與外觀設定'],['classic','list','舊版片段管理']]);
+}
 case 'textSettings':return window.settingsUI.openCategory('snippets');
 case 'keys':return modal('鍵盤操作',shortcuts.map(([k,t])=>'<div class="flex between">'+t+'<kbd>'+k+'</kbd></div>').join('')+'<small>編輯文字時保留系統文字操作快捷鍵。</small>');
 case 'scope':return switchScope(v);
@@ -524,7 +532,13 @@ async function action(code,el,e){
  }finally{committing=false;shell.inert=false;persist()}
  if(refresh)await window.productivityUI.refreshSnippets().catch(error=>toast(error.message));
 }
-window.snippetWorkspace=Object.freeze({sync});
+function canCreateTemplate(){
+ return !!host.getClientRects().length&&!committing&&!dlg.open&&!draft[id]&&all().length<500;
+}
+function createTemplate(){
+ if(canCreateTemplate())blank(null,undefined,'{{customer}} 您好，');
+}
+window.snippetWorkspace=Object.freeze({sync,canCreateTemplate,createTemplate});
 async function captureClipboard(){
  capture();
  const field=$('quickB');

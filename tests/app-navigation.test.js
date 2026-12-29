@@ -106,3 +106,23 @@ test('App Menu B keeps the rules route, explicit shortcuts and safe fallback for
  }
  assert.equal(pages.preferredTool({getItem(){throw Error('offline');}}),'tools');
 });
+
+test('UC86–100 first prompt visit keeps the previous page painted, rechecks guards and respects later navigation',async()=>{
+ const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
+ let resolve,allowed=true;
+ const nav=create({document,canNavigate:()=>allowed});
+ const previous=global.window;
+ global.window={promptBuilderUI:{prepare:()=>new Promise(done=>{resolve=done;})}};
+ try{
+  nav.configure();nav.show('snippets');
+  assert.equal(nav.show('prompt-builder'),true);
+  assert.equal(nav.current(),'snippets');
+  assert.equal(document.getElementById('prompt-builder-root').classList.contains('hidden'),true);
+  nav.show('notes');resolve();await Promise.resolve();
+  assert.equal(nav.current(),'notes');
+  nav.show('prompt-builder');allowed=false;resolve();await Promise.resolve();
+  assert.equal(nav.current(),'notes');
+  allowed=true;nav.show('prompt-builder');resolve();await Promise.resolve();
+  assert.equal(nav.current(),'prompt-builder');
+ }finally{if(previous===undefined)delete global.window;else global.window=previous;}
+});

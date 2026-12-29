@@ -6,6 +6,7 @@
  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
  <title>桌面便條</title>
  <link rel="stylesheet" href="log-sticker.css">
+ <script src="web-link-model.js" defer></script>
  <script src="log-sticker-ui.js" defer></script>
 <link rel="stylesheet" href="size-grip.css"><script src="size-grip.js" defer></script></head>
 <body>
@@ -21,6 +22,7 @@
  <main id="record">
   <h1 id="title"></h1>
   <section id="draft-editor" aria-label="草稿正文" hidden>
+   <div id="draft-reader" aria-label="草稿閱讀模式" hidden></div>
    <textarea id="draft-body" rows="1" spellcheck="false" aria-label="草稿正文" placeholder="輸入草稿正文" title="可貼上 PNG 圖片或拖入檔案／資料夾"></textarea>
    <div class="draft-status-row" id="draft-bar">
     <span id="draft-status" role="status"></span>
@@ -48,6 +50,10 @@
    <div id="attachment-icons" class="sticker-attachment-icons" hidden></div>
   </section>
   <div id="links" aria-label="相關網址" hidden></div>
+  <div id="content-actions" hidden>
+   <button type="button" id="content-source" hidden></button>
+   <button type="button" id="draft-mode" aria-controls="draft-reader draft-body" hidden></button>
+  </div>
  </main>
  <p id="status" role="status" hidden></p>
 </body>

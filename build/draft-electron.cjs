@@ -61,6 +61,7 @@ async function run(win){
  const capture=async id=>fs.writeFileSync(dest+'-'+id+'.png',(await panel.webContents.capturePage()).toPNG());
  test((await js("typeof require==='undefined' && !!window.draftAPI")),'sandboxed draft window');
  test(await js("prior43.size===230&&prior44.size===330&&originalIDs.size===130&&originalIDs.has('UI16')&&prior45.size===450&&guides.length===550&&new Set(guides.map(x=>x.id)).size===550"),'550 unique scenarios');
+ test(await js("q('#top .version').textContent")==='v'+app.getVersion(),'UC125 runtime draft version');
  const first=await js('doc.id');
  test(await js("doc.rich&&p.new43==='rich'&&!q('#top .guide43')"),"V10/V09 standalone controls and rich default");
  await js("p.new43='plain';doc.rich=false;render(true)");
@@ -71,7 +72,10 @@ async function run(win){
  test(await js("!mode && doc.title===''"),'DN04 switch clears drop mode');
  await js("(async()=>{const c=document.createElement('canvas');c.width=80;c.height=40;c.getContext('2d').fillRect(5,5,20,20);await importNative([await new Promise(ok=>c.toBlob(ok))],true,'paste');await flush()})()");
  test(await js("doc.files.length===1&&doc.body===marker(doc.files[0].id)&&!raw()"),'PNG in body');
- await js("exportsUI()");
+ await js("sticky(doc)");
+ test(await js("!!q('.sticky-review img')&&$('stBody').value===''&&q('[data-a=syncSticky]').disabled"),'UC51 single image in sync review');
+ await capture('sync-image');
+ await js("closeDialog();exportsUI()");
  test(await js("!!$('oneImg')&&q('[data-a=\"exp:txt\"]').disabled"),'DN01 single image export');
  await js("closeDialog();preview(doc.files[0],'inline')");
  await wait(()=>js("!!$('pic')?.naturalWidth"));
@@ -257,7 +261,7 @@ async function run(win){
  await win.webContents.executeJavaScript("workspaceAPI.draftPage()");
  await wait(()=>js("inMain43"));
  test(await js("doc.id")==richId,'NV03 exact draft after main workspace navigation');
- await js("api.navigate('win','')");
+ await js("act('nav43:more',q('#top .more44'));q('#menu [data-a=\\\"nav43:win\\\"]').click()");
  await wait(()=>js("!inMain43"));
  await js("cursor=doc.body.length;addGrid([['拍攝','時間'],['瑞芳','08:40']]);flush()");
  test(await js("qa('.grid43 [data-rc]').length===4&&q('.grid43 th')===document.activeElement"),'TB01/02 four editable cells at caret');
@@ -342,8 +346,16 @@ async function run(win){
  await wait(()=>mainJS("document.body.classList.contains('w206')&&!!document.querySelector('#w-pins [data-page=\"draft-page-tab\"]')"));
  await mainJS("document.getElementById('w-pages').click()");
  await wait(()=>mainJS("document.getElementById('w-menu').innerText.includes('標籤管理')"));
- test(await mainJS("['草稿筆記','標籤管理','獨立開啟草稿','ZIP 工具'].every(t=>['w-menu','w-pins'].some(k=>document.getElementById(k).innerText.includes(t)))"),'V01/V18 actual workspace menu');
+ test(await mainJS("['草稿筆記','標籤管理','在獨立視窗開啟草稿','ZIP 工具'].every(t=>['w-menu','w-pins'].some(k=>document.getElementById(k).innerText.includes(t)))"), 'V01/V18 actual workspace menu');
+ test(await mainJS("['草稿筆記','在獨立視窗開啟草稿'].every(t=>[...document.querySelectorAll('#w-menu button')].filter(b=>b.textContent.trim()===t).length===1)"),'UC116 both draft destinations once even when pinned');
  await mainCapture('menu');
+ await mainJS("[...document.querySelectorAll('#w-menu button')].find(b=>b.textContent.trim()==='草稿筆記').click()");
+ await wait(()=>js("inMain43&&surface==='draft'&&!nativeBusy"));
+ test(await js('doc.id')===richId,'UC117 actual menu docks the original draft');
+ await js("act('nav43:ws')");
+ await wait(()=>mainJS("!!document.getElementById('w-pages').getClientRects().length&&!document.querySelector('.studio-transition')"));
+ await mainJS("document.getElementById('w-pages').click()");
+ await wait(()=>mainJS("document.getElementById('w-menu').innerText.includes('標籤管理')"));
  await mainJS("[...document.querySelectorAll('#w-menu button')].find(e=>e.innerText.trim()==='標籤管理').click()");
  await wait(()=>js("surface==='tags'&&!nativeBusy"));
  await delay(180);await capture('tags');
@@ -377,7 +389,10 @@ async function run(win){
  const menuLinks=await js(`(()=>{
   const read=()=>{
    act('nav43:more',q('#top .more44'));
-   try{return qa('#top .bar44 button:not([hidden]),#menu .menuitem')
+   try{
+    if(qa('#menu [data-a="to45:draft"]').length!==1||qa('#menu [data-a="nav43:win"]').length!==1)throw Error('Both draft commands must be unique');
+    // Drafts is the one intentional shortcut also kept in the menu.
+    return qa('#top .bar44 button:not([hidden]):not([data-page44="draft"]),#menu .menuitem')
     .map(b=>b.dataset.a).filter(a=>a?.startsWith('to45:')).map(a=>a.slice(5)).sort();}
    finally{closeMenu();}
   };

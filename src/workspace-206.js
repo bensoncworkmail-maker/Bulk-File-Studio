@@ -321,7 +321,7 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
  }
  function nav(trigger){
   const visible=trigger.id==='w-pages'?Array.from($('w-pins').children).filter(b=>!b.hidden).map(b=>b.dataset.page):[];
-  const pinned=pins(),extra=pinned.filter(id=>!visible.includes(id));
+  const pinned=pins(),extra=pinned.filter(id=>id!=='draft-page-tab'&&!visible.includes(id));
   const entry=id=>{const b=item(iconOf(id),titleOf(id),fire(id));b.classList.toggle('w-active',pressed(id));return b;};
   const available=pages(),items=[];
   function group(label,buttons){
@@ -332,8 +332,11 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
   group('快捷導覽',[item('tune','自訂快捷導覽',customize)]);
   group('常用頁面',extra.map(entry));
   for(const [name,keys] of catalogue.menuGroups){
-   const rows=keys.map(k=>header44[k]).filter(id=>available.includes(id)&&!pinned.includes(id)).map(entry);
-   if(name==='資料與筆記')rows.push(item('openDraft','獨立開啟草稿',fire('notes-open-drafts')));
+   const rows=keys.map(k=>header44[k]).filter(id=>available.includes(id)&&(id==='draft-page-tab'||!pinned.includes(id))).map(entry);
+   if(name==='資料與筆記'){
+    const draft=rows.findIndex(b=>b.textContent.trim()===titleOf('draft-page-tab'));
+    rows.splice(draft<0?rows.length:draft+1,0,item('openDraft','在獨立視窗開啟草稿',fire('notes-open-drafts')));
+   }
    if(name==='系統')rows.push(item('stack',document.body.classList.contains('w-expanded')?'收合原有功能列':'展開原有功能列',()=>document.body.classList.toggle('w-expanded')));
    group(name,rows);
   }

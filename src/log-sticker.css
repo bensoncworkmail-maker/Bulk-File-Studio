@@ -149,3 +149,55 @@ body[data-design=improved] #attachment-count{font-weight:500;opacity:.78}
 @media(forced-colors:active){
  body:not([data-design=v2211]) #sticker-header :focus-visible{outline:2px solid Highlight!important}
 }
+
+/* The improved note changes only the scrollable content. */
+body[data-design=improved] #record{
+ padding:8px 11px 14px;gap:6px;line-height:1.55;
+ --item-highlight:color-mix(in srgb,currentColor 7%,transparent);
+}
+body[data-design=improved] #record>*{min-width:0;padding-block:0}
+body[data-design=improved] #draft-body{line-height:1.55;min-height:1.8em}
+body[data-design=improved] #draft-body:focus{outline:1px solid color-mix(in srgb,currentColor 38%,transparent);outline-offset:2px;border-radius:4px}
+body[data-design=improved] .sticker-sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+body[data-design=improved] #attachment-icons{gap:2px}
+body[data-design=improved] .sticker-attachment-icon{border-color:transparent}
+body[data-design=improved] .sticker-attachment-icon:has(.sticker-icon-label){width:100%;max-width:100%;height:28px;gap:7px;padding-inline:3px}
+body[data-design=improved] .sticker-attachment-icon::before{width:16px;height:16px}
+body[data-design=improved] .sticker-icon-label{font-size:1em}
+body[data-design=improved] #image-previews{gap:7px;grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr))}
+body[data-design=improved] #image-previews[data-tiles=dense]{grid-template-columns:repeat(auto-fit,minmax(min(100%,84px),1fr))}
+body[data-design=improved] #image-previews[data-tiles="1"]{grid-template-columns:1fr}
+body[data-design=improved] #image-previews[data-tiles="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+body[data-design=improved] .sticker-image-button{padding:2px;border-radius:5px;border-color:color-mix(in srgb,currentColor 16%,transparent);background:var(--item-highlight);height:clamp(62px,24vw,140px)}
+body[data-design=improved] .sticker-image-button img{width:100%;height:100%;max-height:none;min-height:0}
+body[data-design=improved] #image-previews[data-tiles="1"] .sticker-image-button{height:clamp(90px,55vh,340px)}
+body[data-design=improved] #image-previews[data-tiles=dense] .sticker-image-button{height:74px}
+body[data-design=improved] #image-previews .sticker-image-button.sticker-unavailable{font-size:12px;cursor:default;height:38px}
+.sticker-caption,#content-actions button,.draft-url .sticker-link{padding:3px 4px;color:inherit;border:0;background:transparent;font-size:12px;border-radius:4px}
+.sticker-caption,.draft-url .sticker-link:first-child{display:block;width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.sticker-caption{padding-block:1px;text-align:start}
+.sticker-caption:hover,#content-actions button:hover,.draft-url .sticker-link:hover{background:var(--item-highlight)}
+#record.no-body #draft-editor:not(:has(.active,.persistent)){display:none}
+#record #attachments:has(#attachments-title.sticker-sr):not(:has(:is(#attachment-hint,#attachment-empty,#attachment-icons,#attachment-table):not([hidden]))){display:none}
+#content-actions{display:flex;align-items:center;flex-wrap:wrap;gap:2px;margin-top:auto;margin-right:4px}
+#content-actions button{color:color-mix(in srgb,currentColor 76%,#5c52c2)}
+#draft-mode{margin-left:auto}
+#draft-reader{white-space:pre-wrap;overflow-wrap:anywhere}
+.draft-url{display:inline-grid;grid-template-columns:minmax(0,1fr) auto;width:100%;align-items:center;vertical-align:middle}
+.draft-url .sticker-link:first-child{font-size:1em;text-underline-offset:3px}
+.draft-url .sticker-link:last-child{text-decoration:none}
+@media(max-width:215px),(max-height:180px){
+ body[data-design=improved] #record{padding:5px 7px 10px;gap:3px}
+ body[data-design=improved] .sticker-attachment-icon:has(.sticker-icon-label){height:26px;gap:4px;padding-inline:1px}
+ body[data-design=improved] #image-previews[data-tiles="2"]{grid-template-columns:1fr}
+}
+@media(forced-colors:active){
+ body[data-design=improved] #record :focus-visible{outline:2px solid Highlight;outline-offset:-2px}
+}
+
+.draft-url .sticker-link:has(.draft-url-tail){display:flex;gap:5px;align-items:baseline}
+.draft-url .sticker-link>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.draft-url-tail{font-size:12px;flex:none}
+@media(max-width:295px){
+ .draft-url .sticker-link:has(.draft-url-tail){display:grid;gap:0}
+}

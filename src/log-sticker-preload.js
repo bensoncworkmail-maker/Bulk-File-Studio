@@ -4,6 +4,7 @@ const {contextBridge,ipcRenderer,webUtils}=require('electron');
 
 contextBridge.exposeInMainWorld('logSticker',Object.freeze({
  get:()=>ipcRenderer.invoke('log-sticker-get'),
+ draftLink:(version,index,action,point)=>ipcRenderer.invoke('log-sticker-draft-link',version,index,action,point),
  readDraft:()=>ipcRenderer.invoke('log-sticker-draft-read'),
  copyDraft:(version,body)=>ipcRenderer.invoke('log-sticker-draft-copy',version,body),
  saveDraft:(version,body)=>ipcRenderer.invoke('log-sticker-draft-save',version,body),

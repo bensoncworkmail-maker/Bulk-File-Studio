@@ -47,8 +47,25 @@ function pin(d){
  if(!p.stickers&&!d.pin)return toast('桌面便條來源已停用。','Info')
  if(!d.pin){d.pin=true;save();render(true);sticky(d)}else sticky(d)
 }
+function stickerFiles(d){
+ const files=activeFiles()
+ if(!files.length)return ''
+ const names=files.map(f=>{
+  const label=E(isImg(f)?photoName(f):f.name)
+  const icon=isImg(f)?'<img loading="lazy" alt="" src="'+E(getSrc(f))+'">':I(f.kind==='folder'?'Folder':'Paperclip')
+  return '<div class="sticky-file">'+icon+'<span class="ellipsis" title="'+label+'">'+label+'</span></div>'
+ })
+ return '<section aria-label="附件"><small>附件 · '+files.length+'</small><div class="sticky-files">'+names.join('')+'</div></section>'
+}
 function sticky(d){
- dialog(scene?'桌面便條 · 模擬':'桌面便條','<div class="stack"><div class="box stack" data-look="s8"><strong>'+E(title(d))+'</strong>'+F('便條正文','<textarea id="stBody" rows="6">\n'+E(d.body.replace(refsFor(d),''))+'</textarea>')+(d.items.length?'<small>'+progress(d)+'</small>':'')+(d.files.length?'<span>'+I('Paperclip')+' '+d.files.length+' 個附件</span>':'')+'</div>'+'<div id="anchorPreview"></div>'+hint('同步只更新正文。圖片位置會依相鄰文字調整，附件與圖片尺寸保留。')+(scene?B('tryConflict','GitCompare','模擬同時編輯','outline'):'')+'</div>',B('unpin','PinOff','取消釘選','sm')+'<span class="grow"></span>'+primary('syncSticky','同步文字','Check'),540,'Pin')
+ if(!scene&&p.toolDesign==='improved'){
+  const body=d.body.replace(refsFor(d),'')
+  const content='<div class="stack sticky-review"><strong>'+E(title(d))+'</strong>'+
+   F('便條正文','<textarea id="stBody" rows="'+(body?4:1)+'" placeholder="輸入便條文字">\n'+E(body)+'</textarea>')+
+   (d.items.length?'<small>'+progress(d)+'</small>':'')+stickerFiles(d)+
+   '<div role="status" id="anchorPreview"></div><details><summary>同步範圍</summary>只更新正文，圖片位置依相鄰文字調整。保留附件及圖片尺寸。</details></div>'
+  dialog('桌面便條',content,B('unpin','PinOff','取消釘選','sm')+'<span class="grow"></span>'+primary('syncSticky','同步文字','Check'),540,'Pin')
+ }else dialog(scene?'桌面便條 · 模擬':'桌面便條','<div class="stack"><div class="box stack" data-look="s8"><strong>'+E(title(d))+'</strong>'+F('便條正文','<textarea id="stBody" rows="6">\n'+E(d.body.replace(refsFor(d),''))+'</textarea>')+(d.items.length?'<small>'+progress(d)+'</small>':'')+(d.files.length?'<span>'+I('Paperclip')+' '+d.files.length+' 個附件</span>':'')+'</div>'+'<div id="anchorPreview"></div>'+hint('同步只更新正文。圖片位置會依相鄰文字調整，附件與圖片尺寸保留。')+(scene?B('tryConflict','GitCompare','模擬同時編輯','outline'):'')+'</div>',B('unpin','PinOff','取消釘選','sm')+'<span class="grow"></span>'+primary('syncSticky','同步文字','Check'),540,'Pin')
  $('stBody').oninput=anchorPreview;anchorPreview()
 }
 function startConflict(v){

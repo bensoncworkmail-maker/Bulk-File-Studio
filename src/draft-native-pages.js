@@ -90,6 +90,7 @@ async function refreshVisibleTags46(current){
  }catch(e){if(valid())nativeFailure(e);}
 }
 async function prepareNative43(data){
+ draftVersionLabel=data.appVersion?'v'+data.appVersion:'';
  inMain43=!!data.inMain;
  state.tags43=[];state.other43=[];state.library43=[];
  try{

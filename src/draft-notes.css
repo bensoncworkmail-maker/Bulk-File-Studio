@@ -245,3 +245,11 @@ kbd{border:1px solid var(--edge);background:var(--soft);border-radius:5px;paddin
 [data-look="s10"]{margin-top:14px}
 
 button[data-a="pin"][aria-pressed="true"] svg path{fill:currentColor}
+
+.sticky-review #stBody{min-height:44px;field-sizing:content;max-height:32vh}
+.sticky-review :is(#anchorPreview,details){font-size:13px;color:var(--muted)}
+.sticky-review summary{cursor:pointer}
+.sticky-review .sticky-files{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));gap:8px;margin-top:6px;max-height:28vh;overflow:auto}
+.sticky-file{display:grid;gap:3px;min-width:0;align-content:start;font-size:12px}
+.sticky-file img{width:100%;object-fit:contain;height:80px;background:var(--soft);border-radius:6px;border:1px solid var(--edge)}
+.sticky-file:not(:has(img)){display:flex;align-items:center}

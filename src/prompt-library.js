@@ -78,7 +78,7 @@
   const resources=document.createElement('div');
   resources.className='pb-resources';
   const back=document.createElement('button');
-  back.type='button';back.className='btn btn-ghost';back.textContent='返回編輯';
+  back.type='button';back.className='btn btn-ghost';back.textContent='← 返回編輯';back.setAttribute('aria-label','返回編輯');
   back.addEventListener('click',()=>{select(0);editor.focus({preventScroll:true});});
   resources.append(back);
   let dock=false,indexNow=0,editorScroll=0;
@@ -98,6 +98,7 @@
    indexNow=index;display();
    if(dock&&prior!==index)editor.scrollTop=index?0:editorScroll;
    if(!dock)pane.scrollTop=0;
+   else root.dispatchEvent(new Event('pb-resource-change'));
    count.textContent='';items=[];
    list.replaceChildren();
    if(index===1)templates.open=true;
@@ -217,4 +218,5 @@ window.promptWorkspace=(root,jumps,library,track)=>{
  new ResizeObserver(update).observe(root);
  document.addEventListener('tool-design-change',update);
  update();
+ return update;
 };

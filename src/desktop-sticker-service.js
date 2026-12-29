@@ -3,6 +3,7 @@
 const crypto=require('node:crypto');
 const M=require('./notes-model');
 const model=require('./desktop-sticker-model');
+const web=require('./web-link-model');
 const network=require('./intranet-path');
 const {inspectPath,sameIdentity}=require('./favorites-store');
 const {assertOpenableLocation,inspectLocation,openRecordLink}=require('./notes-location-links');
@@ -175,6 +176,21 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   const {body,version}=notes().draft(editableDraft(entry));
   const limit=preferences().draftBodyLimit??100000;
   return {body,version,maxLength:limit?Math.max(limit,body.length):null};
+ }
+ // Never accept a URL or clipboard value from the renderer. A menu command
+ // can run after a sync, unpin, or collapse, so resolve it again at execution.
+ function draftLink(entry,version,index,action,point){
+  if(entry.collapsed||entry.appearance.design!=='improved'||!Number.isSafeInteger(version)||
+     !Number.isSafeInteger(index)||index<0||index>=200)throw Error('草稿連結無效');
+  const source=readDraftBody(entry);
+  if(source.version!==version||entry.detail.draft?.version!==version)throw Error('草稿已變更，請重新選取連結');
+  const link=web.links(source.body)[index];
+  if(!link)throw Error('草稿連結無效');
+  if(action==='copy')return clipboard.writeText(link.text);
+  if(action==='open')return shell.openExternal(web.normalize(link.url));
+  if(action!=='menu')throw Error('草稿連結操作無效');
+  showMenu(entry,point,[{label:'開啟網址',action:'open-link',task:()=>draftLink(entry,version,index,'open')},
+   {label:'複製完整網址',action:'copy-link',task:()=>draftLink(entry,version,index,'copy')}]);
  }
  function saveDraftBody(entry,version,body){
   const id=editableDraft(entry);
@@ -394,6 +410,7 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   ['menu',showHeaderMenu],
   ['attachment-menu',showAttachmentMenu],
   ['draft-read',readDraftBody],
+  ['draft-link',draftLink],
   ['draft-save',saveDraftBody],
   ['draft-copy',(entry,version,body)=>{
    const store=notes(),source=store.draft(editableDraft(entry));

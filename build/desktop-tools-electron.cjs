@@ -375,6 +375,7 @@ app.on('web-contents-created', (_, c) => {
         await snap('sticker-'+design,sticker);
         await resize(sticker,160,160);
         test(await fits('#sticker-header',sticker),'tiny header '+design);
+        test(await fits('#record',sticker),'tiny content '+design);
         await resize(sticker,original.width,original.height);
       }
       test(
@@ -387,6 +388,44 @@ app.on('web-contents-created', (_, c) => {
       await key('#heading', 'Enter', sticker);
       await wait('!' + $('#record') + '.hidden', sticker);
       test(await js($('#draft-body') + '.value==="核對附件與文件內容"', sticker), 'sticker draft survives collapse');
+      const links='https://example.org/projects/7aa7d4e9-b593-4b91-82bf-76aa80e24e45\nhttps://example.org/view?q=test&n=2';
+      await input('#draft-body',links,sticker);
+      await wait("!document.getElementById('draft-mode').hidden && document.getElementById('draft-status').textContent==='已自動儲存'",sticker);
+      await click('#draft-mode',sticker);
+      test(await js("document.querySelectorAll('.draft-url').length===2 && document.getElementById('draft-body').hidden",sticker),'URL list without changing stored text');
+      const revision=await js("window.logSticker.readDraft().then(d=>d.version)",sticker);
+      await click('.draft-url .sticker-link:last-child',sticker);
+      test(scratchClip===links.split('\n')[0],'copy complete checked URL');
+      await resize(sticker,165,180);
+      test(await fits('#record',sticker),'narrow URL reader');
+      await snap('links',sticker);
+      await click('#draft-mode',sticker);
+      test(await js("document.activeElement===document.querySelector('#draft-body')&&document.activeElement.value==="+JSON.stringify(links),sticker),'edit unmodified original');
+      await input('#draft-body','',sticker);
+      await wait("window.logSticker.readDraft().then(d=>d.body==='')",sticker);
+      test(await js(`window.logSticker.draftLink(${revision},0,'copy').then(()=>false,()=>true)`,sticker),'stale link rejected');
+      await resize(sticker,390,280);
+      await js(`(async()=>{
+        const canvas=document.createElement('canvas');
+        canvas.width=160;canvas.height=96;
+        const g=canvas.getContext('2d');
+        for(const [n,fill] of ['#5265B9','#278172','#8458AC'].entries()){
+          g.fillStyle=fill;g.fillRect(0,0,160,96);
+          g.fillStyle='white';g.font='18px sans-serif';g.fillText('Preview '+(n+1),32,54);
+          const bytes=new Uint8Array(await (await new Promise(r=>canvas.toBlob(r))).arrayBuffer());
+          await window.logSticker.pasteDraft((await window.logSticker.readDraft()).version,bytes);
+        }
+      })()`,sticker);
+      await wait("document.querySelectorAll('#image-previews figure').length===3",sticker);
+      await wait("[...document.querySelectorAll('#image-previews img')].every(img=>img.naturalWidth)",sticker);
+      test(await js("document.querySelectorAll('#attachment-icons button,#attachment-rows tr').length===0 && document.querySelector('#image-previews .sticker-caption').textContent==='貼上的圖片 1.png'",sticker),'one representation per image');
+      await snap('images',sticker);
+      await input('#attachment-search','圖片 2',sticker);
+      test(await js("document.querySelectorAll('#image-previews figure:not([hidden])').length===1 && document.querySelector('#attachment-matches').textContent==='1 / 3'",sticker),'friendly name filter with original indices');
+      await input('#attachment-search','',sticker);
+      await resize(sticker,155,160);
+      test(await fits('#record',sticker),'native narrow image layout');
+      await resize(sticker,original.width,original.height);
       await js("window.settingsUI.openCategory('floating')");
       await wait("!!document.querySelector('#sc-tab-floating-2')");
       await click('#sc-tab-floating-2');

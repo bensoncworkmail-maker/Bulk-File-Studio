@@ -28,6 +28,7 @@ async function runNative(task,saveFirst=true,lock=document.body){
 function panelPrefs(settings,initial=false){
  let out=initial?{...defaults}:{...p};
  for(const [k,name] of Object.entries(prefKeys))if(settings[name]!==undefined)out[k]=settings[name];
+ out.toolDesign=settings.toolDesign||'improved';
  out.stickers=settings.desktopStickers?.sources?.draft!==false;
  out.hot=out.hot.replace('CommandOrControl','Ctrl');
  out.lw=Math.max(156,out.lw);

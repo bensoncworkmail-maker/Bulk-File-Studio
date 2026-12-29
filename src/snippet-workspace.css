@@ -365,5 +365,9 @@ kbd{white-space:nowrap;flex:none}
 }
 :host-context(html[data-tool-design=improved]) .clusterMain .miniCluster,
 :host-context(html[data-tool-design=improved]) .tools .miniCluster{
- gap:1px;border:1px solid var(--line);background:var(--p);border-radius:8px;padding:1px}
+ gap:6px;border:0;background:transparent;padding:0}
+:host-context(html[data-tool-design=improved]) .top .miniCluster button:not(:hover,:focus-visible){background:transparent;border-color:transparent}
+:host-context(html[data-tool-design=improved]) .tools .miniCluster button{border:1px solid var(--line)}
+:host-context(html[data-tool-design=improved]) .tools .miniCluster button[aria-pressed=true]{border-color:color-mix(in srgb,var(--a) 38%,var(--line))}
+@media(max-width:620px){:host-context(html[data-tool-design=improved]) .tools .miniCluster{gap:3px}}
 :host-context(html[data-tool-design=improved]) .miniCluster button{border-radius:6px;box-shadow:none}

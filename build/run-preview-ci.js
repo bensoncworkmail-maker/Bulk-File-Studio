@@ -19,4 +19,9 @@ for(const scale of [1,1.5,2]){
 }
 
 // Keep the auxiliary-window evidence separate from the main-window desktop-* series.
-if(process.platform==='win32')require('./run-desktop-tools-ci');
+if(process.platform==='win32'){
+ require('./run-desktop-tools-ci');
+ process.env.BFS_HIGH_SCALE='1';
+ process.env.BFS_CHECK_FIRST_OPEN='1';
+ require('./run-text-tools-ci');
+}

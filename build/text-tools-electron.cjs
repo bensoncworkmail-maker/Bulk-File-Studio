@@ -138,20 +138,65 @@ app.on('web-contents-created', (_, c) => {
       const fits = async (sel, target = c, scope = 'document') =>
         js('(()=>{const n=' + $(sel, scope) + ';return n.scrollWidth<=n.clientWidth+2})()', target);
       await js("window.promptBuilderAPI.update({type:'view-size',value:{mode:'full',key:'objective',size:158}}).then(()=>true)");
-      const frames=await js(`(async()=>{
-        window.settingsUI.update({theme:'light',density:'standard',notesWorkspace:{profile:'new'}});
-        window.workspace206.refresh();window.favoritesUI.show('prompt-builder');
-        const root=document.querySelector('#prompt-builder-root'),samples=[];
-        for(let frame=0;frame<90;frame++){
-          await new Promise(resolve=>requestAnimationFrame(resolve));
-          const objective=document.getElementById('pb-objective');
-          if(!objective||getComputedStyle(objective).visibility!=='visible')continue;
-          samples.push({inert:root.inert,height:objective.getBoundingClientRect().height,chars:document.getElementById('pb-preview').value.length});
-          if(samples.length===3)break;
-        }
-        return samples;
+
+      await js(`(async()=>{
+        await window.settingsUI.update({theme:'light',density:'standard',notesWorkspace:{profile:'new'}});
+        window.workspace206.refresh();window.favoritesUI.show('snippets');
       })()`);
-      test(frames.length===3&&frames.every(s=>!s.inert&&s.chars>0&&Math.abs(s.height-158)<2),'first visible frames use saved size and preview');
+      await delay(450);
+      test(await js("!document.querySelector('#pb-objective') && document.documentElement.dataset.theme==='light'"),'cold light workspace');
+      // Observe the menu and all submitted frames, including the IPC wait.
+      // Persist counts only, never window contents.
+      const paint=[];
+      c.beginFrameSubscription(false,image=>{
+        const pixels=image.toBitmap(),{width,height}=image.getSize();
+        const bins=new Map();
+        let n=0,dark=0,dominant=0;
+        for(let y=Math.floor(height*.18);y<height*.9;y+=6){
+          for(let x=16;x<width-16;x+=6){
+            const rgb=pixels.readUInt32LE((y*width+x)*4)&0xffffff;
+            const count=(bins.get(rgb)||0)+1;
+            bins.set(rgb,count);
+            dominant=Math.max(dominant,count);
+            if((rgb>>>16)<60&&((rgb>>>8)&255)<60&&(rgb&255)<60)dark++;
+            n++;
+          }
+        }
+        paint.push({n,dark,navy:bins.get(0x090e1b)||0,dominant});
+      });
+      let frames;
+      try{
+        await click('#w-pages');
+        frames=await js(`(async()=>{
+          const root=document.querySelector('#prompt-builder-root'),samples=[];
+          const item=[...document.querySelectorAll('#w-menu button')].find(b=>b.textContent.trim()==='提示詞產生器');
+          if(!item)throw Error('prompt command missing from More');
+          item.click();
+          let visible=0;
+          for(let frame=0;frame<150;frame++){
+            await new Promise(resolve=>requestAnimationFrame(resolve));
+            const objective=document.getElementById('pb-objective');
+            const active=!!root.clientWidth,shown=active&&objective&&getComputedStyle(objective).visibility==='visible';
+            samples.push({active,shown:!!shown,theme:root.dataset.theme,inert:root.inert,
+              height:objective?.getBoundingClientRect().height,chars:document.getElementById('pb-preview')?.value.length});
+            if(shown&&++visible===3)break;
+          }
+          return samples;
+        })()`);
+        await delay(280);
+      }finally{c.endFrameSubscription();}
+      const displayed=frames.filter(s=>s.shown);
+      const failed=paint.filter(s=>!s.n||s.dark>s.n*.85||s.dominant>s.n*.995);
+      fs.writeFileSync(dest+'-frames.json',JSON.stringify({scale,frames,paint,failed}));
+      console.log('PROMPT_FRAMES',JSON.stringify({scale,paint:paint.length,failed:failed.length,samples:frames.length,first:displayed[0]}));
+      test(paint.length>=2&&!failed.length,'first menu visit has no dark or blank frame');
+      test(frames.every(s=>!s.active||s.theme==='light')&&displayed.length===3&&displayed.every(s=>!s.inert&&s.chars>0&&Math.abs(s.height-158)<2),'first visible frames use saved size and preview');
+      if(process.env.BFS_CHECK_FIRST_OPEN==='1'){
+        assert.deepEqual(errors,[]);
+        fs.writeFileSync(dest+'.json',JSON.stringify({version:app.getVersion(),scale,steps,errors}));
+        app.exit(0);
+        return;
+      }
       await wait("document.querySelector('#pb-preset') && !document.querySelector('#prompt-builder-root').inert");
       await delay(380);
       test(await js($('#pb-copy') + '.disabled'), 'empty objective blocks copy');
@@ -200,6 +245,7 @@ app.on('web-contents-created', (_, c) => {
       await input('#pb-language', 'zh');
       test(await js($('#pb-template-impact') + '.textContent.includes("保留目前")'), 'scope before apply');
       test(await js("document.querySelector('#pb-preview').getClientRects().length&&document.querySelector('#pb-template-name').getClientRects().length"),'resource and preview together');
+      test(await js("document.querySelectorAll('.pb-side [aria-current=location]').length===0&&document.querySelectorAll('.pb-side .pb-library-tabs [aria-pressed=true]').length===1"),'single active template resource');
       await snap('templates');
       await input('#pb-template-filter', 'task');
       test(await js($('#pb-apply-template') + '.disabled'), 'filter empty prevents apply');
@@ -211,6 +257,7 @@ app.on('web-contents-created', (_, c) => {
       await input('input[type=search][aria-label*=搜尋片段]', '跟進');
       await click('.pb-snippet-list button');
       test(await js($('#pb-req') + '.value.includes("{{customer}}")'), 'raw tokens retained');
+      test(await js("document.querySelectorAll('.pb-side [aria-current=location]').length===1&&!document.querySelector('#prompt-builder-root').dataset.resource"),'restore editor selection');
       await click('#pb-other-view');
       const q = await panel('prompt-builder');
       const quick = BrowserWindow.fromWebContents(q);
@@ -253,6 +300,11 @@ app.on('web-contents-created', (_, c) => {
       test(await js($('[data-a="copyPV"]', shadow) + '.disabled'), 'parameter edited, stale output blocked');
       if (await js($('#dlg', shadow) + '.open')) await sclick('close');
       const { clipboard } = require('electron');
+      test(await js(shadow+".querySelectorAll('.tools .miniCluster [aria-pressed]').length===2"),'independent grouping and details switches');
+      await sclick('more');
+      test(await js("!"+$('[data-a=browser]',shadow)+" && !"+$('[data-a=import]',shadow)+" && !!"+$('[data-a=export]',shadow)),'organize creation and export commands');
+      await sclick('newOptions');
+      test(await js("!!"+$('[data-a=browser]',shadow)+" && !!"+$('[data-a=import]',shadow)),'creation dropdown retains browser and import');
       const readText = clipboard.readText;
       try {
         let sample = '文字片段 <示例>';
@@ -362,6 +414,22 @@ app.on('web-contents-created', (_, c) => {
       await delay(420);
       test((await fits('#pb-editor')) && (await fits('#pb-preview-pane')), 'dark narrow split width');
       await snap('dark');
+      await js(`(async()=>{
+        const api=window.productivityAPI;
+        for(const s of (await api.get()).data.snippets){
+          if(s.body.includes('{{'))await api.remove('snippets',s.id);
+        }
+        window.favoritesUI.show('snippets');
+      })()`);
+      await delay(450);
+      await sclick('templates');
+      await wait("!!document.querySelector('.workflow-example button')");
+      test(await js("!document.querySelector('.workflow-snippet-grid textarea[readonly]').value"),'no implicit preview for ordinary snippets');
+      await snap('no-parameters');
+      const countBefore=await js('window.productivityAPI.get().then(r=>r.data.snippets.length)');
+      await click('.workflow-example button');
+      test(await js($('#body',shadow)+'.value.includes("{{customer}}")')&&
+        countBefore===await js('window.productivityAPI.get().then(r=>r.data.snippets.length)'),'example is an unsaved editable draft');
       assert.deepEqual(errors, []);
       fs.writeFileSync(dest + '.json', JSON.stringify({ version: app.getVersion(), scale, steps, errors }, null, 2));
       console.log('TEXT_OK', steps);

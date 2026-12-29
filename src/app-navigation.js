@@ -131,7 +131,9 @@
    updateActive(current);
    updateMore();
   }
-  function show(target){
+  let visit=0;
+  function show(target,prepared=false){
+   const ticket=++visit;
    const view=model.normalizeTarget(target);
    if(view===model.MORE){
     if(!current&&!show('home'))return false;
@@ -141,6 +143,21 @@
     return true;
    }
    if(!Object.hasOwn(PAGES,view)||!canNavigate(view))return false;
+   // Prepare only on explicit navigation. Keep the previous page painted through
+   // the cold IPC read. Recheck navigation guards and discard superseded visits.
+   if(view==='prompt-builder'&&!prepared&&current&&typeof window!=='undefined'){
+    const pending=window.promptBuilderUI?.prepare?.();
+    if(pending){
+     let deadline;
+     const commit=()=>{
+      clearTimeout(deadline);
+      if(ticket===visit)show(view,true);
+     };
+     deadline=setTimeout(commit,180);
+     pending.then(commit);
+     return true;
+    }
+   }
    const page=PAGES[view];
    for(const id of sectionIds)document.getElementById(id)?.classList.toggle('hidden',!page.sections.includes(id));
    updateActive(view);

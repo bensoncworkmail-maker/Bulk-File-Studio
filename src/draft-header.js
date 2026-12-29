@@ -34,15 +34,15 @@ function fit44(){
 function more44(anchor){
  let a=anchor?.offsetWidth?anchor:q('#top .more44')?.offsetWidth?q('#top .more44'):q('#top .navAll44')||$('top')
  let all=a.matches('.navAll44'),visible=all?[]:qa('#top [data-page44]:not([hidden])').map(x=>x.dataset.page44),pins=navSet44()
- let overflow=pins.filter(k=>!visible.includes(k))
+ let overflow=pins.filter(k=>k!=='draft'&&!visible.includes(k))
  const h=[],heads=[]
  function group(label,rows){if(!rows.length)return;if(h.length)h.push('-');heads.push([h.filter(x=>x!=='-').length,label]);h.push(...rows)}
  function row(k){return [navId44(k),...pages44[k],surface===k?'目前頁面':pins.includes(k)?'已固定':'',surface===k?'on':'']}
  group('快捷導覽',[['custom44','SlidersHorizontal','自訂快捷導覽']])
  group('常用頁面',overflow.map(row))
  for(let [label,keys] of groups45){
- let entries=keys.filter(k=>!pins.includes(k)).map(row)
- if(label==='資料與筆記')entries.push(['nav43:win','ExternalLink','獨立開啟草稿'])
+ let entries=keys.filter(k=>k==='draft'||!pins.includes(k)).map(row)
+ if(label==='資料與筆記')entries.splice(entries.findIndex(r=>r[0]===navId44('draft'))+1,0,['nav43:win','ExternalLink','在獨立視窗開啟草稿'])
  if(label==='系統'){
  entries.push(['all45','PanelsTopLeft',p.all45?'收合原有功能列':'展開原有功能列'])
  if(innerWidth<=730||$('app').clientWidth<=730)entries.push(['sync44','RefreshCw','共享與同步'],['history45','History','最近開啟'])
