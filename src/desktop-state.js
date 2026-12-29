@@ -92,4 +92,23 @@ class DesktopState {
  bounds(key,displays,defaults){return fitBounds(this.remembers(key)?this.data.windows[key]?.bounds:null,displays,defaults);}
  attach(key,window,onError=()=>{}){let timer;const save=()=>{clearTimeout(timer);try{this.record(key,window);}catch(e){onError(e);}};for(const event of ['resize','move','maximize','unmaximize'])window.on(event,()=>{clearTimeout(timer);timer=setTimeout(save,300);});window.on('close',save);window.on('closed',()=>clearTimeout(timer));}
 }
-module.exports={DesktopState,DEFAULTS,FLOATING_WIDTH,normalize,fitBounds,validBounds};
+// At fractional DPI Windows may report a larger DIP rectangle than the one
+// supplied to setBounds. Do not add that rounding error to the next gesture.
+// Invalidate the last request after an external resize or a DPI change.
+const lastGripSize=new WeakMap();
+function adjustToolSize(target,screen,dx,dy,note){
+ const bounds=target.getBounds(),display=screen.getDisplayMatching(bounds);
+ const previous=lastGripSize.get(target);
+ const sameDisplay=previous&&previous.id===display.id&&previous.scale===display.scaleFactor;
+ const current=axis=>sameDisplay&&previous.observed[axis]===bounds[axis]&&
+   Math.abs(previous.sent[axis]-bounds[axis])<=2?previous.sent[axis]:bounds[axis];
+ const [minW,minH]=target.getMinimumSize(),[maxW,maxH]=target.getMaximumSize();
+ const clamp=(n,min,max,available)=>Math.max(min,Math.min(n,max||16000,available));
+ const w=current('width'),h=current('height');
+ const width=dx?clamp(w+dx,Math.max(minW,note?120:320),maxW,display.workArea.width):w;
+ const height=dy?clamp(h+dy,Math.max(minH,note?100:280),maxH,display.workArea.height):h;
+ if(width===w&&height===h)return;
+ target.setBounds({...bounds,width,height});
+ lastGripSize.set(target,{id:display.id,scale:display.scaleFactor,sent:{width,height},observed:target.getBounds()});
+}
+module.exports={DesktopState,DEFAULTS,FLOATING_WIDTH,normalize,fitBounds,validBounds,adjustToolSize};

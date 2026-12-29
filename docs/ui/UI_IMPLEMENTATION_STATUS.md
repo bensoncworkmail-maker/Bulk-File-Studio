@@ -48,15 +48,15 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |settings-tab-system|設定 ／ 啟動與系統|2|v1.218.1|待驗收|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|更換啟動頁後重開確認。|
 |settings-tab-data|設定 ／ 資料與備份|1|v1.218.1|待驗收|DS36、DS59、DS65、DS14、DS18、DS21、DS49、DS55、DS60、DS56、DS131、DS142、DS151、DS153、DS158|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|隔離副本測無效備份及取消。|
 |draft-notes.html|草稿筆記|3|v1.221.1|待驗收|DS14、DS20、DS24、DS40、DS43、DS48、DS60、DS101～150、DS438、DS449|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201 · [切換驗收](DRAFT_2146.md) · [草稿驗收](DRAFT_2145.md) · DN01～DN60、UI16、550 情境、首幀、版本說明及畫布輸出 · [檔案工具 v1.217.1](FILE_TOOLS_2171.md) FT33～FT36|Windows 以隔離資料驗收。UX91～UX93 實心圖釘及取消釘選提示。|
-|floating-capture.html|浮動快捷表單|3|v1.221.1|待驗收|DS31、DS55、DS56、DS08、DS19、DS28、DS35、DS36、DS48、DS54、DS59、DS65|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|Windows 以隔離資料驗收。UX62～UX72 快捷表單共用尺寸握把，保留預覽及寫入界線。|
+|floating-capture.html|浮動快捷表單|3|v1.221.1|待驗收|DS31、DS55、DS56、DS08、DS19、DS28、DS35、DS36、DS48、DS54、DS59、DS65|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|Windows 以隔離資料驗收。UX62～UX72 快捷表單共用尺寸握把，保留預覽及寫入界線。 複核不同 DPI 下的拖曳、方向鍵步幅及反向還原。|
 |floating-search.html|浮動搜尋|3|v1.215.3|待驗收|DS15、DS16、DS19、DS45、DS50、DS54、DS64、DS65|[FS01～FS20 驗收矩陣](SEARCH_2153.md)|實機驗收跨螢幕、Windows 高對比、輸入法及檔案操作。|
-|floating-tool-panel.html|獨立工具面板|3|v1.221.1|待驗收|DS12、DS19、DS65、DS14、DS16、DS20、DS28、DS45、DS50、DS54、DS55、DS56、DS64|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|Windows 以隔離資料驗收。UX36～UX61 收藏、草稿、剪貼簿清單及共用握把。|
+|floating-tool-panel.html|獨立工具面板|3|v1.221.1|待驗收|DS12、DS19、DS65、DS14、DS16、DS20、DS28、DS45、DS50、DS54、DS55、DS56、DS64|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|Windows 以隔離資料驗收。UX36～UX61 收藏、草稿、剪貼簿清單及共用握把。 複核不同 DPI 下的拖曳、方向鍵步幅及反向還原。|
 |floating.html|浮動工具列|3|v1.221.1|待驗收|DS07、DS24、DS30、DS08、DS10、DS45、DS50、DS54、DS55、DS56、DS64、DS65|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|Windows 以隔離資料驗收。UX101～UX115 自動收納、可搜尋的全部工具及水平捲動。|
-|log-sticker.html|桌面便條|3|v1.221.1|待驗收|DS20、DS36、DS65、DS08、DS28、DS50、DS55、DS56、DS64|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|Windows 以隔離資料驗收。UX73～UX90 標題、圓角與動態資訊，衝突可保留正文副本。|
+|log-sticker.html|桌面便條|3|v1.221.1|待驗收|DS20、DS36、DS65、DS08、DS28、DS50、DS55、DS56、DS64|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|Windows 以隔離資料驗收。UX73～UX90 標題、圓角與動態資訊，衝突可保留正文副本。 複核不同 DPI 下的拖曳、方向鍵步幅及反向還原。|
 |reminder-attention.html|到期強提醒|3|v1.216.0|待驗收|DS26、DS33、DS59、DS64|[日曆及看板驗收矩陣](PLANNING_2160.md)|核對 Windows 工作列閃爍、提示音、重播與原生焦點。|
 |snippet-capture.html|快速新增片段|3|v1.220.0|待驗收|DS31、DS35、DS56、DS08、DS19、DS51、DS52、DS59、DS64|[文字工具及範本管理 v1.220.0](TEXT_TOOLS_2200.md) · PR #201|Windows 以輸入法、瀏覽器及快捷鍵確認上限、取消和錯誤重試。|
 |snippet-picker.html|外部片段選取|3|v1.220.0|待驗收|DS15、DS37、DS64、DS08、DS16、DS19、DS20、DS26、DS27、DS38、DS43、DS50、DS56、DS65|[文字工具及範本管理 v1.220.0](TEXT_TOOLS_2200.md) · PR #201|Windows 切換目標、逾時、複製備援、鍵盤和多螢幕驗收。|
-|tool-overlay.html|工具浮層|3|v1.221.1|待驗收|DS19、DS20、DS26、DS33、DS45、DS50、DS54、DS65、DS08、DS55、DS56|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|Windows 以隔離資料驗收。UX62～UX72、UX94～UX100 固定與置頂分開，保護收合前尺寸。|
+|tool-overlay.html|工具浮層|3|v1.221.1|待驗收|DS19、DS20、DS26、DS33、DS45、DS50、DS54、DS65、DS08、DS55、DS56|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|Windows 以隔離資料驗收。UX62～UX72、UX94～UX100 固定與置頂分開，保護收合前尺寸。 複核不同 DPI 下的拖曳、方向鍵步幅及反向還原。|
 |tool/parameters|參數範本|2|v1.221.1|待驗收|DS31、DS35、DS56、DS19、DS32、DS33、DS37、DS38、DS48、DS59、DS64|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|Windows 以隔離資料驗收。UX01～UX08 保留各範本輸入與選取紀錄，舊預覽失效。|
 |tool/ocr|文字辨識|2|—|待遷移|DS36、DS58、DS60|入口 · 舊基準|空圖、讀取失敗、完成後複製。|
 |tool/conditions|條件與衝突|2|—|待遷移|DS28、DS34、DS59|入口 · 舊基準|兩條規則命中同一檔，取消後保留原設定。|

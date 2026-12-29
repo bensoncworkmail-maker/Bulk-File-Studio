@@ -8,6 +8,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-29|v1.221.1|floating-capture.html、floating-tool-panel.html、tool-overlay.html、log-sticker.html|DS19、DS20、DS36、DS55、DS56、DS65|UX66～UX69 修正 Windows 尺寸偏移。方向鍵與拖曳傳遞相對位移，由原生視窗依工作區及尺寸上下限調整，避免重複計算視窗外框。125% 縮放時保留每一軸的上次要求值，視窗尺寸或螢幕變動後再校準。|[文字及浮動工具驗收](TEXT_DESKTOP_2211.md) · PR #201|
 |2026-12-29|v1.221.1|favorites|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UX91～UX99 工作區收藏詳情以圖釘標示便條。|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|
 |2026-12-29|v1.221.1|notes|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UX91～UX99 只同步紀錄選單的便條圖示，保留凍結基準。|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|
 |2026-12-29|v1.221.1|logs|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UX91～UX99 分開便條、詳情固定與視窗置頂圖示。|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|

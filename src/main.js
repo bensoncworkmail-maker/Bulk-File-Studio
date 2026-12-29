@@ -5,7 +5,7 @@ const {installOfflinePolicy,assertLocalPath,assertSafeOpen}=require('./offline-p
 const {resolveMoveSources,planMove,planRename,executeRelocation,prepareMoveUndo}=require('./move-core');
 const {previewPathImport,importPathList}=require('./path-import-core');
 const {createSettingsExport,writeSettingsExport}=require('./settings-export');
-const {DesktopState}=require('./desktop-state');
+const {DesktopState,adjustToolSize}=require('./desktop-state');
 const {DiagnosticLog}=require('./diagnostic-log');
 const {Buffer}=require('node:buffer');
 const {performance}=require('node:perf_hooks');
@@ -1470,12 +1470,7 @@ app.whenReady().then(() => {
     if(fs.existsSync(path.join(app.getPath('userData'),'profile-transaction.json')))throw Error('請先完成資料復原');
     if(note?.collapsed||panel?.state.collapsed||target.isMaximized()||target.isFullScreen())return;
     if(![dx,dy].every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=32000))throw Error('視窗尺寸無效');
-    const bounds=target.getBounds(),area=screen.getDisplayMatching(bounds).workArea;
-    const [minW,minH]=target.getMinimumSize(),[maxW,maxH]=target.getMaximumSize();
-    const clamp=(n,min,max,available)=>Math.max(min,Math.min(n,max||16000,available));
-    const width=dx?clamp(bounds.width+dx,Math.max(minW,note?120:320),maxW,area.width):bounds.width;
-    const height=dy?clamp(bounds.height+dy,Math.max(minH,note?100:280),maxH,area.height):bounds.height;
-    if(width!==bounds.width||height!==bounds.height)target.setBounds({...bounds,width,height});
+    adjustToolSize(target,screen,dx,dy,Boolean(note));
   });
 
   ipcMain.handle('tool-overlay-get',event=>overlayAction(event,entry=>toolOverlay.payload(entry)));
