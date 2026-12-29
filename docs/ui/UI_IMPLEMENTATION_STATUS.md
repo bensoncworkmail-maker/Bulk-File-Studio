@@ -16,7 +16,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |favorites|我的收藏|1|v1.221.1|待驗收|DS09、DS12、DS14、DS18、DS24、DS28、DS34、DS45、DS64、DS65、DS68、DS101～150、DS321、DS336、DS346、DS400、DS301～320、DS401～420|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201 · 共用預覽保留收藏流程|Windows 以隔離資料驗收。UX91～UX99 工作區收藏詳情以圖釘標示便條。|
 |notes|資料工作區|0|v1.221.4|凍結|DS18、DS26、DS41、DS48、DS65、DS101～150、DS321、DS336、DS346、DS400、DS301～320、DS401～420、DS60、DS19、DS20、DS24、DS30、DS31|[桌面便條、浮動工具列與快捷操作 v1.221.4](TEXT_DESKTOP_2214.md) · PR #201|UD106～UD120 共用導覽只留草稿筆記。完整功能列移入自訂快捷導覽，資料工作區本身維持凍結。 待複核舊偏好、自訂捷徑與跨視窗狀態。|
 |search|全域搜尋|1|v1.215.3|待驗收|DS15、DS16、DS17、DS45、DS50、DS58、DS59、DS64、DS65|[FS01～FS20 驗收矩陣](SEARCH_2153.md)|驗收不同工作區的實際欄位名稱、長文字與中文組字。|
-|zip-update-mode-compare|ZIP 比較更新|1|v1.221.5|待驗收|DS16、DS46、DS58、DS59、DS101～300、DS321、DS336、DS346、DS400、DS301～320、DS55、DS56|[v1.221.5 穩定性與回退](STABILIZATION_2215.md) · PR #201|SV56～SV95 分層選目錄、核對路徑、直接審查差異、捲動區外顯示進度。 核對 Windows 實機。|
+|zip-update-mode-compare|ZIP 比較更新|1|v1.221.5|待驗收|DS16、DS46、DS58、DS59、DS101～300、DS321、DS336、DS346、DS400、DS301～320、DS55、DS56|[v1.221.5 穩定性與回退](STABILIZATION_2215.md) · PR #201|SV56～SV95 分層選目錄、核對路徑、直接審查差異。進度在捲動區外，取消後明確顯示原比較結果是否保留。 核對 Windows 實機。|
 |zip-update-mode-normal|ZIP 一般解壓|1|v1.213.2|待驗收|DS34、DS45、DS58、DS101～300、DS321、DS336、DS346、DS400、DS301～320|沿用原操作，共用選單樣式與鍵盤|PR #201 · Windows 實機、縮放及讀屏待驗|
 |zip-update-mode-create|建立 ZIP|2|v1.213.2|待驗收|DS21、DS55、DS56、DS101～300、DS321、DS336、DS346、DS400、DS301～320|沿用原操作，共用選單樣式與鍵盤|PR #201 · Windows 實機、縮放及讀屏待驗|
 |file-compare|檔案與資料夾比較|1|v1.213.4|待驗收|DS14、DS21、DS46、DS58、DS59、DS101、DS163、DS262、DS321、DS336、DS346、DS400、DS301～320、DS351～395、DS401～420|跨頁選取、簽章驗證、交接前複核|PR #201 · 真實程式關聯與讀屏須實機確認|

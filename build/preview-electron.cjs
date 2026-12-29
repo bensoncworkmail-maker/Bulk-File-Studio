@@ -138,6 +138,7 @@ async function run(win){
   'FE151/194 accessible height, arrow key and reset '+heights.join('/'));
  fs.writeFileSync(dest+'-panel.png',(await web.capturePage()).toPNG());
  test(!win.isDestroyed()&&BrowserWindow.getAllWindows().includes(win),'main window retained');
+ if(Math.abs(scale-1)<0.01)await require('./check-zip-switch.cjs')(web,test);
  fs.writeFileSync(dest+'.json',JSON.stringify({platform:process.platform,electron:process.versions.electron,version:app.getVersion(),scale,steps}));
 }
 app.on('browser-window-created',(_,win)=>win.webContents.once('did-finish-load',()=>{

@@ -351,7 +351,7 @@
     status('已比較 '+j.name+' · 請核對差異及目標，尚未寫入。');
    }
   }
-  let pending,loading=false,loadingJob,manual=pref.options.rememberSetup?pref.setupOpen:undefined;
+  let pending,loading=false,cancelling=false,loadingJob,manual=pref.options.rememberSetup?pref.setupOpen:undefined;
   const viewport=()=>comp.querySelector('.zip-update-table-wrap');
   function captureReading(){
    const j=current();
@@ -369,7 +369,7 @@
   const startLoading=j=>{
    const same=current()?.id===j.id&&!!getPlan();
    const start=performance.now(),cached=pref.options.cache&&j.type!==types[3]?snapshots.read(j):null;
-   loadingJob=j;loading=true;paint();
+   loadingJob=j;loading=true;cancelling=false;paint();
    main.classList.toggle('zu-pending',!same);comp.setAttribute('aria-busy','true');
    const oldTitle=title.textContent;
    title.textContent=j.name;
@@ -391,6 +391,8 @@
     clearInterval(timer);main.classList.remove('zu-pending');comp.removeAttribute('aria-busy');
     loader.hidden=true;comp.inert=false;main.classList.remove('zv-wait');loadingJob=null;loading=false;
     title.textContent=oldTitle;refresh();
+    if(cancelling&&!pending)status(getPlan()?'已取消切換，保留原比較結果。':'已取消比較。');
+    cancelling=false;
    };
   };
   function busyControls(){
@@ -755,7 +757,12 @@ top.append(other);
    },
    refresh,allow,mismatch,scene,isLoading:()=>loading,options:()=>pref.options,filter:(j,existing)=>rules.filter(pref,j?.id||current()?.id,existing),linked:()=>pref.linked,compact:()=>pref.compact!==false,decorate,syncSelection,cancelWait:()=>{waiting=null;},hasJob:()=>!!current(),pinned:()=>pref.pin,activeCompare:()=>current()?.mode==='compare',latest:()=>launch(current(),'quick'),
    applied:r=>{history.tag(r);snapshots.clear();reading.clear();if(current()&&matched&&r.status==='completed'){current().last=matched;save();}},
-   busyControls,stopLoading:()=>{if(loading){pending=null;++serial;message.textContent='正在取消比較…';}},position:j=>pref.pin||(manual??!j.collapse),showSetup(){manual=setup.open=true;syncSetup();},
+   busyControls,stopLoading(){
+    if(!loading)return false;
+    pending=null;++serial;cancelling=true;
+    message.textContent='正在取消比較…';status(message.textContent);
+    return true;
+   },position:j=>pref.pin||(manual??!j.collapse),showSetup(){manual=setup.open=true;syncSetup();},
    progress(v){
     runner.progress(v);
     if(loading&&!pending){meter.max=Math.max(1,v.total||1);meter.value=v.current||0;message.textContent=(v.phase==='compare'?'比較內容':'讀取 ZIP')+' '+v.current+'／'+v.total+' · '+(v.name||'');}

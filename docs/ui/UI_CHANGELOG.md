@@ -8,7 +8,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
-|2026-12-29|v1.221.5|zip-update-mode-compare|DS16、DS46、DS55、DS56、DS58、DS59|SV56～SV95 分層選目錄、核對路徑、直接審查差異、捲動區外顯示進度。|[v1.221.5 穩定性與回退](STABILIZATION_2215.md) · PR #201|
+|2026-12-29|v1.221.5|zip-update-mode-compare|DS16、DS46、DS55、DS56、DS58、DS59|SV56～SV95 分層選目錄、核對路徑、直接審查差異。進度在捲動區外，取消後明確顯示原比較結果是否保留。|[v1.221.5 穩定性與回退](STABILIZATION_2215.md) · PR #201|
 |2026-12-29|v1.221.5|draft-notes.html|DS19、DS20、DS24、DS48、DS55、DS56、DS60、DS65|SV16～SV55、SV96～SV110 依位置保留段落格式，框選隨捲動延伸，對話框只移焦。|[v1.221.5 穩定性與回退](STABILIZATION_2215.md) · PR #201|
 |2026-12-29|v1.221.5|snippets、prompt-builder|DS19、DS20、DS24、DS55、DS56|SV96～SV110 對話框按鈕群組導覽，保留表單、組字與原快捷操作。|[v1.221.5 穩定性與回退](STABILIZATION_2215.md) · PR #201|
 |2026-12-29|v1.221.5|log-sticker.html|DS20、DS36、DS48、DS54、DS55、DS56|SV111～SV117 來源與附件篩選移至標題選單，保留 Ctrl+F 與權限檢查。|[v1.221.5 穩定性與回退](STABILIZATION_2215.md) · PR #201|

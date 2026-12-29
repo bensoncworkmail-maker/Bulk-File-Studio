@@ -130,7 +130,7 @@
 
 ## ZIP 工作切換及載入 · P1
 
-`src/zip-workspace.js` · `tests/zip-preferences.test.js` · `tests/zip-workspace.test.js` · `tests/stabilization-2215.test.js`
+`build/check-zip-switch.cjs` · `tests/zip-preferences.test.js` · `tests/zip-workspace.test.js` · `tests/stabilization-2215.test.js`
 
 |編號|驗收條件|
 |---|---|
@@ -145,8 +145,8 @@
 |SV89|不暫存密碼、審查、勾選或套用憑證|
 |SV90|連續切換只處理最後排隊工作|
 |SV91|等待密碼後核對工作仍有效|
-|SV92|取消清除排隊請求|
-|SV93|取消後舊比較不可套用|
+|SV92|取消清除排隊請求並結束「尋找 ZIP」提示|
+|SV93|過期請求不會產生可套用的比較，若仍是原工作則明示保留原比較結果|
 |SV94|失敗解除忙碌及唯讀狀態|
 |SV95|完成後恢復同工作閱讀位置|
 

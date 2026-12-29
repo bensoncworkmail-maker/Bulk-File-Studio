@@ -550,7 +550,13 @@
  on('open-target',()=>api.command('open-target'));on('select-all',()=>{for(const row of currentRows())if(eligible(row))selected.add(row.id);});on('select-none',()=>{selected.clear();compareAnchor=null;});
  for(const kind of ['source','target']){on(kind+'-up',async()=>{if(kind==='target'&&desk&&!desk.allow())return;const value=await api.command(kind+'-up');if(kind==='target')await compareSelection(value,{reveal:false});else{sync(value);status('已返回來源上層。');}});$(kind+'-browser-query').addEventListener('input',()=>{browserPages[kind]=0;renderBrowser(kind);controls();});for(const [suffix,delta]of [['prev',-1],['next',1]])$(kind+'-'+suffix).addEventListener('click',()=>{browserPages[kind]+=delta;renderBrowser(kind);controls();});}
  on('refresh',async()=>{await refreshLocations();status('位置清單已重新整理。');});
- $('cancel').addEventListener('click',async()=>{desk?.stopLoading?.();try{const result=await api.command('cancel');if(result.requested)status(mode==='create'?'已要求停止打包。':'已要求停止後續項目；正在完成中的檔案會先安全結束。');}catch(e){status(e.message,true);}});
+ $('cancel').addEventListener('click',async()=>{
+  const switching=desk?.stopLoading?.();
+  try{
+   const result=await api.command('cancel');
+   if(result.requested&&!switching&&busy)status(mode==='create'?'已要求停止打包。':'已要求停止後續項目，正在完成中的檔案會先安全結束。');
+  }catch(e){if(!switching||desk.isLoading())status(e.message,true);}
+ });
  for(const id of ['filter','query'])$(id).addEventListener(id==='query'?'input':'change',()=>{treeKey='';renderResults();controls();});
  for(const [id,delta]of [['prev',-1],['next',1]])$(id).addEventListener('click',()=>{page+=delta;renderResults();controls();});
  $('expand-all').addEventListener('click',()=>{expanded=new Set(tree.folders.keys());prefs.expandAll=true;saveView();page=0;renderResults();controls();});$('collapse-all').addEventListener('click',()=>{expanded.clear();prefs.expandAll=false;saveView();page=0;renderResults();controls();});
