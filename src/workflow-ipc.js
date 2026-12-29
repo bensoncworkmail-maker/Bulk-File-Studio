@@ -46,7 +46,12 @@ function registerWorkflow(options){
   try{return await paste.paste({target:{...target,noActivate:true}});}
   catch(error){window.show();throw error;}
  });
- handle('workflow-clipboard',()=>clipboard.readText().slice(0,100000));
+ handle('workflow-clipboard',(_,complete)=>{
+  const text=clipboard.readText();
+  // Quick capture must never offer a truncated snippet for saving.
+  if(complete===true&&text.length>100000)return null;
+  return text.slice(0,100000);
+ });
  handle('workflow-ocr-copy',(_,text)=>{
   const value=require('./workflow-model').text(text,100000);
   if(!value.trim())throw Error('沒有辨識文字可複製');

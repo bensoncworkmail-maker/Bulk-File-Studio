@@ -145,7 +145,7 @@ test('draft sticker saves inline after typing, flushes on blur, and preserves te
  const document=documentFromHTML(fs.readFileSync(require.resolve('../src/log-sticker.html'),'utf8'));
  const $=id=>document.getElementById(id),full='完整正文'.repeat(3500),calls=[];
  const idle=()=>new Promise(setImmediate);
- let update,runTimer,version=3;
+ let update,runTimer,fade,version=3;
  let latest={kind:'draft',heading:'草稿',title:'草稿',notes:'清單項目',fields:[],links:[],draft:{body:full,version,maxLength:null}};
  const window={confirm:()=>true,logSticker:{
   get:async()=>latest,readDraft:async()=>latest.draft,onChanged:callback=>update=callback,onError(){},
@@ -156,7 +156,7 @@ test('draft sticker saves inline after typing, flushes on blur, and preserves te
   }
  }};
  vm.runInNewContext(fs.readFileSync(require.resolve('../src/log-sticker-ui'),'utf8'),{
-  window,document,setTimeout:task=>{runTimer=task;return 1;},clearTimeout:()=>{runTimer=null;}
+  window,document,setTimeout:(task,ms)=>{if(ms===1700){fade=task;return 2;}runTimer=task;return 1;},clearTimeout:id=>{if(id===2)fade=null;else if(id===1)runTimer=null;}
  });
  await idle();
  assert.equal($('edit-draft'),null);
@@ -187,6 +187,7 @@ test('draft sticker saves inline after typing, flushes on blur, and preserves te
  assert.equal(runTimer,null);
  assert.equal(body.value,'新內容');
  assert.equal($('draft-status').textContent,'已自動儲存');
+ assert.ok($('draft-bar').classList.contains('active'));fade();assert.ok(!$('draft-bar').classList.contains('active'));
  assert.equal($('notes').textContent,'清單項目');
 });
 

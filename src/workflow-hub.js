@@ -50,7 +50,7 @@
    return;
   }
   const grid=el('div',undefined,'workflow-snippet-grid');body.append(grid);
-  const form=section('選擇範本與資料',grid),result=section('預覽與使用',grid);
+  const form=section('範本與資料',grid),result=section('代入結果',grid);
   const picker=select('常用文字片段',items,selected?.id||items[0].id,form);
   picker.disabled=snippetOptions.external===true;
   const recordFilter=input('篩選工作區紀錄','','search',form);
@@ -66,7 +66,8 @@
   const source=el('pre');original.append(source);
   const note=el('p','','workflow-hint');form.append(note);
   const count=el('small','','workflow-output-count');result.append(count);
-  const cache=new Map();let inputs=[],recordRows=[],generation=0;
+  form.insertBefore(original,parameters);
+  const recordsByTemplate=new Map(),cache=new Map();let inputs=[],recordRows=[],generation=0;
   const args=()=>Object.fromEntries(inputs.map(([key,input])=>[key,input.value]));
   const actions=el('div',undefined,'productivity-actions');result.append(actions);
   const previewButton=button('預覽內容',async()=>{
@@ -130,7 +131,7 @@
    record.required=Boolean(requiredFields.length||keys.includes('record.title')||keys.includes('record.notes'));
    recordLabel.hidden=recordFilter.parentElement.hidden=!record.required;
    recordText.textContent='帶入工作區紀錄';
-   const previous=record.value||ctx().recordId||ctx().masterId;
+   const previous=recordsByTemplate.get(picker.value)??(ctx().recordId||ctx().masterId);
    const eligible=sheets().filter(sheet=>requiredFields.every(id=>sheet.fields.some(field=>field.id===id)));
    const eligibleIds=new Set(eligible.map(sheet=>sheet.id));
    const records=record.required?live().filter(row=>eligibleIds.has(row.sheetId)):[];
@@ -160,7 +161,13 @@
    if(!inputs.length)detail(record.required?'選好紀錄後即可預覽。':'可直接預覽，日期等內建值會自動填入。',parameters);
    syncRecord();
   }
-  picker.addEventListener('change',fields);recordFilter.addEventListener('input',()=>filterRecords());record.addEventListener('change',syncRecord);fields();
+  picker.addEventListener('change',fields);recordFilter.addEventListener('input',()=>filterRecords());record.addEventListener('change',()=>{recordsByTemplate.set(picker.value,record.value);syncRecord();});
+  previewButton.title='預覽內容（Ctrl+Enter）';
+  grid.addEventListener('keydown',event=>{
+   if(event.isComposing||event.defaultPrevented||!event.ctrlKey||event.key!=='Enter')return;
+   event.preventDefault();event.stopPropagation();if(!busy)previewButton.click();
+  });
+  fields();
  }
  function rules(){
   const fromOrganizer=window.productivityUI.ruleSources?.();

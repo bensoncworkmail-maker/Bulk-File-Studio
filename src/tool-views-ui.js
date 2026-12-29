@@ -267,7 +267,7 @@
   function decorateCalendar(active){
    overlay.dataset.planning=String(active);maximize.hidden=!active;maximize.disabled=presentation.collapsed===true;
    if(!window.searchStudio)return;
-   for(const [control,icon,label]of [[tabButtons.planning,'calendar','浮動日曆'],[toggles.pin,'pin','固定'],[toggles.topmost,'layers','置頂'],[toggles.collapse,presentation.collapsed?'down':'up',presentation.collapsed?'展開':'收合'],[minimize,'minus','最小化'],[maximize,'expand','最大化／還原'],[close,'x','關閉']]){
+   for(const [control,icon,label]of [[tabButtons.planning,'calendar','浮動日曆'],[toggles.pin,'lock','固定'],[toggles.topmost,'layers','置頂'],[toggles.collapse,presentation.collapsed?'down':'up',presentation.collapsed?'展開':'收合'],[minimize,'minus','最小化'],[maximize,'expand','最大化／還原'],[close,'x','關閉']]){
     const purpose=control===toggles.pin?(presentation.pinnedWindow?'取消固定，隨工具列關閉':'固定面板，工具列隱藏時保留'):control===toggles.topmost?(presentation.topmost?'取消置頂':'置頂於其他視窗之上'):label;
     control.title=purpose;control.setAttribute('aria-label',label);control.setAttribute('aria-description',purpose);
     if(control===toggles.collapse)control.setAttribute('aria-expanded',String(!presentation.collapsed));
@@ -278,7 +278,7 @@
   overlay.append(header,viewRoot);
   let view,last;
   const states=new Map();
-  const render=payload=>{const {config,theme,fontSize,logFilters,logContext,pinnedWindow}=payload;presentation=payload;for(const [key,control]of Object.entries(toggles))control.setAttribute('aria-pressed',String(Boolean(({pin:pinnedWindow,topmost:payload.topmost,collapse:payload.collapsed})[key])));viewRoot.hidden=config.kind!=='logs'&&payload.collapsed===true;
+  const render=payload=>{const {config,theme,fontSize,logFilters,logContext,pinnedWindow}=payload;presentation=payload;viewRoot.dataset.windowCollapsed=String(!!payload.collapsed);for(const [key,control]of Object.entries(toggles))control.setAttribute('aria-pressed',String(Boolean(({pin:pinnedWindow,topmost:payload.topmost,collapse:payload.collapsed})[key])));viewRoot.hidden=config.kind!=='logs'&&payload.collapsed===true;
    decorateCalendar(config.kind==='planning');
    document.documentElement.dataset.theme=theme;
    document.documentElement.dataset.fontSize=fontSize;

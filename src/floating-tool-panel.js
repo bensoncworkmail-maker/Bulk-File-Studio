@@ -14,7 +14,7 @@
   const controls = {};
   const stateKeys = { pin: 'pinnedWindow', topmost: 'topmost', collapse: 'collapsed' };
   for (const [id, text, icon] of [
-    ['pin', '固定', 'pin'],
+    ['pin', '固定', 'lock'],
     ['topmost', '置頂', 'layers'],
     ['collapse', '收合', 'up'],
     ['minimize', '最小化', 'minus'],

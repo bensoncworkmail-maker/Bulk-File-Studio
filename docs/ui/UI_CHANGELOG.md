@@ -8,6 +8,20 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-29|v1.221.1|favorites|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UX91～UX99 工作區收藏詳情以圖釘標示便條。|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|
+|2026-12-29|v1.221.1|notes|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UX91～UX99 只同步紀錄選單的便條圖示，保留凍結基準。|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|
+|2026-12-29|v1.221.1|logs|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UX91～UX99 分開便條、詳情固定與視窗置頂圖示。|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|
+|2026-12-29|v1.221.1|snippets|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UX01～UX18 片段新增選項、工具分組及參數對話框。|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|
+|2026-12-29|v1.221.1|prompt-builder|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UX19～UX35 任務優先，兩欄固定導覽、窄幅預覽與匯出選單。|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|
+|2026-12-29|v1.221.1|settings-tab-floating|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UX101～UX125 工具列顯示方式及自訂快捷動作。|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|
+|2026-12-29|v1.221.1|settings-tab-stickers|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UX73～UX90 圓角比較、標題位置與字數設定。|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|
+|2026-12-29|v1.221.1|draft-notes.html|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UX91～UX93 實心圖釘及取消釘選提示。|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|
+|2026-12-29|v1.221.1|floating-capture.html|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UX62～UX72 快捷表單共用尺寸握把，保留預覽及寫入界線。|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|
+|2026-12-29|v1.221.1|floating-tool-panel.html|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UX36～UX61 收藏、草稿、剪貼簿清單及共用握把。|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|
+|2026-12-29|v1.221.1|floating.html|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UX101～UX115 自動收納、可搜尋的全部工具及水平捲動。|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|
+|2026-12-29|v1.221.1|log-sticker.html|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UX73～UX90 標題、圓角與動態資訊，衝突可保留正文副本。|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|
+|2026-12-29|v1.221.1|tool-overlay.html|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UX62～UX72、UX94～UX100 固定與置頂分開，保護收合前尺寸。|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|
+|2026-12-29|v1.221.1|tool/parameters|DS19、DS20、DS24、DS30、DS31、DS36、DS55、DS56、DS65|UX01～UX08 保留各範本輸入與選取紀錄，舊預覽失效。|[文字及浮動工具 v1.221.1](TEXT_DESKTOP_2211.md) · PR #201|
 |2026-12-28|v1.221.0|floating.html|DS07、DS24、DS30、DS08、DS10、DS45、DS50、DS54、DS55、DS56、DS64、DS65|保留單列與左右調寬。加入溢出捲動鍵、Home／End、焦點返回與重複操作防護。|[浮動工具及桌面整合 v1.221.0](DESKTOP_TOOLS_2210.md) · PR #201|
 |2026-12-28|v1.221.0|floating-capture.html|DS31、DS55、DS56、DS08、DS19、DS28、DS35、DS36、DS48、DS54、DS59、DS65|固定步驟與狀態，預覽定位。過濾選項不清除預覽，改值仍需重驗。|[浮動工具及桌面整合 v1.221.0](DESKTOP_TOOLS_2210.md) · PR #201|
 |2026-12-28|v1.221.0|floating-tool-panel.html|DS12、DS19、DS65、DS14、DS16、DS20、DS28、DS45、DS50、DS54、DS55、DS56、DS64|統一獨立及主程式清單、搜尋與空狀態。加入分批顯示、清空確認、收合後位置記憶。|[浮動工具及桌面整合 v1.221.0](DESKTOP_TOOLS_2210.md) · PR #201|

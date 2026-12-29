@@ -7,10 +7,13 @@
  <title>桌面便條</title>
  <link rel="stylesheet" href="log-sticker.css">
  <script src="log-sticker-ui.js" defer></script>
-</head>
+<link rel="stylesheet" href="size-grip.css"><script src="size-grip.js" defer></script></head>
 <body>
  <header id="sticker-header">
   <span id="sticker-grip" class="drag-handle" aria-hidden="true" hidden><span></span></span>
+  <button id="go-source" aria-label="開啟來源" type="button" hidden>
+   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7M21 3 10 14M11 5H4v15h15v-7"/></svg>
+  </button>
   <div id="heading" role="button" tabindex="0" aria-controls="record" aria-expanded="true" aria-haspopup="menu"></div>
   <button id="sticker-menu" type="button" aria-label="便條選單" aria-haspopup="menu" title="便條選單（Shift + F10）">⋯</button>
   <button id="close" type="button" aria-label="關閉並取消釘選" title="取消釘選">×</button>
@@ -19,9 +22,10 @@
   <h1 id="title"></h1>
   <section id="draft-editor" aria-label="草稿正文" hidden>
    <textarea id="draft-body" rows="1" spellcheck="false" aria-label="草稿正文" placeholder="輸入草稿正文" title="可貼上 PNG 圖片或拖入檔案／資料夾"></textarea>
-   <div class="draft-status-row">
+   <div class="draft-status-row" id="draft-bar">
     <span id="draft-status" role="status"></span>
     <span id="draft-length"></span>
+    <button id="copy-draft" type="button" class="sticker-link" title="將目前正文另存為草稿並載入原稿最新版本" hidden>保留正文副本</button>
     <button id="recover-draft" class="sticker-link" type="button" hidden></button>
    </div>
   </section>

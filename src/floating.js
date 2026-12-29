@@ -43,51 +43,95 @@
     previous.disabled = rail.scrollLeft < 1;
     nextStep.disabled = rail.scrollWidth - rail.scrollLeft - rail.clientWidth < 1;
   }
+
+  let overflowMode='fit', first=0;
+  const shown = () => [...rail.querySelectorAll('button:not([hidden])')];
   function measure() {
-    // Always compare the intrinsic strip with the full available width, including the step buttons.
-    const width = header.clientWidth - 2 * parseFloat(getComputedStyle(header).paddingLeft);
-    const overflow = rail.scrollWidth > width + 0.5;
-    previous.hidden = nextStep.hidden = !overflow;
-    edges();
+    const scroll=overflowMode==='scroll'&&header.clientWidth>=160;
+    const focused=document.activeElement;
+    previous.hidden=nextStep.hidden=true;
+    actions.hidden=!actions.children.length;
+    const buttons=[focus,...actions.children].filter(b=>b.dataset.available!=='false');
+    for(const button of buttons){
+      button.hidden=false;
+      button.classList.remove('condensed');
+    }
+    header.dataset.overflow=scroll?'scroll':'fit';
+    if(scroll){
+      previous.hidden=nextStep.hidden=rail.scrollWidth<=rail.clientWidth;
+      edges();
+      return;
+    }
+    rail.scrollLeft=0;
+    if(rail.scrollWidth>rail.clientWidth){
+      for(const b of buttons)if(b.dataset.symbol)b.classList.add('condensed');
+    }else first=0;
+    if(rail.scrollWidth<=rail.clientWidth)first=0;
+    const start=Math.max(0,Math.min(first,buttons.length-1));
+    const ordered=buttons.slice(start).concat(buttons.slice(0,start));
+    let room=rail.clientWidth;
+    for(const button of ordered){
+      const width=button.getBoundingClientRect().width;
+      button.hidden=width>room;
+      if(!button.hidden)room-=width+4;
+    }
+    actions.hidden=![...actions.children].some(b=>!b.hidden);
+    if(buttons.includes(focused)&&focused.hidden)menu.focus();
   }
-  const observer = new ResizeObserver(measure);
-  for (const target of [header, actions, focus, menu]) observer.observe(target);
-  rail.addEventListener('scroll', edges);
-  header.addEventListener('wheel', event => {
-    if (rail.scrollWidth <= rail.clientWidth || event.ctrlKey) return;
+  const observer = new ResizeObserver(()=>{first=0;measure();});
+  observer.observe(header);
+  rail.addEventListener('scroll',edges);
+  header.addEventListener('wheel',event=>{
+    if(event.ctrlKey||event.metaKey)return;
+    const delta=event.deltaX||event.deltaY;
+    if(!delta)return;
+    if(header.dataset.overflow==='scroll'){
+      rail.scrollLeft+=delta;
+    }else{
+      const count=actions.childElementCount+Number(focus.dataset.available==='true');
+      if(!count||shown().length>=count)return;
+      first=(first+Math.sign(delta)+count)%count;
+      measure();
+    }
     event.preventDefault();
-    rail.scrollLeft += event.deltaX || event.deltaY;
-  }, { passive: false });
+  },{passive:false});
+
   for (const [control, sign] of [[previous,-1], [nextStep,1]]) {
     control.addEventListener('click', () => { rail.scrollLeft += sign * Math.max(24, rail.clientWidth * .8); });
   }
-  rail.addEventListener('keydown', event => {
+  header.addEventListener('keydown', event => {
     if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.isComposing) return;
-    const buttons = [...rail.querySelectorAll('button:not([hidden])')];
+    const buttons = [...shown(),menu];
     const index = buttons.indexOf(event.target);
-    const target = { ArrowLeft: index-1, ArrowRight: index+1, Home: 0, End: buttons.length-1 }[event.key];
+    const target = { ArrowLeft: index-1, ArrowRight: index+1, Home: 0, End: Math.max(0,buttons.length-2) }[event.key];
     if (!buttons[target] || index < 0) return;
     event.preventDefault();
     buttons[target].focus();
   });
   rail.addEventListener('focusin', event => event.target.scrollIntoView({ inline:'nearest', block:'nearest' }));
-  menu.addEventListener('click', () => void run(() => api.openFloatingHeaderMenu(anchor(menu))));
+  menu.addEventListener('click', () => void run(() => api.openFloatingHeaderMenu({
+    ...anchor(menu),visible:shown().map(b=>b===focus?'focus':b.dataset.actionId)
+  })));
 
   function render(next) {
     document.documentElement.dataset.theme = next.theme;
     opacity = (next.floatingOpacity ?? 100) / 100;
     opaqueOnFocus = next.floatingOpaqueOnFocus;
     renderOpacity();
+    overflowMode=next.floatingToolbarOverflow;
     focus.hidden = next.floatingShowFocusButton === false;
+    focus.dataset.available=String(!focus.hidden);
+    focus.dataset.symbol='◎';
     focus.setAttribute('aria-pressed', String(next.focusMode));
-    focus.textContent = next.focusMode ? '專注：開' : '專注：關';
+    focus.textContent = '專注';
     focus.title = next.focusMode ? '關閉專注模式' : '開啟專注模式';
     focus.setAttribute('aria-label',focus.title);
     const itemsToRender = next.floatingShowQuickActions ? next.floatingQuickActions.filter(item => item.enabled) : [];
-    menu.hidden = !focus.hidden || itemsToRender.length !== 0;
+
     actions.hidden = !itemsToRender.length;
     const signature = JSON.stringify(itemsToRender);
-    if (signature === quickSignature) return;
+    if (signature === quickSignature) return measure();
+    first=0;
     quickSignature = signature;
     const focusedId = document.activeElement?.dataset.actionId;
     const priorScroll = rail.scrollLeft;
@@ -98,6 +142,7 @@
       button.dataset.actionId = item.id;
       button.textContent = item.buttonDisplay === 'icon' ? item.icon || item.label
         : item.buttonDisplay === 'text' ? item.label : [item.icon, item.label].filter(Boolean).join(' ');
+      if(item.icon&&item.buttonDisplay==='both')button.dataset.symbol=item.icon;
       button.title = item.label;
       button.setAttribute('aria-label', item.label);
       button.addEventListener('click', async () => {
@@ -109,6 +154,7 @@
       });
       actions.append(button);
     }
+    measure();
     rail.scrollLeft = priorScroll;
     if (focusedId) {
       const prior = Array.from(actions.children).find(b => b.dataset.actionId === focusedId);

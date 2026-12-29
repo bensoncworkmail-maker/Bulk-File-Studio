@@ -105,3 +105,12 @@ button[aria-busy="true"] { cursor: progress; background: var(--button) !importan
   .mini-step {width:12px}
   #mini-rail button {padding-inline:2px}
 }
+
+#mini-header [hidden]{display:none}
+#mini-menu{border-color:transparent;width:30px;padding:0;background:none;font-size:19px;line-height:1}
+#mini-menu:hover{color:var(--accent);background:var(--button)}
+#mini-rail button:focus-visible,#mini-menu:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#mini-rail button.condensed{font-size:0;padding:0;width:28px;min-width:28px}
+#mini-rail button.condensed::before{content:attr(data-symbol);font-size:15px}
+#mini-header .mini-grip{width:9px;height:16px;flex:none;background:radial-gradient(circle,currentColor 1px,transparent 1.4px) 0 0/4px 5px;opacity:.48}
+@media(max-width:130px){#mini-header .mini-grip{display:none}#mini-menu{width:26px}}

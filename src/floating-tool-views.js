@@ -141,21 +141,73 @@
         card.dataset.id = row.id;
         const title = row.title || row.label || row.path?.split(/[\\/]/).pop() || '未命名草稿';
         actions.className = 'workspace-actions';
-        card.append(node('strong', title), node('p', drafts ? row.summary || '尚無文字' : row.path), actions);
-        button(drafts ? '開啟編輯' : '開啟', () => api.toolAction(kind, 'open', row.id), actions);
-        if (!drafts) {
-          button('所在位置', () => api.toolAction(kind, 'show', row.id), actions);
-          button(
-            '複製路徑',
-            async () => {
-              await api.toolAction(kind, 'copy', row.id);
-              status.textContent = '路徑已複製';
-            },
-            actions,
-          );
+
+        card.classList.add('tool-result');
+        const details=node('div'),open=()=>api.toolAction(kind,'open',row.id);
+        details.className='tool-info';
+        const name=button(title,open,details);
+        name.className='tool-name';name.title='開啟'+(drafts?'編輯':'')+' · '+title;
+        card.append(details,actions);
+        if(drafts){
+          details.append(node('p',row.summary||'尚無文字'));
+          const date=new Date(row.updatedAt);
+          if(Number.isFinite(date.getTime())){
+            const time=node('time',date.toLocaleString('zh-Hant',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}));
+            time.title=date.toLocaleString();details.append(time);
+          }
+          const label=row.sticker?'取消釘選便條，保留草稿':'釘選為桌面便條';
+          const pin=button('',async()=>{
+            await api.toolAction(kind,'sticker',{id:row.id,version:row.version,pinned:!row.sticker});
+            await refresh();
+          },actions);
+          pin.append(window.searchStudio.ic('pin',16));
+          pin.className='note-pin';pin.title=label;pin.setAttribute('aria-label',label);
+          pin.setAttribute('aria-pressed',String(row.sticker));
+          pin.disabled=!row.sticker&&!row.canPin;
+        }else{
+          const file=row.path.split(/[\\/]/).pop()||row.path;
+          const ext=file.match(/\.([\p{L}\d]{1,6})$/u)?.[1];
+          const badge=node('small',row.type==='folder'?'資料夾':ext?.toUpperCase()||'檔案');
+          badge.className='file-kind';card.prepend(badge);
+          const reveal=()=>api.toolAction(kind,'show',row.id);
+          const path=button(row.path,reveal,details);
+          path.className='tool-location';path.title='所在位置 · '+row.path;
+          const copy=async()=>{
+            await api.toolAction(kind,'copy',row.id);
+            status.textContent='路徑已複製';
+          };
+          const copyButton=button('',copy,actions);
+          copyButton.append(window.searchStudio.ic('copy',16));
+          copyButton.title='複製路徑';copyButton.setAttribute('aria-label',copyButton.title);
+          const options=node('div');
+          options.className='file-commands';options.setAttribute('popover','auto');
+          function show(){
+            if(options.matches(':popover-open'))return;
+            options.showPopover();
+            const rect=more.getBoundingClientRect();
+            options.style.left=Math.max(4,rect.right-options.offsetWidth)+'px';
+            options.style.top=Math.max(4,Math.min(rect.bottom,innerHeight-options.offsetHeight-4))+'px';
+            options.firstElementChild.focus();
+          }
+          const more=button('',show,actions);
+          more.append(window.searchStudio.ic('more',16));
+          more.title='更多操作';more.setAttribute('aria-label',more.title+' · '+title);
+          more.setAttribute('aria-haspopup','true');
+          for(const [label,task] of [['開啟',open],['所在位置',reveal],['複製路徑',copy]]){
+            button(label,()=>{options.hidePopover();more.focus();return task();},options);
+          }
+          card.append(options);
+          card.addEventListener('contextmenu',event=>{event.preventDefault();show();});
+          card.addEventListener('keydown',event=>{
+            if(event.key==='ContextMenu'||event.shiftKey&&event.key==='F10'){event.preventDefault();show();}
+            if(event.key==='Escape'&&options.matches(':popover-open')){
+              event.preventDefault();event.stopPropagation();options.hidePopover();more.focus();
+            }
+          });
         }
+
         list.append(card);
-        if (active?.dataset.id === card.dataset.id) restore = actions.children[action];
+        if (active?.dataset.id === card.dataset.id) restore = card.querySelectorAll("button")[action];
       }
       if (filtered.length > limit)
         button(

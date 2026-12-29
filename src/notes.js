@@ -842,8 +842,14 @@
   $('notes-bookmark-record').hidden=!api.batchBookmarks;
   renderBookmark($('notes-bookmark-record'),'record',record.id,'此紀錄');
   const sticker=window.stickerSettingsUI;
-  if(sticker?.enabled('workspace'))actions.append(button((tools.logPins?.includes(record.id)?'顯示':'釘選為')+'桌面便條',
-   ()=>run(()=>sticker.pin('workspace',{id:record.id}),'已釘選桌面便條。')));
+  if(sticker?.enabled('workspace')){
+   const pinned=!!tools.logPins?.includes(record.id);
+   const pin=button((pinned?'顯示':'釘選為')+'桌面便條',
+    ()=>run(()=>sticker.pin('workspace',{id:record.id}),'已釘選桌面便條。'));
+   if(window.searchStudio?.ic)pin.prepend(window.searchStudio.ic('pin',16));
+   pin.classList.toggle('sticker-pinned',pinned);
+   actions.append(pin);
+  }
   if(showCopy)actions.append(button('複製總覽',()=>run(()=>api.copy({kind:'overview',ids:[record.id]}),'已複製紀錄總覽。')),button('複製 CSV',()=>run(()=>api.copy({kind:'csv',ids:[record.id]}),'已複製 CSV。可到目標表格的「貼上／Excel／CSV 建立」匯入。')));
   actions.append(button('複製啟動參數',()=>run(()=>window.desktopAPI.copyLaunchItem('record',record.id),'已複製啟動參數。')));
   actions.append(button('修改歷史',()=>showHistory(record)),button('設定提醒',()=>window.recordRemindersUI?.open(record.id)),button('匯出此紀錄',()=>openTransfer('export','record')),button('移至回收筒',()=>confirmTrash('record',record)));body.append(actions);

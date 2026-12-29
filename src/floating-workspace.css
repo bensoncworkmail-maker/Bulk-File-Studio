@@ -80,3 +80,27 @@
 .desktop-deck .workspace-confirm {justify-content:flex-end;background:color-mix(in srgb,var(--accent) 6%,var(--panel));border:1px solid var(--line);padding:8px;border-radius:8px}
 .desktop-deck .workspace-confirm span {margin-right:auto}
 #settings-floating-tool-layout button:focus-visible,#sticker-demo-toggle:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+
+.desktop-deck .workspace-card.tool-result{display:flex;align-items:center;gap:8px;border-radius:0;border:0;border-bottom:1px solid var(--line);margin:0;padding:10px 3px}
+.desktop-deck .tool-result .tool-info{min-width:0;flex:1}
+.desktop-deck .tool-result :is(.tool-info button,.tool-info p){display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:start;line-height:1.6;margin:0}
+.desktop-deck .tool-result .tool-info button{background:none;border:0;padding:0;color:inherit}
+.desktop-deck .tool-result .tool-info button:hover{color:var(--accent);text-decoration:underline}
+.desktop-deck .tool-name{font-weight:600}
+.desktop-deck .tool-result .tool-info :is(.tool-location,p,time){color:var(--muted);font-size:12px}
+.desktop-deck .tool-result .workspace-actions{display:flex;align-items:center;flex:none;gap:2px;margin:0}
+.desktop-deck .tool-result .workspace-actions>button{padding:4px;display:grid;place-items:center;height:28px;width:28px;color:var(--muted);background:transparent;border:none}
+.desktop-deck .tool-result .workspace-actions>button:is(:hover,[aria-pressed=true]){background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent)}
+.note-pin[aria-pressed=true] svg path{fill:currentColor}
+.file-kind{color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent);padding:5px 2px;width:38px;font-size:10px;text-align:center;border-radius:5px}
+.file-commands:popover-open{display:grid;position:fixed;inset:auto;margin:0;min-width:135px;max-height:calc(100vh - 8px);overflow:auto;padding:4px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;box-shadow:0 5px 15px #18233d25}
+.file-commands button{text-align:start;border:0;padding:7px 12px}
+
+
+#sticker-demo-surface{display:flex;flex-direction:column}
+#sticker-demo-status{display:block;text-align:end}
+.sticker-corners{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin:6px 0}
+.sticker-corners .btn{border:1px solid var(--line);background:linear-gradient(to bottom,var(--line) 20%,var(--panel) 20%);padding:10px 14px 6px}
+.sticker-corners .btn[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+
+:is(.sticker-pinned,[aria-pressed=true]) .sticker-pin-icon path{fill:currentColor}

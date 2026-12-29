@@ -89,7 +89,7 @@ class NotesStore {
   const backup=this.backup('before-sheet-change');return this.change(doc=>{Object.assign(doc,pending.document);return {id:pending.result.id,backup,removed:pending.result.removed.length};},pending.revision,{operation:'確認移除欄位（已備份）'});
  }
  draftList(){
-  return this.db.prepare("SELECT id, updated_at AS updatedAt, json_extract(data,'$.title') AS title, substr(CASE WHEN trim(json_extract(data,'$.body'))='' THEN COALESCE(json_extract(data,'$.items[0].label'),'') ELSE json_extract(data,'$.body') END,1,80) AS summary FROM note_drafts ORDER BY updated_at DESC, rowid DESC").all();
+  return this.db.prepare("SELECT id, version, updated_at AS updatedAt, json_extract(data,'$.title') AS title, substr(CASE WHEN trim(json_extract(data,'$.body'))='' THEN COALESCE(json_extract(data,'$.items[0].label'),'') ELSE json_extract(data,'$.body') END,1,80) AS summary FROM note_drafts ORDER BY updated_at DESC, rowid DESC").all();
  }
  draftAttachmentPaths(){
   return this.db.prepare("SELECT json_extract(attachment.value,'$.path') AS path FROM note_drafts, json_each(data,'$.attachments') AS attachment WHERE json_type(attachment.value,'$.path')='text'").all().map(item=>item.path);
@@ -105,6 +105,19 @@ class NotesStore {
   const insert=this.db.prepare('INSERT INTO note_drafts SELECT ?,1,?,? WHERE (SELECT count(*) FROM note_drafts)<50');
   if(!insert.run(id,now,JSON.stringify(data)).changes)throw new Error('最多保留 50 份草稿，請先送出或刪除一份');
   return this.draft(id);
+ }
+ copyDraftText(title,body,limit){
+  // Create and validate together so a failed copy never leaves a blank draft.
+  this.db.exec('SAVEPOINT sticker_copy');
+  try{
+   const draft=this.createDraft();
+   const saved=this.saveDraft(draft.id,draft.version,{title:(title||'草稿').slice(0,190)+'（正文副本）',body},limit);
+   this.db.exec('RELEASE sticker_copy');
+   return saved;
+  }catch(error){
+   this.db.exec('ROLLBACK TO sticker_copy; RELEASE sticker_copy');
+   throw error;
+  }
  }
  saveDraft(id,version,patch,limit=100000){
   const old=this.draft(id);

@@ -340,3 +340,21 @@ kbd{white-space:nowrap;flex:none}
  #shell .sideBottom {display:flex;padding:2px 7px}
  #shell .sideBottom button {font-size:0;gap:0;justify-content:center}
 }
+
+/* Text actions and the split create command. */
+.clusterMain,.miniCluster,.splitAdd{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto}
+.clusterMain .split{margin:0 9px}
+.clusterMain .splitAdd{gap:0}
+.clusterMain .splitAdd .primary{background:var(--a);color:#fff;border:0;height:35px;min-height:35px;border-radius:8px 0 0 8px;box-shadow:none}
+.splitAdd .primary:hover{filter:brightness(.93)}
+.splitAdd .primary:focus-visible{outline-offset:2px;z-index:2}
+.clusterMain .splitAdd .ico.primary{width:31px;border-radius:0 8px 8px 0;border-left:1px solid #ffffff66}
+.clusterMain .splitAdd .ico svg{width:14px}
+.tools .miniCluster{margin-left:2px;gap:3px}
+.top .clusterMain .miniCluster button,.tools .miniCluster button{height:32px;width:32px}
+.miniCluster button:not(.active):hover{background:var(--h);color:var(--a)}
+@media (width<950px){.clusterMain .secLabel{display:none}.top .clusterMain{gap:6px}.top .clusterMain .split{display:none}}
+@media (width<490px){.top .clusterMain .splitAdd [data-a="new"]{padding:0 7px;font-size:12px}.top .clusterMain .splitAdd [data-a="new"] svg{display:none}.top .trail{display:none}.top h1{font-size:15px}}
+#shell .top .clusterMain .splitAdd button[data-a="newOptions"] svg{display:block!important;width:14px;height:14px}
+:host([data-t="graphite"]) #shell .clusterMain .splitAdd .primary,:host([data-t="dark"]) #shell .clusterMain .splitAdd .primary{color:#172030;background:var(--a)}
+:host([data-t="graphite"]) #shell .clusterMain .splitAdd .ico.primary,:host([data-t="dark"]) #shell .clusterMain .splitAdd .ico.primary{border-left:1px solid #121c4866}

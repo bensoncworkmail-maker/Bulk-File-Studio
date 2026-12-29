@@ -11,7 +11,7 @@ const TAG_SCOPES=['favorites','workspace','tracking'];
 const DIMENSIONS={width:[120,1200,280],height:[100,1000,245],collapsedWidth:[120,1200,280],collapsedHeight:[24,96,36]};
 const FILE_HEADERS={favorite:{prefix:['none','folder','tag'],title:['label','name','path']},tracking:{prefix:['none','folder','query'],title:['name','path']}};
 const ATTACHMENT_MENU=['open','show','copy-name','copy-path','copy-location'];
-const DEFAULTS={background:'#ffffff',headerBackground:'#d5eaf8',opacity:100,openClick:'single',locationClick:'single',showGrip:false,showAttachmentHint:false,size:Object.fromEntries(Object.entries(DIMENSIONS).map(([key,[,,fallback]])=>[key,fallback])),sources:Object.fromEntries(SOURCES.map(key=>[key,true])),headers:{},
+const DEFAULTS={radius:8,statusMode:'auto',showCount:true,headerPosition:'auto',background:'#ffffff',headerBackground:'#d5eaf8',opacity:100,openClick:'single',locationClick:'single',showGrip:false,showAttachmentHint:false,size:Object.fromEntries(Object.entries(DIMENSIONS).map(([key,[,,fallback]])=>[key,fallback])),sources:Object.fromEntries(SOURCES.map(key=>[key,true])),headers:{},
  favorite:{prefix:'none',title:'label'},tracking:{prefix:'none',title:'name'},startupVisibility:'visible',imageOpen:'external',
  showStickerType:true,favoriteAttachmentLabel:true,showAttachmentName:true,showAttachmentLocation:true,attachmentView:'table',
  attachmentMenu:Object.fromEntries(ATTACHMENT_MENU.map(action=>[action,true]))};
@@ -22,10 +22,13 @@ function settings(input,strict=false){
  const value=object(input)?input:{},result={...structuredClone(DEFAULTS)};
  const requireValid=(valid)=>{if(!valid&&strict)throw Error('桌面便條設定無效');return valid;};
  requireValid(value===input);
+ for(const [key,allowed] of Object.entries({radius:[0,4,6,8],statusMode:['auto','always'],headerPosition:['auto','top','bottom']})){
+  if(Object.hasOwn(value,key)&&requireValid(allowed.includes(value[key])))result[key]=value[key];
+ }
  for(const key of ['background','headerBackground'])if(Object.hasOwn(value,key)&&requireValid(typeof value[key]==='string'&&/^#[\da-f]{6}$/i.test(value[key])))result[key]=value[key].toLowerCase();
  if(Object.hasOwn(value,'opacity')&&requireValid(Number.isInteger(value.opacity)&&value.opacity>=40&&value.opacity<=100))result.opacity=value.opacity;
  for(const key of ['openClick','locationClick'])if(Object.hasOwn(value,key)&&requireValid(['single','double'].includes(value[key])))result[key]=value[key];
- for(const key of ['showGrip','showAttachmentHint','showStickerType','favoriteAttachmentLabel','showAttachmentName','showAttachmentLocation']){
+ for(const key of ['showCount','showGrip','showAttachmentHint','showStickerType','favoriteAttachmentLabel','showAttachmentName','showAttachmentLocation']){
   if(Object.hasOwn(value,key)&&requireValid(typeof value[key]==='boolean'))result[key]=value[key];
  }
  if(Object.hasOwn(value,'attachmentView')&&requireValid(['table','icons','icons-preview'].includes(value.attachmentView)))result.attachmentView=value.attachmentView;

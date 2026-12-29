@@ -113,10 +113,13 @@
   actions.append(button(current.saved?'編輯標籤':'加入收藏',()=>callbacks.edit(current)));
   if(current.kind==='record'&&current.available&&window.stickerSettingsUI?.enabled('favorites')){
    const id=current.id;
-   actions.append(button(current.logPinned?'顯示桌面便條':'釘選為桌面便條',async()=>{
+   const pinButton=button(current.logPinned?'顯示桌面便條':'釘選為桌面便條',async()=>{
     try{await window.stickerSettingsUI.pin('favorites',{kind:'record',id});callbacks.showToast('已釘選桌面便條');}
     catch(error){callbacks.showFailure('無法釘選桌面便條',error);}
-   }));
+   });
+   if(window.searchStudio?.ic)pinButton.prepend(window.searchStudio.ic('pin',16));
+   pinButton.classList.toggle('sticker-pinned',!!current.logPinned);
+   actions.append(pinButton);
   }
   if(current.saved)actions.append(button('移除收藏',()=>callbacks.remove(current)));
   body.append(actions);tags(body,'收藏標籤',current.tags);

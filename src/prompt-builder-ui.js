@@ -166,7 +166,6 @@
   });
   function pane(name){
    if(!quick&&name==='preview')showPreview?.();
-   if(!quick)return;
    if(root.dataset.pane===name)return;
    root.dataset.pane=name;
    root.querySelector('.pb-layout').scrollTop=0;
@@ -315,7 +314,7 @@
    const items=library.filter(item=>(!filter||item.includeTask===(filter==='task'))&&item.name.toLocaleLowerCase().includes(query)),list=$('template-list');
    if(!items.some(item=>item.id===templateId))templateId=items[0]?.id||null;
    list.replaceChildren(...items.map(item=>{
-    const option=document.createElement('option');option.value=item.id;option.textContent=item.name;option.title=item.name;return option;
+    const option=document.createElement('option');option.value=item.id;option.textContent=item.name+'　·　'+(item.includeTask?'含任務文字':'僅設定')+'　·　'+(item.state.format==='structured'?'Markdown':'精簡文字');option.title=option.textContent;return option;
    }));
    list.value=templateId||'';list.disabled=!items.length;
    $('saved-count').textContent=(query||filter?items.length+'／':'')+library.length+' 筆';
@@ -446,30 +445,63 @@
    edit({...state,gitUrl:rememberedGitUrl});
   });
   $('forget-git').addEventListener('click',()=>{if(rememberedGitUrl)void saveGitMemory(null);});
+
   for(const control of root.querySelectorAll('[data-pane]')){
-   const editPane=control.dataset.pane==='edit';
-   if(!quick){
-    control.removeAttribute('aria-pressed');
-    control.textContent=editPane?'前往編輯':'前往預覽';
-   }
-   control.addEventListener('click',()=>{
-    if(quick)pane(control.dataset.pane);
-    else{
-     if(!editPane)showPreview?.();
-     $(editPane?'objective':'preview').focus();
-    }
-   });
+   control.addEventListener('click',()=>pane(control.dataset.pane));
   }
-  for(const button of root.querySelectorAll('[data-jump]')){
+  for(const button of root.querySelectorAll('[data-advanced]')){
+   button.addEventListener('click',()=>$(button.dataset.advanced).click());
+  }
+  const editor=$('editor'),jumpBar=editor.querySelector('.pb-jump');
+  const jumps=Array.from(jumpBar.querySelectorAll('[data-jump]'),button=>{
    const key=button.dataset.jump;
    const target=key==='task'?$('objective'):key==='delivery'?root.querySelector('[data-delivery]'):
-    root.querySelector('[data-view-group="'+key+'"] summary');
+    key==='advanced'?$('advanced').querySelector('summary'):root.querySelector('[data-view-group="'+key+'"] summary');
+   const card=target.closest('.pb-card');
    button.addEventListener('click',()=>{
-    if(target.matches('summary')&&!target.parentElement.open)void toggleGroup(target.parentElement);
+    if(target.matches('summary')&&!card.open){
+     if(key==='advanced')card.open=true;
+     else void toggleGroup(card);
+    }
     target.focus({preventScroll:true});
-    target.closest('.pb-card').scrollIntoView({block:'start'});
+    editor.scrollTop+=card.getBoundingClientRect().top-jumpBar.getBoundingClientRect().bottom-12;
+    setCurrent(button);
    });
+   return {button,card};
+  });
+  function setCurrent(current){
+   for(const {button} of jumps){
+    button.classList.toggle('jumpActive',button===current);
+    if(button===current)button.setAttribute('aria-current','location');
+    else button.removeAttribute('aria-current');
+   }
+   const bar=jumpBar.getBoundingClientRect(),area=current.getBoundingClientRect();
+   jumpBar.scrollLeft+=Math.min(0,area.left-bar.left)+Math.max(0,area.right-bar.right);
   }
+  function trackSection(){
+   if(!editor.clientHeight)return;
+   const start=jumpBar.getBoundingClientRect().bottom+16;
+   let active=jumps[0];
+   for(const entry of jumps){
+    const bounds=entry.card.getBoundingClientRect();
+    if(bounds.top<=start)active=entry;
+    if(editor.scrollTop+editor.clientHeight>=editor.scrollHeight-1&&editor.scrollTop>0){
+     if(entry.card.contains(document.activeElement)&&bounds.top>=start-6){active=entry;break;}
+     active=entry;
+    }
+   }
+   setCurrent(active.button);
+  }
+  editor.addEventListener('scroll',trackSection,{passive:true});
+  editor.addEventListener('focusin',event=>{
+   if(jumpBar.contains(event.target))return;
+   const delta=event.target.getBoundingClientRect().top-jumpBar.getBoundingClientRect().bottom;
+   if(delta<0)editor.scrollTop+=delta-8;
+  });
+  const trackSize=new ResizeObserver(trackSection);
+  trackSize.observe(editor);
+  for(const {card} of jumps)trackSize.observe(card);
+
   $('fix-field').addEventListener('click',()=>{if(fixField)focusEditor(fixField);});
   for(const group of groups)group.querySelector('summary').addEventListener('click',event=>{
    event.preventDefault();

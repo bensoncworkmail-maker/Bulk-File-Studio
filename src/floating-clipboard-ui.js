@@ -126,6 +126,7 @@
           },
           actions,
         );
+        button('另存片段',()=>api.workspace('snippet',row.id),actions);
         button(
           '移除',
           async () => {

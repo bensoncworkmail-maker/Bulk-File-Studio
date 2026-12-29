@@ -172,6 +172,9 @@ app.on('web-contents-created', (_, c) => {
       await wait('innerWidth>=229 && innerWidth<=232', bar);
       await wait("document.querySelectorAll('[data-action-id]').length===5", bar);
       await snap('toolbar', bar);
+      test(await js("!document.querySelector('#mini-menu').hidden&&document.querySelector('#mini-next').hidden&&document.querySelector('#mini-rail').scrollWidth<=document.querySelector('#mini-rail').clientWidth+1",bar),'fit keeps more and avoids clipping');
+      await js("window.desktopAPI.configure({floatingToolbarOverflow:'scroll'})");
+      await wait("!document.querySelector('#mini-next').hidden",bar);
       test(await js("!document.querySelector('#mini-next').hidden", bar), 'toolbar overflow');
       await click('#mini-next', bar);
       test(await js("document.querySelector('#mini-rail').scrollLeft>0", bar), 'toolbar scroll');
@@ -231,6 +234,10 @@ app.on('web-contents-created', (_, c) => {
       };
       const files = await tool('files');
       await wait("document.querySelectorAll('article').length===100", files);
+      test(await js("!!document.querySelector('.file-kind')&&document.querySelector('.tool-location').title.includes('所在位置')",files),'file type and location');
+      await click('article [aria-haspopup]',files);
+      test(await js("document.querySelectorAll('.file-commands:popover-open button').length===3",files),'file command menu');
+      await js("document.querySelector('.file-commands:popover-open').hidePopover()",files);
       await snap('files', files);
       await click('.workspace-results>button', files);
       test(await js("document.querySelectorAll('article').length===102", files), 'file results beyond 100');
@@ -285,7 +292,13 @@ app.on('web-contents-created', (_, c) => {
       await wait("document.querySelector('article')!==null", drafts);
       await resize(drafts, 320, 300);
       test((await fits('header', drafts)) && (await fits('.workspace-results', drafts)), '320px draft view');
+      test(await js("!!document.querySelector('article .note-pin[aria-pressed]')&&!!document.querySelector('article time')",drafts),'draft timestamp and pin state');
       await snap('drafts', drafts);
+      const originalWidth=await js("outerWidth",drafts);
+      await key('.window-size-grip','ArrowRight',drafts);
+      await wait('outerWidth>'+originalWidth,drafts);
+      test((await js("outerWidth",drafts))<=originalWidth+10,'keyboard grip resize');
+      await resize(drafts,320,300);
       await key('article button', 'f', drafts, true);
       test(await js("document.activeElement===document.querySelector('input')", drafts), 'find shortcut');
       await js("window.desktopAPI.openFloatingTool('planning')");
@@ -299,6 +312,7 @@ app.on('web-contents-created', (_, c) => {
       await wait("!!document.querySelector('#draft-body').value", sticker);
       await input('#draft-body', '核對附件與文件內容', sticker);
       await delay(600);
+      test(await js("!document.querySelector('#copy-draft').getClientRects().length&&!!document.querySelector('.window-size-grip').getClientRects().length",sticker),'sticker grip and initial safety');
       await snap('sticker', sticker);
       test(
         await js("document.querySelector('#draft-length').textContent.includes('9')", sticker),
@@ -306,6 +320,7 @@ app.on('web-contents-created', (_, c) => {
       );
       await key('#heading', 'Enter', sticker);
       await wait($('#record') + '.hidden', sticker);
+      test(await js("!document.querySelector('.window-size-grip').getClientRects().length",sticker),'folded sticker hides grip');
       await key('#heading', 'Enter', sticker);
       await wait('!' + $('#record') + '.hidden', sticker);
       test(await js($('#draft-body') + '.value==="核對附件與文件內容"', sticker), 'sticker draft survives collapse');
@@ -336,6 +351,8 @@ app.on('web-contents-created', (_, c) => {
       await delay(220);
       await click('#sc-tab-stickers-1');
       await snap('prefs');
+      await click('[data-corner="4"]');
+      test(await js("document.getElementById('sticker-demo-surface').style.borderRadius==='4px'"),'preview sticker corner without applying');
       await click('#sticker-demo-toggle');
       test(await js($('#sticker-demo-content') + '.hidden'), 'sticker preview');
       await js("window.settingsUI.update({theme:'graphite'})");

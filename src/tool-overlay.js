@@ -29,6 +29,8 @@ class ToolOverlay{
      if(!prior||b.x===prior.x&&b.y===prior.y)return;
      b.width=prior.width;b.height=prior.height;
     }
+    // A native transition can emit a resize before the restored bounds arrive.
+    if(b.width<160||b.height<80||(!entry.state.collapsed&&b.height<280))return;
     const display=this.screen.getAllDisplays().find(({workArea:a})=>b.x>=a.x&&b.x<a.x+a.width&&b.y>=a.y&&b.y<a.y+a.height);
     this.save(entry,{bounds:b,displayId:display?.id??null});
    };

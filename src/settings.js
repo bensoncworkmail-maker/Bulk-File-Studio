@@ -118,8 +118,54 @@
     })
   }
 
+
+  function showToolDirectory(items){
+    const dialog=document.createElement('dialog'),title=document.createElement('h2');
+    dialog.id='floating-directory';dialog.setAttribute('aria-labelledby','floating-directory-title');
+    title.id='floating-directory-title';title.textContent='全部工具';
+    const search=document.createElement('input'),close=document.createElement('button');
+    search.type='search';search.placeholder='搜尋工具或快捷動作';search.setAttribute('aria-label',search.placeholder);
+    const list=document.createElement('div'),status=document.createElement('p');
+    status.setAttribute('role','status');
+    close.className='btn btn-secondary';close.textContent='關閉';close.onclick=()=>dialog.close();
+    dialog.append(title,search,list,status,close);
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    const filter=()=>{
+      const query=search.value.trim().toLocaleLowerCase();
+      list.replaceChildren();status.textContent='';
+      for(const {id,label} of items){
+        if(!label.toLocaleLowerCase().includes(query))continue;
+        const button=document.createElement('button');
+        button.className='btn btn-ghost';button.textContent=label;
+        button.onclick=async()=>{
+          if(list.inert)return;
+          list.inert=true;
+          try{await window.desktopAPI.runFloatingCommand(id);dialog.close();}
+          catch(error){status.textContent=error.message;}
+          finally{list.inert=false;}
+        };
+        list.append(button);
+      }
+      if(!list.childElementCount)status.textContent='找不到符合的工具';
+    };
+    search.addEventListener('input',filter);
+    search.addEventListener('keydown',event=>{
+      if(!event.isComposing&&event.key==='ArrowDown')list.firstElementChild?.focus();
+      if(!event.isComposing&&event.key==='Enter')list.querySelector('button:only-child')?.click();
+    });
+    filter();document.body.append(dialog);dialog.showModal();search.focus();
+  }
+
   function init(options) {
     callbacks=options;navigationSettings=window.navigationSettings?.mount($('settings-navigation'),{get:()=>settings,update:patch=>update(patch)});window.studioLayoutEditor?.main();window.desktopAPI.onOpenPage?.(target=>{
+      if(Array.isArray(target?.floatingDirectory))return showToolDirectory(target.floatingDirectory);
+      if(target?.settingsTab==='floating'&&target.section){
+        if(window.settingsUI.openCategory('floating')!==false)requestAnimationFrame(()=>{
+          const field=$(target.section==='actions'?'settings-floating-quick-enabled':'settings-floating-collapsed-width');
+          window.settingsCenter?.reveal(field);field?.focus();
+        });
+        return;
+      }
       if(target?.tableSettings===true){
         window.favoritesUI.show('notes');
         requestAnimationFrame(()=>document.querySelector('[popovertarget="notes-sheet-options"]')?.click());

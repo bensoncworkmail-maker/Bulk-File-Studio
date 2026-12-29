@@ -101,7 +101,7 @@
   function ic(name, size = 17) {
     const svg = (tag) => document.createElementNS('http://www.w3.org/2000/svg', tag);
     const root = attr(svg('svg'), {
-      class: 'i',
+      class: name==='pin'?'i sticker-pin-icon':'i',
       'aria-hidden': true,
       width: size,
       height: size,

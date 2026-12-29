@@ -12,6 +12,30 @@ header,.row,.line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{
 <div id="center"><div id="heading"><b>我的收藏</b><div><button aria-pressed="true">檔案與資料夾</button><button aria-pressed="false">工作區收藏</button></div></div>
 <div id="bulk"></div><div id="files"></div></div>
 <div id="peek" hidden><div id="bar"><b>收藏總覽</b><button title="固定詳情" aria-label="固定詳情" id="pin" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M5 2h6l-1 5 3 3H3l3-3ZM8 10v5"/></svg></button><button aria-label="關閉詳情" title="關閉詳情（Esc）" id="closeDG">×</button></div><p id="object"></p></div></div>
+<details id="consistency2211"><summary>v1.221.1 · DS19、DS24、DS55、DS56 · 工具列收納與便條</summary>
+<p>改變寬度查看收納結果，雙擊便條標題或在標題按 Enter、空白鍵切換。</p>
+<label>工具列寬度 <input type="range" value="320" min="80" max="800" step="10"></label>
+<div data-actions style="display:flex;gap:4px;max-width:100%;align-items:center;height:40px;white-space:nowrap;overflow:hidden"><button>文字片段</button><button>草稿筆記</button><button>日曆</button><button>提示詞</button><button>快捷新增</button><button aria-label="更多工具" aria-expanded="false">⋯</button></div>
+<div data-more hidden></div>
+<button data-note aria-expanded="true">交付前待辦</button><p data-body>核對附件與交付日期</p><output aria-live="polite"></output></details>
+<script>
+(()=>{
+ const demo=document.getElementById('consistency2211'),q=s=>demo.querySelector(s);
+ const strip=q('[data-actions]'),more=q('[data-more]'),note=q('[data-note]'),range=q('input');
+ const buttons=[...strip.children],trigger=buttons.pop();
+ function fit(){
+  strip.style.width=range.value+'px';
+  for(const b of buttons){strip.insertBefore(b,trigger);b.hidden=false;}
+  for(const b of [...buttons].reverse())if(strip.scrollWidth>strip.clientWidth)more.prepend(b);
+  q('output').textContent=range.value+' px，收納 '+more.childElementCount+' 項';
+ }
+ trigger.onclick=()=>{more.hidden=!more.hidden;trigger.setAttribute('aria-expanded',String(!more.hidden));};
+ function toggle(){const body=q('[data-body]');body.hidden=!body.hidden;note.setAttribute('aria-expanded',String(!body.hidden));}
+ note.ondblclick=toggle;note.onclick=e=>{if(!e.detail)toggle();};
+ for(const b of buttons)b.onclick=()=>{q('output').textContent='已選取 '+b.textContent;};
+ range.oninput=fit;demo.ontoggle=fit;new ResizeObserver(fit).observe(strip);
+})();
+</script>
 <details id="desktop2210"><summary>v1.221.0 · DS19、DS30、DS55、DS56 · 獨立視窗控制</summary>
 <p>分別切換固定、置頂與收合。這裡只示範按鈕狀態。</p>
 <div role="group" aria-label="獨立視窗控制">

@@ -11,15 +11,15 @@ const {LogStickers}=require('./log-stickers');
 const {FloatingMenu}=require('./floating-menu');
 const {readSelectedPreview,isPreviewImage}=require('./document-preview');
 
-function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,notes,tools,favorites,tracking,preferences,changed,visitRecord,visitTag,visitDraft,attachDraft,pasteDraft,onDraftBodySaved,visitFavorite,visitTracking,openFavorite,showImage,shell,clipboard,...windowOptions}){
+function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,notes,tools,favorites,tracking,preferences,changed,visitRecord,visitTag,visitDraft,attachDraft,pasteDraft,onDraftCopy,onDraftBodySaved,visitFavorite,visitTracking,openFavorite,showImage,shell,clipboard,...windowOptions}){
  const document=()=>notes().get().document;
  const config=()=>preferences().desktopStickers;
  const filePinByKey=(list,key)=>list.find(pin=>model.fileKey(pin.kind,pin.id)===key);
  const sourceEnabled=source=>{if(config().sources[source]!==true)throw Error('此來源的桌面便條已在設定停用');};
  const manager=new LogStickers({...windowOptions,linkRef,appearance:()=>{
-  const {background,headerBackground,opacity,showGrip,size,openClick,locationClick,showAttachmentHint,imageOpen,
+  const {radius,statusMode,headerPosition,showCount,background,headerBackground,opacity,showGrip,size,openClick,locationClick,showAttachmentHint,imageOpen,
    attachmentView,showAttachmentName,showAttachmentLocation,attachmentMenu}=config();
-  return {background,foreground:model.colorText(background),headerBackground,headerForeground:model.colorText(headerBackground),
+  return {radius,statusMode,headerPosition,showCount,background,foreground:model.colorText(background),headerBackground,headerForeground:model.colorText(headerBackground),
    opacity,showGrip,size,openClick,locationClick,showAttachmentHint,imageOpen,attachmentView,showAttachmentName,showAttachmentLocation,
    attachmentMenuEnabled:Object.values(attachmentMenu).some(Boolean),imageOcrEnabled:Boolean(imageOcrItem&&process.platform==='win32')};
  },read,pinnedIds:()=>{
@@ -393,6 +393,13 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   ['attachment-menu',showAttachmentMenu],
   ['draft-read',readDraftBody],
   ['draft-save',saveDraftBody],
+  ['draft-copy',(entry,version,body)=>{
+   const store=notes(),source=store.draft(editableDraft(entry));
+   if(!Number.isSafeInteger(version)||version>=source.version||typeof body!=='string')throw Error('草稿版本無效，請重新檢查');
+   const saved=store.copyDraftText(source.title,body,preferences().draftBodyLimit??100000);
+   onDraftCopy?.(saved.id);
+   return readDraftBody(entry);
+  }],
   ['draft-attach',(entry,version,paths)=>addDraftAttachment(entry,version,paths,attachDraft)],
   ['draft-paste',(entry,version,bytes)=>addDraftAttachment(entry,version,bytes,pasteDraft)],
   ['toggle',(entry,point)=>manager.toggle(entry,point)],

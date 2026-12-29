@@ -15,3 +15,5 @@ contextBridge.exposeInMainWorld('toolOverlayAPI',Object.freeze({
  stickers:action=>ipcRenderer.invoke('tool-overlay-sticker-control',action),
  onRefresh:callback=>ipcRenderer.on('tool-overlay-refresh',(_,config)=>callback(config))
 }));
+
+contextBridge.exposeInMainWorld('studioResize',Object.freeze({set:(w,h)=>ipcRenderer.invoke('studio-resize-window',w,h)}));

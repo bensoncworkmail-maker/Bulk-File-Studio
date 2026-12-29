@@ -470,7 +470,7 @@
       if (!right.hidden) closeDetail();
       else choose(selected, true);
     });
-    const stay = icon('釘住視窗', 'pin', async (b) => {
+    const stay = icon('釘住視窗', 'layers', async (b) => {
       b.disabled = true;
       try {
         windowPinned = await api.pinWindow(!windowPinned);
@@ -1030,7 +1030,7 @@
         el('h2', '', '紀錄總覽'),
         grow(),
         pressed(
-          icon(view.pin ? '取消固定總覽' : '固定總覽', 'pin', (b) => {
+          icon(view.pin ? '取消固定總覽' : '固定總覽', 'lock', (b) => {
             view.pin = !view.pin;
             persist();
             pressed(b, view.pin);

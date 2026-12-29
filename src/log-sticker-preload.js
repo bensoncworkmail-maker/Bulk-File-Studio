@@ -5,6 +5,7 @@ const {contextBridge,ipcRenderer,webUtils}=require('electron');
 contextBridge.exposeInMainWorld('logSticker',Object.freeze({
  get:()=>ipcRenderer.invoke('log-sticker-get'),
  readDraft:()=>ipcRenderer.invoke('log-sticker-draft-read'),
+ copyDraft:(version,body)=>ipcRenderer.invoke('log-sticker-draft-copy',version,body),
  saveDraft:(version,body)=>ipcRenderer.invoke('log-sticker-draft-save',version,body),
  attachDraft:(version,paths)=>ipcRenderer.invoke('log-sticker-draft-attach',version,paths),
  pasteDraft:(version,bytes)=>ipcRenderer.invoke('log-sticker-draft-paste',version,bytes),
@@ -21,3 +22,5 @@ contextBridge.exposeInMainWorld('logSticker',Object.freeze({
  onChanged:callback=>ipcRenderer.on('log-sticker-changed',(_,data)=>callback(data)),
  onError:callback=>ipcRenderer.on('log-sticker-error',(_,message)=>callback(message))
 }));
+
+contextBridge.exposeInMainWorld('studioResize',Object.freeze({set:(w,h)=>ipcRenderer.invoke('studio-resize-window',w,h)}));

@@ -145,6 +145,11 @@ app.on('web-contents-created', (_, c) => {
       test(await js($('#pb-copy') + '.disabled'), 'empty objective blocks copy');
       await click('[data-jump="context"]');
       test(await js($('[data-view-group="context"]') + '.open'), 'section navigation opens closed details');
+      test(await js("document.querySelector('.pb-jump').getBoundingClientRect().top<=document.querySelector('#pb-editor').getBoundingClientRect().top+1"),'section bar flush with scrollport');
+      test(await js("document.querySelector('[data-jump=context]').getAttribute('aria-current')==='location'"),'jump reflects focused section');
+      test(await js("document.querySelectorAll('.pb-menu-items [data-export]').length===3&&!document.querySelector('.pb-preview-card [data-export]')"),'export commands grouped in more');
+      await click('[data-jump="advanced"]');
+      test(await js("document.getElementById('pb-advanced').open"),'advanced settings reachable');
       await click('[data-jump="task"]');
       await input('#pb-objective', '整理交付文件');
       await input('#pb-req', '檢查格式。');
@@ -212,6 +217,25 @@ app.on('web-contents-created', (_, c) => {
       await input('[data-val="project"]', ' ', c, shadow);
       test(await js($('[data-a="copyPV"]', shadow) + '.disabled'), 'parameter edited, stale output blocked');
       if (await js($('#dlg', shadow) + '.open')) await sclick('close');
+      const { clipboard } = require('electron');
+      const readText = clipboard.readText;
+      try {
+        let sample = '文字片段 <示例>';
+        clipboard.readText = () => sample;
+        await sclick('newOptions');
+        await sclick('fromBuffer');
+        await wait($('#quickB', shadow) + '.value===' + JSON.stringify(sample));
+        await sclick('close');
+        sample = 'a'.repeat(100001);
+        await sclick('newOptions');
+        await sclick('fromBuffer');
+        test(await js($('#quickB', shadow) + '.value==="" && ' + $('[data-a="quickSave"]', shadow) + '.disabled'), 'oversized capture never truncated');
+        test(await js('window.workflowAPI.clipboard().then(t=>t.length===100000)'), 'legacy clipboard limit');
+        await sclick('close');
+      } finally {
+        clipboard.readText = readText;
+      }
+      await sclick('newOptions');
       await sclick('capture');
       test(await js($('[data-a="quickSave"]', shadow) + '.disabled'), 'blank quick capture blocked');
       await input('#quickN', '臨時回覆', c, shadow);
@@ -227,6 +251,9 @@ app.on('web-contents-created', (_, c) => {
       await click(parent + '.productivity-actions button');
       await wait($(parent + 'textarea[readonly]') + '.value.includes("專案 A")');
       await snap('params');
+      const changeTemplate = (offset) => js("(()=>{const picker=document.querySelector('.workflow-snippet-grid select');picker.selectedIndex=(picker.selectedIndex+picker.options.length+"+offset+")%picker.options.length;picker.dispatchEvent(new Event('change',{bubbles:true}))})()");
+      await changeTemplate(1);await changeTemplate(-1);
+      test(await js($(populate)+".value==='客戶 A'"),'template-specific parameter cache');
       await input(populate, '客戶 B');
       test(
         await js(

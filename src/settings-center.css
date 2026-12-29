@@ -1981,3 +1981,9 @@ dialog.modal.sc-dialog {
     }
   }
 }
+
+#floating-directory[open]{display:grid;width:min(540px,94vw);gap:12px;max-height:84vh;padding:18px;grid-template-rows:auto auto minmax(0,1fr) auto auto}
+#floating-directory>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:4px;overflow:auto;padding:4px}
+#floating-directory :is(h2,p){margin:0}
+#floating-directory .btn-ghost{justify-content:flex-start;overflow-wrap:anywhere;white-space:normal}
+#floating-directory>button{justify-self:end}

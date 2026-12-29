@@ -243,3 +243,5 @@ kbd{border:1px solid var(--edge);background:var(--soft);border-radius:5px;paddin
 [data-look="s8"]{background:var(--cream);color:var(--ink);border:0}
 [data-look="s9"]{cursor:pointer}
 [data-look="s10"]{margin-top:14px}
+
+button[data-a="pin"][aria-pressed="true"] svg path{fill:currentColor}
