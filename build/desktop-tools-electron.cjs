@@ -178,13 +178,15 @@ app.on('web-contents-created', (_, c) => {
       test(await js("!document.querySelector('#mini-next').hidden", bar), 'toolbar overflow');
       await click('#mini-next', bar);
       test(await js("document.querySelector('#mini-rail').scrollLeft>0", bar), 'toolbar scroll');
-      const key = async (sel, k, t, ctrlKey = false) =>
+      const key = async (sel, k, t, ctrlKey = false, shiftKey = false) =>
         js(
           $(sel) +
             ".dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,key:" +
             JSON.stringify(k) +
             ',ctrlKey:' +
             ctrlKey +
+            ',shiftKey:' +
+            shiftKey +
             '}))',
           t,
         );
@@ -294,10 +296,32 @@ app.on('web-contents-created', (_, c) => {
       test((await fits('header', drafts)) && (await fits('.workspace-results', drafts)), '320px draft view');
       test(await js("!!document.querySelector('article .note-pin[aria-pressed]')&&!!document.querySelector('article time')",drafts),'draft timestamp and pin state');
       await snap('drafts', drafts);
-      const originalWidth=await js("outerWidth",drafts);
-      await key('.window-size-grip','ArrowRight',drafts);
-      await wait('outerWidth>'+originalWidth,drafts);
-      test((await js("outerWidth",drafts))<=originalWidth+10,'keyboard grip resize');
+      const draftWindow = BrowserWindow.fromWebContents(drafts);
+      const metrics = async () => ({
+        ...draftWindow.getBounds(),
+        ...await js('({innerWidth,innerHeight,outerWidth,outerHeight})', drafts),
+      });
+      const checkGrip = async (k, shift, dx, dy, label) => {
+        const before = await metrics();
+        await key('.window-size-grip', k, drafts, false, shift);
+        for (let i = 0; i < 50; ++i) {
+          const { width, height } = draftWindow.getBounds();
+          if (width !== before.width || height !== before.height) break;
+          await delay(60);
+        }
+        await delay(150);
+        const after = await metrics();
+        for (const prop of ['width','height','innerWidth','innerHeight','outerWidth','outerHeight']) {
+          const expected = /width/i.test(prop) ? dx : dy;
+          assert.ok(Math.abs(after[prop]-before[prop]-expected)<=2,
+            label + ' ' + prop + ' ' + JSON.stringify({ before, after, dx, dy }));
+        }
+        steps.push(label);
+      };
+      await checkGrip('ArrowRight', false, 8, 0, 'keyboard grip resize');
+      await checkGrip('ArrowDown', true, 0, 40, 'shift grip resize');
+      await checkGrip('ArrowUp', true, 0, -40, 'shift grip restore');
+      await checkGrip('ArrowLeft', false, -8, 0, 'keyboard grip restore');
       await resize(drafts,320,300);
       await key('article button', 'f', drafts, true);
       test(await js("document.activeElement===document.querySelector('input')", drafts), 'find shortcut');

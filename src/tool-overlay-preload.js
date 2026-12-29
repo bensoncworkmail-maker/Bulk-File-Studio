@@ -16,4 +16,4 @@ contextBridge.exposeInMainWorld('toolOverlayAPI',Object.freeze({
  onRefresh:callback=>ipcRenderer.on('tool-overlay-refresh',(_,config)=>callback(config))
 }));
 
-contextBridge.exposeInMainWorld('studioResize',Object.freeze({set:(w,h)=>ipcRenderer.invoke('studio-resize-window',w,h)}));
+contextBridge.exposeInMainWorld('studioResize',Object.freeze({adjust:(dx,dy)=>ipcRenderer.invoke('studio-resize-window',dx,dy)}));

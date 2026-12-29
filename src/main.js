@@ -1461,19 +1461,21 @@ app.whenReady().then(() => {
     return task(entry);
   };
 
-  ipcMain.handle('studio-resize-window',(event,width,height)=>{
-    // Only the owner of a supported window may change its own outer size.
+  ipcMain.handle('studio-resize-window',(event,dx,dy)=>{
+    // Deltas use the native window's own DIP bounds. Chromium outerWidth can
+    // include invisible Windows resize margins on an otherwise frameless panel.
     const panel=toolOverlay?.owner(event),note=stickerService?.manager.owner(event);
     const target=panel?.window||note?.window||(capture?.owns(event)?capture.window:null);
     if(!target||target.isDestroyed())throw Error('不受信任的操作來源');
     if(fs.existsSync(path.join(app.getPath('userData'),'profile-transaction.json')))throw Error('請先完成資料復原');
     if(note?.collapsed||panel?.state.collapsed||target.isMaximized()||target.isFullScreen())return;
-    if(![width,height].every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=32000))throw Error('視窗尺寸無效');
+    if(![dx,dy].every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=32000))throw Error('視窗尺寸無效');
     const bounds=target.getBounds(),area=screen.getDisplayMatching(bounds).workArea;
     const [minW,minH]=target.getMinimumSize(),[maxW,maxH]=target.getMaximumSize();
     const clamp=(n,min,max,available)=>Math.max(min,Math.min(n,max||16000,available));
-    target.setSize(clamp(width,Math.max(minW,note?120:320),maxW,area.width),
-      clamp(height,Math.max(minH,note?100:280),maxH,area.height));
+    const width=dx?clamp(bounds.width+dx,Math.max(minW,note?120:320),maxW,area.width):bounds.width;
+    const height=dy?clamp(bounds.height+dy,Math.max(minH,note?100:280),maxH,area.height):bounds.height;
+    if(width!==bounds.width||height!==bounds.height)target.setBounds({...bounds,width,height});
   });
 
   ipcMain.handle('tool-overlay-get',event=>overlayAction(event,entry=>toolOverlay.payload(entry)));

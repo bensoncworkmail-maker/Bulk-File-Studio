@@ -4,4 +4,4 @@ contextBridge.exposeInMainWorld('captureAPI',Object.freeze({get:()=>ipcRenderer.
 
 contextBridge.exposeInMainWorld('diagnosticsAPI',Object.freeze({report:entry=>ipcRenderer.invoke('diagnostics-report',entry)}));
 
-contextBridge.exposeInMainWorld('studioResize',Object.freeze({set:(w,h)=>ipcRenderer.invoke('studio-resize-window',w,h)}));
+contextBridge.exposeInMainWorld('studioResize',Object.freeze({adjust:(dx,dy)=>ipcRenderer.invoke('studio-resize-window',dx,dy)}));

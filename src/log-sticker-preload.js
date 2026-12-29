@@ -23,4 +23,4 @@ contextBridge.exposeInMainWorld('logSticker',Object.freeze({
  onError:callback=>ipcRenderer.on('log-sticker-error',(_,message)=>callback(message))
 }));
 
-contextBridge.exposeInMainWorld('studioResize',Object.freeze({set:(w,h)=>ipcRenderer.invoke('studio-resize-window',w,h)}));
+contextBridge.exposeInMainWorld('studioResize',Object.freeze({adjust:(dx,dy)=>ipcRenderer.invoke('studio-resize-window',dx,dy)}));

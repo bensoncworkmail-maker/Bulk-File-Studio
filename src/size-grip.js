@@ -7,26 +7,27 @@
  grip.setAttribute('aria-label',grip.title);
  document.body.append(grip);
  // Use the OS cursor's screen position, independent of window content scrolling.
- let drag,frame,target;
+ let drag,frame,dx=0,dy=0;
  function flush(){
   frame=0;
-  if(!target)return;
-  const [width,height]=target;target=null;
-  window.studioResize.set(width,height).catch(error=>{grip.title=error.message;});
+  const x=Math.round(dx),y=Math.round(dy);
+  dx-=x;dy-=y;
+  if(x||y)window.studioResize.adjust(x,y).catch(error=>{grip.title=error.message;});
  }
- function size(width,height){
-  target=[Math.round(width),Math.round(height)];
+ function adjust(x,y){
+  dx+=x;dy+=y;
   if(!frame)frame=requestAnimationFrame(flush);
  }
  grip.addEventListener('pointerdown',event=>{
   if(event.button!==0||!event.isPrimary)return;
   event.preventDefault();grip.focus();
-  drag={id:event.pointerId,x:event.screenX,y:event.screenY,width:outerWidth,height:outerHeight};
+  drag={id:event.pointerId,x:event.screenX,y:event.screenY};
   grip.setPointerCapture(event.pointerId);
  });
  function move(event){
   if(drag?.id!==event.pointerId)return;
-  size(drag.width+event.screenX-drag.x,drag.height+event.screenY-drag.y);
+  adjust(event.screenX-drag.x,event.screenY-drag.y);
+  drag.x=event.screenX;drag.y=event.screenY;
  }
  grip.addEventListener('pointermove',move);
  grip.addEventListener('pointerup',move);
@@ -37,6 +38,6 @@
   const delta={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}[event.key];
   if(!delta)return;
   event.preventDefault();event.stopPropagation();
-  size((target?.[0]??outerWidth)+delta[0],(target?.[1]??outerHeight)+delta[1]);
+  adjust(...delta);
  });
 })();

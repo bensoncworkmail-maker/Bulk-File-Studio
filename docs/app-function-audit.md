@@ -136,7 +136,7 @@
 | [shared-draft-loading.css](../src/shared-draft-loading.css) | 版面、主題與互動狀態樣式 |
 | [shared-draft-loading.js](../src/shared-draft-loading.js) | `begin`、`finish`、`layoutReady` |
 | [size-grip.css](../src/size-grip.css) | 版面、主題與互動狀態樣式 |
-| [size-grip.js](../src/size-grip.js) | `flush`、`move`、`size` |
+| [size-grip.js](../src/size-grip.js) | `adjust`、`flush`、`move` |
 | [smart-preview-ui.js](../src/smart-preview-ui.js) | `btn`、`call`、`check`、`choose`、`draw`、`el`、`failure`、`find`、`jump`、`locate`、`modal`、`move`、`notice`、`open`、`paint`、`preferences`、`reader`、`route`、`row`、`save`、`select`、`settings`、`shell`、`shortcut`、`zoom` |
 | [smart-preview.css](../src/smart-preview.css) | 版面、主題與互動狀態樣式 |
 | [smart-preview.js](../src/smart-preview.js) | `candidate`、`classify`、`editorLocations`、`openEditor`、`readInline`、`request`、`route`、`signedCode`、`verifiedEditor` |
