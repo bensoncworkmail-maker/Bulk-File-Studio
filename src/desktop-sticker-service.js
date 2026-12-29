@@ -3,6 +3,7 @@
 const crypto=require('node:crypto');
 const M=require('./notes-model');
 const model=require('./desktop-sticker-model');
+const web=require('./web-link-model');
 const network=require('./intranet-path');
 const {inspectPath,sameIdentity}=require('./favorites-store');
 const {assertOpenableLocation,inspectLocation,openRecordLink}=require('./notes-location-links');
@@ -11,15 +12,17 @@ const {LogStickers}=require('./log-stickers');
 const {FloatingMenu}=require('./floating-menu');
 const {readSelectedPreview,isPreviewImage}=require('./document-preview');
 
-function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,notes,tools,favorites,tracking,preferences,changed,visitRecord,visitTag,visitDraft,attachDraft,pasteDraft,onDraftBodySaved,visitFavorite,visitTracking,openFavorite,showImage,shell,clipboard,...windowOptions}){
+function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,notes,tools,favorites,tracking,preferences,changed,visitRecord,visitTag,visitDraft,attachDraft,pasteDraft,onDraftCopy,onDraftBodySaved,visitFavorite,visitTracking,openFavorite,showImage,shell,clipboard,...windowOptions}){
  const document=()=>notes().get().document;
  const config=()=>preferences().desktopStickers;
  const filePinByKey=(list,key)=>list.find(pin=>model.fileKey(pin.kind,pin.id)===key);
  const sourceEnabled=source=>{if(config().sources[source]!==true)throw Error('此來源的桌面便條已在設定停用');};
  const manager=new LogStickers({...windowOptions,linkRef,appearance:()=>{
-  const {background,headerBackground,opacity,showGrip,size,openClick,locationClick,showAttachmentHint,imageOpen,
+  const {radius,statusMode,headerPosition,showCount,background,headerBackground,opacity,showGrip,size,openClick,locationClick,showAttachmentHint,imageOpen,
    attachmentView,showAttachmentName,showAttachmentLocation,attachmentMenu}=config();
-  return {background,foreground:model.colorText(background),headerBackground,headerForeground:model.colorText(headerBackground),
+  const design=preferences().toolDesign||'improved';
+  const corner=design==='legacy'?0:design==='v2211'?radius:config().improvedRadius??0;
+  return {design,radius:corner,statusMode,headerPosition,showCount,background,foreground:model.colorText(background),headerBackground,headerForeground:model.colorText(headerBackground),
    opacity,showGrip,size,openClick,locationClick,showAttachmentHint,imageOpen,attachmentView,showAttachmentName,showAttachmentLocation,
    attachmentMenuEnabled:Object.values(attachmentMenu).some(Boolean),imageOcrEnabled:Boolean(imageOcrItem&&process.platform==='win32')};
  },read,pinnedIds:()=>{
@@ -136,7 +139,17 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
  function changeDraft(id,version,pinned){
   if(typeof pinned!=='boolean')throw Error('釘選狀態無效');
   if(notes().draft(id).version!==version)throw Error('草稿已變更，請重新開啟');
-  if(!pinned)return remove(model.fileKey('draft',id));
+  if(!pinned){
+   const key=model.fileKey('draft',id),owner=manager.windows.get(key)?.window;
+   // The sticky editor may own an IME session or a conflicting unsaved revision.
+   // Let its existing close path finish saving before removing the pin.
+   if(owner&&!owner.isDestroyed()&&!owner.webContents.isLoadingMainFrame?.()){
+    if(!owner.isVisible())manager.reveal(key);
+    owner.webContents.send('log-sticker-request-unpin');
+    return;
+   }
+   return remove(key);
+  }
   sourceEnabled('draft');
   return pinFile({kind:'draft',id});
  }
@@ -173,6 +186,21 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   const {body,version}=notes().draft(editableDraft(entry));
   const limit=preferences().draftBodyLimit??100000;
   return {body,version,maxLength:limit?Math.max(limit,body.length):null};
+ }
+ // Never accept a URL or clipboard value from the renderer. A menu command
+ // can run after a sync, unpin, or collapse, so resolve it again at execution.
+ function draftLink(entry,version,index,action,point){
+  if(entry.collapsed||entry.appearance.design!=='improved'||!Number.isSafeInteger(version)||
+     !Number.isSafeInteger(index)||index<0||index>=200)throw Error('草稿連結無效');
+  const source=readDraftBody(entry);
+  if(source.version!==version||entry.detail.draft?.version!==version)throw Error('草稿已變更，請重新選取連結');
+  const link=web.links(source.body)[index];
+  if(!link)throw Error('草稿連結無效');
+  if(action==='copy')return clipboard.writeText(link.text);
+  if(action==='open')return shell.openExternal(web.normalize(link.url));
+  if(action!=='menu')throw Error('草稿連結操作無效');
+  showMenu(entry,point,[{label:'開啟網址',action:'open-link',task:()=>draftLink(entry,version,index,'open')},
+   {label:'複製完整網址',action:'copy-link',task:()=>draftLink(entry,version,index,'copy')}]);
  }
  function saveDraftBody(entry,version,body){
   const id=editableDraft(entry);
@@ -220,6 +248,9 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   const collapsed=entry.collapsed;
   showMenu(entry,anchor,[
    {label:'在程式內開啟原項目',enabled:Boolean(entry.detail.visit),action:'visit',task:()=>openTitle(entry)},
+   ...(!collapsed&&entry.appearance.design==='improved'&&entry.detail.links?.length&&
+      (entry.appearance.showAttachmentName!==false||entry.appearance.showAttachmentLocation!==false)
+     ?[{label:'篩選附件（Ctrl+F）',action:'find',task:()=>window.webContents.send('log-sticker-find')}]:[]),
    {label:'複製內文標題',action:'copy-title',task:()=>clipboard.writeText(entry.detail.title)},
    {type:'separator'},
    {label:collapsed?'展開這張便條':'收合這張便條',action:'toggle',task:()=>{
@@ -392,7 +423,15 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   ['menu',showHeaderMenu],
   ['attachment-menu',showAttachmentMenu],
   ['draft-read',readDraftBody],
+  ['draft-link',draftLink],
   ['draft-save',saveDraftBody],
+  ['draft-copy',(entry,version,body)=>{
+   const store=notes(),source=store.draft(editableDraft(entry));
+   if(!Number.isSafeInteger(version)||version>=source.version||typeof body!=='string')throw Error('草稿版本無效，請重新檢查');
+   const saved=store.copyDraftText(source.title,body,preferences().draftBodyLimit??100000);
+   onDraftCopy?.(saved.id);
+   return readDraftBody(entry);
+  }],
   ['draft-attach',(entry,version,paths)=>addDraftAttachment(entry,version,paths,attachDraft)],
   ['draft-paste',(entry,version,bytes)=>addDraftAttachment(entry,version,bytes,pasteDraft)],
   ['toggle',(entry,point)=>manager.toggle(entry,point)],

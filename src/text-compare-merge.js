@@ -19,11 +19,11 @@
   });
   return {counts,blocks};
  }
- function validate(result,decisions,whole){
+ function validate(result,decisions,whole,customAllowed){
   let customLength=0;
   const valid=choice=>{
    if(choices.includes(choice))return true;
-   if(!result.threeWay||typeof choice?.text!=='string'||!choice.text.isWellFormed())return false;
+   if((!result.threeWay&&!customAllowed)||typeof choice?.text!=='string'||!choice.text.isWellFormed())return false;
    customLength+=choice.text.length;
    return customLength<=8*1024*1024;
   };
@@ -38,8 +38,8 @@
   }
   return '\n';
  }
- function compose(result,decisions,whole,leftFirst=false){
-  validate(result,decisions,whole);
+ function compose(result,decisions,whole,leftFirst=false,customAllowed=false){
+  validate(result,decisions,whole,customAllowed);
   const all=decisions.length?decisions.every(choice=>choice===decisions[0])?decisions[0]:null:whole;
   if(all==='current'||all==='incoming'){
    const index=all==='current'?3:1;

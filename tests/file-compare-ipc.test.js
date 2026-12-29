@@ -35,3 +35,22 @@ test('phase4 IPC confirms both targets before acquiring one write lock, cancelli
  response=1;assert.equal((await handle('apply',preview.token)).applied,2);assert.equal(locks,1);
  await assert.rejects(handle('apply',preview.token),/失效/);
 });
+
+test('ZIP target-only drawer filters before paging, retains total and orders file sizes',async t=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'bfs-extra-pages-'));
+ t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+ const target=path.join(dir,'target'),zip=path.join(dir,'test.zip'),root=path.join(dir,'app');
+ await fs.mkdir(target);
+ for(let i=1;i<=103;i++)await fs.writeFile(path.join(target,'doc'+i+'.txt'),'x'.repeat(i));
+ await fs.writeFile(zip,await new (require('jszip'))().file('new.txt','new').generateAsync({type:'nodebuffer'}));
+ const service=new ZipUpdate(path.join(root,'zip-updates'),{protectedRoot:root});
+ await service.openZip(zip);service.setTarget(target);
+ const plan=await service.preview();
+ assert.equal(plan.checkTarget,true);
+ const last=await service.targetOnly(plan.token,1,false,{sort:'size'});
+ assert.deepEqual(last.rows.map(f=>f.size),[3,2,1]);
+ const match=await service.targetOnly(plan.token,1,false,{query:'DOC103'});
+ assert.equal(match.total,103);
+ assert.equal(match.page,0);
+ assert.deepEqual(match.rows,[{relative:'doc103.txt',size:103}]);
+});

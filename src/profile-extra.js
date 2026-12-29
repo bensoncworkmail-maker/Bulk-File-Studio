@@ -27,16 +27,21 @@ function replaceAuxiliary(store,input){
  for(const item of data.drafts)store.db.prepare('INSERT INTO note_drafts VALUES (?,?,?,?)').run(item.id,item.version,item.updatedAt,JSON.stringify(item.data));
  for(const item of data.history){store.db.prepare('INSERT INTO record_history VALUES (?,?,?,?)').run(item.id,item.recordId,item.savedAt,JSON.stringify(item.document));if(item.metadata)store.db.prepare('INSERT INTO record_history_details VALUES (?,?)').run(item.id,JSON.stringify(item.metadata));}
 }
-function packAssets(doc,auxiliary,includeDocuments=false){
+function packAssets(doc,auxiliary,includeDocuments=false,estimate=false){
  const paths=new Set(auxiliary.drafts.flatMap(draft=>draft.data.attachments.filter(item=>item.type==='file').map(item=>item.path)));
  for(const record of doc.records)for(const item of record.fileLinks)if(item.type==='file'&&(includeDocuments||item.label==='貼上的圖片'&&/[.]png$/i.test(item.path)))paths.add(item.path);
  const recordLinks=doc.records.flatMap(record=>record.fileLinks);const assets=[],omitted=[...recordLinks.filter(link=>link.type==='folder'||!includeDocuments&&!paths.has(link.path)).map(link=>({path:link.path,reason:link.type==='folder'?'資料夾內容未封裝':'未選擇封裝紀錄文件，保留連結'})),...auxiliary.drafts.flatMap(draft=>draft.data.attachments.filter(item=>item.type==='folder').map(item=>({path:item.path,reason:'資料夾保留為連結，未封裝資料夾內容'})))];let total=0;
  for(const originalPath of paths){try{
   if(assets.length>=128)throw Error('附件封裝最多 128 個檔案');assertLocalPath(originalPath);
+  if(estimate){
+   const stat=fs.lstatSync(originalPath);
+   if(!stat.isFile()||stat.size>8*1024*1024||total+stat.size>24*1024*1024)throw Error('無法封裝');
+   total+=stat.size;assets.push(originalPath);continue;
+  }
   const bytes=readStableBytes(originalPath,{maxBytes:8*1024*1024,label:'備份附件'});if(total+bytes.length>24*1024*1024)throw Error('附件封裝超過 24 MB');total+=bytes.length;
   assets.push({originalPath,sha256:sha(bytes),data:bytes.toString('base64')});
  }catch(error){omitted.push({path:originalPath,reason:error.message});}}
- return {assets,omitted};
+ return estimate?{bytes:total,packed:assets.length,omitted:omitted.length}:{assets,omitted};
 }
 function normalizeAssets(input=[]){
  if(!Array.isArray(input)||input.length>128)throw Error('附件封裝無效');const seen=new Set();let total=0;

@@ -5,7 +5,7 @@
   let saved=P.normalize(),draft=P.normalize(),dirty=false,saving=false,ready=false,generation=0;
   const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
   const status=message=>{$('floating-date-status').textContent=message;};
-  function changed(){dirty=true;status('有尚未儲存的日期快捷按鈕。');}
+  function changed(){dirty=true;window.settingsCenter?.pending('floating-date-save',true);status('有尚未儲存的日期快捷按鈕。');}
   function control(text,action,disabled=false){const el=node('button',text);el.type='button';el.className='btn btn-ghost';el.disabled=saving||!ready||disabled;el.addEventListener('click',action);return el;}
   function field(row,label,key,type='text',limits={}){const wrap=node('label'),input=node('input');wrap.className='field';input.type=type;input.value=row[key]??'';input.disabled=saving;input.setAttribute('aria-label',label);for(const [name,value] of Object.entries(limits))input.setAttribute(name,String(value));input.addEventListener('input',()=>{row[key]=type==='number'?(input.value===''?NaN:Number(input.value)):input.value;changed();});wrap.append(node('span',label),input);return wrap;}
   function render(){
@@ -22,7 +22,7 @@
    if(!draft.length)root.append(node('p','沒有快捷按鈕；儲存後會隱藏浮動面板的日期快捷列。'));
    $('floating-date-add').disabled=saving||!ready||draft.length>=P.LIMIT;for(const id of ['floating-date-save','floating-date-reset','floating-date-reload'])$(id).disabled=saving||!ready;
   }
-  function apply(values){saved=P.normalize(values.floatingSearchDatePresets);draft=P.normalize(saved);dirty=false;ready=true;render();}
+  function apply(values){saved=P.normalize(values.floatingSearchDatePresets);draft=P.normalize(saved);dirty=false;window.settingsCenter?.pending('floating-date-save',false);ready=true;render();}
   async function load(){const version=++generation;try{const prefs=await window.desktopAPI.get();if(version!==generation)return;apply(prefs);status('最多 12 個按鈕。調整後按「儲存日期快捷按鈕」套用。');}catch(error){status(String(error.message||error));$('floating-date-reload').disabled=false;}}
   $('floating-date-add').addEventListener('click',()=>{if(saving||!ready||draft.length>=P.LIMIT)return;draft.push({id:crypto.randomUUID(),label:'最近 14 天',type:'last-days',days:14,enabled:true});changed();render();});
   $('floating-date-reset').addEventListener('click',()=>{if(saving)return;draft=P.normalize();changed();render();status('已還原預設草稿；按儲存才套用。');});

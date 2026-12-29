@@ -147,6 +147,7 @@ test('ZIP folder mismatch warns before writing and choosing the correct source r
  assert.deepEqual(fs.readdirSync(path.join(target,'project','forms')),[]);
  plan=await invoke('preview','project');
  assert.equal(plan.structureWarning,'');
+ assert.equal(plan.checkTarget,true);
  assert.equal(plan.rows[0].destination,path.join(target,'forms','main.txt'));
  assert.deepEqual(await apply(),{canceled:true});
  assert.equal(confirmation.type,'question');

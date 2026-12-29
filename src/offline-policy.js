@@ -1,6 +1,6 @@
 'use strict';
 const path=require('node:path');
-const fs=require('node:fs');
+const fs=process.versions.electron?require('original-fs'):require('node:fs');
 const {fileURLToPath}=require('node:url');
 function assertLocalPath(value) {
   if(typeof value!=='string'||!path.isAbsolute(value)||value.includes('\0')||/^[\\/]{2}/.test(value)||/^\\\\[?.]\\/.test(value))throw new Error('離線模式只允許本機完整路徑，不接受網路／裝置路徑');
@@ -14,11 +14,15 @@ function allowedRequest(url,root) {
     const relative=path.relative(root,fileURLToPath(parsed));return relative!== '..'&&!relative.startsWith('..'+path.sep)&&!path.isAbsolute(relative);
   }catch{return false;}
 }
+const downloadGuards=new WeakSet();
 function installOfflinePolicy(session,root,alias=root) {
   session.webRequest.onBeforeRequest((details,callback)=>callback({cancel:!allowedRequest(details.url,root)&&(alias===root||!allowedRequest(details.url,alias))}));
   session.setPermissionRequestHandler((contents,permission,callback)=>callback(false));
   session.setPermissionCheckHandler(()=>false);
-  session.on('will-download',event=>event.preventDefault());
+  if(!downloadGuards.has(session)){
+    session.on('will-download',event=>event.preventDefault());
+    downloadGuards.add(session);
+  }
 }
 function assertSafeOpen(filepath) {
   assertLocalPath(filepath);

@@ -37,3 +37,65 @@
 .workflow-snippet-grid textarea { font-family:Consolas,monospace; }
 #repair-location-search .field:first-child { flex:2 1 240px; }
 #repair-location-search .field:not(:first-child) { flex:1 1 135px; min-width:135px; }
+/* Parameter templates use the same labels and spacing in the hub and modal. */
+#workflow-tool-dialog:has(.workflow-snippet-grid) {width:min(900px,94vw);text-align:start}
+#workflow-content:has(.workflow-snippet-grid) {text-align:start}
+#workflow-content:has(.workflow-snippet-grid) :is(.workflow-intro,h2,.toolbox-steps,.workflow-status) {text-align:start;justify-content:start}
+#workflow-content .workflow-snippet-grid .workflow-card {
+ min-width:0;text-align:start;box-shadow:none;border:1px solid var(--line);padding:16px;
+ border-radius:11px;background:var(--panel)}
+#workflow-content .workflow-snippet-grid h3 {text-align:start;margin:0 0 16px}
+#workflow-content .workflow-snippet-grid label {text-align:start;align-items:stretch;font-size:13px;gap:6px;margin-bottom:14px}
+.workflow-snippet-grid .workflow-snippet-fields label:has([aria-required=true])>span::after {content:' *';color:var(--bad)}
+.workflow-snippet-grid .workflow-snippet-fields textarea {min-height:74px;resize:vertical}
+.workflow-snippet-grid .workflow-options {text-align:start;padding:8px 10px;font-size:13px}
+.workflow-snippet-grid pre {
+ max-height:160px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-family:inherit}
+.workflow-snippet-grid .workflow-output-count {display:block;text-align:end;color:var(--muted);font-size:12px}
+.workflow-snippet-grid .productivity-actions {justify-content:flex-end;flex-wrap:wrap}
+.workflow-snippet-grid textarea[readonly] {min-height:200px;background:var(--bg);font-family:inherit;padding:12px;line-height:1.65}
+@media(min-width:800px){
+ .workflow-snippet-grid .workflow-card:last-child {position:sticky;top:0;align-self:start}
+}
+
+#workflow-tool-dialog:has(.workflow-snippet-grid){width:min(1010px,95vw)}
+.workflow-snippet-grid .workflow-snippet-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));column-gap:12px}
+.workflow-snippet-fields :is(label:has(textarea),p){grid-column:1/-1}
+.workflow-snippet-grid .workflow-options{margin-bottom:10px}
+.workflow-snippet-grid .workflow-card{min-width:0}
+
+#workflow-tool-dialog:has(.workflow-snippet-grid)>.modal-buttons{display:flex;justify-content:flex-end}
+#workflow-tool-dialog:has(.workflow-snippet-grid) #workflow-tool-close{flex:0 0 auto;width:auto;min-width:88px}
+
+/* Keep actions within the modal and let the content scroll independently. */
+#workflow-tool-dialog.parameter-compact[open]{
+ display:flex;flex-direction:column;width:min(930px,94vw);padding:22px 24px 16px;overflow:hidden}
+.parameter-compact #productivity-parameters{min-height:0;overflow:auto;padding-inline:3px 6px}
+.parameter-compact #workflow-content{padding:0;gap:9px}
+.parameter-compact #workflow-heading{margin:0 0 5px}
+.parameter-compact .workflow-body{min-height:0;overflow:visible}
+.parameter-compact .workflow-guide{margin-block:0 10px}
+.parameter-compact .workflow-snippet-grid textarea[readonly]{min-height:124px;max-height:40vh;resize:vertical}
+.parameter-compact .workflow-snippet-grid label.workflow-template-toggle{
+ display:flex;flex-direction:row;align-items:center;margin:0 0 12px;gap:8px;cursor:pointer}
+.parameter-compact .workflow-template-toggle input{width:auto;margin:0;accent-color:var(--accent)}
+#workflow-tool-dialog.parameter-compact>.modal-buttons{
+ gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:12px 0 0;
+ padding:13px 10px 3px 2px;border-top:1px solid var(--line)}
+#workflow-tool-dialog.parameter-compact .productivity-actions{
+ display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin:0 0 0 auto}
+#workflow-tool-dialog.parameter-compact .productivity-actions button{width:auto;flex:none}
+@media(max-width:620px),(max-height:470px){
+ #workflow-tool-dialog.parameter-compact[open]{padding:12px 10px;overflow:auto}
+ .parameter-compact #productivity-parameters{overflow:visible;flex:none}
+}
+
+#workflow-tool-dialog.parameter-compact #workflow-content>.toolbox-steps[hidden],
+#workflow-tool-dialog.parameter-compact #workflow-content>.workflow-intro[hidden],
+#workflow-tool-dialog.parameter-compact #workflow-content>p:empty{display:none}
+
+.parameter-compact .workflow-guide:not([open]){padding:2px 0;margin:0 0 8px;border:0;background:none}
+.parameter-compact .workflow-guide summary{font-size:13px;color:var(--accent);width:fit-content}
+.parameter-compact .workflow-example{display:flex;align-items:start;flex-direction:column;gap:4px;color:var(--muted);font-size:13px}
+.parameter-compact .workflow-example .btn{color:var(--accent);font-size:13px;padding:5px 7px}
+.parameter-compact .workflow-output-count:empty{display:none}

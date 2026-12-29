@@ -1,8 +1,8 @@
 :root {
   color-scheme: light;
-  --surface: #f1f4fb;
-  --button: #e5eaf6;
-  --border: #ccd6e8;
+  --surface: #ffffff;
+  --button: #f5f6fa;
+  --border: #dfe1e6;
   --ink: #182743;
   --accent: #6545c2;
   font: 13px/1.35 "Segoe UI", "Microsoft JhengHei", sans-serif;
@@ -36,10 +36,7 @@ body { margin: 0; overflow: hidden; user-select: none; color: var(--ink); }
   cursor: grab;
   touch-action: none;
 }
-#mini-quick-actions {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
+#mini-rail, #mini-quick-actions {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -52,14 +49,14 @@ button {
   border-radius: 5px;
   background: var(--button);
   padding: 3px 7px;
-  height: 26px;
+  height: 28px;
   cursor: pointer;
   white-space: nowrap;
 }
 button:hover { color: var(--accent); border-color: var(--accent); }
 #mini-focus {
   min-width: 52px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--accent);
   border-color: var(--accent);
 }
@@ -88,3 +85,55 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   pointer-events: none;
   z-index: 2;
 }
+
+#mini-header { gap: 2px; }
+#mini-rail { flex: 1; min-width: 0; overflow: hidden; }
+#mini-quick-actions { flex: none; }
+#mini-quick-actions button { background: transparent; border-color: transparent; }
+#mini-quick-actions button:is(:hover,:focus-visible), .mini-step:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); }
+#mini-focus[aria-pressed="false"] { border-color: var(--border); }
+button[aria-busy="true"] { cursor: progress; background: var(--button) !important; }
+.mini-step { width: 21px; font: 20px/1 'Segoe UI',sans-serif; padding: 0; color: var(--accent); border: 0; }
+.mini-step:disabled { opacity: .35; cursor: grab; }
+@media (max-width: 140px) {
+  .mini-step { width: 14px; }
+  #mini-rail button { padding-inline: 4px; }
+}
+@media (max-width:108px) {
+  #mini-focus {min-width:28px;font-size:0}
+  #mini-focus::before {content:'專注';font-size:11px}
+  .mini-step {width:12px}
+  #mini-rail button {padding-inline:2px}
+}
+
+#mini-header [hidden]{display:none}
+#mini-menu{border-color:transparent;width:30px;padding:0;background:none;font-size:19px;line-height:1}
+#mini-menu:hover{color:var(--accent);background:var(--button)}
+#mini-rail button:focus-visible,#mini-menu:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#mini-rail button.condensed{font-size:0;padding:0;width:28px;min-width:28px}
+#mini-rail button.condensed::before{content:attr(data-symbol);font-size:15px}
+#mini-header .mini-drag-space{width:9px;height:16px;flex:none;background:radial-gradient(circle,currentColor 1px,transparent 1.4px) 0 0/4px 5px;opacity:.48}
+@media(max-width:130px){#mini-header .mini-drag-space{display:none}#mini-menu{width:26px}}
+
+:root[data-design=legacy] #mini-quick-actions button{border-color:var(--border);background:var(--button)}
+:root[data-design=improved] #mini-header{border-radius:8px}
+:root[data-design=improved] #mini-header button{border-radius:6px}
+:root[data-design=improved] #mini-quick-actions button[data-open=true]{
+ color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+:root[data-design=improved] #mini-header button:not(:disabled):active{background:var(--accent);color:var(--surface)}
+:root[data-design=improved] #mini-menu{position:relative}
+:root[data-design=improved] #mini-menu::before{
+ content:'';position:absolute;left:-2px;top:5px;bottom:5px;border-left:1px solid var(--border)}
+:root[data-design=improved] #mini-focus[aria-pressed=false]{color:var(--ink);background:var(--button);border-color:transparent}
+:root[data-design=improved] #mini-focus[aria-pressed=false]:hover{color:var(--accent)}
+@media(forced-colors:active){#mini-quick-actions button[data-open=true]{text-decoration:underline}}
+
+@media(min-width:160px){
+ :root[data-design=improved] #mini-header .mini-drag-space{width:13px;height:24px}
+}
+:root[data-design=improved] #mini-header .mini-drag-space{background:none;cursor:inherit}
+:root[data-design=improved] #mini-header:active{cursor:grabbing}
+:root[data-design=improved] #mini-quick-actions button.move-target{outline:2px dashed var(--accent);outline-offset:-2px}
+:root[data-design=improved] #mini-quick-actions button[data-open=true]{box-shadow:inset 0 -2px var(--accent)}
+:root[data-design=improved] #mini-header button:focus-visible{outline-offset:-2px}
+@media(forced-colors:active){#mini-header button:focus-visible{outline:2px solid Highlight}}

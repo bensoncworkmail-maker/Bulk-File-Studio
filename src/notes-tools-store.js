@@ -16,6 +16,8 @@ const {bookmarkTarget,workspaceBookmarks,trackingBookmark}=require('./workspace-
 function view(input){
  if(!input||typeof input!=='object')throw new Error('檢視設定無效');const scopes=['sheet','master','area','all','masters','details'];if(!scopes.includes(input.scope))throw new Error('搜尋範圍無效');
  const out={scope:input.scope,query:M.text(input.query||'',256,'搜尋文字'),tag:M.text(input.tag||'',32,'標籤'),sort:input.sort==='title'?'title':'updated',mode:['list','cards','grid'].includes(input.mode)?input.mode:'list',due:['all','overdue','7','30','90'].includes(input.due)?input.due:'all',dateField:input.dateField==='updatedAt'?'updatedAt':input.dateField?M.id(input.dateField):''};
+ for(const key of ['updatedFrom','updatedTo'])if(input[key])out[key]=M.date(input[key]);
+ if(out.updatedFrom&&out.updatedTo&&out.updatedFrom>out.updatedTo)throw new Error('結束日期不可早於開始日期');
  if(input.statusFilter!==undefined)out.statusFilter=T.normalizeFilter(input.statusFilter);
  if(input.sortKey!==undefined){if(typeof input.sortKey!=='string'||!['title','updatedAt','tags','context','masters','summary'].includes(input.sortKey)&&!M.ID.test(input.sortKey))throw new Error('排序欄位無效');out.sortKey=input.sortKey;out.sortDirection=input.sortDirection==='desc'?'desc':'asc';}
  for(const key of ['sheetId','masterId'])out[key]=input[key]?M.id(input[key]):null;out.areaId=['all','ungrouped'].includes(input.areaId)?input.areaId:M.id(input.areaId);return out;
@@ -31,6 +33,16 @@ class NotesToolsStore{
  cleanTemplate(input){const doc=M.normalizeDocument(input);if(doc.records.length||doc.areas.length!==1||doc.sheets.some(sheet=>sheet.deletedAt))throw new Error('範本只可包含一個群組的空白表格');return doc;}
  get(){return M.clone(this.data);}
  change(task){const next=this.get(),result=task(next),text=JSON.stringify(next);if(Buffer.byteLength(text)>LIMIT)throw new Error('工作區工具設定超過 4 MB');fs.mkdirSync(path.dirname(this.filename),{recursive:true});const temp=this.filename+'.'+crypto.randomUUID()+'.tmp';try{fs.writeFileSync(temp,text,{encoding:'utf8',mode:0o600,flag:'wx'});fs.renameSync(temp,this.filename);}finally{try{fs.unlinkSync(temp);}catch(error){if(error.code!=='ENOENT')throw error;}}this.data=next;return result??this.get();}
+ renameView(id,name){
+  M.id(id);
+  const title=M.text(name,100,'檢視名稱',true).trim();
+  if(!title)throw new Error('請輸入檢視名稱');
+  return this.change(data=>{
+   const found=data.views.find(x=>x.id===id);
+   if(!found)throw new Error('找不到已儲存的檢視');
+   found.name=title;
+  });
+ }
  saveView(name,state){name=M.text(name,100,'檢視名稱',true).trim();state=view(state);return this.change(data=>{if(data.views.length>=50)throw new Error('最多 50 個儲存檢視');data.views.push({id:crypto.randomUUID(),name,state});});}
  saveTemplate(name,doc,areaId){M.id(areaId);name=M.text(name,100,'範本名稱',true).trim();const data=M.exportPackage(doc,{scope:'area',id:areaId});data.document.records=[];const cleaned=this.cleanTemplate(data.document);return this.change(data=>{if(data.templates.length>=20)throw new Error('最多 20 個自訂範本');data.templates.push({id:crypto.randomUUID(),name,document:cleaned});});}
  remove(kind,id){if(!['views','templates'].includes(kind))throw new Error('工具類型無效');M.id(id);return this.change(data=>{data[kind]=data[kind].filter(item=>item.id!==id);});}
@@ -63,6 +75,11 @@ class NotesToolsStore{
  }
  batchBookmarks(doc,targets,action,tags=[],options={}){
   if(!Array.isArray(targets)||!targets.length||targets.length>M.LIMITS.records+BOOKMARK_LIMIT)throw new Error('請選擇 1 至 '+(M.LIMITS.records+BOOKMARK_LIMIT)+' 個收藏項目');
+  if(action==='removeDirect'){
+   if(targets.length!==1||targets[0]?.kind!=='record')throw new Error('請指定單筆紀錄');
+   const id=M.id(targets[0].id);
+   return this.change(data=>{data.bookmarks=(data.bookmarks||[]).filter(x=>x.kind!=='record'||x.id!==id);});
+  }
   if(!['save','addTags','clearTags','remove'].includes(action))throw new Error('收藏操作無效');
   const keys=targets.map(item=>bookmarkKey(item?.kind,item?.id));
   if(new Set(keys).size!==keys.length)throw new Error('收藏項目重複');

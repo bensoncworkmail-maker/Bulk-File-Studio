@@ -90,10 +90,6 @@
 [data-compact-logs=true] .tool-view-heading.productivity-heading{margin-bottom:12px;gap:12px}
 [data-compact-logs=true] .tool-view-heading.productivity-heading h1{font-size:clamp(21px,2vw,28px);line-height:1.25}
 [data-compact-logs=true] .tool-view-heading.productivity-heading .log-page-description{margin:6px 0 0;line-height:1.5}
-/* Separate the planning panel, board canvas and individual cards in every theme. */
-#planning-page #productivity-calendar{background:var(--panel);border-color:color-mix(in srgb,var(--muted) 24%,var(--line));box-shadow:0 6px 22px #1118270a}
-#planning-page :is(.planning-calendar-layout,.productivity-board){padding:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px}
-#planning-page :is(.planning-agenda,.productivity-column){background:var(--panel);border-color:color-mix(in srgb,var(--muted) 18%,var(--line))}
 @media(max-width:420px){[data-floating-logs=true] .tool-view-filter-panel>.tool-view-filters:not([hidden]){grid-template-columns:minmax(0,3fr) minmax(88px,2fr);gap:6px}}
 
 /* Keep search, table and master selectors on one compact row in floating logs. */

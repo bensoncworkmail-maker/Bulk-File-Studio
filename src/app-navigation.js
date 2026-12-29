@@ -20,7 +20,7 @@
   'prompt-builder':{tab:'tab-prompt-builder',sections:['prompt-builder-root']},
   settings:{tab:'tab-settings',sections:['settings-page']},
   info:{tab:'tab-settings',sections:['info-page']},
-  ...Object.fromEntries(Object.keys(toolPages).map(key=>[key,{tab:'tab-'+key,sections:key==='rules'?['file-tool-modes','productivity-page']:['productivity-page']}]))
+  ...Object.fromEntries(Object.keys(toolPages).map(key=>[key,{tab:'tab-'+key,sections:['rules','repair'].includes(key)?['file-tool-modes','productivity-page']:['productivity-page']}]))
  });
  const sectionIds=new Set(Object.values(PAGES).flatMap(page=>page.sections));
  const tabIds=new Set(Object.values(PAGES).map(page=>page.tab));
@@ -41,13 +41,31 @@
   }
 
   const filters=document.getElementById('more-filters'),empty=document.getElementById('more-filter-empty');
+  const drafts=document.getElementById('draft-page-tab'),tags=document.getElementById('tags-page-tab');
+  function arrangeDrafts(){
+   if(!drafts||typeof localStorage==='undefined')return;
+   let prefs={};
+   try{prefs=JSON.parse(localStorage.getItem('draft-view-214')||'{}')||{};}catch{}
+   for(const [tab,pinned,min] of [[drafts,prefs.pin43!==false,1150],[tags,prefs.pinTags44===true,1300]]){
+    if(!tab)continue;
+    if(pinned&&innerWidth>=min)bar.insertBefore(tab,more);
+    else menu.append(tab);
+   }
+   more.hidden=![...menu.children].some(tab=>!tab.hidden);
+  }
+  if(drafts&&typeof window!=='undefined'&&window.addEventListener){
+   window.addEventListener('bfs-pins',arrangeDrafts);window.addEventListener('storage',arrangeDrafts);window.addEventListener('resize',arrangeDrafts);
+  }
   function filterMore(group='全部'){
    const keys=model.categories[group];let shown=0;
    for(const [key,tab] of tabs){
-    tab.hidden=menu.contains(tab)&&Boolean(keys)&&!keys.includes(key);
+    tab.hidden=menu.contains(tab)&&(['rules','repair'].includes(key)||(Boolean(keys)&&!keys.includes(key)));
     if(menu.contains(tab)&&!tab.hidden)shown++;
    }
    for(const button of filters.children)button.setAttribute('aria-pressed',String(button.textContent===group));
+   for(const entry of [drafts,tags])if(entry&&menu.contains(entry)){
+    entry.hidden=false;shown++;
+   }
    empty.hidden=shown>0;
   }
   for(const label of ['全部',...Object.keys(model.categories)]){
@@ -73,10 +91,24 @@
    if(!more.contains(event.target))closeMore(menu.contains(document.activeElement));
   });
 
+  const menuTarget=view=>['rules','repair'].includes(view)&&menu.contains(tabs.get(view))?'rename':view;
+  function updateActive(view){
+   if(!view)return;
+   const navTab=PAGES[menuTarget(view)].tab;
+   for(const id of tabIds){
+    const active=id===navTab,tab=document.getElementById(id);
+    tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',String(active));
+    if(active)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');
+   }
+  }
   function updateMore(){
-   const active=menu.contains(tabs.get(current==='logs'?'search':current==='file-compare'?'text-compare':current));
+   const target=menuTarget(current);
+   const active=menu.contains(tabs.get(target==='logs'?'search':target==='file-compare'?'text-compare':target));
    toggle.classList.toggle('active',active);
-   toggle.setAttribute('aria-label',active?'更多頁面，目前頁面：'+(current==='logs'?'查看紀錄':current==='file-compare'?'檔案比較':model.PAGES[current]):'更多頁面');
+   const label=active?(current==='logs'?'紀錄瀏覽':current==='file-compare'?'檔案比較':model.PAGES[target]):'更多';
+   const text=toggle.querySelector?.('.nav-label')||toggle;
+   if(text.childNodes)for(const child of text.childNodes)if(child.nodeType===3&&child.textContent.trim()){child.textContent=label;break;}
+   toggle.setAttribute('aria-label',active?'更多頁面，目前頁面：'+label+(current==='rules'?' · 整理規則':current==='repair'?' · 批次修復路徑':''):'更多頁面');
   }
   function configure(value){
    const {order,collapsed}=model.normalize(value);
@@ -91,14 +123,17 @@
      bar.insertBefore(tab,more);
     }
    }
-   filterMore();
-   more.hidden=!menu.children.length;
+   arrangeDrafts();filterMore();
+   more.hidden=![...menu.children].some(tab=>!tab.hidden);
    if(more.hidden)closeMore();
    if(focused===toggle&&more.hidden)(tabs.get(current)||tabs.get('home')).focus();
    else if([...tabs.values()].includes(focused))(menu.contains(focused)&&!more.open?toggle:focused).focus();
+   updateActive(current);
    updateMore();
   }
-  function show(target){
+  let visit=0;
+  function show(target,prepared=false){
+   const ticket=++visit;
    const view=model.normalizeTarget(target);
    if(view===model.MORE){
     if(!current&&!show('home'))return false;
@@ -108,18 +143,31 @@
     return true;
    }
    if(!Object.hasOwn(PAGES,view)||!canNavigate(view))return false;
+   // Prepare only on explicit navigation. Keep the previous page painted through
+   // the cold IPC read. Recheck navigation guards and discard superseded visits.
+   if(view==='prompt-builder'&&!prepared&&current&&typeof window!=='undefined'){
+    const pending=window.promptBuilderUI?.prepare?.();
+    if(pending){
+     let deadline;
+     const commit=()=>{
+      clearTimeout(deadline);
+      if(ticket===visit)show(view,true);
+     };
+     deadline=setTimeout(commit,180);
+     pending.then(commit);
+     return true;
+    }
+   }
    const page=PAGES[view];
    for(const id of sectionIds)document.getElementById(id)?.classList.toggle('hidden',!page.sections.includes(id));
-   for(const id of tabIds){
-    const active=id===page.tab,tab=document.getElementById(id);
-    tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',String(active));
-    if(active)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');
-   }
+   updateActive(view);
    document.getElementById('search-view-global')?.setAttribute('aria-pressed',String(view==='search'));
    document.getElementById('search-view-logs')?.setAttribute('aria-pressed',String(view==='logs'));
+   document.getElementById('ft-repair-tab')?.setAttribute('aria-pressed',String(view==='repair'));
    document.getElementById('file-mode-rename')?.setAttribute('aria-pressed',String(view==='rename'));
    document.getElementById('file-compare-rules-link')?.setAttribute('aria-pressed',String(view==='rules'));
    if(current==='rules'&&view!=='rules')document.getElementById('file-tool-modes')?.dispatchEvent?.(new Event('leave-rules'));
+   if(typeof window!=='undefined'&&!['rules','repair'].includes(view))window.fileTools?.navigate(view);
    current=view;
    updateMore();
    closeMore(more.contains(document.activeElement));

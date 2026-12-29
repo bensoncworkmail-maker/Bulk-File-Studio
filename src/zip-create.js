@@ -1,16 +1,30 @@
 'use strict';
 
-const fs = require('node:fs');
+const fs = require('./physical-fs');
 const fsp = fs.promises;
 const path = require('node:path');
 const { Readable, Writable, Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const { crc32 } = require('node:zlib');
-const { ZipWriter } = require('@zip.js/zip.js');
+const { ZipWriter, ZipReader, Reader } = require('@zip.js/zip.js');
 const { assertLocalPath } = require('./offline-policy');
 const { readStableBytesAsync } = require('./bounded-file-read');
 const { entryPath, inspectArchive, within, reserveName, zipNameKey } = require('./zip-update');
 
+// Only local creation may use ZIP64. Never relax inbound archive or comparison limits.
+const GiB = 2 ** 30;
+const creationLimits = Object.freeze({ file: 8 * GiB, total: 20 * GiB, archive: 21 * GiB, entries: 100000 });
+function creationService(service) {
+  return { limits: creationLimits, check: () => service.check(), now: () => service.now(),
+    emit: (...args) => service.emit(...args) };
+}
+function checkSize(size, total, name, limits) {
+  const single = size > limits.file;
+  if (!single && total <= limits.total) return;
+  const format = bytes => (bytes / 2 ** 20).toFixed(2) + ' MiB';
+  throw Error((single ? '單一來源檔案' : '來源檔案合計') + '超過上限（' +
+    format(single ? size : total) + '，上限 ' + format(single ? limits.file : limits.total) + '） · ' + name);
+}
 const profileLimit = 50;
 const windows = process.platform === 'win32';
 const diskKey = value => windows ? value.toLowerCase() : value;
@@ -83,12 +97,22 @@ const reservedNames = async target => new Set((await fsp.readdir(target)).map(zi
 async function scan(value, protectedRoot, service) {
   const config = settings(value);
   const source = folder(config.source, protectedRoot);
-  const target = folder(config.target, protectedRoot);
+  const base = folder(config.target, protectedRoot);
+  let target = base, pending = false;
+  if (value.batchSubfolder != null) {
+    const leaf = value.batchSubfolder;
+    if (entryPath(leaf) !== leaf || leaf.includes('/') || leaf.length > 120) throw Error('工作名稱不是有效的子資料夾名稱');
+    target = path.join(base, leaf);
+    assertLocalPath(target);
+    if (within(protectedRoot, target) || diskKey(target) === diskKey(source)) throw Error('輸出子資料夾與來源或應用程式資料衝突');
+    try { folder(target, protectedRoot); } catch (e) { if (e.code !== 'ENOENT') throw e; pending = true; }
+  }
   const include = rules(config.include);
   const exclude = rules(config.exclude);
   const seen = new Set();
   const files = [];
   const excluded = [];
+  const prior = new Set((value.batchOutputs || []).map(file => diskKey(path.resolve(file))));
   const outputFamily = new RegExp('^' + escapeRegex(config.filename.slice(0, -4)) +
     '(?:_\\d{8}-\\d{6})?(?: \\(\\d+\\))?\\.zip$', 'i');
   const nestedTarget = diskKey(source) !== diskKey(target) && within(source, target);
@@ -118,6 +142,7 @@ async function scan(value, protectedRoot, service) {
       const output = /^\.bfs-create-zip-/.test(name) ||
         diskKey(directory) === diskKey(target) && outputFamily.test(name);
       const reason = excludedRule ? '符合排除規則 ' + excludedRule.line :
+        prior.has(diskKey(absolute)) ? '本批次已建立的 ZIP' :
         within(protectedRoot, absolute) ? '應用程式資料' :
         nestedTarget && diskKey(absolute) === diskKey(target) ? 'ZIP 輸出資料夾' :
         output ? '此設定的 ZIP 輸出' : '';
@@ -136,9 +161,7 @@ async function scan(value, protectedRoot, service) {
         if (files.length >= service.limits.entries) throw Error('打包檔案超過 ' + service.limits.entries + ' 個');
         const size = Number(stat.size);
         totalSize += size;
-        if (size > service.limits.file || totalSize > service.limits.total) {
-          throw Error('來源檔案超過 ZIP 工具支援的大小：' + archivePath);
-        }
+        checkSize(size, totalSize, archivePath, service.limits);
         files.push({ name: archivePath, absolute, size, stat: identity(stat) });
       }
     }
@@ -147,13 +170,14 @@ async function scan(value, protectedRoot, service) {
   await walk(source);
   const missingRules = include.filter(rule => !seen.has(rule)).map(rule => ({ rule: rule.line, required: rule.literal }));
   const basename = outputBase(config, service.now());
-  return { target, files, excluded, excludedCount, missingRules, totalSize, basename };
+  return { target, pending, files, excluded, excludedCount, missingRules, totalSize, basename };
 }
 
-async function preview(value, protectedRoot, service) {
+async function preview(value, protectedRoot, original) {
+  const service = creationService(original);
   const plan = await scan(value, protectedRoot, service);
   service.check();
-  const filename = reserveName(await reservedNames(plan.target), plan.basename, false);
+  const filename = reserveName(plan.pending ? new Set() : await reservedNames(plan.target), plan.basename, false);
   return { files: plan.files.map(({ name, size }) => ({ name, size })), excluded: plan.excluded,
     excludedCount: plan.excludedCount, missing: plan.missingRules, totalSize: plan.totalSize,
     filename, renamed: filename !== plan.basename };
@@ -194,6 +218,41 @@ async function addFile(writer, file, service) {
   }
 }
 
+// Read only the central directory of our own large outputs, with bounded positional reads.
+async function verifyLarge(temp, size, plan, crc, service) {
+  const handle = await fsp.open(temp, 'r');
+  class LocalReader extends Reader {
+    async readUint8Array(offset, length) {
+      service.check();
+      if (offset < 0 || length < 0 || offset + length > size) throw Error('ZIP 目錄範圍無效');
+      const result = Buffer.alloc(length);
+      for (let pos = 0; pos < length;) {
+        const {bytesRead} = await handle.read(result, pos, length - pos, offset + pos);
+        if (!bytesRead) throw Error('ZIP 目錄不完整');
+        pos += bytesRead;
+      }
+      return new Uint8Array(result.buffer, result.byteOffset, length);
+    }
+  }
+  try {
+    const before = await handle.stat({bigint:true});
+    if (Number(before.size) !== size) throw Error('ZIP 大小已變更');
+    const input = new LocalReader();
+    input.size = size;
+    const reader = new ZipReader(input, {useWebWorkers:false});
+    const remaining = new Map(plan.files.map(f => [f.name, f.size]));
+    try {
+      for await (const entry of reader.getEntriesGenerator()) {
+        service.check();
+        if (entry.directory || remaining.get(entry.filename) !== entry.uncompressedSize ||
+            crc.get(entry.filename) !== entry.signature) throw Error('ZIP 檔案清單或 CRC 校驗不一致');
+        remaining.delete(entry.filename);
+      }
+    } finally { await reader.close(); }
+    if (remaining.size || identity(before) !== identity(await fsp.lstat(temp,{bigint:true}))) throw Error('ZIP 校驗失敗');
+  } finally { await handle.close(); }
+}
+
 async function writeArchive(temp, plan, service) {
   let size = 0;
   const meter = new Transform({
@@ -205,7 +264,8 @@ async function writeArchive(temp, plan, service) {
   });
   const writing = pipeline(meter, fs.createWriteStream(temp, { flags: 'wx', mode: 0o600 }));
   writing.catch(() => {});
-  const writer = new ZipWriter(Writable.toWeb(meter), { useWebWorkers: false, zip64: false });
+  const zip64 = plan.files.length >= 65535 || plan.totalSize >= 3 * GiB;
+  const writer = new ZipWriter(Writable.toWeb(meter), { useWebWorkers: false, zip64 });
   const crc = new Map();
   try {
     for (const [index, file] of plan.files.entries()) {
@@ -219,6 +279,10 @@ async function writeArchive(temp, plan, service) {
     meter.destroy();
     await writing.catch(() => {});
     throw error;
+  }
+  if (zip64 || size > 128 * 2 ** 20) {
+    await verifyLarge(temp, size, plan, crc, service);
+    return size;
   }
   const central = inspectArchive(await readStableBytesAsync(temp, { maxBytes: service.limits.archive, label: 'ZIP' }), service.limits);
   const sizes = new Map(plan.files.map(file => [file.name, file.size]));
@@ -248,21 +312,27 @@ async function publish(temp, target, basename, check) {
   }
 }
 
-async function create(value, protectedRoot, service) {
+async function create(value, protectedRoot, original) {
+  const service = creationService(original);
   const plan = await scan(value, protectedRoot, service);
   const required = plan.missingRules.filter(row => row.required);
   if (required.length) throw Error('找不到指定的來源：' + required.map(row => row.rule).join('、'));
   if (!plan.files.length) throw Error('沒有符合規則的檔案可打包');
   service.check();
+  if (plan.pending) {
+    folder(path.dirname(plan.target), protectedRoot);
+    await fsp.mkdir(plan.target);
+  }
+  folder(plan.target, protectedRoot);
   const work = await fsp.mkdtemp(path.join(plan.target, '.bfs-create-zip-'));
   const temp = path.join(work, 'archive.tmp');
   try {
     const size = await writeArchive(temp, plan, service);
     const result = await publish(temp, plan.target, plan.basename, () => service.check());
-    return { ...result, size, count: plan.files.length };
+    return { ...result, size, count: plan.files.length, originalSize: plan.totalSize };
   } finally {
     await fsp.rm(work, { force: true, recursive: true, maxRetries: 3 });
   }
 }
 
-module.exports = { create, preview, settings, folder, sourceItems, profileLimit, rules, identity, writeArchive };
+module.exports = { creationLimits, checkSize, create, preview, settings, folder, sourceItems, profileLimit, rules, identity, writeArchive };

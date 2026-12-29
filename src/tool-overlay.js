@@ -13,7 +13,7 @@ class ToolOverlay{
   const state=this.layout(key),pinned=key==='logs'?this.settings().floatingLogsPinned===true:state?.pinned===true,parent=pinned||key==='logs'?undefined:this.parent(),displays=this.screen.getAllDisplays(),size=state?.panelSize||this.size(key)||(key==='logs'?{width:430,height:580}:{width:420,height:540});
   const anchor=[...this.windows.values()].find(entry=>!entry.window.isDestroyed())?.window||this.parent();
   const bounds=state?.bounds?fitBounds({...state.bounds,...(state.panelSize||{})},displays,{...size,minWidth:320,minHeight:280}):anchor?captureBounds(anchor.getNormalBounds(),displays,size):fitBounds(null,displays,{...size,minWidth:320,minHeight:280});
-  const window=new this.BrowserWindow({...bounds,parent,frame:key==='logs',show:false,skipTaskbar:true,alwaysOnTop:key==='logs'&&pinned||(state?.topmost??this.settings().floatingOnTop),autoHideMenuBar:true,title:'Bulk File Studio',webPreferences:{preload:path.join(__dirname,'tool-overlay-preload.js'),sandbox:true,contextIsolation:true,nodeIntegration:false,devTools:false}});
+  const window=new this.BrowserWindow({...bounds,...(extras.has(key)?{minWidth:320,minHeight:280}:{}),parent,frame:key==='logs',show:false,skipTaskbar:true,alwaysOnTop:key==='logs'&&pinned||(state?.topmost??this.settings().floatingOnTop),autoHideMenuBar:true,title:'Bulk File Studio',webPreferences:{preload:path.join(__dirname,'tool-overlay-preload.js'),sandbox:true,contextIsolation:true,nodeIntegration:false,devTools:false}});
   const entry={window,config,parent,pinned,page:extras.has(key)?'floating-tool-panel.html':'tool-overlay.html',state:{...state,bounds,collapsed:false}};this.windows.set(key,entry);
   try{
    this.secureWindow(window);this.remember(key,window);
@@ -21,7 +21,19 @@ class ToolOverlay{
    window.pinController=new FloatingPin(window,()=>({floatingOnTop:this.desiredTopmost(entry)}),{
     onError:this.error,canRecover:()=>entry.pinned||this.desiredTopmost(entry)
    });
-   const record=()=>{if(!entry.state.collapsed&&!window.isDestroyed()){const b=window.getNormalBounds();this.save(entry,{bounds:b,displayId:this.screen.getAllDisplays().find(d=>b.x>=d.workArea.x&&b.x<d.workArea.x+d.workArea.width&&b.y>=d.workArea.y&&b.y<d.workArea.y+d.workArea.height)?.id??null});}};
+   const record=()=>{
+    if(window.isDestroyed())return;
+    const {x,y,width,height}=window.getNormalBounds(),b={x,y,width,height},prior=entry.state.bounds;
+    if(entry.state.collapsed){
+     // A collapsed panel is only 80px tall. Move its saved origin, never replace the expanded size.
+     if(!prior||b.x===prior.x&&b.y===prior.y)return;
+     b.width=prior.width;b.height=prior.height;
+    }
+    // A native transition can emit a resize before the restored bounds arrive.
+    if(b.width<160||b.height<80||(!entry.state.collapsed&&b.height<280))return;
+    const display=this.screen.getAllDisplays().find(({workArea:a})=>b.x>=a.x&&b.x<a.x+a.width&&b.y>=a.y&&b.y<a.y+a.height);
+    this.save(entry,{bounds:b,displayId:display?.id??null});
+   };
    for(const event of ['move','resize','moved','resized'])window.on(event,record);window.on('focus',()=>this.refresh(entry));window.on('blur',()=>this.onBlur?.());
    window.on('close',event=>{if(this.quitting)return;if(this.blocked?.(key)){event.preventDefault();return;}record();this.save(entry,{visible:false});});
    window.on('closed',()=>{if(this.windows.get(key)?.window===window)this.windows.delete(key);});
@@ -31,7 +43,7 @@ class ToolOverlay{
   return {opened:true,popup:true};
  }
  owner(event){return [...this.windows.values()].find(entry=>ownsPage(event,entry.window,entry.page))||null;}
- switchTab(entry,kind){if(!['planning','snippets'].includes(entry.config.kind)||!['planning','snippets'].includes(kind))throw Error('此浮動工具沒有該分頁');return this.open(configuration({kind}));}
+ switchTab(entry,kind){if(entry.config.kind!=='planning'||kind!=='planning')throw Error('此浮動工具沒有該分頁');return this.open(configuration({kind}));}
  desiredTopmost(entry){return (entry.config.kind==='logs'&&entry.pinned)||(this.layout(entry.config.kind)?.topmost??this.settings().floatingOnTop);}
  syncTopmost(options){for(const entry of this.windows.values())entry.window.pinController?.sync(options);}
  payload(entry){const {theme,fontSize}=this.settings(),{config,pinned}=entry;return {config,theme,fontSize,pinnedWindow:Boolean(pinned),topmost:this.desiredTopmost(entry),collapsed:Boolean(entry.state.collapsed),...(config.kind==='logs'?{logFilters:this.logFilters(config),logContext:logFilterKey(config)}:{})};}
@@ -47,9 +59,13 @@ class ToolOverlay{
  control(entry,action,value){
   if(action==='pin')return this.setPinned(entry,value);
   if(action==='topmost'){if(typeof value!=='boolean')throw Error('置頂狀態無效');this.save(entry,{topmost:value});entry.window.pinController.sync({force:true});}
+  else if(action==='maximize'&&entry.config.kind==='planning'){
+   if(entry.state.collapsed||this.blocked?.('planning'))return this.payload(entry);
+   if(entry.window.isMaximized())entry.window.unmaximize();else entry.window.maximize();
+  }
   else if(action==='minimize')entry.window.minimize?.();
   else if(action==='close'){if(this.blocked?.(entry.config.kind))throw Error('請先完成目前編輯');this.save(entry,{visible:false});entry.window.close();}
-  else if(action==='collapse'){if(typeof value!=='boolean')throw Error('收合狀態無效');if(entry.config.kind==='logs'||this.blocked?.(entry.config.kind))return this.payload(entry);const current=entry.window.getNormalBounds(),bounds=value?{...current,height:80}:entry.state.bounds||{...current,height:540};if(value&&!entry.state.collapsed)this.save(entry,{bounds:current});this.save(entry,{collapsed:value});entry.window.setMinimumSize?.(320,value?80:280);entry.window.setBounds(fitBounds(bounds,this.screen.getAllDisplays(),{width:420,height:value?80:540,minWidth:320,minHeight:value?80:280}));}
+  else if(action==='collapse'){if(typeof value!=='boolean')throw Error('收合狀態無效');if(entry.config.kind==='logs'||this.blocked?.(entry.config.kind))return this.payload(entry);if(value&&entry.config.kind==='planning'&&entry.window.isMaximized?.())entry.window.unmaximize();const current=entry.window.getNormalBounds(),bounds=value?{...current,height:80}:entry.state.bounds||{...current,height:540};if(value&&!entry.state.collapsed)this.save(entry,{bounds:current});this.save(entry,{collapsed:value});entry.window.setMinimumSize?.(320,value?80:280);entry.window.setBounds(fitBounds(bounds,this.screen.getAllDisplays(),{width:420,height:value?80:540,minWidth:320,minHeight:value?80:280}));}
   else throw Error('面板操作無效');this.refresh(entry);return this.payload(entry);
  }
  recover(entry){if(entry.window.isDestroyed())return;const current=entry.window.getNormalBounds(),height=entry.state.collapsed?80:280;entry.window.setBounds(fitBounds(current,this.screen.getAllDisplays(),{width:420,height:540,minWidth:320,minHeight:height}));entry.window.pinController?.sync({force:true});}

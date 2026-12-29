@@ -457,7 +457,7 @@ test('app-wide search uses stored metadata and clipboard only, and rejects float
  const h=harness(t),state=h.handlers.get('notes-template')(),root=state.document.sheets[0];h.handlers.get('notes-record-save')(null,{sheetId:root.id,title:'SearchClient',notes:'Search note',tags:[],values:{},favoriteIds:[],keepUnlinked:[]});const r=h.handlers.get('studio-search')(null,'SearchClient',{sources:['records']},{});assert.equal(r.sections[0].items[0].title,'SearchClient');assert.equal(h.opened.length,0);h.handlers.get('studio-search-copy')(null,'C:\\Pending\\path.txt');assert.equal(h.getCopied(),'C:\\Pending\\path.txt');h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};for(const channel of ['studio-search','studio-search-copy'])assert.throws(()=>h.rawHandlers.get(channel)(event,'SearchClient'),/不受信任/);assert.throws(()=>h.handlers.get('studio-search')(null,'x'.repeat(257)),/搜尋文字/);
 });
 
-test('native preference defaults are complete, detached and restricted to the main window',t=>{const h=harness(t),defaults=h.handlers.get('desktop-settings-defaults')();assert.deepEqual(JSON.parse(JSON.stringify(defaults)),JSON.parse(JSON.stringify(require('../src/desktop-state').DEFAULTS)));defaults.floatingQuickActions.push({type:'open-page'});assert.equal(h.handlers.get('desktop-settings-defaults')().floatingQuickActions.length,0);h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};assert.throws(()=>h.rawHandlers.get('desktop-settings-defaults')(event),/不受信任/);});
+test('native preference defaults are complete, detached and restricted to the main window',t=>{const h=harness(t),defaults=h.handlers.get('desktop-settings-defaults')();assert.deepEqual(JSON.parse(JSON.stringify(defaults)),JSON.parse(JSON.stringify(require('../src/desktop-state').DEFAULTS)));defaults.floatingQuickActions.push({type:'open-page'});assert.equal(h.handlers.get('desktop-settings-defaults')().floatingQuickActions.length,4);h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};assert.throws(()=>h.rawHandlers.get('desktop-settings-defaults')(event),/不受信任/);});
 
 test('home returns local overview metadata and only the main window can request the snapshot',t=>{const h=harness(t),state=h.handlers.get('notes-template')(),root=state.document.sheets[0];h.handlers.get('notes-record-save')(null,{sheetId:root.id,title:'DashboardClient',notes:'Hidden note',tags:[],values:{},favoriteIds:[],keepUnlinked:[]});const snapshot=h.handlers.get('studio-home')();assert.equal(snapshot.counts.groups,1);assert.equal(snapshot.counts.masters,1);assert.equal(snapshot.recentRecords[0].title,'DashboardClient');assert.doesNotMatch(JSON.stringify(snapshot),/Hidden note/);assert.equal(h.opened.length,0);h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};assert.throws(()=>h.rawHandlers.get('studio-home')(event),/不受信任/);});
 
@@ -711,33 +711,24 @@ test('closing or quitting during an in-flight OS recycle operation is deferred u
  assert.equal(h.handlers.get('favorites-list')().items.length,0);
 });
 
-test('floating calendar and snippets keep independent windows and sizes with restricted IPC',async t=>{
+test('BF18–20 legacy floating snippets open the restricted external picker and leave calendar independent',async t=>{
  const h=harness(t);
  h.handlers.get('productivity-save')(null,'snippets',{name:'回覆',body:'您好 {{customer}}',category:'工作'});
  const id=h.handlers.get('productivity-snippet-list')()[0].id;
  h.handlers.get('tool-view-open')(null,{kind:'snippets'});
- const overlay=h.windows.at(-1);
- const event={sender:overlay.webContents,senderFrame:overlay.webContents.mainFrame};
- assert.equal(h.rawHandlers.get('tool-overlay-data')(event,'snippets',{}).rows[0].title,'回覆');
- assert.throws(()=>h.rawHandlers.get('tool-overlay-data')({...event,sender:h.windows[0].webContents},'snippets',{}),/不受信任/);
- assert.throws(()=>h.rawHandlers.get('tool-overlay-action')(event,'snippets','visit',id),/只可複製/);
- h.rawHandlers.get('tool-overlay-action')(event,'snippets','copy',id,'陳先生');
- assert.equal(h.getCopied(),'您好 陳先生');
- h.rawHandlers.get('tool-overlay-switch')(event,'planning');
- assert.equal(h.rawHandlers.get('tool-overlay-get')(event).config.kind,'snippets');
- const calendar=h.windows.at(-1);assert.notEqual(calendar,overlay);assert.match(calendar.url,/tool-overlay.html$/);
- await h.rawHandlers.get('tool-overlay-action')(event,'snippets','copy',id);
- assert.throws(()=>h.rawHandlers.get('tool-overlay-switch')(event,'logs'),/沒有該分頁/);
- h.handlers.get('tool-view-open')(null,{kind:'snippets'});
- assert.equal(overlay.isVisible(),true);
- h.handlers.get('tool-view-open')(null,{kind:'logs'});
- const logs=h.windows.at(-1);
- assert.notEqual(logs,overlay);
- assert.notEqual(logs.options.x,overlay.options.x);
- overlay.setBounds({...overlay.getNormalBounds(),width:675,height:590});overlay.emit('resized');
- assert.deepEqual(h.handlers.get('desktop-settings-get')().toolWindowSizes.snippets,{width:675,height:590});
- overlay.destroy();
- h.handlers.get('tool-view-open')(null,{kind:'snippets'});
+ const picker=h.windows.at(-1);
+ const event={sender:picker.webContents,senderFrame:picker.webContents.mainFrame};
+ const data=h.rawHandlers.get('snippet-picker-get')(event);
+ assert.equal(data.rows[0].id,id);
+ assert.equal(data.copyOnly,true);
+ assert.throws(()=>h.rawHandlers.get('tool-overlay-data')(event,'snippets',{}),/不受信任/);
+ assert.throws(()=>h.rawHandlers.get('tool-overlay-action')(event,'snippets','visit',id),/不受信任/);
+ h.handlers.get('tool-view-open')(null,{kind:'planning'});
+ const calendar=h.windows.at(-1);assert.notEqual(calendar,picker);assert.match(calendar.url,/tool-overlay.html$/);
+ calendar.setBounds({...calendar.getNormalBounds(),width:675,height:590});calendar.emit('resized');
+ assert.deepEqual(h.handlers.get('desktop-settings-get')().toolWindowSizes.planning,{width:675,height:590});
+ calendar.destroy();
+ h.handlers.get('tool-view-open')(null,{kind:'planning'});
  assert.equal(h.windows.at(-1).options.width,675);
 });
 
@@ -973,7 +964,7 @@ test('new panel and per-action global shortcuts stay disabled by default and reg
  const h=harness(t);const defaults=h.handlers.get('desktop-settings-get')();assert.equal(defaults.snippetsShortcut,'');assert.equal(defaults.calendarShortcut,'');
  h.handlers.get('desktop-settings-set')(null,{snippetsShortcut:'Ctrl+Alt+J',calendarShortcut:'Ctrl+Alt+K'});
  await h.registered.get('CommandOrControl+Alt+J')();let owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:owner.webContents.mainFrame};
- assert.equal(h.rawHandlers.get('tool-overlay-get')(event).config.kind,'snippets');
+ assert.equal(h.rawHandlers.get('snippet-picker-get')(event).copyOnly,true);
  await h.registered.get('CommandOrControl+Alt+K')();owner=h.windows.at(-1);event={sender:owner.webContents,senderFrame:owner.webContents.mainFrame};
  assert.equal(h.rawHandlers.get('tool-overlay-get')(event).config.kind,'planning');
  const action={id:require('node:crypto').randomUUID(),label:'返回首頁',type:'open-page',page:'home',shortcut:'Ctrl+Alt+H',buttonDisplay:'icon',icon:'⌕'};
@@ -1588,13 +1579,13 @@ test('legacy enabled automations remain readable but never execute on record wri
 test('showing the floating tool clears stale menu suppression and explicitly repairs topmost state',t=>{const h=harness(t);h.handlers.get('floating-show')();const floating=h.windows.at(-1),calls=[];floating.setAlwaysOnTop=(value,level)=>{calls.push([value,level]);floating.onTop=value;};floating.moveTop=()=>calls.push(['moveTop']);floating.nativeMenuOpen=true;h.handlers.get('floating-show')();assert.equal(floating.nativeMenuOpen,false);assert.deepEqual(calls.slice(-2),[[true,process.platform==='win32'?'pop-up-menu':'floating'],['moveTop']]);assert.equal(h.windows.length,2);});
 test('operation-center list and queue IPCs are gone while ordinary file cancellation remains',t=>{const h=harness(t);for(const name of ['workflow-operation-list','workflow-operation-undo','workflow-queue-add','workflow-queue-remove','workflow-queue-run','workflow-folder'])assert.equal(h.rawHandlers.has(name),false,name);assert.equal(h.rawHandlers.has('workflow-operation-cancel'),true);});
 
-test('all five tool panes reuse canonical records, drafts and favorites with owned IPC and independent topmost',async t=>{
+test('four retained tool panes reuse canonical records, drafts and favorites with owned IPC and independent topmost',async t=>{
  const h=harness(t),source=path.join(h.dir,'reference.txt');fs.writeFileSync(source,'keep');h.handlers.get('favorites-add')(null,[source],[]);h.handlers.get('productivity-save')(null,'snippets',{name:'Reply',body:'Existing reply',category:'Work'});
  await h.handlers.get('floating-tool-action')(null,'drafts','new');assert.equal(h.handlers.get('floating-tool-data')(null,'drafts').rows.length,1);assert.equal(h.handlers.get('floating-tool-data')(null,'files').rows[0].path,source);assert.equal(h.handlers.get('floating-tool-data')(null,'snippets',{}).rows[0].title,'Reply');assert.throws(()=>h.handlers.get('floating-tool-data')(null,'contexts'),/類型無效/);
- const owned=new Map();for(const kind of ['snippets','planning','files','drafts','clipboard']){await h.handlers.get('floating-open-tool')(null,kind);const owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:owner.webContents.mainFrame};owned.set(kind,{owner,event});assert.equal(h.rawHandlers.get('tool-overlay-get')(event).config.kind,kind);}
- const count=h.windows.length,{owner,event}=owned.get('snippets');await h.handlers.get('floating-open-tool')(null,'snippets');assert.equal(h.windows.length,count);h.rawHandlers.get('tool-overlay-control')(event,'topmost',false);assert.equal(owner.onTop,false);h.rawHandlers.get('tool-overlay-control')(event,'pin',true);assert.equal(h.rawHandlers.get('tool-overlay-get')(event).pinnedWindow,true);const calendar=owned.get('planning').owner,before={...calendar.getNormalBounds()};h.handlers.get('desktop-settings-set')(null,{floatingCollapsedWidth:610});assert.deepEqual(calendar.getNormalBounds(),before);assert.equal(calendar.destroyed,false);
+ const owned=new Map();for(const kind of ['planning','files','drafts','clipboard']){await h.handlers.get('floating-open-tool')(null,kind);const owner=h.windows.at(-1),event={sender:owner.webContents,senderFrame:owner.webContents.mainFrame};owned.set(kind,{owner,event});assert.equal(h.rawHandlers.get('tool-overlay-get')(event).config.kind,kind);}
+ const count=h.windows.length,{owner,event}=owned.get('files');await h.handlers.get('floating-open-tool')(null,'files');assert.equal(h.windows.length,count);h.rawHandlers.get('tool-overlay-control')(event,'topmost',false);assert.equal(owner.onTop,false);h.rawHandlers.get('tool-overlay-control')(event,'pin',true);assert.equal(h.rawHandlers.get('tool-overlay-get')(event).pinnedWindow,true);const calendar=owned.get('planning').owner,before={...calendar.getNormalBounds()};h.handlers.get('desktop-settings-set')(null,{floatingCollapsedWidth:610});assert.deepEqual(calendar.getNormalBounds(),before);assert.equal(calendar.destroyed,false);
  assert.throws(()=>h.rawHandlers.get('floating-tool-data')(owned.get('clipboard').event,'files'),/來源不符/);assert.throws(()=>h.rawHandlers.get('floating-tool-data')({sender:{},senderFrame:owner.webContents.mainFrame},'files'),/不受信任/);
- h.rawHandlers.get('tool-overlay-control')(event,'close');assert.equal(owner.isDestroyed(),true);await h.handlers.get('floating-open-tool')(null,'snippets');assert.equal(h.windows.length,count+1);assert.equal(h.windows.at(-1).isVisible(),true);
+ h.rawHandlers.get('tool-overlay-control')(event,'close');assert.equal(owner.isDestroyed(),true);await h.handlers.get('floating-open-tool')(null,'files');assert.equal(h.windows.length,count+1);assert.equal(h.windows.at(-1).isVisible(),true);
 });
 test('paste waits for the clipboard write, separates copy/paste failures and rejects rapid duplicate requests',async t=>{
  const main=path.resolve(__dirname,'../src/productivity-ipc.js'),actual=createRequire(main),module={exports:{}},pasteCalls=[];let failPaste=false;
@@ -2403,7 +2394,9 @@ test('legacy inline shortcut choices launch standalone windows and retain their 
  for(const [index,action] of actions.entries()){
   assert.equal(h.rawHandlers.get('floating-quick-action')(event,action.id).popup,true);
   const overlay=h.windows.at(-1);
-  assert.equal(h.rawHandlers.get('tool-overlay-get')({sender:overlay.webContents,senderFrame:overlay.webContents.mainFrame}).config.kind,['snippets','planning'][index]);
+  const owner={sender:overlay.webContents,senderFrame:overlay.webContents.mainFrame};
+  if(index===0)assert.equal(h.rawHandlers.get('snippet-picker-get')(owner).copyOnly,true);
+  else assert.equal(h.rawHandlers.get('tool-overlay-get')(owner).config.kind,'planning');
   assert.equal(strip.bounds.height,40);
  }
  assert.deepEqual(Array.from(H.get('desktop-settings-get')().floatingQuickActions,item=>item.label),actions.map(item=>item.label));
@@ -2425,7 +2418,7 @@ test('the floating context menu shows toolbar controls and keeps custom actions 
  assert.equal(h.popup().options.x,40);
  assert.equal(h.popup().options.y,20);
  const controls=labels();
- assert.deepEqual(controls,['保持置頂','專注模式','顯示專注模式按鈕','顯示快捷按鈕','開啟主視窗','浮動工具設定…','隱藏浮動工具']);
+ assert.deepEqual(controls,['保持置頂','靠近頂端時自動收合','專注模式','顯示專注模式按鈕','顯示快捷按鈕','開啟主視窗','浮動工具設定…','隱藏浮動工具']);
 
  const action={id:require('node:crypto').randomUUID(),type:'open-floating-tool',label:'剪貼簿',tool:'clipboard'};
  H.get('desktop-settings-set')(null,{floatingQuickActions:[action]});
@@ -2723,4 +2716,67 @@ test('tracked Windows batch reports mixed outcomes without a second recycle atte
  assert.equal(called,1);assert.equal(result.trashed,1);assert.equal(result.failures.length,1);
  assert.deepEqual(h.handlers.get('favorites-list')().items.map(item=>item.path),[files[1]]);
  assert.equal(fs.readFileSync(files[1],'utf8'),'unchanged');
+});
+
+test('UX107–UX109 overflow only exposes hidden commands and revalidates them before dispatch',async t=>{
+ const h=harness(t),H=h.handlers,raw=h.rawHandlers;
+ H.get('floating-show')();
+ const bar=h.windows.at(-1),event={sender:bar.webContents,senderFrame:bar.webContents.mainFrame};
+ const settings=H.get('desktop-settings-get')();
+ const visible=['focus',settings.floatingQuickActions[0].id];
+ assert.equal(raw.get('floating-header-menu')(event,{x:5,y:5,visible}).menu,true);
+ const {template,options}=h.popup(),labels=template.map(item=>item.label);
+ assert.ok(!labels.includes('專注模式')&&!labels.includes('文字片段'));
+ for(const label of ['草稿筆記','快速選擇草稿','收藏檔案','暫存剪貼簿','快捷新增'])assert.equal(labels.filter(v=>v===label).length,1);
+ await template.find(item=>item.label==='全部工具…').click();
+ options.callback();
+ const all=h.messages.findLast(([name])=>name==='open-app-page')[1].floatingDirectory;
+ assert.ok(all.some(row=>row.id===visible[1]));
+ assert.throws(()=>raw.get('floating-directory-run')(event,'files'),/不受信任/);
+ assert.throws(()=>H.get('floating-directory-run')(null,'unknown'),/設定已變更/);
+ H.get('desktop-settings-set')(null,{floatingQuickActions:[]});
+ assert.throws(()=>H.get('floating-directory-run')(null,visible[1]),/設定已變更/);
+ assert.throws(()=>raw.get('studio-resize-window')(event,400,300),/不受信任/);
+});
+
+test('UX47–UX53, UX87–UX90 draft version, conflict copy, pin ownership and source are preserved',async t=>{
+ const h=harness(t),H=h.handlers,raw=h.rawHandlers;
+ const eventFor=w=>({sender:w.webContents,senderFrame:w.webContents.mainFrame});
+ H.get('draft-open')();
+ const editor=eventFor(h.windows.at(-1)),draft=(op,...args)=>raw.get('draft-'+op)(editor,...args);
+ const created=draft('new'),original=draft('save',created.id,created.version,{title:'合約',body:'原稿'});
+ const list=()=>H.get('floating-tool-data')(null,'drafts').rows;
+ const pin=(version,pinned)=>H.get('floating-tool-action')(null,'drafts','sticker',{id:original.id,version,pinned});
+ await assert.rejects(pin(created.version,true),/草稿已變更/);
+ await pin(original.version,true);
+ assert.equal(list()[0].sticker,true);
+ const sticker=eventFor(h.windows.at(-1));
+ const copy=raw.get('log-sticker-draft-copy');
+ assert.throws(()=>copy(editor,1,'x'),/不受信任/);
+ assert.throws(()=>copy(sticker,original.version,'x'),/版本無效/);
+ const next=draft('save',original.id,original.version,{title:original.title,body:'另一個視窗'});
+ assert.throws(()=>copy(sticker,original.version,'\0'),/格式無效/);
+ assert.equal(list().length,1);
+ assert.equal(copy(sticker,original.version,'保留修改').body,next.body);
+ const saved=list().find(row=>row.id!==original.id);
+ assert.equal(saved.summary,'保留修改');
+ assert.equal(saved.sticker,false);
+ await pin(next.version,false);
+ assert.ok(h.messages.some(([channel])=>channel==='log-sticker-request-unpin'));
+ assert.equal(list().find(row=>row.id===original.id).sticker,true);
+ raw.get('log-sticker-close')(sticker);
+ assert.equal(list().find(row=>row.id===original.id).sticker,false);
+ assert.equal(draft('read',original.id).body,next.body);
+ assert.equal(list().length,2);
+});
+
+test('UX55–UX61 a clipboard item must still exist before an editable snippet is opened',async t=>{
+ const h=harness(t),act=(action,id)=>h.handlers.get('floating-tool-action')(null,'clipboard',action,id);
+ h.clipboard.readText=()=> '手動擷取';
+ const [item]=await act('capture');
+ await assert.rejects(act('snippet','not-an-id'),/已移除/);
+ assert.equal((await act('snippet',item.id)).opened,true);
+ assert.equal(h.handlers.get('productivity-get')().data.snippets.length,0);
+ await act('clear');
+ await assert.rejects(act('snippet',item.id),/已移除/);
 });

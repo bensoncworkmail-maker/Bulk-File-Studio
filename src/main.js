@@ -5,7 +5,7 @@ const {installOfflinePolicy,assertLocalPath,assertSafeOpen}=require('./offline-p
 const {resolveMoveSources,planMove,planRename,executeRelocation,prepareMoveUndo}=require('./move-core');
 const {previewPathImport,importPathList}=require('./path-import-core');
 const {createSettingsExport,writeSettingsExport}=require('./settings-export');
-const {DesktopState}=require('./desktop-state');
+const {DesktopState,adjustToolSize}=require('./desktop-state');
 const {DiagnosticLog}=require('./diagnostic-log');
 const {Buffer}=require('node:buffer');
 const {performance}=require('node:perf_hooks');
@@ -156,7 +156,10 @@ async function confirmTrash(ids,validateScope=()=>{}){
   validateScope();const result=await executeTrash(favorites,plan,filepath=>nativeShell.trashItem(filepath));notifyFavorites({trashedPaths:result.trashedPaths});return result;
  }finally{trashing=false;}
 }
-function openFavorite(id,action='open'){return require('./favorites-network').openFavorite({favorites,id,action,shell});}
+function openFavorite(id,action='open',expectedPath){
+ if(expectedPath!==undefined&&fileOperationBusy)throw new Error('檔案操作進行中，請稍後再試');
+ return require('./favorites-network').openFavorite({favorites,id,action,shell,expectedPath});
+}
 let batchOpening=false;
 async function confirmBatch(ids,kind,parent){
  if(batchOpening)throw new Error('另一項批次開啟仍在處理');
@@ -272,7 +275,7 @@ const readHistory = () => {
 };
 const saveHistory = history => writeHistory(historyFile(),history,fs);
 
-function searchLocalData(query,options,transient){const warnings=[];let document={areas:[],sheets:[],records:[]},tools={views:[],templates:[]};try{document=notesStore().get().document;}catch(error){warnings.push('工作區讀取失敗：'+error.message);}try{tools=toolsStore().get();}catch(error){warnings.push('檢視／範本讀取失敗：'+error.message);}return {...require('./app-search-model').search({document,favorites:favorites.read().items,tools,transient:transient||{}},query,{...options,criteria:options?.criteria??desktop.settings.globalSearchCriteria,includeAreas:false}),warnings};}
+function searchLocalData(query,options,transient){const warnings=[];let document={areas:[],sheets:[],records:[]},tools={views:[],templates:[]};try{document=notesStore().get().document;}catch(error){warnings.push('工作區讀取失敗：'+error.message);}try{tools=toolsStore().get();}catch(error){warnings.push('檢視／範本讀取失敗：'+error.message);}return {...require('./app-search-model').search({document,favorites:favorites.read().items,tools,transient:transient||{}},query,{...options,display:desktop.settings.searchDisplay,criteria:options?.criteria??desktop.settings.globalSearchCriteria,includeAreas:false}),warnings};}
 function floatingSearchController(){
  if(!floatingSearch)floatingSearch=new(require('./floating-search').FloatingSearch)({BrowserWindow,screen,secureWindow,remember:window=>rememberAuxSize('search',window),settings:()=>desktop.settings,saveConditions:value=>{if(!desktop.settings.floatingSearchRememberConditions)return {saved:false};const settings=desktop.update({floatingSearchLastState:value});send(win,'desktop-settings-changed',{settings});return {saved:true};},tables:()=>{const doc=notesStore().get().document;return doc.sheets.filter(sheet=>!sheet.deletedAt).map(sheet=>({id:sheet.id,name:sheet.name,parentSheetId:require('./notes-model').parentField(doc,sheet)?.targetSheetId||null}));},parent:()=>{if(!floating||floating.isDestroyed())showFloating();return floating;},returnFocus:()=>{if(floating&&!floating.isDestroyed()&&floating.isVisible())floating.focus();},favorites,run:searchLocalData,copy:value=>clipboard.writeText(value),visit:(item,requestId)=>{const M=require('./notes-model');if(['record','sheet'].includes(item.kind)){const doc=notesStore().get().document;if(item.kind==='record'&&!doc.records.some(record=>record.id===item.id&&M.live(doc,record))||item.kind==='sheet'&&!doc.sheets.some(sheet=>sheet.id===item.id&&!sheet.deletedAt))throw new Error('資料已移除，請重新搜尋');}if(item.kind==='favorite')favorites.get(item.id);focusMain();const target=win,payload=requestId?{...item,requestId}:item;if(target.webContents.isLoadingMainFrame?.())target.webContents.once('did-finish-load',()=>send(target,'studio-search-target',payload));else send(target,'studio-search-target',payload);},fileAction:async(action,item)=>{if(fileOperationBusy)throw new Error('檔案操作進行中，請稍後再試');return require('./intranet-path').withIntranetPaths([require('./notes-location-links').locationPath(item.path)],async()=>{if(action==='show'){require('./favorites-store').inspectPath(item.path);shell.showItemInFolder(item.path);return;}await require('./notes-location-links').safeLocationOpen(item.path);const error=await shell.openPath(item.path);if(error)throw new Error(error);});}});return floatingSearch;
 }
@@ -280,19 +283,32 @@ function captureController(){
  if(!capture)capture=new FloatingCapture({BrowserWindow,screen,secureWindow,size:()=>desktop.settings.toolWindowSizes.capture,remember:window=>rememberAuxSize('capture',window),parent:()=>{if(!floating||floating.isDestroyed())showFloating();return floating;},settings:()=>desktop.settings,notesStore,favorites,notesChanged,notifyFavorites,choosePaths:async(kind,parent)=>{const value=await dialog.showOpenDialog(parent,{title:kind==='folder'?'連結資料夾':'連結檔案',properties:[kind==='folder'?'openDirectory':'openFile','multiSelections']});return value.canceled?[]:value.filePaths;}});return capture;
 }
 function draftNotes(){
- return drafts??=new DraftNotes({BrowserWindow,screen,nativeImage,dialog,secureWindow,desktop,store:notesStore,settings:()=>desktop.settings,
+ return drafts??=new DraftNotes({
+  surface:typeof require('electron').WebContentsView!=='function'?null:(options,page)=>new(require('./draft-surface').DraftSurface)({BrowserWindow,WebContentsView:require('electron').WebContentsView,main:()=>win,secure:secureWindow,options,page}),
+  BrowserWindow,screen,nativeImage,dialog,secureWindow,desktop,store:notesStore,settings:()=>desktop.settings,
   onMoved:syncFavoriteMoves,profile:app.getPath('userData'),imageDir:path.join(app.getPath('userData'),'draft-images'),onError:error=>diagnostics.record('main','draft-notes',error),
-  onPreview:(filepath,mode,parent)=>productivity.previewFile(filepath,mode,parent),onStandaloneReminder:input=>{const value=recordReminders.save(input);send(win,'record-reminders-changed',value);return value;},onSent:notesChanged,onRemind:recordId=>{
+  onPreview:(filepath,mode,parent)=>productivity.previewFile(filepath,mode,parent),onStandaloneReminder:input=>{const value=recordReminders.save(input);toolOverlay?.invalidate('planning');send(win,'record-reminders-changed',value);return value;},onSent:notesChanged,onRemind:recordId=>{
    focusMain();
    const target=win,show=()=>send(target,'record-reminders-open',{recordId});
    if(target.webContents.isLoadingMainFrame?.())target.webContents.once('did-finish-load',show);
    else show();
  },quit:()=>app.quit()});
 }
-function openDrafts(){
+function openDrafts(page=false,tags=false){
  if(fs.existsSync(path.join(app.getPath('userData'),'profile-transaction.json')))throw new Error('上次更新未能完成，請重新啟動程式以復原原有資料');
  closeFloatingMenu();
- return draftNotes().open();
+ const owner=draftNotes(),previous=owner.pending;
+ const result=owner.open(page===true,tags===true);
+ if(!page&&previous)send(win,'draft-transition',{serial:previous,done:true});
+ if(page===true)send(win,'draft-transition',{serial:owner.serial,name:tags?'標籤管理':'草稿筆記'});
+ if(!owner.window.transitionListener){
+  owner.window.transitionListener=true;
+  owner.window.once('closed',()=>{
+   if(owner.pending!==null)send(win,'draft-transition',{serial:owner.serial,done:true,failed:true});
+   owner.pending=null;
+  });
+ }
+ return result;
 }
 let promptBuilder,workspaceImageService;
 function workspaceImages(){
@@ -371,9 +387,9 @@ function secureWindow(window){
   window.webContents.on('will-attach-webview',event=>event.preventDefault());
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   window.webContents.on('context-menu',(_,params)=>{
-    if(params.pageURL?.endsWith('/snippet-capture.html'))return;
+    if(params.pageURL?.endsWith('/snippet-capture.html')||params.pageURL?.endsWith('/draft-notes.html')&&params.isEditable)return;
     const template=snippetCapture?snippetContextMenu(params,body=>snippetCapture.open(body)):[];
-    if(template.length)Menu.buildFromTemplate(template).popup({window,x:params.x,y:params.y,callback:recoverFloatingPins});
+    if(template.length)Menu.buildFromTemplate(template).popup({window:window.host||window,x:params.x,y:params.y,callback:recoverFloatingPins});
   });
   window.on('closed',()=>{if(window!==win)recoverFloatingPins();});
 }
@@ -443,7 +459,7 @@ app.whenReady().then(() => {
     const main=mainIssue===null;
     const auxiliary=toolOverlay?.owner(event);
     const mini=ownsPage(event,floating,'floating.html');
-    const floatingAllowed=['diagnostics-report','floating-drop','floating-quick-action','desktop-settings-get','focus-mode-toggle','floating-hide','floating-drag-start','floating-drag-move','floating-drag-end','floating-header-menu'];
+    const floatingAllowed=['diagnostics-report','floating-drop','floating-quick-action','desktop-settings-get','focus-mode-toggle','floating-hide','floating-drag-start','floating-drag-move','floating-drag-end','floating-header-menu','floating-reorder'];
     return loggedInvocation(main?'main-renderer':mini?'floating':'untrusted',channel,()=>{
       if(!main&&!(mini&&floatingAllowed.includes(channel))&&!(auxiliary&&['floating-tool-data','floating-tool-action'].includes(channel))&&!(channel==='diagnostics-report'&&(capture?.owns(event)||recordAttention?.owns(event)||floatingSearch?.owns(event)))){
         packagedCheck?.rejected(mainIssue);
@@ -455,10 +471,29 @@ app.whenReady().then(() => {
   });
   handle('desktop-launch-ready',event=>{launchReadyContents=event.sender;deliverLaunch();});
   handle('desktop-copy-launch-item',(_,kind,id)=>copyLaunchItem(kind,id));
+  // Snapshot existing profiles before desktop preferences are normalized.
+  if(fs.existsSync(path.join(app.getPath('userData'),'workspace.sqlite'))){
+   try{notesStore();}catch(error){
+    dialog.showErrorBox('資料工作區未開啟','已停止啟動，請保留原始資料並檢查可用空間及資料夾權限。\n'+error.message);
+    app.quit();return;
+   }
+  }
   if(fs.existsSync(path.join(app.getPath('userData'),'profile-transaction.json')))require('./profile-service').recoverProfile(app.getPath('userData'),notesStore());
   desktop=new DesktopState(path.join(app.getPath('userData'),'desktop-state.json'));
+  require('./row-context-menu').register(handle,Menu,()=>win,clipboard);
   const textCompare=require('./text-compare-ipc').register({handle,dialog,clipboard,parent:()=>win,root:app.getPath('userData'),fileOperation});
-  const zipUpdate=require('./zip-update-ipc').register({handle,textCompare,root:app.getPath('userData'),downloads:app.getPath('downloads'),dialog,parent:()=>win,fileOperation,
+  const zipUpdate=require('./zip-update-ipc').register({handle,textCompare,
+    icon:async ext=>{
+      if(process.platform!=='win32'||!nativeFileIcons)return '';
+      return nativeFileIcons.byExtension(ext);
+    },
+    reveal:process.platform==='win32'?async(folder,items)=>{
+     const state=await require('./explorer-selection').revealSelection(win,shell,nativeFileIcons,folder,items);
+     if(state.reason!=='verified')diagnostics.record('main','zip-reveal',new Error(JSON.stringify(state)));
+     return state;
+    }:null,
+    copyArchives:files=>process.platform==='win32'?nativeFileIcons.copyArchives(files):clipboard.writeText(files.join('\n')),
+    root:app.getPath('userData'),downloads:app.getPath('downloads'),dialog,parent:()=>win,fileOperation,
     progress:value=>send(win,'zip-update-progress',value),tracking:()=>everythingTracking,trash:filepath=>nativeShell.trashItem(filepath),
     onTrashed:paths=>{everythingTracking.removePaths(paths);notifyFavorites({trashedPaths:paths});trackingChanged();},
     openPath:filepath=>shell.openPath(filepath),locate:filepath=>shell.showItemInFolder(filepath),
@@ -466,8 +501,26 @@ app.whenReady().then(() => {
       const menu=Menu.buildFromTemplate(items.map(({id,...item})=>({...item,click:()=>resolve(id)})));
       menu.popup({window:win,callback:()=>setImmediate(()=>resolve(null))});
     })});
-  require('./file-compare-ipc').register({handle,textCompare,zipUpdate,root:app.getPath('userData'),dialog,parent:()=>win,fileOperation,progress:value=>send(win,'file-compare-progress',value),previewDocument:filepath=>productivity.previewFile(filepath,'window'),locate:filepath=>shell.showItemInFolder(filepath),favorites:()=>favorites,tracking:()=>everythingTracking});
+  require('./file-compare-ipc').register({handle,textCompare,zipUpdate,root:app.getPath('userData'),dialog,parent:()=>win,fileOperation,progress:value=>send(win,'file-compare-progress',value),previewDocument:filepath=>productivity.previewFile(filepath,'window'),
+   smart:{showPDF:data=>productivity.showPDF(data),open:file=>shell.openPath(file),
+    edit:(file,index,recheck)=>launchWithShell(()=>require('./smart-preview').openEditor(file,index,recheck)),notes:()=>notesStore().get().document},
+   locate:filepath=>shell.showItemInFolder(filepath),favorites:()=>favorites,tracking:()=>everythingTracking});
   promptBuilder=require('./prompt-builder').register({
+   pickSnippet:owner=>new Promise(resolve=>{
+    // Keep the isolated panel away from the store. The native menu returns
+    // only the user's selection, with a fresh check before disclosing text.
+    const groups=[...snippetMenuGroups()].filter(([,rows])=>rows.length);
+    if(!groups.length)return resolve({empty:true});
+    const template=groups.map(([category,rows])=>({
+     label:menuLabel(snippetList.categoryLabel(category)),
+     submenu:rows.map(({id,name,body})=>({label:menuLabel(name),click:()=>{
+      if(owner.isDestroyed())return resolve(null);
+      const live=productivity.store.get().snippets.find(x=>x.id===id);
+      resolve(live&&live.name===name&&live.body===body?{body:live.body}:{stale:true});
+     }}))
+    }));
+    Menu.buildFromTemplate(template).popup({window:owner,callback:()=>resolve(null)});
+   }),
    handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipboard,settings:()=>desktop.settings,desktop,mainWindow:()=>win,
    showPage:target=>{
     focusMain();
@@ -495,9 +548,74 @@ app.whenReady().then(() => {
     if(!shortcutRecording&&desktopShell.recoverableShortcuts.length)diagnostics.record('floating','snippet-shortcut-registration',{code:'recording',message:'錄製快捷鍵期間暫停全域快捷鍵'},{level:'info'});
     shortcutRecording=true;closeSnippetPicker();globalShortcut.unregisterAll();return {capturing:true};
   });
-  handle('draft-open',openDrafts);
+  handle('draft-open',()=>openDrafts());
+  handle('draft-tags-page',()=>openDrafts(true,true));
+  handle('draft-page',()=>openDrafts(true));
+  handle('draft-transition-cancel',(_,serial)=>{
+   const editor=draftNotes();
+   if(editor.active&&editor.window.inMain&&editor.serial===serial&&editor.pending===serial){
+    editor.serial++;editor.pending=null;editor.window.leave();
+    editor.window.webContents.send('draft-surface',{serial,cancelled:true});
+   }
+  });
+  function draftNavigate(where,id){
+   const route=require('./studio-pages').route(where);
+   if((!route&&!['win','draft','tags','snips','share','tableSettings'].includes(where))||typeof id!=='string'||id.length>128)throw Error('無效的頁面');
+   if(where==='win')return drafts.open(false);
+   focusMain();
+   if(where==='draft'||where==='tags')return drafts.open(true,where==='tags');
+   drafts.window.leave();
+   if(where==='ws'&&id)navigateWorkspace(id);
+   else if(where==='fav')send(win,'studio-search-target',id?{kind:'favorite',id}:{page:'favorites'});
+   else if(where==='track'&&id)send(win,'open-app-page',{everything:id});
+   else if(where==='share')send(win,'notes-share-open-request',{});
+   else if(where==='tableSettings')send(win,'open-app-page',{tableSettings:true});
+   else send(win,'open-app-page',where==='snips'?'snippets':route);
+  }
+  const draftPanel=require('./draft-workspace').handlers(draftNotes,{
+   configure:patch=>configureDesktop(patch),reminders:()=>recordReminders,
+   notify:value=>send(win,'record-reminders-changed',value),reveal:filename=>shell.showItemInFolder(filename)
+  });
+  require('./workspace-gallery').register({handle,ipcMain,WebContentsView:require('electron').WebContentsView,
+   main:()=>win,secure:secureWindow,settings:()=>desktop.settings,assets:draftPanel.scanAssets});
   const draftHandlers={
-   data:()=>({...drafts.data(),stickerIds:stickerService.draftPins()}),read:id=>notesStore().draft(id),new:()=>notesStore().createDraft(),
+   tagSnapshot:()=>require('./draft-tags').snapshot(notesStore(),favorites),
+   linkTags:changes=>require('./draft-tags').relink(changes,{store:notesStore(),favorites,tracking:everythingTracking,notesChanged,notifyFavorites}),
+   navigate:draftNavigate,
+   present:(serial,failed)=>{
+    if(!Number.isSafeInteger(serial)||serial!==drafts.pending||!drafts.active)return false;
+    drafts.pending=null;
+    if(failed===true&&drafts.window.inMain){
+     drafts.window.leave();
+     send(win,'draft-transition',{done:true,serial,failed:true});
+     return false;
+    }
+    send(win,'draft-transition',{done:true,serial});
+    drafts.window.reveal();
+    return true;
+   },
+   'sample-archive':async entries=>{
+    if(!Array.isArray(entries)||entries.length<1||entries.length>50)throw Error('無效的範例');
+    const zip=new (require('jszip'))();
+    for(const [i,row] of entries.entries()){
+     if(typeof row?.txt!=='string'||row.txt.length>100000)throw Error('無效的範例文字');
+     zip.file('sample-'+(i+1)+'.txt',row.txt);
+    }
+    return (await zip.generateAsync({type:'nodebuffer'})).length;
+   },
+   captureSnippet:body=>{if(typeof body!=='string'||!body.trim()||body.length>100000)throw Error('文字片段無效');snippetCapture.open(body);},
+   ...draftPanel,choose:(...args)=>fileOperation(()=>draftPanel.choose(...args)),output:(...args)=>fileOperation(()=>draftPanel.output(...args)),
+   data:()=>{
+    try{return {...drafts.data(),appVersion:app.getVersion(),target:drafts.target,inMain:!!drafts.window.inMain,stickerIds:stickerService.draftPins()};}
+    catch(error){
+     // Preserve the request identity even if the first read failed before
+     // the renderer received a target. Never initialize an empty notebook.
+     if(!drafts.window.inMain||!drafts.pending)throw error;
+     diagnostics.record('main','draft-notes',error);
+     return {target:drafts.target,startFailed:true};
+    }
+   },
+   read:id=>notesStore().draft(id),new:()=>notesStore().createDraft(),
    'sticker-pin':(id,version,pinned)=>{stickerService.changeDraft(id,version,pinned);return stickerService.draftPins();},
    save:(...args)=>drafts.save(...args),configure:patch=>drafts.configure(patch),export:(...args)=>drafts.export(...args),preview:(...args)=>drafts.preview(...args),remind:(...args)=>drafts.remind(...args),
    attach:(...args)=>fileOperation(()=>drafts.attach(...args)),paste:(...args)=>drafts.paste(...args),image:(...args)=>drafts.image(...args),
@@ -512,7 +630,7 @@ app.whenReady().then(() => {
     if(name!=='close'&&name!=='cancel-close'&&fs.existsSync(path.join(app.getPath('userData'),'profile-transaction.json')))throw new Error('上次更新未能完成，請重新啟動程式以復原原有資料');
     if(name==='close')return handler(event);
     const result=handler(...args);
-    if(['new','save','attach','paste','remove','delete','send'].includes(name))Promise.resolve(result).then(value=>{
+    if(['new','save','savePanel','choose','duplicate','attach','paste','remove','delete','send'].includes(name))Promise.resolve(result).then(value=>{
      toolOverlay?.invalidate('drafts');
      if(name!=='new')stickerService.draftChanged(args[0],name==='delete'||value?.draftDeleted===true);
     },()=>{}).catch(error=>diagnostics.record('main','draft-sticker-refresh',error));
@@ -542,6 +660,7 @@ app.whenReady().then(() => {
   handle('notes-share-inspect',async(_,name)=>{const result=await notesShare.read(name),M=require('./notes-model'),doc=M.readPackage(result.data);return {name,source:result.sharing?.source||'未提供',version:result.sharing?.version||null,commit:result.sharing?.commit||null,revision:result.sharing?.revision??null,scope:result.sharing?.scope||{mode:'all',masterIds:[]},masters:M.masterTableTree(doc).map(branch=>({id:branch.master.id,name:branch.master.name,children:branch.children.length,referenceOnly:result.sharing?.scope?.mode==='masters'&&!result.sharing.scope.masterIds.includes(branch.master.id)})),records:doc.records.length,recycled:result.data.tombstones?.length||0};});
   handle('notes-share-load',async(_,name,profileId=notesShare.selected)=>{invalidateNotesImport();const readVersion=notesImportReadVersion;sharedImport={profileId,loading:true};const result=await notesShare.read(name,profileId);if(readVersion!==notesImportReadVersion)throw new Error('匯入來源已變更，請使用最新選擇');notesImportDocument=result.data;notesImportName=name;sharedImport={name,sharing:result.sharing,profileId:result.profileId,scope:require('./notes-sharing-model').receivingScope(result.sharing?.scope,result.receiveScope)};return {name,canceled:false,supportsMerge:Boolean(result.sharing?.source&&Number.isSafeInteger(result.sharing.revision))};});
   handle('studio-home',()=>{const warnings=[];let document={areas:[],sheets:[],records:[]},tools={views:[],pins:[]};try{document=notesStore().get().document;}catch(error){warnings.push('工作區讀取失敗：'+error.message);}try{tools=toolsStore().get();}catch(error){warnings.push('釘選／檢視讀取失敗：'+error.message);}let tracking={queries:[],engine:{}};try{const value=everythingTracking.list();tracking={engine:value.engine,queries:value.queries.map(({id,name,enabled,snapshot})=>({id,name,enabled,count:snapshot?.rows.length||0,checkedAt:snapshot?.checkedAt||null,error:snapshot?.error||''}))};}catch(error){warnings.push('追蹤搜尋讀取失敗：'+error.message);}return {...require('./home-model').snapshot({document,tools,favorites:favorites.read().items}),tracking,warnings};});
+  handle('studio-search-floating',(event,query)=>openQuickSearch(event,query));
   handle('studio-search',(_,query,options,transient)=>searchLocalData(query,options,transient));
   handle('studio-search-copy',(_,value)=>{clipboard.writeText(require('./notes-model').text(value,4096,'位置文字',true));});
   handle('notes-tools-get',()=>toolsStore().get());
@@ -550,6 +669,7 @@ app.whenReady().then(() => {
   handle('notes-bookmark-batch',(_,targets,action,tags,options)=>{toolsStore().batchBookmarks(notesStore().get().document,targets,action,tags,options);return toolsChanged();});
   handle('notes-bookmark-manage-tag',(_,name,replacement,expectedCount)=>{const result=toolsStore().manageBookmarkTag(name,replacement,expectedCount);toolsChanged();return result;});
   handle('notes-bookmark-tags',(_,kind,id,tags)=>{toolsStore().setBookmarkTags(kind,id,tags);return toolsChanged();});
+  handle('notes-view-rename',(_,id,name)=>{toolsStore().renameView(id,name);return toolsChanged();});
   handle('notes-view-save',(_,name,state)=>{toolsStore().saveView(name,state);return toolsChanged();});
   handle('notes-tool-remove',(_,kind,id)=>{toolsStore().remove(kind,id);return toolsChanged();});
   handle('notes-template-save',(_,name,areaId)=>{toolsStore().saveTemplate(name,notesStore().get().document,areaId);return toolsChanged();});
@@ -589,6 +709,11 @@ app.whenReady().then(() => {
     }:null;
     return floatingSearchController().open(query,{anchor});
   }
+  ipcMain.handle('floating-search-settings',(event,tab)=>loggedInvocation('floating-search','floating-search-settings',()=>{
+    if(!floatingSearch?.owns(event)||!desktop.settings.floatingGlobalSearch||!['float','presets','fields','quick'].includes(tab))throw new Error('無法開啟搜尋設定');
+    focusMain();
+    send(win,'studio-search-target',{kind:'search-settings',tab});
+  }));
   handle('studio-search-target-opened',(_,requestId)=>floatingSearch?.targetOpened(requestId)??false);
   for(const [channel,method] of [['floating-search-get','data'],['floating-search-state-save','saveState'],['floating-search-run','search'],['floating-search-action','action'],['floating-search-close','close']])ipcMain.handle(channel,(event,...args)=>loggedInvocation('floating-search',channel,()=>{if(!floatingSearch?.owns(event))throw new Error('不受信任的搜尋面板來源');return floatingSearch[method](...args);}));
   for(const [channel,method] of [['floating-capture-get','data'],['floating-capture-preview','preview'],['floating-capture-commit','commit'],['floating-capture-save','save'],['floating-capture-choose','choose'],['floating-capture-clear','clearAttachments'],['floating-capture-attach','addAttachments'],['floating-capture-close','close']])ipcMain.handle(channel,(event,...args)=>loggedInvocation('capture',channel,()=>{if(!capture?.owns(event))throw new Error('不受信任的浮動表單來源');return capture[method](...args);}));
@@ -726,6 +851,7 @@ app.whenReady().then(() => {
     if(action.type==='open-drafts')return openDrafts();
     if(action.type==='open-prompt-builder')return openPromptBuilder();
     if(action.type==='open-floating-tool')return openToolOverlay(action.tool);
+    if(action.type==='quick-capture')return chooseCaptureSheet();
     if(action.type==='new-master')return newWorkspaceMaster(anchor);
     if(action.type==='open-search')return {...openQuickSearch(event,action.query,anchor),popup:true};
     if(['view-logs','open-planning','open-snippets'].includes(action.type)){
@@ -736,7 +862,7 @@ app.whenReady().then(() => {
         if(!floating||floating.isDestroyed()||!floating.isVisible())showFloating();
         return openQuickToolMenu(config,event?.sender===floating.webContents?anchor:undefined,pasteTarget);
       }
-      if(action.display==='overlay')return toolOverlay.open(config);
+      if(action.display==='overlay')return kind==='snippets'?openSnippetSelection():toolOverlay.open(config);
       focusMain();
       const target=win;
       if(target.webContents.isLoadingMainFrame?.())target.webContents.once('did-finish-load',()=>send(target,'tool-view-open',config));
@@ -849,11 +975,13 @@ app.whenReady().then(() => {
   });
   handle('notes-add-paths',(_,paths)=>{if(!Array.isArray(paths)||!paths.length||paths.length>100)throw new Error('每次最多連結 100 個位置');const result=favorites.addPaths(paths,[]);notifyFavorites();return result;});
   handle('notes-choose-paths',async(_,kind)=>{if(!['file','folder'].includes(kind))throw new Error('位置類型無效');const result=await dialog.showOpenDialog(win,{title:'選取位置：加入收藏並連結',properties:[kind==='folder'?'openDirectory':'openFile','multiSelections']});if(result.canceled)return {canceled:true,ids:[]};if(result.filePaths.length>100)throw new Error('每次最多連結 100 個位置');const saved=favorites.addPaths(result.filePaths,[]);notifyFavorites();return saved;});
-  handle('notes-context-menu',(_,kind,id)=>{
+  handle('notes-context-menu',(_,kind,id,point)=>{
     if(!['area','sheet'].includes(kind))throw new Error('選單類型無效');const document=notesStore().get().document,area=document.areas.find(area=>area.id===id),sheet=document.sheets.find(sheet=>sheet.id===id&&!sheet.deletedAt),action=(label,command,enabled=true)=>({label,enabled,click:()=>send(win,'notes-context-action',{command,kind,id})});let entries;
     if(kind==='area'){if(id&&!area)throw new Error('群組已移除');const root=document.sheets.find(sheet=>sheet.id===area?.masterSheetId&&!sheet.deletedAt);entries=area?[action('開啟主表','open-area'),action('新增主紀錄','new-master',Boolean(root)),action('新增明細表','new-detail',Boolean(root)),action('匯出主表及明細','export-area')]:[action('新增主表','new-sheet'),action('開啟範本庫','templates')];}
     else{if(!sheet)throw new Error('表格已變更或刪除');entries=[action('開啟表格','open-sheet'),action('欄位與名稱','edit-sheet'),...(!require('./notes-model').parentField(document,sheet)?[action('新增明細表','new-detail')]:[]),action('匯出此表格','export-sheet'),{label:'複製啟動參數',click:floatingAction(()=>copyLaunchItem('sheet',id))},{type:'separator'},action('移至回收筒','trash-sheet')];}
-    Menu.buildFromTemplate(entries).popup({window:win});return true;
+    if(point&&win.contentView)require('./context-surface').popup(Menu,entries,win,point,kind==='area'?'工作群組':'資料表');
+    else Menu.buildFromTemplate(entries).popup({window:win});
+    return true;
   });
   handle('notes-client-details',(_,areaId,revision)=>notesChanged(notesStore().completeClientDetails(areaId,revision)));
   handle('notes-bulk-preview',(_,input,revision)=>notesStore().bulkPreview(input,revision));
@@ -890,6 +1018,29 @@ app.whenReady().then(() => {
   handle('notes-history',(_,id)=>notesStore().history(id));
   handle('notes-history-restore',(_,id,historyId,version)=>notesChanged(notesStore().restoreHistory(id,historyId,version)));
   handle('notes-favorites',()=>({items:favorites.list()}));
+  handle('notes-choose-links',async(_,kind)=>{
+    if(!['file','folder'].includes(kind))throw new Error('位置類型無效');
+    const result=await dialog.showOpenDialog(win,{title:'選取要連結的位置',properties:[kind==='folder'?'openDirectory':'openFile','multiSelections']});
+    if(result.canceled)return [];
+    return validatedLinkPaths(result.filePaths);
+  });
+  handle('notes-draft-location',async(_,raw,action)=>{
+    if(!['show','open','copy','name'].includes(action))throw new Error('位置操作無效');
+    const links=require('./notes-location-links');
+    const filepath=links.locationPath(raw);
+    if(action==='copy'||action==='name'){
+      await clipboard.writeText(action==='copy'?filepath:path.basename(filepath));
+      return;
+    }
+    if(action==='show'){
+      const item=await require('./intranet-path').withIntranetPaths([filepath],()=>links.inspectLocation(filepath));
+      shell.showItemInFolder(item.path);return;
+    }
+    const result=await dialog.showMessageBox(win,{type:'question',message:'開啟尚未儲存的連結？',detail:filepath,buttons:['取消','開啟'],defaultId:0,cancelId:0});
+    if(result.response!==1)return;
+    const error=await shell.openPath(await links.safeLocationOpen(filepath));
+    if(error)throw new Error(error);
+  });
   handle('notes-inspect-links',(_,paths)=>require('./intranet-path').withIntranetPaths(validatedLinkPaths(paths),()=>require('./notes-location-links').inspectLinks(paths).map(({path,type})=>({path,type}))));
   handle('notes-open-website',(_,recordId,fieldId,action,selected)=>require('./notes-web-links').openRecordWebsite({document:notesStore().get().document,recordId,fieldId,action,selected,shell,clipboard}));
   handle('notes-open-link',(_,recordId,index,action)=>require('./notes-location-links').openRecordLink({document:notesStore().get().document,favorites,recordId,index,action,shell,clipboard}));
@@ -943,7 +1094,7 @@ app.whenReady().then(() => {
     );
     return {rows,truncated,skipped,skippedReasons};
   });
-  handle('everything-cancel',()=>everything.cancel());
+  handle('everything-cancel',(_,id)=>id===undefined?everything.cancel():everythingTracking.cancelRefresh(id));
   handle('everything-favorite',(_,token,indices,tags)=>{const paths=everything.selection(token,indices);return require('./intranet-path').withIntranetPaths(paths,()=>{const result=favorites.addPaths(paths,tags);notifyFavorites();return result;});});
   handle('everything-to-rename',(_,token,indices)=>{const paths=everything.selection(token,indices);for(const file of paths)if(inspectPath(file).type!=='file')throw new Error('加入改名只接受一般檔案，資料夾可先加入收藏');return listPaths(paths,false);});
   favorites = new FavoritesStore(path.join(app.getPath('userData'), 'favorites.json'));
@@ -1005,8 +1156,8 @@ app.whenReady().then(() => {
   });
   handle('desktop-main-size',(_,width,height)=>{if(!Number.isFinite(width)||!Number.isFinite(height)||width<800||width>8000||height<500||height>8000)throw new Error('視窗尺寸無效');return applyMainBounds({...win.getNormalBounds(),width,height});});
   handle('notes-check-package',async(_,dropped)=>{const filepath=await openFileInput(dialog,win,{title:'只檢查資料包相容性，不匯入',filters:[{name:'Studio 資料包',extensions:['json']}],properties:['openFile']},dropped);if(!filepath)return {canceled:true};const input=await readImportPackageFile(filepath),projection=require('./notes-sharing-model').project(input),doc=require('./notes-model').readPackage(projection.data);return {packageVersion:input.packageVersion,schemaVersion:input.document.schemaVersion,sheets:doc.sheets.length,records:doc.records.length};});
-  recordReminders=new(require('./record-reminders').RecordReminders)(path.join(app.getPath('userData'),'record-reminders.json'),{document:()=>notesStore().get().document,settings:()=>desktop.settings,onError:error=>diagnostics.record('main','record-reminders',error),onDue:value=>{const due=value.items.filter(item=>item.status==='fired'&&item.available),prefs=desktop.settings;const notices=due.filter(item=>['notification','both'].includes(item.delivery==='default'?prefs.reminderDelivery:item.delivery));if(notices.length&&Notification?.isSupported?.()){try{recordNotification?.close?.();const notice=new Notification({title:'紀錄提醒',body:('有 '+notices.length+' 筆紀錄到期，點擊查看。'+notices.filter(item=>item.messageContent).map(item=>'\n'+item.sheet+' ／ '+item.title+'\n'+item.messageContent).join('\n')).slice(0,1200),silent:false});notice.on('click',()=>{focusMain();send(win,'record-reminders-open',{});});notice.on('failed',(_,error)=>diagnostics.record('main','record-reminder-notification',String(error)));recordNotification=notice;notice.show();}catch(error){diagnostics.record('main','record-reminder-notification',error);}}if(prefs.reminderBringToFront&&!capture?.window&&!fileOperationBusy&&due.some(item=>(item.delivery==='default'?prefs.reminderDelivery:item.delivery)!=='attention'))focusMain();recordAttention?.sync();send(win,'record-reminders-changed',{...value,popup:due.some(item=>['overlay','both'].includes(item.delivery==='default'?prefs.reminderDelivery:item.delivery))});}});
-  recordAttention=new(require('./reminder-attention').ReminderAttention)({BrowserWindow,screen,secureWindow,size:()=>desktop.settings.toolWindowSizes.reminder,remember:window=>rememberAuxSize('reminder',window),settings:()=>desktop.settings,list:()=>recordReminders.list(),blocked:()=>Boolean(capture?.window&&!capture.window.isDestroyed()||fileOperationBusy),beep:()=>nativeShell.beep(),onError:error=>diagnostics.record('main','reminder-attention',error),act:(kind,id)=>{const value=kind==='ack'?recordReminders.ack(id):recordReminders.snooze(id,desktop.settings.reminderSnoozeMinutes);send(win,'record-reminders-changed',value);}});
+  recordReminders=new(require('./record-reminders').RecordReminders)(path.join(app.getPath('userData'),'record-reminders.json'),{document:()=>notesStore().get().document,settings:()=>desktop.settings,onError:error=>diagnostics.record('main','record-reminders',error),onDue:value=>{toolOverlay?.invalidate('planning');const due=value.items.filter(item=>item.status==='fired'&&item.available),prefs=desktop.settings;const notices=due.filter(item=>['notification','both'].includes(item.delivery==='default'?prefs.reminderDelivery:item.delivery));if(notices.length&&Notification?.isSupported?.()){try{recordNotification?.close?.();const notice=new Notification({title:'紀錄提醒',body:('有 '+notices.length+' 筆紀錄到期，點擊查看。'+notices.filter(item=>item.messageContent).map(item=>'\n'+item.sheet+' ／ '+item.title+'\n'+item.messageContent).join('\n')).slice(0,1200),silent:false});notice.on('click',()=>{focusMain();send(win,'record-reminders-open',{});});notice.on('failed',(_,error)=>diagnostics.record('main','record-reminder-notification',String(error)));recordNotification=notice;notice.show();}catch(error){diagnostics.record('main','record-reminder-notification',error);}}if(prefs.reminderBringToFront&&!capture?.window&&!fileOperationBusy&&due.some(item=>(item.delivery==='default'?prefs.reminderDelivery:item.delivery)!=='attention'))focusMain();recordAttention?.sync();send(win,'record-reminders-changed',{...value,popup:due.some(item=>['overlay','both'].includes(item.delivery==='default'?prefs.reminderDelivery:item.delivery))});}});
+  recordAttention=new(require('./reminder-attention').ReminderAttention)({BrowserWindow,screen,secureWindow,size:()=>desktop.settings.toolWindowSizes.reminder,remember:window=>rememberAuxSize('reminder',window),settings:()=>desktop.settings,list:()=>recordReminders.list(),blocked:()=>Boolean(capture?.window&&!capture.window.isDestroyed()||fileOperationBusy),beep:()=>nativeShell.beep(),onError:error=>diagnostics.record('main','reminder-attention',error),act:(kind,id)=>{const value=kind==='ack'?recordReminders.ack(id):recordReminders.snooze(id,desktop.settings.reminderSnoozeMinutes);toolOverlay?.invalidate('planning');send(win,'record-reminders-changed',value);}});
   for(const [channel,method] of [['reminder-attention-get','get'],['reminder-attention-ack','ack'],['reminder-attention-snooze','snooze'],['reminder-attention-dismiss','dismiss']])ipcMain.handle(channel,(event,id)=>loggedInvocation('reminder-attention',channel,()=>{if(!recordAttention.owns(event))throw new Error('不受信任的提醒視窗來源');if(method==='get')return recordAttention.data();if(method==='dismiss'){recordAttention.dismiss();return {closed:true};}return recordAttention.action(method,id);}));
   handle('reminders-ready',(_,automatic)=>{if(automatic===true&&!desktop.settings.remindersEnabled)return false;if(capture?.window&&!capture.window.isDestroyed()||fileOperationBusy)return false;if(desktop.settings.reminderBringToFront)focusMain();return true;});
   for(const [channel,method] of [['reminders-list','list'],['reminders-save','save'],['reminders-remove','remove'],['reminders-ack','ack'],['reminders-snooze','snooze']])handle(channel,(_, ...args)=>{const value=recordReminders[method](...args);if(method!=='list'){send(win,'record-reminders-changed',value);recordAttention.sync();toolOverlay?.invalidate('planning');}return value;});
@@ -1028,12 +1179,14 @@ app.whenReady().then(() => {
     if(Object.hasOwn(patch,'calendarScope'))require('./calendar-scope').normalize(patch.calendarScope,true);
     if(Object.hasOwn(patch,'desktopStickers'))require('./desktop-sticker-model').settings(patch.desktopStickers,true);
     if(Object.hasOwn(patch,'logView'))require('./log-view-settings-model').normalize(patch.logView,true);
+    if(Object.hasOwn(patch,'searchDisplay'))require('./search-display').normalize(patch.searchDisplay,true);
     if(Object.hasOwn(patch,'globalSearchCriteria'))require('./search-criteria').normalize(patch.globalSearchCriteria,true);
     if(Object.hasOwn(patch,'renameVerification')&&!['fast','full'].includes(patch.renameVerification))throw new Error('改名校驗模式無效');
     if(Object.hasOwn(patch,'favoriteShortcuts')&&patch.favoriteShortcuts!==null)require('./shortcuts').validate(patch.favoriteShortcuts);
     if(Object.hasOwn(patch,'floatingQuickActions'))quickActions.normalize(patch.floatingQuickActions,true);
     if(Object.hasOwn(patch,'floatingDropActionId')&&patch.floatingDropActionId!==''&&!quickActions.ID.test(patch.floatingDropActionId))throw new Error('拖放目標無效');
-    if(Object.hasOwn(patch,'globalSearchCriteria'))floatingSearch?.invalidate();
+    if(Object.hasOwn(patch,'globalSearchCriteria')||Object.hasOwn(patch,'searchDisplay'))floatingSearch?.invalidate();
+    if(Object.hasOwn(patch,'toolDesign')&&!['legacy','v2211','improved'].includes(patch.toolDesign))throw Error('工具介面版本無效');
     if(Object.hasOwn(patch,'floatingToolLayout'))require('./floating-tool-layout').normalize(patch.floatingToolLayout,true);
     const candidate=normalizeDesktop({...previous,...patch});
     const actionBindings=settings=>JSON.stringify(settings.floatingQuickActions.filter(item=>item.shortcut).map(item=>[item.id,item.shortcut]).sort());
@@ -1056,7 +1209,7 @@ app.whenReady().then(() => {
     if(previous.trayAlwaysVisible!==settings.trayAlwaysVisible||previous.closeToTray!==settings.closeToTray||previous.startHidden!==settings.startHidden){shellWarning='';desktopShell.syncTray();}
     const warning=[shortcutWarning,shellWarning].filter(Boolean).join('\n');
     if(floating&&!floating.isDestroyed()){floating.pinController?.sync();floatingWindow.apply();}
-    if(Object.hasOwn(patch,'desktopStickers')||Object.hasOwn(patch,'draftBodyLimit'))logStickers?.refresh();
+    if(Object.hasOwn(patch,'desktopStickers')||Object.hasOwn(patch,'draftBodyLimit')||previous.toolDesign!==settings.toolDesign)logStickers?.refresh();
     drafts?.updateSettings();promptBuilder?.updateSettings(previous);floatingSearch?.updateSettings();toolOverlay?.updateSettings(previous);recordAttention?.sync();const result={settings,warning};send(win,'desktop-settings-changed',result);send(floating,'desktop-settings-changed',result);return result;
   };
   function saveToolLayout(kind,patch){const layout=require('./floating-tool-layout').normalize({...desktop.settings.floatingToolLayout,[kind]:{...desktop.settings.floatingToolLayout[kind],...patch}},true),settings=desktop.update({floatingToolLayout:layout});send(win,'desktop-settings-changed',{settings});send(floating,'desktop-settings-changed',{settings});return settings;}
@@ -1077,14 +1230,76 @@ app.whenReady().then(() => {
   handle('floating-drag-start',(_,mode='move')=>{closeFloatingMenu();if(!floatingWindow)throw new Error('浮動工具未顯示');return floatingWindow.startDrag(mode);});
   handle('floating-drag-move',(_,token,dx,dy)=>{if(!floatingWindow)throw new Error('浮動工具未顯示');return floatingWindow.moveDrag(token,dx,dy);});
   handle('floating-drag-end',(_,token)=>{const result=floatingWindow?.endDrag(token);if(result){send(win,'desktop-settings-changed',result);send(floating,'desktop-settings-changed',result);}return result;});
+
+  function chooseCaptureSheet(logs=false){
+    const rows=notesStore().get().document.sheets.filter(sheet=>!sheet.deletedAt);
+    const items=rows.map(({id:sheetId,name})=>({
+      label:menuLabel(name),click:floatingAction(()=>{
+        if(logs)return toolOverlay.open(require('./tool-views-model').configuration({kind:'logs',sheetId}));
+        return captureController().open({resolve:()=>({type:'new-record',sheetId,label:name}),text:''});
+      })
+    }));
+    popupFloatingMenu(items.length?items:[{label:'請先建立工作區資料表',enabled:false}],{});
+    return {menu:true};
+  }
+  const commands=require('./floating-commands');
+  function launchFloatingCommand(id){
+    const action=commands.directory(desktop.settings).find(row=>row.id===id);
+    if(!action)throw Error('工具或設定已變更，請重新選取');
+    if(action.custom)return runQuickAction(null,id);
+    switch(id){
+      case 'focus':return configureDesktop({focusMode:!desktop.settings.focusMode});
+      case 'notebook':return openDrafts();
+      case 'prompt':return openPromptBuilder();
+      case 'add':return chooseCaptureSheet();
+      case 'logs':return chooseCaptureSheet(true);
+      case 'import':return captureController().open({resolve:()=>({type:'import-paths',label:'匯入收藏',tags:[]}),text:''});
+      case 'stickers':return showStickerMenu();
+      default:return openToolOverlay(id);
+    }
+  }
+  handle('floating-directory-run',(_,id)=>launchFloatingCommand(id));
+  function overflowMenu(anchor,settings){
+    const visible=new Set(anchor.visible.slice(0,13));
+    const all=commands.directory(settings);
+    const improved=settings.toolDesign==='improved';
+    const icon=name=>improved?require('./floating-menu-icons')(nativeImage,name,nativeTheme.shouldUseDarkColors):{};
+    const groups=improved?commands.sections(settings,visible):[all.filter(row=>!visible.has(row.id))];
+    const choices=[];
+    for(const group of groups){
+      if(choices.length)choices.push({type:'separator'});
+      for(const row of group)choices.push({
+        label:menuLabel(row.label),click:floatingAction(()=>launchFloatingCommand(row.id)),
+        ...(row.id==='focus'?{type:'checkbox',checked:row.checked}:icon(row.icon))
+      });
+    }
+    const openSettings=section=>floatingAction(()=>openInMainWindow('open-app-page',{settingsTab:'floating',section}));
+    popupFloatingMenu([
+      ...choices,...(choices.length?[{type:'separator'}]:[]),
+      {...icon('all'),label:'全部工具…',click:floatingAction(()=>openInMainWindow('open-app-page',{floatingDirectory:all}))},
+      {...icon('sliders'),label:'自訂快捷動作…',click:openSettings('actions')},
+      ...(improved?[{type:'separator'},{type:'checkbox',label:'靠近頂端時自動收合',checked:!!settings.floatingTopAutoHide,
+        click:floatingAction(()=>configureDesktop({floatingTopAutoHide:!desktop.settings.floatingTopAutoHide}))}]:[]),
+      {...icon('layout'),label:'顯示與寬度…',click:openSettings('width')},
+      {...icon('settings'),label:'浮動工具設定…',click:openSettings()},
+      {type:'separator'},{...icon('minus'),label:'隱藏工具列',click:floatingAction(hideFloating)}
+    ],{anchor:{x:anchor.x,y:anchor.y}});
+    return {menu:true};
+  }
+
+  handle('floating-reorder',(_,from,to)=>configureDesktop({
+    floatingQuickActions:commands.reorder(desktop.settings,from,to)
+  }));
   handle('floating-header-menu', (_, anchor) => {
     const settings=desktop.settings;
+    if(Array.isArray(anchor?.visible))return overflowMenu(anchor,settings);
     const toggle=(label,key)=>({
       label,type:'checkbox',checked:settings[key],
       click:floatingAction(()=>configureDesktop({[key]:!desktop.settings[key]}))
     });
     popupFloatingMenu([
       toggle('保持置頂','floatingOnTop'),
+      toggle('靠近頂端時自動收合','floatingTopAutoHide'),
       toggle('專注模式','focusMode'),
       toggle('顯示專注模式按鈕','floatingShowFocusButton'),
       toggle('顯示快捷按鈕','floatingShowQuickActions'),
@@ -1128,8 +1343,8 @@ app.whenReady().then(() => {
   });
   handle('favorites-update',(_,ids,changes)=>require('./intranet-path').withIntranetPaths(changes?.path===undefined?[]:[require('./notes-location-links').locationPath(changes.path)],()=>{const result=favorites.update(ids,changes);notifyFavorites();return result;}));
   handle('favorites-remove', (_, ids, options) => {if(options?.trashFiles)return confirmTrash(ids);const result=favorites.remove(ids);notifyFavorites();return result;});
-  handle('favorites-open',(_,id)=>openFavorite(id));
-  handle('favorites-show',(_,id)=>openFavorite(id,'show'));
+  handle('favorites-open',(_,id,expectedPath)=>openFavorite(id,'open',expectedPath));
+  handle('favorites-show',(_,id,expectedPath)=>openFavorite(id,'show',expectedPath));
   handle('favorites-copy', (_, id) => clipboard.writeText(favorites.get(id).path));
   handle('favorites-choose-link', async (_,id,dropped) => {
     const item=favorites.get(id);let defaultPath;try{defaultPath=assertLocalPath(item.path);}catch{/* Select a local replacement without probing an old network path. */}
@@ -1261,7 +1476,14 @@ app.whenReady().then(() => {
     error:error=>diagnostics.record('main','tool-overlay',error)
   });
   const toolKinds = Object.keys(require('./floating-tool-layout').TOOLS);
+  function openSnippetSelection(){
+    closeSnippetPicker();
+    createSnippetPicker(error=>diagnostics.record('floating','snippet-picker-open',error));
+    const rows=[...snippetMenuGroups()].flatMap(([key,items])=>items.map(item=>snippetPickerRow(item,key)));
+    return snippetPicker.open(rows,undefined,id=>productivity.copySnippet(id,''),{parameters:snippetPickerParameters()});
+  }
   const openToolOverlay = kind => {
+    if(kind==='snippets')return openSnippetSelection();
     if (!toolKinds.includes(kind)) throw Error('工具類型無效');
     if (desktop.settings.floatingToolLayout[kind]?.placement === 'main') return openMainTool(kind);
     return toolOverlay.open(['drafts','files','clipboard'].includes(kind) ? { kind } : require('./tool-views-model').configuration({ kind }));
@@ -1273,6 +1495,19 @@ app.whenReady().then(() => {
     if(require('node:fs').existsSync(path.join(app.getPath('userData'),'profile-transaction.json')))throw new Error('請先完成資料復原');
     return task(entry);
   };
+
+  ipcMain.handle('studio-resize-window',(event,dx,dy)=>{
+    // Deltas use the native window's own DIP bounds. Chromium outerWidth can
+    // include invisible Windows resize margins on an otherwise frameless panel.
+    const panel=toolOverlay?.owner(event),note=stickerService?.manager.owner(event);
+    const target=panel?.window||note?.window||(capture?.owns(event)?capture.window:null);
+    if(!target||target.isDestroyed())throw Error('不受信任的操作來源');
+    if(fs.existsSync(path.join(app.getPath('userData'),'profile-transaction.json')))throw Error('請先完成資料復原');
+    if(note?.collapsed||panel?.state.collapsed||target.isMaximized()||target.isFullScreen())return;
+    if(![dx,dy].every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=32000))throw Error('視窗尺寸無效');
+    adjustToolSize(target,screen,dx,dy,Boolean(note));
+  });
+
   ipcMain.handle('tool-overlay-get',event=>overlayAction(event,entry=>toolOverlay.payload(entry)));
   ipcMain.handle('tool-overlay-switch',(event,kind)=>overlayAction(event,entry=>toolOverlay.switchTab(entry,kind)));
   ipcMain.handle('tool-overlay-log-filters',(event,context,filters)=>overlayAction(event,({config})=>{
@@ -1380,7 +1615,7 @@ app.whenReady().then(() => {
     if(config.kind==='snippets')throw new Error('此工具只可複製文字片段');
     if(action==='main'&&config.kind==='planning'){focusMain();send(win,'open-app-page','planning');return;}
     if(action!=='visit'&&!(kind==='logs'&&action==='reminder'))throw new Error('操作無效');
-    if(kind==='planning'&&recordReminders.list().items.some(item=>item.id===value&&item.standalone&&item.available)){focusMain();send(win,'record-reminders-open',{});return;}
+    if(kind==='planning'&&recordReminders.list().items.some(item=>item.id===value&&item.standalone&&item.available)){focusMain();send(win,'record-reminders-open',{reminderId:value});return;}
     const M=require('./notes-model'),doc=notesStore().get().document;
     const {allowedSheet}=require('./log-view-settings-model');
     if(!doc.records.some(record=>record.id===value&&M.live(doc,record)&&
@@ -1395,17 +1630,43 @@ app.whenReady().then(() => {
   }
   ipcMain.handle('tool-overlay-action',(event,kind,action,value,customer)=>overlayAction(event,({config})=>{
     if(config.kind!==kind)throw new Error('浮動工具已切換分頁');
+    if(kind==='planning'){
+     if(action==='main'&&value){
+      const planning=require('./tool-views-model').planningTarget(value);
+      focusMain();send(win,'tool-view-open',{kind,planning});return;
+     }
+     if(action==='settings'){focusMain();send(win,'tool-view-open',{kind,settings:'floating'});return;}
+     if(action==='schedule'){
+      const {day}=require('./tool-views-model').planningTarget({mode:'calendar',day:value});
+      focusMain();send(win,'record-reminders-open',{date:day});return;
+     }
+     if(action==='reminders'){
+      if(value&&!recordReminders.list().items.some(item=>item.id===value&&item.available))throw Error('提醒已變更，請重新選取');
+      focusMain();send(win,'record-reminders-open',{reminderId:value||undefined});return;
+     }
+    }
     return actOnTool(config,action,value,customer);
   }));
   ipcMain.handle('tool-overlay-log-record',(event,context,action,id,pinned)=>overlayAction(event,({config})=>{
     if(config.kind!=='logs'||context!==require('./log-view-settings-model').logFilterKey(config))throw new Error('查看紀錄已切換，請重新選擇');
+    if(action==='settings'){
+      focusMain();
+      send(win,'studio-search-target',{kind:'log-settings'});
+      return;
+    }
     const model=require('./tool-views-model'),doc=notesStore().get().document;
     const record=model.logRecord(doc,config,desktop.settings.logView,id);
     if(action==='pin'){
       stickerService.changeRecord(doc,id,pinned);return;
     }
     if(action==='sticker'){if(logStickers.hidden)stickerService.control('show');logStickers.reveal(id);return;}
-    if(action==='detail')return model.logDetail(doc,record);
+    if(action==='detail')return model.logDetail(doc,record,desktop.settings.searchDisplay);
+    if(action==='copy-field'){
+      const d=model.logDetail(doc,record,desktop.settings.searchDisplay);
+      const field=[...d.fields,...d.preview].find(f=>f.id===pinned&&f.copy);
+      if(!field)throw new Error('欄位不可複製或已移除');
+      clipboard.writeText(field.value);return;
+    }
     if(action==='edit'){
       if(!(toolsStore().get().logPins||[]).includes(id))throw new Error('紀錄已取消釘選');
       if(pendingNotesNavigation)throw new Error('請先完成主視窗待開啟的操作');
@@ -1421,7 +1682,7 @@ app.whenReady().then(() => {
   }));
   ipcMain.handle('tool-overlay-control',(event,action,value)=>overlayAction(event,entry=>toolOverlay.control(entry,action,value)));
   ipcMain.handle('tool-overlay-close',event=>overlayAction(event,({window})=>window.close()));
-  handle('tool-view-open',(_,input)=>toolOverlay.open(require('./tool-views-model').configuration(input)));
+  handle('tool-view-open',(_,input)=>input?.kind==='snippets'?openSnippetSelection():toolOverlay.open(require('./tool-views-model').configuration(input)));
   function openInMainWindow(channel,payload){
     focusMain();
     const target=win,open=()=>send(target,channel,payload);
@@ -1438,6 +1699,7 @@ app.whenReady().then(() => {
     visitDraft:id=>{openDrafts();sendDraftSelection(id);},
     attachDraft:(id,version,paths)=>fileOperation(()=>draftNotes().attach(id,version,paths,'link')),
     pasteDraft:(id,version,bytes)=>draftNotes().paste(id,version,bytes),
+    onDraftCopy:()=>toolOverlay.invalidate('drafts'),
     onDraftBodySaved:value=>{
       if(drafts?.active)send(drafts.window,'draft-sticker-body-saved',value);
       toolOverlay.invalidate('drafts');
@@ -1445,7 +1707,7 @@ app.whenReady().then(() => {
     visitFavorite:id=>openInMainWindow('studio-search-target',{kind:'favorite',id}),
     visitTracking:id=>openInMainWindow('open-app-page',{everything:id}),
     changed:()=>{
-      desktopShell.refreshTrayMenu();toolsChanged();toolOverlay.invalidate('logs');send(win,'desktop-stickers-changed');
+      desktopShell.refreshTrayMenu();toolsChanged();toolOverlay.invalidate('logs');toolOverlay.invalidate('drafts');send(win,'desktop-stickers-changed');
       if(drafts?.active)send(drafts.window,'draft-stickers-changed',stickerService.draftPins());
     },
     invokeOwned:(action,task)=>loggedInvocation('desktop-sticker',action,()=>{
@@ -1496,10 +1758,18 @@ app.whenReady().then(() => {
   workflow=require('./workflow-ipc').registerWorkflow({handle,root:app.getPath('userData'),notes:notesStore,favorites,tools:toolsStore,reminders:()=>recordReminders,productivity,tracking:everythingTracking,journal,move:performMovePlan,fileOperation,dialog,parent:()=>win,clipboard,changed:notesChanged,notifyFavorites,trash:filepath=>nativeShell.trashItem(filepath),progress:value=>send(win,'workflow-analysis-progress',value),blocked:()=>Boolean(fileOperationBusy||trashing||capture?.window&&!capture.window.isDestroyed()||[...notesShare.channels.values()].some(channel=>channel.active||channel.checking))});
   function checkTool(event,kind){if(!toolKinds.includes(kind))throw Error('工具類型無效');const owner=toolOverlay.owner(event);if(owner&&owner.config.kind!==kind)throw Error('工具來源不符');}
   function openMainTool(kind){if(!toolKinds.includes(kind))throw Error('工具類型無效');focusMain();if(kind==='drafts'||kind==='clipboard'){send(win,'floating-main-tool-open',kind);return {opened:true,main:true};}send(win,'open-app-page',kind==='files'?'favorites':kind);return {opened:true,main:true};}
-  handle('floating-tool-data',(event,kind,filters)=>{checkTool(event,kind);if(kind==='drafts')return {rows:notesStore().draftList()};if(kind==='files')return {rows:favorites.list()};if(kind==='clipboard')return workspaceService('list');return productivity.viewData(require('./tool-views-model').configuration({kind}),filters);});
+  handle('floating-tool-data',(event,kind,filters)=>{checkTool(event,kind);if(kind==='drafts'){
+    const pins=new Set(stickerService.draftPins()),canPin=desktop.settings.desktopStickers.sources.draft;
+    return {rows:notesStore().draftList().map(row=>({...row,sticker:pins.has(row.id),canPin}))};
+   }if(kind==='files')return {rows:favorites.list()};if(kind==='clipboard')return workspaceService('list');return productivity.viewData(require('./tool-views-model').configuration({kind}),filters);});
   handle('floating-tool-action',async(event,kind,action,value)=>{
    checkTool(event,kind);
    if(kind==='drafts'){
+    if(action==='sticker'){
+     if(!value||typeof value.id!=='string'||!Number.isInteger(value.version)||typeof value.pinned!=='boolean')throw Error('無效的草稿便條操作');
+     stickerService.changeDraft(value.id,value.version,value.pinned);
+     return {pinned:value.pinned};
+    }
     if(action==='new'){const draft=notesStore().createDraft();openDrafts();sendDraftSelection(draft.id);return {opened:true};}
     if(action==='open'){notesStore().draft(value);openDrafts();sendDraftSelection(value);return {opened:true};}throw Error('草稿操作無效');
    }
@@ -1507,7 +1777,13 @@ app.whenReady().then(() => {
     if(action==='tracking'){focusMain();send(win,'open-app-page','tracking');return {opened:true};}
     if(!['open','show','copy'].includes(action))throw Error('檔案操作無效');const item=favorites.get(value);if(action==='copy'){await clipboard.writeText(item.path);return {copied:true};}return require('./intranet-path').withIntranetPaths([item.path],async()=>{const current=favorites.get(value,true);if(current.status!=='ready')throw Error('位置暫時無法使用');if(action==='open')return openFavorite(value);shell.showItemInFolder(current.path);return {opened:true};});
    }
-   if(kind==='clipboard'){if(!['capture','copy','remove','clear'].includes(action))throw Error('剪貼簿操作無效');return workspaceService(action,value);}
+   if(kind==='clipboard'){
+    if(action==='snippet'){
+     const row=(await workspaceService('list')).find(item=>item.id===value);
+     if(!row)throw Error('剪貼項目已移除');
+     snippetCapture.open(row.text);return {opened:true};
+    }
+    if(!['capture','copy','remove','clear'].includes(action))throw Error('剪貼簿操作無效');return workspaceService(action,value);}
    return actOnTool(require('./tool-views-model').configuration({kind}),action,value,'');
   });
   function sendDraftSelection(id){const target=drafts.window,select=()=>send(target,'draft-select',id);if(target.webContents.isLoadingMainFrame?.())target.webContents.once('did-finish-load',select);else select();}

@@ -34,7 +34,24 @@ function registerWorkflow(options){
   try{return await paste.paste({target:{...target,noActivate:true}});}
   catch(error){window.show();throw error;}
  });
- handle('workflow-clipboard',()=>clipboard.readText().slice(0,100000));
+ handle('workflow-snippet-result',async(_,text)=>{
+  ensure();
+  if(typeof text!=='string'||!text||text.length>100000||text.includes('\0'))throw Error('代入內容無效');
+  clipboard.writeText(text);
+  if(process.platform!=='win32')throw Error('已複製文字，立即貼上需要 Windows');
+  const paste=require('./snippet-paste'),window=parent();
+  await paste.warm();window.hide();await new Promise(resolve=>setTimeout(resolve,250));
+  const target=await paste.capture();
+  if(!target){window.show();throw Error('文字已複製，無法確定前一視窗；請切換至目標後手動貼上');}
+  try{return await paste.paste({target:{...target,noActivate:true}});}
+  catch(error){window.show();throw error;}
+ });
+ handle('workflow-clipboard',(_,complete)=>{
+  const text=clipboard.readText();
+  // Quick capture must never offer a truncated snippet for saving.
+  if(complete===true&&text.length>100000)return null;
+  return text.slice(0,100000);
+ });
  handle('workflow-ocr-copy',(_,text)=>{
   const value=require('./workflow-model').text(text,100000);
   if(!value.trim())throw Error('沒有辨識文字可複製');

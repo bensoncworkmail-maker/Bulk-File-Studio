@@ -172,6 +172,9 @@ const config={
     "floatingCaptureKeepValues":"settings-capture-keep-values",
     "diagnosticsEnabled":"settings-diagnostics-enabled","diagnosticsIncludeStack":"settings-diagnostics-stack","diagnosticsIncludePaths":"settings-diagnostics-paths","diagnosticsRetentionDays":"settings-diagnostics-days",
     "renameVerification": "settings-rename-verification",
+    "toolDesign": "settings-tool-design",
+    "floatingTopAutoHide": "settings-floating-top-auto-hide",
+    "floatingToolbarOverflow": "settings-floating-overflow",
     "floatingQuickMode": "settings-floating-quick-mode",
     "floatingKeepAfterQuick": "settings-floating-keep-quick",
     "floatingDropMode": "settings-floating-drop-mode",
@@ -201,7 +204,7 @@ const config={
   "groupsByKey": {"compareWorkspace":"text-compare","desktopStickers":"stickers","workspaceFavoriteSorts":"favorites","zipBatchTrackingId":"workspace","zipBatchSelections":"workspace","zipBatchSourceSort":"workspace","zipStartMode":"workspace","zipDefaultExtractMode":"workspace","zipRememberExtractMode":"workspace","zipAskRecycle":"workspace","zipUpdateView":"appearance","textCompareView":"text-compare",
     "snippetSort":"snippets","snippetFrequent":"snippets","snippetFrequentLimit":"snippets","snippetFrequentMinUses":"snippets",
     "navigation":"appearance","draftDropMode":"draft","calendarScope":"planning","snippetPicker":"snippets","favoriteShortcuts":"shortcuts","snippetsShortcut":"shortcuts","snippetNewShortcut":"shortcuts","calendarShortcut":"shortcuts","draftReminders":"draft","draftLocalShortcuts":"draft","draftBodyLimit":"draft","draftPreviewMode":"draft","draftAfterTransfer":"draft","draftImageHeight":"draft","focusMode":"shortcuts","focusShortcut":"shortcuts","focusShortcutIds":"shortcuts","draftListWidth":"draft","draftBodyHeight":"draft","workspacePreviewMode":"notes","toolSplitWidths":"appearance","calendarShowCount":"planning","calendarWeekStart":"planning","calendarDayHeight":"planning","calendarEventLimit":"planning","calendarFontSize":"planning","calendarShowAgenda":"planning","backupIntervalHours":"data","draftRememberWindow":"draft","draftWindowWidth":"draft","draftWindowHeight":"draft","draftShortcut":"shortcuts","promptBuilderShortcut":"prompt-builder","promptBuilderRememberWindow":"prompt-builder","promptBuilderWindowWidth":"prompt-builder","promptBuilderWindowHeight":"prompt-builder","planningDayShowMaster":"planning","logView":"planning","toolWindowSizes":"appearance","dialogSizes":"appearance","notesCardWidthMode":"notes","notesCardMaxWidth":"notes","searchShortcut":"shortcuts","floatingSearchRememberConditions":"search","floatingSearchLastState":"search","floatingSearchTablePresets":"search",
-    "globalSearchCriteria":"search","floatingSearchDatePresets":"search","floatingSearchCloseOnVisit":"search","floatingSearchFiltersExpanded":"search",
+    "searchDisplay":"search","globalSearchCriteria":"search","floatingSearchDatePresets":"search","floatingSearchCloseOnVisit":"search","floatingSearchFiltersExpanded":"search",
 
     "notesGridEnter":"notes","notesGridTab":"notes","notesGridEditNext":"notes","notesDeleteKey":"notes","layoutEditing":"appearance","filePanelSide":"appearance",
 
@@ -213,6 +216,9 @@ const config={
     "notesImportMode":"sharing","notesSharedImportMode":"sharing",
     "diagnosticsEnabled":"data","diagnosticsIncludeStack":"data","diagnosticsIncludePaths":"data","diagnosticsRetentionDays":"data",
     "renameVerification": "workspace",
+    "toolDesign": "floating",
+    "floatingTopAutoHide": "floating",
+    "floatingToolbarOverflow": "floating",
     "floatingQuickMode": "floating",
     "floatingKeepAfterQuick": "floating",
     "floatingDropMode": "floating",
@@ -257,7 +263,7 @@ const config={
     "notesSearchPaths": "notes",
     "notesSearchParent": "notes",
     "notesView": "notes",
-    "notesMasterView":"notes","notesDetailView":"notes","notesMasterToolsExpanded":"notes","notesStatusFilters":"notes","notesTableViews":"notes",
+    "notesMasterView":"notes","notesDetailView":"notes","notesMasterToolsExpanded":"notes","notesStatusFilters":"notes","notesWorkspace":"notes","notesTableViews":"notes",
     "notesCompact": "notes",
     "notesCardSize": "notes",
     "notesPanelWidth": "notes",
@@ -338,13 +344,13 @@ const config={
     "notesSidebarShowDetails": "notes",
     "notesSidebarSections": "notes",
     "searchFileActions": "search",
-    "homeWidgets": "home","homeWidgetHeights":"home","homeWidgetSpans":"home",
+    "homeWidgets": "home","homeQuick":"home","homeWidgetHeights":"home","homeWidgetSpans":"home",
 
     "notesCollapsedGroups": "notes",
     "notesExpandedGroups": "notes"
   },
   "numericKeys": ["snippetFrequentLimit","snippetFrequentMinUses","notesDetailPreviewLines","draftImageHeight","draftBodyLimit","calendarWeekStart","calendarDayHeight","calendarEventLimit","calendarFontSize","backupIntervalHours","draftWindowWidth","draftWindowHeight","promptBuilderWindowWidth","promptBuilderWindowHeight","notesCardMaxWidth",
-    "floatingSearchDelay","floatingSearchMinLength",
+
     "floatingSearchWidth","floatingSearchHeight",
     "reminderAttentionRepeatMinutes",
     "reminderSnoozeMinutes",

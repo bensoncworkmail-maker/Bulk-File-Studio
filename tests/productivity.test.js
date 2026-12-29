@@ -252,3 +252,29 @@ test('V05 stale profile approvals and unsupported formats cannot modify the targ
  assert.equal(h.profile.history().length,0);
  assert.equal(fs.existsSync(path.join(h.root,'restored-ui.json')),false);
 });
+
+test('browsing history exposes only a summary and never mutates the restore preview',async t=>{
+ const h=setup(t);
+ recordFixture(h,file(h.root,'customer.txt','private'));
+ const backup=h.profile.backup({},'手動備份',{includeHistory:false});
+ const pending=h.profile.preview(h.profile.snapshot({})),original=h.profile.pending;
+ const info=await h.profile.inspect(backup.name);
+ assert.deepEqual(Object.keys(info).sort(),['counts','coverage','createdAt','label']);
+ assert.equal(info.counts.records,1);
+ assert.equal(info.coverage.historyIncluded,false);
+ assert.equal(info.label,'手動備份');
+ assert.doesNotMatch(JSON.stringify(info),/customer.txt|客戶 A|備註|token|signature/);
+ assert.equal(h.profile.pending,original);
+ assert.equal(h.profile.pending.token,pending.token);
+ assert.equal(h.profile.history().length,1);
+});
+test('summary accepts only local history and rejects damaged or oversized files without consuming a preview',async t=>{
+ const h=setup(t),backup=h.profile.backup({}),filename=h.profile.historyPath(backup.name);
+ const preview=h.profile.preview(h.profile.snapshot({}));
+ for(const input of [filename,'../'+backup.name,'missing.bfsbackup',{},null])await assert.rejects(h.profile.inspect(input),/備份不存在/);
+ fs.writeFileSync(filename,'{}');
+ await assert.rejects(h.profile.inspect(backup.name));
+ fs.truncateSync(filename,48*1024*1024+1);
+ await assert.rejects(h.profile.inspect(backup.name));
+ assert.equal(h.profile.pending.token,preview.token);
+});

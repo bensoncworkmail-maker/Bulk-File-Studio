@@ -2,7 +2,7 @@
 const crypto=require('node:crypto'),M=require('./productivity-model');
 function csv(text){
  if(typeof text!=='string'||Buffer.byteLength(text)>2*1024*1024)throw new Error('CSV 最多 2 MB');text=text.replace(/^\uFEFF/,'');const delimiter=text.split(/\r?\n/,1)[0].includes('\t')?'\t':',';let rows=[],row=[],cell='',quoted=false,closed=false;
- for(let i=0;i<text.length;i++){const c=text[i];if(quoted){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++;}else{quoted=false;closed=true;}}else cell+=c;}else if(c==='"'&&!cell&&!closed)quoted=true;else if(c===delimiter){row.push(cell);cell='';closed=false;}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell='';closed=false;}else{if(closed)throw new Error('CSV 引號後應接分隔符號或換行');cell+=c;}if(rows.length>501||cell.length>20000||row.length>20)throw new Error('最多 500 筆，每格最多 20,000 字');}
+ for(let i=0;i<text.length;i++){const c=text[i];if(quoted){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++;}else{quoted=false;closed=true;}}else cell+=c;}else if(c==='"'&&!cell&&!closed)quoted=true;else if(c===delimiter){row.push(cell);cell='';closed=false;}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell='';closed=false;}else{if(closed)throw new Error('CSV 引號後應接分隔符號或換行');cell+=c;}if(rows.length>501||cell.length>100000||row.length>20)throw new Error('最多 500 筆，每格最多 100,000 字');}
  if(quoted)throw new Error('CSV 引號未結束');if(cell||row.length||closed){row.push(cell);rows.push(row);}return rows;
 }
 function preview(rows,existing){

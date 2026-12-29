@@ -240,3 +240,73 @@
 #everything-rule-form :is(input:not([type=checkbox]),textarea) { box-sizing:border-box; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px 10px; font:inherit; }
 #everything-rule-form textarea { resize:vertical; min-height:54px; }
 #everything-rule-form :is(input,textarea,select):focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+/* DS101–150. SharedSearchToolbar and SharedSidebarHeader use existing DOM
+   and preserve each page's resize, mini mode and preference ownership. */
+body.w206 #notes-page #notes-panel-tools .notes-searchbar,
+#tracking-page.et209 .filters,#favorites-page .f-search-row {gap:8px}
+body #favorites-page .f-search input {height:36px}
+body.w206:not(.w-mini) #notes-layout #notes-sidebar,
+body #favorites-page .favorites-sidebar,#tracking-page.et209 .et-side {
+ padding:12px;gap:8px;container-type:inline-size;
+}
+:is(body.w206:not(.w-mini) #notes-sidebar .notes-sidebar-head,
+ #favorites-page .f-side-head,#tracking-page.et209 .sc-head) {
+ display:flex;align-items:center;min-height:34px;gap:4px;margin:0;padding:0;flex:none;flex-wrap:nowrap
+}
+:is(body.w206:not(.w-mini) #notes-sidebar .notes-sidebar-head,
+ #favorites-page .f-side-head,#tracking-page.et209 .sc-head)>:is(strong,b) {
+ flex:1;min-width:0;font:600 calc(14px * var(--font-scale,1))/1.4 "Segoe UI","Microsoft JhengHei",sans-serif;
+ color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+:is(body.w206:not(.w-mini) #notes-sidebar .notes-sidebar-head,
+ #favorites-page .f-side-head,#tracking-page.et209 .sc-head)>button:not([hidden]) {
+ min-width:30px;width:30px;height:30px;min-height:30px;padding:0;justify-content:center;flex:none
+}
+:is(body.w206:not(.w-mini) #notes-sidebar .notes-sidebar-head,
+ #favorites-page .f-side-head,#tracking-page.et209 .sc-head)>button svg {width:16px;height:16px}
+body.w206 #notes-sidebar #notes-nav-search,#favorites-page .favorites-sidebar .f-tag-search,
+#tracking-page.et209 .sc-head+.field {height:36px;min-height:36px;border-radius:8px;margin:0 0 4px;box-sizing:border-box}
+@container(max-width:168px){
+ :is(#favorites-page .favorites-sidebar .f-side-head,#tracking-page.et209 .sc-head){flex-wrap:wrap}
+ :is(#favorites-page .favorites-sidebar .f-side-head,#tracking-page.et209 .sc-head)>b{flex-basis:100%}
+}
+body .favorite-context-menu,body #w-menu {
+ width:max-content;min-width:min(224px,90vw);max-width:min(360px,calc(100vw - 16px));
+ max-height:calc(100vh - 16px);padding:5px;overflow:auto;overscroll-behavior:contain;
+ background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)
+}
+body .favorite-context-menu button,body #w-menu button {
+ display:flex;align-items:center;justify-content:flex-start;gap:9px;min-height:34px;
+ padding:6px 10px;font-size:calc(13px * var(--font-scale,1));border-radius:6px
+}
+body .favorite-context-menu button:disabled {opacity:.48;cursor:default}
+body .favorite-context-menu button[aria-expanded=true],body .favorite-context-menu button:enabled:hover,
+body .favorite-context-menu button:focus-visible {background:var(--surface-2);color:var(--accent)}
+body .favorite-context-menu button.f-remove {color:var(--danger,#be304d)}
+body .favorite-context-menu hr {margin:4px 5px;border:none;border-top:1px solid var(--line)}
+body .favorite-context-menu :is(kbd,.sc-arrow) {margin-left:auto;padding-left:14px;color:var(--muted);font:inherit;white-space:nowrap}
+body .favorite-context-menu .sc-arrow {font-size:18px;line-height:1}
+body .favorite-context-menu svg {width:16px;height:16px;flex:none}
+
+body #favorites-page .sc-tag-query {position:relative;margin:0 0 4px}
+body #favorites-page .sc-tag-query .f-tag-search {padding-left:34px;margin:0}
+body #favorites-page .sc-tag-query svg {position:absolute;left:10px;color:var(--fm);pointer-events:none}
+body #favorites-page .favorites-sidebar .favorite-tag-filter,
+body #tracking-page.et209 .et-side .side,
+body.w206:not(.w-mini):not(.w-classic) #notes-sidebar #notes-sheets .notes-sheet-button:not([hidden]) {
+ min-height:38px;height:auto;padding:6px 10px;margin:2px 0;border-radius:8px
+}
+body #favorites-page .favorites-sidebar .count-pill,
+body #tracking-page.et209 .et-side .side small,
+body.w206 #notes-sidebar .count-pill {
+ font-size:calc(11px * var(--font-scale,1));font-weight:500;line-height:18px;
+ min-width:20px;padding:0 5px;border-radius:6px;text-align:center;white-space:nowrap
+}
+body #tracking-page.et209 .et-side .lineTop,
+body #favorites-page .favorites-sidebar>.f-btn:last-child,
+body.w206 #notes-sidebar #w-sidebar-bottom {
+ border-top:1px solid var(--line);padding-top:10px
+}
+body #snippets-page .snippet-library .snippet-filters {padding:12px;gap:8px}
+body #snippets-page #snippet-query {height:36px;border-radius:8px}
+body #snippets-page .sc-library-title {font-size:calc(14px * var(--font-scale,1));font-weight:600;line-height:34px}

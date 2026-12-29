@@ -18,6 +18,9 @@ class FloatingWindow {
     Object.assign(this, { window, desktop, screen });
     this.drag = null;
     window.setResizable(false);
+    window.on('closed',()=>clearInterval(this.edgeTimer));
+    window.on('focus',()=>this.retract(false));
+    window.on('show',()=>this.retract(false));
     desktop.attach('floating', window);
     window.on('hide', () => {
       if (this.drag) this.place(this.drag.bounds);
@@ -35,10 +38,37 @@ class FloatingWindow {
   ensureVisible() {
     if (this.drag) return;
     const bounds = this.liveBounds();
+    this.retract(false);
     this.place({ ...bounds, width: this.desktop.settings.floatingCollapsedWidth, height: HEIGHT });
     this.record();
   }
+  // Keep the native bounds intact. The 6 DIP strip is the only hit target
+  // while retracted, so the window underneath can still receive clicks.
+  retract(value) {
+    if(!value)this.idleSince=0;
+    if(!!this.retracted===value||this.window.isDestroyed())return;
+    this.window.setShape(value?[{x:0,y:0,width:this.liveBounds().width,height:6}]:[]);
+    this.retracted=value;
+  }
+  edgeTick(now=Date.now()){
+    const w=this.window;
+    if(w.isDestroyed()||!w.isVisible()||this.drag||w.nativeMenuOpen||w.isFocused())return this.retract(false);
+    const b=this.liveBounds(),top=this.screen.getDisplayMatching(b).workArea.y;
+    if(b.y!==top)return this.retract(false);
+    const {x,y}=this.screen.getCursorScreenPoint();
+    if(x>=b.x&&x<b.x+b.width&&y>=top&&y<top+(this.retracted?6:b.height))return this.retract(false);
+    if(!this.idleSince)this.idleSince=now;
+    if(now-this.idleSince>=900)this.retract(true);
+  }
   apply() {
+    const enabled=this.desktop.settings.floatingTopAutoHide&&this.desktop.settings.toolDesign==='improved'&&
+      typeof this.window.setShape==='function'&&['linux','win32'].includes(process.platform);
+    if(enabled&&!this.edgeTimer){
+      this.edgeTimer=setInterval(()=>this.edgeTick(),180);
+      this.edgeTimer.unref?.();
+    }else if(!enabled&&this.edgeTimer){
+      clearInterval(this.edgeTimer);this.edgeTimer=null;this.retract(false);
+    }
     const width = this.desktop.settings.floatingCollapsedWidth;
     if (width !== this.appliedWidth) {
       this.drag = null;
@@ -49,6 +79,7 @@ class FloatingWindow {
   startDrag(mode = 'move') {
     if (!['move', 'resize-left', 'resize-right'].includes(mode)) throw Error('不支援的拖曳操作');
     if (this.window.isDestroyed() || !this.window.isVisible()) throw Error('浮動工具未顯示');
+    this.retract(false);
     this.drag = { token: randomUUID(), bounds: this.liveBounds(), mode };
     return { token: this.drag.token };
   }
@@ -68,6 +99,10 @@ class FloatingWindow {
     if (!this.drag || token !== this.drag.token) return;
     const { mode, width } = this.drag;
     this.drag = null;
+    if(mode==='move'&&this.edgeTimer){
+      const bounds=this.liveBounds(),top=this.screen.getDisplayMatching(bounds).workArea.y;
+      if(Math.abs(bounds.y-top)<=12)this.place({...bounds,y:top});
+    }
     if (mode !== 'move' && width !== undefined) {
       const settings = this.desktop.update({ floatingCollapsedWidth: width });
       this.appliedWidth = settings.floatingCollapsedWidth;

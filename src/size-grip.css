@@ -1,0 +1,27 @@
+/* Shared southeast grip. Column splitters keep their own orientation. */
+.dialog-size-grip,body>.window-size-grip{
+ box-sizing:border-box;display:grid;place-items:center;width:21px;height:21px;min-width:21px;min-height:21px;
+ color:inherit;background:none;cursor:nwse-resize;touch-action:none;padding:0;border:0;border-radius:4px;opacity:.64
+}
+.dialog-size-grip::before,body>.window-size-grip::before{
+ content:"";width:13px;height:13px;border:0;
+ background:linear-gradient(135deg,transparent 46%,currentColor 46% 51%,transparent 51% 61%,currentColor 61% 66%,transparent 66% 76%,currentColor 76% 81%,transparent 81%);
+}
+body>.window-size-grip{position:fixed;z-index:120;right:1px;bottom:1px;-webkit-app-region:no-drag}
+body>.window-size-grip:is(:hover,:focus-visible),.dialog-size-grip:is(:hover,:focus-visible){opacity:1;background:color-mix(in srgb,currentColor 7%,transparent)}
+body>.window-size-grip:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+body.folded>.window-size-grip,body:has(#floating-extra-panel[data-collapsed=true])>.window-size-grip,body:has(#tool-overlay [data-window-collapsed=true])>.window-size-grip{display:none}
+body #capture-form footer{padding-right:26px}
+#floating-extra-panel:not([data-collapsed=true]) .workspace-results{margin-bottom:20px;padding-bottom:4px}
+body:has(>.window-size-grip) #record{padding-bottom:22px}
+body.header-at-bottom:has(>.window-size-grip) #sticker-header{padding-right:22px}
+@media(forced-colors:active){.window-size-grip::before,.dialog-size-grip::before{border-right:2px solid;border-bottom:2px solid}}
+
+body:not([data-design=v2211])>.window-size-grip{opacity:.32}
+body:not([data-design=v2211])>.window-size-grip::before{height:11px;width:11px}
+body[data-design=legacy]>.window-size-grip:not(:hover,:focus-visible){opacity:0}
+body:not([data-design=v2211])>.window-size-grip:is(:hover,:focus-visible){opacity:1}
+body:not([data-design=v2211])>.window-size-grip:focus-visible{
+ outline:2px solid color-mix(in srgb,currentColor 65%,transparent);outline-offset:-3px;
+}
+@media(forced-colors:active){body>.window-size-grip:focus-visible{outline:2px solid Highlight!important}}

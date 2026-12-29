@@ -11,6 +11,28 @@ const page=pageURL('log-sticker.html');
 const gap=10,minHeight=DIMENSIONS.height[0];
 const currentBounds=window=>window.getBounds?.()||window.getNormalBounds();
 
+
+// A native, opaque window retains its normal resize borders. Mask only the
+// outer corners on Windows. The header/body seam always remains straight.
+function updateCorners(entry){
+ const {window,appearance}=entry;
+ if(process.platform!=='win32'||!window.setShape||window.isDestroyed())return;
+ const {width,height}=currentBounds(window);
+ const r=Math.min(appearance.radius??0,Math.floor(Math.min(width,height)/2));
+ if(!r){
+  // Leave a native rectangle alone, including its shadow and OS hit testing.
+  if(entry.shaped){window.setShape([]);entry.shaped=false;window.setHasShadow?.(true);}
+  return;
+ }
+ const mask=[];
+ for(let i=0;i<r;i++){
+  const x=Math.round(r-Math.sqrt(r*r-(r-i-.5)**2));
+  for(const y of [i,height-i-1])mask.push({x,y,width:width-2*x,height:1});
+ }
+ if(height>2*r)mask.push({x:0,y:r,width,height:height-2*r});
+ window.setShape(mask);entry.shaped=true;
+}
+
 class LogStickers {
  constructor(options){
   Object.assign(this,options);
@@ -118,12 +140,14 @@ class LogStickers {
   const appearance=this.appearance(),layout=this.layouts.get(id),collapsed=layout?.collapsed===true;
   const restored=layout&&{...layout.bounds,...(collapsed?{height:appearance.size.collapsedHeight}:{})};
   const bounds=this.bounds(appearance,restored,collapsed);
-  const window=new this.BrowserWindow({...bounds,title:detail.heading,frame:false,show:false,skipTaskbar:true,alwaysOnTop:true,
+  const window=new this.BrowserWindow({...bounds,title:detail.heading,frame:false,hasShadow:true,show:false,skipTaskbar:true,alwaysOnTop:true,
    backgroundColor:appearance.background,autoHideMenuBar:true,maxWidth:1200,maxHeight:collapsed?bounds.height:1000,
    webPreferences:{preload:path.join(__dirname,'log-sticker-preload.js'),sandbox:true,contextIsolation:true,nodeIntegration:false,devTools:false}});
   const entry={id,window,detail,appearance,expanded:layout?.expanded??null,collapsedWidth:layout?.collapsedWidth??null,
-   collapsed,headerAtBottom:layout?.headerAtBottom===true,ready:false};
+   collapsed,headerAtBottom:!collapsed&&(appearance.headerPosition==='bottom'||appearance.headerPosition!=='top'&&layout?.headerAtBottom===true),ready:false};
   this.windows.set(id,entry);
+  window.on('resize',()=>updateCorners(entry));
+  updateCorners(entry);
   this.secureWindow(window);
   this.applyOpacity(entry,false);
   window.on('focus',()=>this.scheduleOpacity(entry));
@@ -190,7 +214,8 @@ class LogStickers {
   entry.headerAtBottom=false;
   if(!collapsed&&area){
    const below=area.y+area.height-headerY,above=headerY-area.y+size.collapsedHeight;
-   entry.headerAtBottom=target.height>below&&above>below;
+   entry.headerAtBottom=appearance.headerPosition==='bottom'||
+    (appearance.headerPosition!=='top'&&target.height>below&&above>below);
    const available=entry.headerAtBottom?above:below;
    target.height=Math.min(target.height,Math.max(minHeight,available));
    if(entry.headerAtBottom)target.y=headerY+size.collapsedHeight-target.height;
@@ -247,6 +272,8 @@ class LogStickers {
    entry.appearance=appearance;
    if(expandedChanged)entry.expanded=null;
    if(collapsedWidthChanged)entry.collapsedWidth=null;
+   if(previousAppearance.radius!==appearance.radius)updateCorners(entry);
+   if(!entry.collapsed&&previousAppearance.headerPosition!==appearance.headerPosition)entry.headerAtBottom=appearance.headerPosition==='bottom';
    if(headerChanged||(entry.collapsed?collapsedWidthChanged:expandedChanged))this.resize(entry,undefined,oldSize.collapsedHeight);
    entry.window.setTitle(detail.heading);
    if(appearance.background!==previousAppearance.background)entry.window.setBackgroundColor?.(appearance.background);

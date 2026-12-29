@@ -515,3 +515,132 @@ test('phase4 duplicates reject links, changed files and cancellation without ret
  action='link';await fsp.link(a,path.join(right,'hard'));await assert.rejects(compare.duplicates(),/不完整/);
  assert.equal(compare.busy,false);
 });
+
+test('FC tree, file-only totals, explicit skip and filtered decisions are revision-bound',async t=>{
+ const {compare:c,left,right,write,run}=await fixture(t);
+ await write(left,'src/lib/2.js','AA');await write(right,'src/lib/2.js','BB');
+ await write(left,'src/lib/10.js','A');await write(right,'doc.md','rr');
+ const {token}=await run(),list=(advanced={},other={})=>c.list({token,tree:true,advanced,...other});
+ const root=list();
+ assert.equal(root.files,3);
+ assert.equal(list({compact:true}).rows[0].compactName,'src/lib');
+ assert.equal(list({compact:true,expanded:['src/lib']}).rows.length,4);
+ assert.equal(root.rows[0].folderInfo.diffs,2);
+ const all=list({expanded:['*']});
+ assert.deepEqual(all.rows.map(r=>r.relativePath),['src','src/lib','src/lib/2.js','src/lib/10.js','doc.md']);
+ const f={ext:'.js',min:'0.001',states:['different']};
+ const filtered=list(f,{tree:false});assert.equal(filtered.filtered,1);
+ const cmd={token,revision:filtered.revision,choice:'left',filter:{advanced:f},scopeKey:filtered.scopeKey};
+ assert.throws(()=>c.decide({...cmd,filter:{advanced:{}}}),/篩選/);
+ c.decide(cmd);assert.throws(()=>c.decide(cmd));
+ const hidden=list({ext:'md'});assert.equal(hidden.outside,1);assert.equal(hidden.outsideWrites,1);assert.deepEqual(hidden.writes,{left:0,right:1,new:1});
+ const mark=c.decide({token,revision:hidden.revision,choice:'skip',ids:[hidden.rows[0].id]});
+ assert.equal(mark.skips,1);assert.equal(list({},{status:'decided',tree:false}).filtered,2);
+ const undo=c.revert({token,revision:mark.revision,redo:false});assert.equal(undo.skips,0);
+ const redo=c.revert({token,revision:undo.revision,redo:true});assert.equal(redo.skips,1);
+ c.decide({token,revision:redo.revision,choice:'clear',ids:[hidden.rows[0].id]});
+ assert.equal(list().skips,0);
+});
+test('FC atomic pair replacement, preview search, undo invalidation and swap target reset',async t=>{
+ const {compare:c,left,right,write,run,choose,output}=await fixture(t);
+ await write(left,'a','1');await write(left,'b','2');await write(right,'b','3');
+ await assert.rejects(c.replaceSources([right,path.join(right,'missing')]));
+ assert.deepEqual(c.state().sources.map(s=>s.path),[left,right]);
+ const first=await run(),p=choose(first,first.rows.map(r=>r.id),'left');
+ const preview=await c.preview(p);
+ assert.equal(preview.added,1);assert.equal(preview.total,2);
+ assert.equal(c.previewPage(preview.token,0,'','覆寫').total,1);
+ assert.equal(c.previewPage(preview.token,0,'no-match').total,0);
+ c.revert({...p,redo:false});
+ await assert.rejects(c.apply(preview.token));
+ await c.setOutput('new',output);c.swap();
+ assert.equal(c.state().outputFolder,'');assert.equal(c.state().plan,null);
+});
+
+test('FD66–115 shared patterns, physical paths and preview isolation',async t=>{
+ const {compile,preview}=require('../src/compare-exclusions');
+ const {compare:c,write,left,right,run,choose}=await fixture(t);
+ for(const [rule,name,expected] of [
+  ['**/bin/**','a/bin/file',true],['**/bin/**','bin/file',true],['*.js','src/file.js',false],
+  ['**/cache/?a','app/cache/xxa',false],['**/cache/?a','cache/ba',true],['**/.git/**','.gitignore',false],
+  ['**/dist/**','a/dist',false],['src/**/test*','src/temp/test1',true]
+ ])assert.equal(compile(rule)[0].matches(name),expected,rule);
+ assert.throws(()=>compile('../private'));assert.throws(()=>compile('C:/private'));
+ assert.throws(()=>compile('z'.repeat(12001)));assert.throws(()=>compile(Array.from({length:101},(_,i)=>i+'.js').join('\n')));
+ await write(left,'app/bin/a.log','AB');await write(right,'app/bin/a.log','ABC');
+ await write(left,'b.log','B');await write(right,'c.js','C');
+ const p=await run(),item=p.rows.find(r=>r.relativePath==='b.log');choose(p,[item.id],'left');
+ const before=c.summary(),proposal=await c.preview(before);
+ const exclude='**/bin/**\n**/*.log\n**/*.log';
+ const result=await c.guard(()=>preview(c,{exclude}));
+ assert.deepEqual([result.hits,result.folders,result.files,result.left,result.right],[2,1,3,3,3]);
+ assert.deepEqual(result.stats.map(x=>x.count),[1,2]);
+ assert.equal(result.rows[0].name.startsWith('/'),false);
+ assert.deepEqual(c.summary(),before);assert.equal(c.preparedPlan(proposal.token).token,proposal.token);
+ const actual=await run(exclude);
+ assert.equal(actual.files,1);assert.throws(()=>c.preparedPlan(proposal.token));
+});
+test('FD100 ZIP preview respects archive roots and cleans only its own private stage',async t=>{
+ const {compare:c,write,left,right}=await fixture(t);
+ const z=new (require('jszip'))();z.file('bundle/.git/log','private');z.file('bundle/tool.js','JS');
+ const zip=await write(left,'input.zip',await z.generateAsync({type:'nodebuffer'}));
+ await write(right,'.git/log','local');await c.setMode('archive');await c.setSource(0,zip);await c.setSource(1,right);
+ const archives=[{prefix:'bundle'},{}],exclude='**/.git/**';
+ const p=await c.compare('',archives),stage=[...c.stages];
+ const result=await c.guard(()=>require('../src/compare-exclusions').preview(c,{exclude,archives}));
+ assert.equal(result.hits,1);assert.equal(result.left+result.right,12);
+ assert.deepEqual([...c.stages],stage);assert.ok(stage.every(dir=>fs.existsSync(dir)));
+ assert.equal(c.get(p.token).revision,0);
+ const next=await c.compare(exclude,archives);assert.equal(next.files,1);
+});
+test('FD41–50 file and folder totals, selection eligibility and blocked descendants',async t=>{
+ const {compare:c,write,left,right,run}=await fixture(t);
+ for(let i=0;i<149;i++){
+  if(i<136)await write(left,'helpers/'+i,'x');
+  await write(right,'helpers/'+i,i<16?'z':'x');
+ }
+ const p=await run();assert.equal(p.files,149);assert.equal(p.total,150);assert.equal(p.rows.length,100);
+ const result=c.list({token:p.token,tree:false,advanced:{}});
+ assert.equal(result.differences,29);assert.equal(result.rows[0].folderInfo.diffs,29);
+ const ids=c.plan.rows.map(r=>r.id);
+ for(const [choice,n] of [['left',16],['right',29],['skip',29],['clear',0]])
+  assert.equal(c.decisionRows({...p,ids,choice}).counts.accepted,n);
+ const basic=await c.compare('',[],'basic');assert.equal(c.list({token:basic.token}).rows[0].folderInfo.unknown,136);
+});
+test('FD176–180 ASAR stays binary and a change after scan blocks preview',async t=>{
+ const {left,right,compare:c,write,run,choose}=await fixture(t);
+ const file=await write(left,'app.asar','left');await write(right,'app.asar','right');
+ const result=await run();assert.equal(result.rows.length,1);assert.equal(result.rows[0].canReview,false);
+ choose(result,[result.rows[0].id],'left');await fsp.writeFile(file,'changed');
+ await assert.rejects(c.preview(c.summary()),/變更|重新/);
+ assert.equal(await fsp.readFile(path.join(right,'app.asar'),'utf8'),'right');
+});
+test('FD211 recent sources are optional and disabling does not erase existing history',async t=>{
+ const {compare,left,write}=await fixture(t);
+ await write(left,'keep.txt','local');
+ await compare.compare('',[],'full',false);
+ assert.equal(compare.recent().length,0);
+ await compare.compare('*.tmp');
+ await compare.compare('*.old',[],'full',false);
+ assert.deepEqual(compare.recent().map(r=>r.exclude),['*.tmp']);
+});
+test('FD15 interactive comparison and exclusion preview reject identical or nested roots, keeping distinct ZIP roots usable',async t=>{
+ const {root,left,right,write}=await fixture(t);
+ let call;
+ const service=require('../src/file-compare-ipc').register({root,handle:(_,handler)=>{call=(action,value)=>handler({},action,value);}});
+ t.after(()=>service.invalidate());
+ await call('sources',[left,left]);
+ await assert.rejects(call('compare'),/左右來源相同/);
+ await assert.rejects(call('exclude-preview',{exclude:'*.txt'}),/左右來源相同/);
+ await fsp.mkdir(path.join(left,'inside'));
+ await call('sources',[left,path.join(left,'inside')]);
+ await assert.rejects(call('compare'),/互相包含/);
+ await assert.rejects(call('exclude-preview',{exclude:'*.txt'}),/互相包含/);
+ const zip=new (require('jszip'))();zip.file('a/f.txt','old');zip.file('b/f.txt','new');
+ const file=await write(right,'both.zip',await zip.generateAsync({type:'nodebuffer'}));
+ await call('mode','archive');await call('sources',[file,file]);
+ const p=await call('compare',{archives:[{prefix:'a'},{prefix:'b'}]});
+ assert.equal(p.complete,true);
+ await assert.rejects(call('compare',{archives:[{prefix:'a'},{prefix:'a'}]}),/左右來源相同/);
+ assert.equal(service.plan,null);
+});

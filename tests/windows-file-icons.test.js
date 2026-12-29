@@ -40,3 +40,10 @@ test('native worker timeout closes the process and cancels pending work instead 
 test('worker shares startup for parallel loads, enforces the pending limit and cancels malformed responses',async t=>{
  const h=worker(t,{respond:false}),pending=Array.from({length:4},()=>h.value.request({path:'C:\\a.txt'})),settled=Promise.allSettled(pending);await new Promise(setImmediate);assert.equal(h.launched.length,1);assert.equal(h.value.pending.size,4);await assert.rejects(h.value.request({path:'C:\\b.txt'}),/仍在處理/);h.child().stdout.write('not-json\n');assert.equal((await settled).every(result=>result.status==='rejected'),true);assert.equal(h.child().killed,true);assert.equal(h.value.pending.size,0);
 });
+
+test('ZIP icon lookup sends only validated extensions and uses file attributes',async t=>{
+ const {loader,requests}=provider(t);
+ assert.equal(await loader.byExtension('sql'),png);
+ assert.equal(await loader.byExtension('../test.exe'),'');
+ assert.deepEqual(requests,[{path:'file.sql',byType:true}]);
+});

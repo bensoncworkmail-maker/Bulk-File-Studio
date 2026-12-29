@@ -110,47 +110,20 @@ test('structured notes render explicit states, completion progress and dates in 
  assert.deepEqual(Array.from(timeline.value(),row=>row.label),['啟動','交付']);
 });
 
-test('draft thumbnails resize and zoom while dragged images can still expand inline',async()=>{
- const {documentFromHTML}=require('./helpers/dom'),vm=require('node:vm');
- const document=documentFromHTML(fs.readFileSync(require.resolve('../src/draft-notes.html'),'utf8'));
- const $=id=>document.getElementById(id);
- document.addEventListener=()=>{};
- const styles={};let updateSettings;
- $('draft-images').style.setProperty=(key,value)=>styles[key]=value;
- const source='data:image/png;base64,AA==';
- const draft={id:randomUUID(),title:'草稿',body:'正文',version:1,type:'text',items:[],attachments:[
-  {image:true,path:'/images/paste.png'},{path:'/files/dragged.png'}
- ]};
- const window={structuredNoteModel:M.structured,draftExportTypes:require('../src/draft-export-types'),
-  resizableSplit:{attach(){}},
-  draftAPI:{data:async()=>({drafts:[draft],sheets:[],fontSize:13,preferences:{draftImageHeight:120}}),read:async()=>draft,onClose(){},onSettings:callback=>{updateSettings=callback;},
-   image:async()=>source,preview:async()=>({type:'image',data:source,name:'dragged.png'})}};
- vm.runInNewContext(fs.readFileSync(require.resolve('../src/draft-notes-ui.js'),'utf8'),
-  {window,document,ResizeObserver:class{observe(){}},clearTimeout,setTimeout});
- await new Promise(setImmediate);
- assert.equal($('draft-images').hidden,false);
- assert.equal($('draft-images').querySelector('img').src,source);
- assert.equal(styles['--draft-image-height'],'120px');
- updateSettings({draftImageHeight:72});
- assert.equal(styles['--draft-image-height'],'72px');
- const zoom=$('draft-images').querySelector('.draft-image-zoom');
- await zoom.dispatch('click');
- assert.equal($('attachment-preview').open,true);
- assert.equal($('attachment-preview-content').querySelector('img').src,source);
- await $('preview-image-size').dispatch('click');
- assert.ok($('attachment-preview-content').classList.contains('preview-original'));
- await $('preview-close').dispatch('click');
- assert.equal($('attachment-preview-content').children.length,0);
- assert.equal($('attachment-preview-content').classList.contains('preview-original'),false);
- assert.equal($('attachments').children.length,1);
- const button=$('attachments').querySelector('button'),image=$('attachments').querySelector('img');
- assert.equal(image.hidden,true);
- await button.dispatch('click');
- assert.equal(image.hidden,false);
- assert.equal(image.src,source);
- assert.equal($('attachment-preview').open,false);
- await button.dispatch('click');
- assert.equal(image.hidden,true);
+test('draft thumbnail sources support pasted and linked images with the native viewer',async t=>{
+ const {store,dir}=setup(t),imageDir=path.join(dir,'draft-images');
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
+ const source='data:image/png;base64,'+png.toString('base64');
+ const nativeImage={createFromBuffer:()=>({isEmpty:()=>false,toPNG:()=>png}),createFromDataURL:r=>({isEmpty:()=>false,getSize:()=>({width:1}),toDataURL:()=>r})};
+ const app=new DraftNotes({store:()=>store,imageDir,nativeImage,settings:()=>({}),onPreview:f=>require('../src/document-preview').readSelectedPreview(f)});
+ const initial=store.createDraft(),first=app.paste(initial.id,initial.version,png),file=path.join(dir,'sample.png');
+ fs.writeFileSync(file,png);const d=await app.attach(first.id,first.version,[file],'link');
+ const service=require('../src/draft-workspace').handlers(()=>app,{});
+ for(const index of [0,1]){
+  assert.equal((await service.inspect(d.id,d.version,index,'thumb')).data,source);
+  assert.equal((await service.inspect(d.id,d.version,index,'inline')).data,source);
+ }
+ await assert.rejects(service.inspect(d.id,d.version-1,0,'inline'),/已變更/);
 });
 
 test('draft transfer maps chosen columns and validates duplicates before creating a record',async t=>{

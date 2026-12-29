@@ -3,10 +3,20 @@
  const root=document.getElementById('prompt-builder-root'),model=window.promptBuilderModel,api=window.promptBuilderAPI;
  if(!root||!api)return;
  const mode=root.dataset.mode,quick=mode==='quick';
- let mounted=false;
+ let mounted=false,loading,arrange;
+ function prepare(){
+  if(!mounted)mount();
+  return loading;
+ }
  function mount(){
-  if(mounted)return;
+  if(mounted){arrange?.();return;}
+  root.dataset.theme=document.documentElement.dataset.theme||'light';
   mounted=true;
+  // Read concurrently with DOM construction. Never expose defaults as a live frame.
+  root.setAttribute('aria-busy','true');
+  const skeleton=setTimeout(()=>root.classList.add('pb-loading'),160);
+  const read=async()=>api.get();
+  const initialRead=read();
   window.promptBuilderView.render(root);
   const $=id=>root.querySelector('#pb-'+id);
   const commandKey=navigator.platform.startsWith('Mac')?'⌘':'Ctrl';
@@ -21,7 +31,7 @@
   let viewGroups=model.normalizeViewGroups();
   let state=model.defaultState(),draft=state,library=[],preferences={autosave:false,theme:null};
   let rules=[],ruleBusy=false,ruleError=false;
-  let appTheme='light',revision=-1,issue='',migrating=false,noticeTimer,ready=false,closing=false;
+  let appTheme=root.dataset.theme,revision=-1,issue='',migrating=false,noticeTimer,ready=false,closing=false;
   let fixField=null,rememberedGitUrl=null,savingGitUrl=false,savingTemplate=false,templateId=null;
   root.inert=true;
   const layout=window.promptBuilderLayout.mount(root,{
@@ -40,10 +50,21 @@
   }
   function refresh(){
    const hasObjective=Boolean(state.objective.trim());
+   $('pending-goal').hidden=hasObjective;
    const validUrl=model.gitUrl(state)!==null,validBase=model.gitBase(state)!==null,valid=validUrl&&validBase;
    const text=model.generate(state,rules);
    if($('preview').value!==text)$('preview').value=text;
    $('char-count').textContent=text.length.toLocaleString()+' 字元';
+   $('task-length').textContent=state.objective.length.toLocaleString()+' 字元';
+   const tags=[state.language==='zh'?'繁體中文':'English',state.format==='structured'?'Markdown':'精簡文字',
+    ...Array.from(root.querySelectorAll('[data-delivery][aria-pressed="true"]'),x=>x.textContent.trim())];
+   if(state.deliverables.length>tags.length-2)tags.push('共 '+state.deliverables.length+' 項交付');
+   const bar=$('output-tags');
+   if(bar.dataset.value!==tags.join('|')){
+    bar.dataset.value=tags.join('|');
+    bar.replaceChildren(...tags.map(text=>{const badge=document.createElement('span');badge.textContent=text;return badge;}));
+   }
+   describeImpact();
    $('output-summary').textContent=(state.language==='zh'?'繁體中文':'English')+' · '+
     (state.format==='structured'?'Markdown 分段':'精簡文字');
    $('validation-count').textContent=state.validation.length+' 項';
@@ -69,10 +90,10 @@
    const status=$('preview-notice'),action=$('fix-field');
    fixField=!hasObjective?'objective':!validUrl?'gitUrl':!validBase?'gitBase':null;
    const feedback=fieldFeedback[fixField];
-   const statusText=feedback?.[0]??(conflict?'「只分析，不修改」與目前選取的交付項目可能衝突。':'可按 '+commandKey+'+Enter 複製提示詞。');
-   status.classList.toggle('pb-warning',fixField==='gitUrl'||fixField==='gitBase'||(!fixField&&conflict));
+   const statusText=ruleBusy?'正在讀取規範，完成後即可檢查輸出。':ruleError?'讀取規範失敗，請重新載入或移除有問題的規範。':feedback?.[0]??(conflict?'「只分析，不修改」與目前選取的交付項目可能衝突。':'可按 '+commandKey+'+Enter 複製提示詞。');
+   status.classList.toggle('pb-warning',ruleError||fixField==='gitUrl'||fixField==='gitBase'||(!fixField&&conflict));
    if(status.textContent!==statusText)status.textContent=statusText;
-   action.hidden=!fixField;
+   action.hidden=ruleBusy||ruleError||!fixField;
    if(feedback&&action.textContent!==feedback[1])action.textContent=feedback[1];
   }
 
@@ -149,10 +170,19 @@
    if(change.draft)draft={...draft,...change.draft};
    renderDraft();
   }
+  const showPreview=!quick&&window.promptLibrary?.mount(root,text=>{
+   if(!appendField('req',text))return false;
+   focusEditor('req');
+   return true;
+  });
   function pane(name){
-   if(!quick)return;
+   if(!quick&&(name==='preview'||root.dataset.resource))showPreview?.();
    if(root.dataset.pane===name)return;
    root.dataset.pane=name;
+   if(quick&&name==='templates'){
+    root.querySelector('[data-view-group="templates"]').open=true;
+    $('preview-pane').scrollTop=0;
+   }
    root.querySelector('.pb-layout').scrollTop=0;
    for(const control of root.querySelectorAll('[data-pane]'))control.setAttribute('aria-pressed',String(control.dataset.pane===name));
   }
@@ -160,6 +190,7 @@
    for(const group of groups){
     const key=group.dataset.viewGroup;
     const change=pendingGroups.get(key);
+    if((showPreview&&!group.hidden||quick&&root.dataset.pane==='templates')&&key==='templates')continue;
     group.open=change?.open??model.isGroupOpen(viewGroups,mode,key);
    }
   }
@@ -253,7 +284,8 @@
     row.append(heading);
     for(const [name,english,chinese] of model.chips[group])row.append(button(name,()=>{
      const line=state.language==='zh'?chinese:english;
-     if(!state.context.split('\n').includes(line))appendField('context',line);
+     if(state.context.split('\n').includes(line))notice('系統背景已有「'+name+'」');
+     else if(appendField('context',line))notice('已插入「'+name+'」');
     }));
     $('context-chips').append(row);
    }
@@ -268,6 +300,20 @@
    return control;
   }
   function selectedTemplate(){return library.find(item=>item.id===templateId);}
+  function describeImpact(){
+   const item=selectedTemplate(),target=$('template-impact');
+   if(!item){target.textContent='';return;}
+   const next=model.applyTemplate(state,item);
+   const groups=[
+    ['任務文字',['objective','req']],['語言與格式',['language','format']],['任務範本',['preset','presetChoice']],
+    ['背景與原則',['context','constraints','principles']],['分析與驗證',['acceptance','validation']],
+    ['交付內容',['deliverables','extra']],['Git 設定',['gitUrl','gitBase','gitMerge']]
+   ];
+   const changed=groups.filter(([,keys])=>keys.some(key=>Array.isArray(next[key])?next[key].join('|')!==state[key].join('|'):next[key]!==state[key])).map(([label])=>label);
+   const message=(changed.length?'套用將更新 '+changed.join('、')+'。':'目前設定與範本相同。')+
+    (!item.includeTask?'保留目前的任務目標與具體需求。':'')+(next.gitMerge&&next.deliverables.includes('git')?'此範本含合併要求。':'');
+   if(target.textContent!==message)target.textContent=message;
+  }
   function describeTemplate(visibleCount){
    const item=selectedTemplate(),summary=$('template-summary');
    if(!item){
@@ -280,13 +326,14 @@
   }
   function renderLibrary(){
    const query=$('template-query').value.trim().toLocaleLowerCase();
-   const items=library.filter(item=>item.name.toLocaleLowerCase().includes(query)),list=$('template-list');
+   const filter=$('template-filter').value;
+   const items=library.filter(item=>(!filter||item.includeTask===(filter==='task'))&&item.name.toLocaleLowerCase().includes(query)),list=$('template-list');
    if(!items.some(item=>item.id===templateId))templateId=items[0]?.id||null;
    list.replaceChildren(...items.map(item=>{
-    const option=document.createElement('option');option.value=item.id;option.textContent=item.name;return option;
+    const option=document.createElement('option');option.value=item.id;option.textContent=item.name+'　·　'+(item.includeTask?'含任務文字':'僅設定')+'　·　'+(item.state.format==='structured'?'Markdown':'精簡文字');option.title=option.textContent;return option;
    }));
    list.value=templateId||'';list.disabled=!items.length;
-   $('saved-count').textContent=(query?items.length+'／':'')+library.length+' 筆';
+   $('saved-count').textContent=(query||filter?items.length+'／':'')+library.length+' 筆';
    describeTemplate(items.length);
   }
   async function applySelectedTemplate(){
@@ -307,7 +354,7 @@
    if(item&&!confirm('以目前表單取代「'+name+'」？'))return;
    if(!item&&library.some(entry=>entry.name===name)){
     const existing=library.find(entry=>entry.name===name);
-    $('template-query').value='';templateId=existing.id;renderLibrary();refresh();
+    $('template-filter').value='';$('template-query').value='';templateId=existing.id;renderLibrary();refresh();
     notice('已選取同名範本，可按「用目前設定取代」更新。');return;
    }
    savingTemplate=true;
@@ -316,7 +363,7 @@
     try{
      const updated=await api.update({type:'save-template',value:{name,includeTask,replaceId:item?.id??null,replaceDate:item?.date}});
      if(updated)received(updated);
-     $('template-query').value='';
+     $('template-filter').value='';$('template-query').value='';
      templateId=library.find(entry=>entry.name===name)?.id??null;
      renderLibrary();
      if(!item&&field.value.trim()===name)field.value='';
@@ -414,17 +461,79 @@
    edit({...state,gitUrl:rememberedGitUrl});
   });
   $('forget-git').addEventListener('click',()=>{if(rememberedGitUrl)void saveGitMemory(null);});
+
   for(const control of root.querySelectorAll('[data-pane]')){
-   const editPane=control.dataset.pane==='edit';
-   if(!quick){
-    control.removeAttribute('aria-pressed');
-    control.textContent=editPane?'前往編輯':'前往預覽';
-   }
-   control.addEventListener('click',()=>{
-    if(quick)pane(control.dataset.pane);
-    else $(editPane?'objective':'preview').focus();
-   });
+   control.addEventListener('click',()=>pane(control.dataset.pane));
   }
+  for(const button of root.querySelectorAll('[data-advanced]')){
+   button.addEventListener('click',()=>$(button.dataset.advanced).click());
+  }
+  const editor=$('editor'),jumpBar=editor.querySelector('.pb-jump');
+  const docked=()=>root.hasAttribute('data-side');
+  const editorTop=()=>docked()?editor.getBoundingClientRect().top:jumpBar.getBoundingClientRect().bottom;
+  const jumps=Array.from(jumpBar.querySelectorAll('[data-jump]'),button=>{
+   const key=button.dataset.jump;
+   const target=key==='task'?$('objective'):key==='delivery'?root.querySelector('[data-delivery]'):
+    key==='advanced'?$('advanced').querySelector('summary'):root.querySelector('[data-view-group="'+key+'"] summary');
+   const card=target.closest('.pb-card');
+   button.addEventListener('click',()=>{
+    if(docked())showPreview?.();
+    if(target.matches('summary')&&!card.open){
+     if(key==='advanced')card.open=true;
+     else void toggleGroup(card);
+    }
+    target.focus({preventScroll:true});
+    editor.scrollTop+=card.getBoundingClientRect().top-editorTop()-12;
+    setCurrent(button);
+   });
+   return {button,card};
+  });
+  function setCurrent(current){
+   for(const {button} of jumps){
+    button.classList.toggle('jumpActive',button===current);
+    if(button===current)button.setAttribute('aria-current','location');
+    else button.removeAttribute('aria-current');
+   }
+   if(docked())return;
+   const bar=jumpBar.getBoundingClientRect(),area=current.getBoundingClientRect();
+   jumpBar.scrollLeft+=Math.min(0,area.left-bar.left)+Math.max(0,area.right-bar.right);
+  }
+  function trackSection(){
+   if(!editor.clientHeight)return;
+   if(root.dataset.resource){
+    for(const {button} of jumps){
+     button.classList.remove('jumpActive');
+     button.removeAttribute('aria-current');
+    }
+    return;
+   }
+   const start=editorTop()+16;
+   let active=root.dataset.design==='legacy'?jumps[1]:jumps[0];
+   for(const entry of (root.dataset.design==='legacy'?[jumps[1],jumps[0],...jumps.slice(2)]:jumps)){
+    if(!entry.card.getClientRects().length)continue;
+    const bounds=entry.card.getBoundingClientRect();
+    if(bounds.top<=start)active=entry;
+    if(editor.scrollTop+editor.clientHeight>=editor.scrollHeight-1&&editor.scrollTop>0){
+     if(entry.card.contains(document.activeElement)&&bounds.top>=start-6){active=entry;break;}
+     active=entry;
+    }
+   }
+   setCurrent(active.button);
+  }
+  editor.addEventListener('scroll',trackSection,{passive:true});
+  editor.addEventListener('focusin',event=>{
+   if(jumpBar.contains(event.target))return;
+   const delta=event.target.getBoundingClientRect().top-editorTop();
+   if(delta<0)editor.scrollTop+=delta-8;
+  });
+  if(!quick){
+   arrange=window.promptWorkspace?.(root,jumps,showPreview,trackSection);
+   root.addEventListener('pb-resource-change',trackSection);
+  }
+  const trackSize=new ResizeObserver(trackSection);
+  trackSize.observe(editor);
+  for(const {card} of jumps)trackSize.observe(card);
+
   $('fix-field').addEventListener('click',()=>{if(fixField)focusEditor(fixField);});
   for(const group of groups)group.querySelector('summary').addEventListener('click',event=>{
    event.preventDefault();
@@ -482,6 +591,15 @@
   }));
   $('include-task').addEventListener('change',refresh);
   $('template-name').addEventListener('input',refresh);
+  $('template-filter').addEventListener('change',()=>{renderLibrary();refresh();});
+  $('template-query').addEventListener('keydown',event=>{
+   if(event.isComposing||event.keyCode===229)return;
+   if(event.key==='Escape'&&event.currentTarget.value){
+    event.preventDefault();event.currentTarget.value='';renderLibrary();refresh();
+   }else if(event.key==='ArrowDown'&&!$('template-list').disabled){
+    event.preventDefault();$('template-list').focus();
+   }
+  });
   $('template-query').addEventListener('input',()=>{renderLibrary();refresh();});
   $('template-list').addEventListener('change',()=>{
    templateId=$('template-list').value;describeTemplate($('template-list').children.length);refresh();
@@ -520,6 +638,21 @@
    try{await api.close();}
    catch(error){notice(String(error.message||error));}
    finally{closing=false;}
+  }
+  function quickDesign(value){
+   root.dataset.design=value||'improved';
+   if(value!=='improved'&&root.dataset.pane==='templates')pane('preview');
+   if(value==='improved'&&$('advanced').contains(document.activeElement))menuSummary.focus();
+  }
+  if(quick){
+   api.onDesign(quickDesign);
+   $('insert-snippet').addEventListener('click',()=>run(async()=>{
+    const result=await api.pickSnippet();
+    if(!result)return;
+    if(result.empty)return notice('目前沒有已儲存的文字片段。');
+    if(result.stale)return notice('片段已變更，請重新選擇。');
+    if(appendField('req',result.body))focusEditor('req');
+   }));
   }
   $('close-panel').hidden=!quick;
   $('close-panel').addEventListener('click',closePanel);
@@ -592,10 +725,11 @@
   pane('edit');
   api.onChanged(received);
   api.onTheme(theme=>{appTheme=theme;sync();});
-  run(async()=>{
-   const initial=await api.get();
+  async function initialise(request){
+   const initial=await request;
    ready=true;
    appTheme=initial.theme;
+   if(quick)quickDesign(initial.toolDesign);
    received(initial);
    earlyChanges.forEach(received);
    earlyChanges.length=0;
@@ -605,14 +739,32 @@
      if(backup)await api.update({type:'legacy',value:backup});
     }
    }finally{
+    clearTimeout(skeleton);
+    root.classList.remove('pb-loading');
+    root.removeAttribute('aria-busy');
     root.inert=false;
-    if(quick)$('objective').focus();
+    if(quick){
+     $('objective').focus();
+     requestAnimationFrame(()=>requestAnimationFrame(()=>void api.prepared().catch(()=>{})));
+    }
    }
-  });
+  }
+  function failed(error){
+   clearTimeout(skeleton);
+   if(!root.inert){notice(String(error.message||error));return;}
+   root.classList.remove('pb-loading');
+   const retry=document.createElement('button');
+   retry.type='button';retry.className='btn btn-secondary pb-retry';
+   retry.textContent='提示詞設定載入失敗，重新讀取';
+   retry.title=String(error.message||error);
+   retry.onclick=()=>{retry.remove();root.inert=true;initialise(read()).catch(failed);};
+   root.inert=false;root.append(retry);
+  }
+  loading=initialise(initialRead).catch(failed).finally(()=>{loading=null;});
  }
  if(quick)mount();
  else{
   document.getElementById('tab-prompt-builder').addEventListener('click',()=>window.favoritesUI.show('prompt-builder'));
-  window.promptBuilderUI=Object.freeze({activate:mount});
+  window.promptBuilderUI=Object.freeze({activate:mount,prepare});
  }
 })();

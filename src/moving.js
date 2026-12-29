@@ -6,10 +6,12 @@
  function controls(){
   for(const id of ['btn-move-cancel','btn-move-target','move-conflict','move-scope'])$(id).disabled=busy||previewing;
   $('btn-move-target').disabled=busy||previewing||!paths.length;
+  if($('ft-move-x'))$('ft-move-x').disabled=busy||previewing;
   $('btn-move-confirm').disabled=busy||previewing||!plan.length;
  }
  function sourceSummary(){
   const whole=$('move-scope').value==='folders';
+  if(window.fileTools)$('move-scope-note').classList.toggle('ft-warning',whole);
   $('move-source-summary').textContent=(whole?'完整來源資料夾':sourceLabel)+' · '+paths.length+' 個來源';
   $('move-source-list').textContent=paths.join('\n');
   $('move-scope-note').textContent=whole
@@ -21,7 +23,8 @@
   plan=await window.renameAPI.movePreview(original,folder,options());
   const folders=plan.filter(m=>m.kind==='folder').length;
   $('move-count').textContent=`預覽：${plan.length-folders} 個檔案、${folders} 個資料夾。確認後才會執行搬移。`;
-  $('move-preview-list').textContent=plan.map(m=>(m.kind==='folder'?'[資料夾] ':'')+m.source+' → '+m.destination).join('\n');
+  if(window.fileTools)window.fileTools.movePlan(plan);
+  else $('move-preview-list').textContent=plan.map(m=>(m.kind==='folder'?'[資料夾] ':'')+m.source+' → '+m.destination).join('\n');
  }
  async function refreshSources(){
   if(busy||previewing)return;
@@ -69,6 +72,7 @@
   callbacks=config;
   const drop=window.studioFileDrop;
   drop?.bind('btn-move-folders',chooseSources,()=>!$('btn-move-folders').disabled);
+  if($('file-mode-move'))drop?.bind('file-mode-move',chooseSources,()=>!$('btn-move-folders').disabled);
   drop?.bind('move-target-zone',paths=>choose(false,drop.single(paths)),()=>!$('btn-move-target').disabled);
   drop?.bind('move-source-zone',async dropped=>{
    original=dropped;sourceLabel='拖放來源';$('move-scope').value='selected';await refreshSources();

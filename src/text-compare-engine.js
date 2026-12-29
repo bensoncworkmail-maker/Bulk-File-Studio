@@ -85,13 +85,44 @@ function orderedParts(left,right){
  return edits<=maxEditLength?parts:undefined;
 }
 
-function compare(leftBytes,rightBytes,ignoreEol=false,previewModes,compact=false,lineLimit=50000) {
+
+// Keys are disposable. The renderer receives the original bytes decoded as lines,
+// with original line numbers, even when a presentation filter removes entries.
+function prepareLines(input,options) {
+ if(!options||input.issues?.length)return;
+ const expression=options.exclude;
+ if(expression&& (typeof expression!=='string'||expression.length>160))throw Error('忽略規則過長');
+ const exclude=expression?new RegExp(expression,'u'):null;
+ if(!exclude&&!options.blank&&!options.comment)return;
+ input.numbers=[];
+ input.lines=input.lines.filter((line,i)=>{
+  if(options.blank&&!line.trim()||options.comment&&/^\s*(?:--|#|\/\/)/.test(line)||exclude?.test(line))return false;
+  input.numbers.push(i+1);
+  return true;
+ });
+}
+function key(line,o){
+ if(o.collapse)line=line.replace(/[ \t]+/g,' ');
+ if(o.tab)line=line.replaceAll('\t','    ');
+ if(o.trimStart)line=line.replace(/^[ \t]+/,'');
+ if(o.trimEnd)line=line.replace(/[ \t]+(?=[\r\n]*$)/,'');
+ if(o.space)line=line.replace(/[ \t]+/g,'');
+ return o.fold?line.toLowerCase():line;
+}
+function compare(leftBytes,rightBytes,ignoreEol=false,previewModes,compact=false,lineLimit=50000,options=null) {
  const [left,right]=[leftBytes,rightBytes].map((bytes,index)=>{
   try{return previewModes?preview(bytes,previewModes[index],Array.isArray(lineLimit)?lineLimit[index]:lineLimit):decode(bytes);}
   catch(error){throw Error((index?'右側':'左側')+'：'+error.message);}
  });
+ const largeLines=left.lines.length>50000||right.lines.length>50000;
+ const filtered=options&&Object.values(options).some(Boolean);
+ if(filtered)for(const input of [left,right])prepareLines(input,options);
  const normalizeEol=line=>line.replace(/\r\n?$/,'\n');
  const [leftKeys,rightKeys]=[left,right].map(({lines,issues})=>{
+  if(filtered&&!issues?.length)return lines.map((x,i)=>{
+   if(options.finalEol&&i===lines.length-1)x=x.replace(/(?:\r\n|[\r\n])$/,'');
+   return key(ignoreEol?normalizeEol(x):x,options);
+  });
   if(!issues?.length)return ignoreEol?lines.map(normalizeEol):lines;
   const keys=ignoreEol?lines.map(normalizeEol):lines.slice();
   // Distinct malformed byte sequences can render identically.
@@ -145,7 +176,14 @@ function compare(leftBytes,rightBytes,ignoreEol=false,previewModes,compact=false
   }
  }
  const result={rows,differences,encodings:[left.encoding,right.encoding]};
- if(left.lines.length>50000||right.lines.length>50000){
+ if(filtered){
+  for(const row of rows){
+   if(row[0]&&left.numbers)row[0]=left.numbers[row[0]-1];
+   if(row[2]&&right.numbers)row[2]=right.numbers[row[2]-1];
+  }
+  result.filtered=true;
+ }
+ if(largeLines){
   result.largeLines=true;
   result.readOnly=true;
  }

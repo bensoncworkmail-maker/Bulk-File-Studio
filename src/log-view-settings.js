@@ -35,7 +35,7 @@
   }
 
   form.addEventListener('change',event=>{
-   dirty=true;
+   dirty=true;window.settingsCenter?.pending('log-settings-save',dirty);
    if(event.target===scope)renderTables();
    if(event.target.type==='checkbox'&&tables.contains(event.target)){
     const {checked,value}=event.target;
@@ -56,7 +56,7 @@
    saving=true;form.querySelector('fieldset').disabled=true;
    try{
     const result=await window.desktopAPI.configure({logView});
-    dirty=false;
+    dirty=false;window.settingsCenter?.pending('log-settings-save',dirty);
     sync(result.settings.logView);
     status.textContent='已儲存查看紀錄設定。';
    }catch(error){status.textContent=error.message;}

@@ -16,3 +16,20 @@ test('panel criteria override defaults for one search and allow table/date-only 
  const h=setup(t),state=h.notes.addTemplate(),sheet=state.document.sheets[0];h.notes.saveRecord({sheetId:sheet.id,title:'Panel item',notes:'',tags:[],values:{},fileLinks:[]});h.prefs.globalSearchCriteria={tableMode:'selected',sheetIds:[]};h.controller.open();assert.equal(h.controller.search('Panel',{kind:'records'}).total,0);
  const result=h.controller.search('',{kind:'records',criteria:{tableMode:'selected',sheetIds:[sheet.id]}});assert.equal(result.total,1);assert.equal(h.controller.search('Panel',{kind:'records'}).total,0);assert.deepEqual(h.prefs.globalSearchCriteria.sheetIds,[]);assert.throws(()=>h.controller.search('Panel',{criteria:{modifiedFrom:'2026-11-03',modifiedTo:'2026-11-01'}}),/起日/);
 });
+
+test('FS11/13 floating copy accepts only a matching result, granted field or returned path, never supplied text',async t=>{
+ const h=setup(t),ctl=h.controller;
+ ctl.open();
+ const record={kind:'record',fields:[{value:'02-1234',copy:true},{value:'hidden'}],preview:[{value:'m@example.test',copy:true}],files:[{path:'C:\\demo.txt'}]};
+ ctl.run=()=>({sections:[{kind:'records',items:[record]}]});
+ const {token}=ctl.search('lookup');
+ const invoke=(copy,index)=>ctl.action(token,'records',0,{copy,index,value:'reject'});
+ for(const [key,val] of [['fields','02-1234'],['preview','m@example.test'],['files','C:\\demo.txt']]){
+   await invoke(key,0);assert.deepEqual(h.actions.at(-1),['copy',val]);
+ }
+ for(const [key,i] of [['fields',1],['fields',-1],['preview',1],['files',0.5],['__proto__',0],['notes',0]])await assert.rejects(invoke(key,i));
+ await assert.rejects(ctl.action(token,'records',0,'open'));
+ ctl.invalidate();
+ await assert.rejects(invoke('preview',0));
+ assert.equal(h.actions.length,3);
+});

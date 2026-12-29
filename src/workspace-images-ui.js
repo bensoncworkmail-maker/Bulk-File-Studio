@@ -23,7 +23,15 @@
    next.setAttribute('aria-disabled',String(index===available.length-1));
   }
 
-  function zoom(frames,current){
+  function zoom(frames,current,scan=false){
+   if(api.gallery){
+    const list=frames.filter(f=>f.source),at=list.indexOf(current);
+    if(at<0)return;
+    return api.gallery(list.map(f=>({source:f.source,name:f.name||f.label})),at,scan).catch(error=>{
+     status.textContent=error.message;
+     viewing={frames,current};displayImage();preview.showModal();
+    });
+   }
    viewing={frames,current};
    displayImage();
    preview.showModal();
@@ -109,8 +117,13 @@
    const galleryHost=node('div'),frames=[];
    galleryHost.className='notes-record-images';
    parent.append(galleryHost);
+   galleryHost.openPhoto=(index,scan=false)=>{
+    const frame=frames.find(f=>f.index===index&&f.source);
+    if(!frame)return false;
+    zoom(frames,frame,scan);return true;
+   };
    for(const link of rows){
-    const frame={label:'紀錄圖片 '+(frames.length+1)};
+    const frame={label:'紀錄圖片 '+(frames.length+1),name:link.path.split(/[\\/]/).pop(),index:link.index};
     frames.push(frame);
     const button=node('button'),image=node('img');
     button.type='button';
@@ -120,6 +133,7 @@
     image.alt=frame.label;
     button.append(image);
     button.addEventListener('click',()=>zoom(frames,frame));
+    if(api.gallery){button.title=frame.name;button.dataset.fileIndex=link.index;}
     galleryHost.append(button);
     api.recordImage(item.id,link.index)
      .then(source=>showFrame(frames,frame,image,button,source)).catch(()=>{});

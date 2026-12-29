@@ -45,3 +45,17 @@ test('independent panel sizes validate, survive normalization and update only th
  const previous=structuredClone(h.settings);h.settings.floatingToolLayout.files.panelSize={width:700,height:750};h.overlay.updateSettings(previous);assert.equal(file.window.bounds.width,700);assert.equal(file.window.bounds.height,750);assert.deepEqual(peer.window.bounds,before);
  h.overlay.control(file,'collapse',true);const old=structuredClone(h.settings);h.settings.floatingToolLayout.files.panelSize={width:800,height:800};h.overlay.updateSettings(old);assert.equal(file.window.bounds.height,80);h.overlay.control(file,'collapse',false);assert.equal(file.window.bounds.height,800);
 });
+
+test('moving a collapsed independent panel remembers the new origin without losing expanded height',t=>{
+ const h=registry();
+ t.after(()=>h.overlay.close());
+ h.overlay.open({kind:'files'});
+ const panel=h.overlay.windows.get('files'),size=panel.window.getNormalBounds();
+ h.overlay.control(panel,'collapse',true);
+ panel.window.setBounds({...panel.window.bounds,x:63,y:85});
+ panel.window.emit('moved');
+ assert.equal(panel.window.bounds.height,80);
+ assert.deepEqual(h.settings.floatingToolLayout.files.bounds,{...size,x:63,y:85});
+ h.overlay.control(panel,'collapse',false);
+ assert.deepEqual(panel.window.bounds,{...size,x:63,y:85,minWidth:320,minHeight:280});
+});

@@ -71,3 +71,20 @@ test('organizing offsets skip the lookahead row and preserve interactive Everyth
  assert.deepEqual(h.bridge.selection(interactive.token,[0]),['C:\\文件\\report.pdf']);
  await assert.rejects(h.bridge.search(input,{publish:false,offset:-1,pageSize:2}),/分頁/);
 });
+test('tracking metadata fallback keeps the requested offset and never replaces an interactive selection',async t=>{
+ const offsets=[];
+ const h=setup(t,{run:(exe,args,options,callback)=>{
+  offsets.push(args[args.indexOf('-o')+1]);
+  setImmediate(()=>{
+   if(args.includes('-export-csv'))return callback(Object.assign(Error('unsupported'),{code:6}));
+   fs.writeFileSync(args[args.indexOf('-export-txt')+1],'C:\\data\\report.pdf\n');
+   callback(null);
+  });return {kill(){}};
+ }});
+ h.bridge.choose(h.file);h.bridge.configure(true,'');
+ const input={type:'file',text:'report'},first=await h.bridge.search(input);
+ const second=await h.bridge.search(input,{publish:false,metadata:true,offset:500});
+ assert.equal(second.metadataUnavailable,true);
+ assert.deepEqual(offsets,['0','500','500']);
+ assert.deepEqual(h.bridge.selection(first.token,[0]),['C:\\data\\report.pdf']);
+});

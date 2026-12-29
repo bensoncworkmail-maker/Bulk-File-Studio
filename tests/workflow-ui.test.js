@@ -78,3 +78,42 @@ test('external parameter form holds the selected snippet and forwards its captur
  assert.equal(args[1],id);assert.equal(args[4],'original-window');
  assert.equal(h.document.getElementById('workflow-tool-dialog').open,false);
 });
+
+test('parameter modal respects field definitions and keeps edits local to each snippet',async()=>{
+ const h=fixture();
+ const data=await h.api.state();
+ const first={
+  ...data.productivity.snippets[0],body:'{{customer}} {{channel}} {{memo}} {{channel}}',
+  defs:{
+   customer:{label:'收件人',value:'Ken'},
+   channel:{label:'聯絡方法',type:'選單',choices:'Email,SMS',value:'SMS'},
+   memo:{label:'附註',type:'多行',optional:true}
+  }
+ };
+ const second={id:crypto.randomUUID(),name:'Other',body:'{{customer}}'};
+ h.set({productivity:{...data.productivity,snippets:[first,second]}});
+ await h.window.workflowHub.open('snippets');
+ assert.equal(h.control('收件人').value,'Ken');
+ assert.equal(h.control('聯絡方法').tagName,'SELECT');
+ assert.equal(h.control('附註').tagName,'TEXTAREA');
+ assert.equal(h.control('附註').required,false);
+ assert.equal(h.hub.querySelectorAll('.workflow-snippet-fields')[0].querySelectorAll('select').length,1);
+ const old=h.control('收件人'),switcher=h.control('常用文字片段');
+ old.value='Alice';await old.dispatch('input');
+ switcher.value=second.id;await switcher.dispatch('change');
+ assert.equal(h.control('客戶／稱呼').value,'');
+ switcher.value=first.id;await switcher.dispatch('change');
+ assert.equal(h.control('收件人').value,'Alice');
+});
+test('parameter preview rejects whitespace and discards a late result after edits',async()=>{
+ const h=fixture();let finish;
+ h.api.snippet=()=>new Promise(resolve=>{finish=resolve;});
+ await h.window.workflowHub.open('snippets');
+ const customer=h.control('客戶／稱呼');
+ customer.value='   ';await h.click('預覽內容');assert.equal(finish,undefined);
+ customer.value='Before';const pending=h.click('預覽內容');await flush();
+ customer.value='After';await customer.dispatch('input');
+ finish({text:'Before'});await pending;
+ assert.equal(h.hub.querySelector('textarea').value,'');
+ assert.equal(h.hub.querySelectorAll('button').find(row=>row.textContent==='複製內容').disabled,true);
+});

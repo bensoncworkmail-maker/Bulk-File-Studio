@@ -21,7 +21,11 @@ test('preview and commit errors preserve field input, release the loading state 
  const h=await harness(base);h.failPreview(true);await h.$('capture-form').dispatch('submit',{preventDefault(){}});assert.equal(h.$('capture-text').value,base.text);assert.equal(h.$('capture-check').disabled,false);assert.equal(h.$('capture-spinner').hidden,true);assert.match(h.$('capture-status').textContent,/欄位無效/);h.failPreview(false);await h.$('capture-form').dispatch('submit',{preventDefault(){}});h.failCommit(true);await h.$('capture-confirm').dispatch('click');assert.match(h.$('capture-status').textContent,/目標已變更/);assert.equal(h.$('capture-confirm').disabled,true);assert.equal(h.$('capture-close').disabled,false);assert.equal(h.$('capture-text').value,base.text);await h.$('capture-close').dispatch('click');assert.equal(h.calls.at(-1)[0],'close');
 });
 test('capture preload exposes only fixed capture operations with no generic IPC or filesystem capability',()=>{
- const exposed={},calls=[];vm.runInNewContext(fs.readFileSync(require.resolve('../src/floating-capture-preload'),'utf8'),{require:name=>{assert.equal(name,'electron');return {contextBridge:{exposeInMainWorld:(name,value)=>exposed[name]=value},ipcRenderer:{invoke:(...args)=>calls.push(args)}};}});assert.deepEqual(Object.keys(exposed),['captureAPI','diagnosticsAPI']);assert.deepEqual(Object.keys(exposed.captureAPI),['get','onChoicesChanged','preview','save','choose','pathForFile','addAttachments','clearAttachments','commit','close']);assert.deepEqual(Object.keys(exposed.diagnosticsAPI),['report']);exposed.captureAPI.commit('token');assert.deepEqual(calls,[['floating-capture-commit','token']]);
+ const exposed={},calls=[];vm.runInNewContext(fs.readFileSync(require.resolve('../src/floating-capture-preload'),'utf8'),{require:name=>{assert.equal(name,'electron');return {contextBridge:{exposeInMainWorld:(name,value)=>exposed[name]=value},ipcRenderer:{invoke:(...args)=>calls.push(args)}};}});assert.deepEqual(Object.keys(exposed),['captureAPI','diagnosticsAPI','studioResize']);assert.deepEqual(Object.keys(exposed.captureAPI),['get','onChoicesChanged','preview','save','choose','pathForFile','addAttachments','clearAttachments','commit','close']);assert.deepEqual(Object.keys(exposed.diagnosticsAPI),['report']);exposed.captureAPI.commit('token');assert.deepEqual(calls,[['floating-capture-commit','token']]);
+ assert.deepEqual(Object.keys(exposed.studioResize),['adjust']);
+ assert.ok(Object.isFrozen(exposed.studioResize));
+ exposed.studioResize.adjust(8,-40,'untrusted-channel');
+ assert.deepEqual(calls.at(-1),['studio-resize-window',8,-40]);
 });
 
 test('save and add keeps the selected parent and fields, clears name and notes, and requires a fresh preview',async()=>{const data={...base,kind:'new-record',sheet:{name:'合約',fields:[{id:'parent',label:'相關客戶',type:'relation',options:[]},{id:'date',label:'開始日期',type:'date',options:[]}]},relations:{parent:[{id:'master',title:'Acme'}]},parentId:'parent',masterId:'master',paths:[]},h=await harness(data);h.$('capture-title').value='First';h.$('capture-notes').value='Clear me';const fields=h.$('capture-fields').querySelectorAll('input,select,textarea');fields[1].value='2026-11-02';await h.$('capture-form').dispatch('submit');await h.$('capture-save-add').dispatch('click');assert.equal(h.calls.filter(call=>call[0]==='commit').length,1);assert.equal(h.$('capture-title').value,'');assert.equal(h.$('capture-notes').value,'');assert.equal(fields[0].value,'master');assert.equal(fields[1].value,'2026-11-02');assert.equal(h.$('capture-confirm').disabled,false);assert.equal(h.$('capture-title').disabled,false);h.$('capture-title').value='Second';await h.$('capture-form').dispatch('submit');await h.$('capture-confirm').dispatch('click');assert.equal(h.calls.filter(call=>call[0]==='commit').length,2);});
@@ -61,4 +65,20 @@ test('long-text fields render with native readonly textarea type and preserve mu
 test('continuous long-text entry keeps values when requested and restores its default when retention is disabled',async()=>{
  const initial='預設\n說明',h=await harness({...base,kind:'new-record',sheet:{name:'紀錄',fields:[{id:'detail',label:'詳細內容',type:'longtext',options:[]}]},form:{defaults:{detail:initial}},relations:{},paths:[]}),text=h.$('capture-fields').querySelector('textarea');
  assert.ok(text);h.$('capture-title').value='第一筆';text.value='保留的多行\n內容';await h.$('capture-save-add').dispatch('click');assert.equal(text.value,'保留的多行\n內容');assert.equal(text.disabled,false);h.$('capture-keep-values').checked=false;h.$('capture-title').value='第二筆';await h.$('capture-save-add').dispatch('click');assert.equal(text.value,initial);assert.equal(h.calls.filter(call=>call[0]==='commit').length,2);assert.equal(h.$('capture-title').value,'');
+});
+
+test('searching choices keeps the preview and composition or repeat cannot commit it',async()=>{
+ const { $,calls }=await harness(base);
+ const form=$('capture-form');
+ await form.dispatch('submit');
+ for(const id of ['capture-favorite-search','capture-tag-search','capture-keep-values']){
+  await form.dispatch('input',{target:$(id)});
+  await form.dispatch('change',{target:$(id)});
+  assert.equal($('capture-confirm').disabled,false);
+ }
+ const before=calls.length;
+ for(const flag of ['repeat','isComposing'])await form.dispatch('keydown',{key:'Enter',ctrlKey:true,[flag]:true});
+ assert.equal(calls.length,before);
+ await form.dispatch('input',{target:$('capture-tags')});
+ assert.equal($('capture-confirm').disabled,true);
 });

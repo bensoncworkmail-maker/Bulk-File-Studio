@@ -14,7 +14,7 @@
   'prompt-builder':'編輯開發提示詞、管理範本與交付指令',
   zip:'比較、建立與批次解壓 ZIP',
   'text-compare':'資料夾／檔案、ZIP 更新及文字差異比較',
-  rename:'批次改名與搬移檔案',
+  rename:'批次改名、搬移檔案與整理規則',
   search:'搜尋紀錄、收藏和檔案位置',
   ...Object.fromEntries(toolbox.primary.map(item=>[item.id,item.hint]))
  });

@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('node:fs'),crypto=require('node:crypto');
+const fs=require('./physical-fs'),crypto=require('node:crypto');
 // Callers validate the path and file identity around this bounded stream.
 module.exports=async function hashContents(file,check,max){
  const hash=crypto.createHash('sha256');let size=0;

@@ -283,6 +283,9 @@ test('standalone merge copies the reviewed snapshot, saves new UTF-8 files and p
  await h.invoke('text-compare-drop',['local-1','local-2'],[left,right]);
  const start=await h.invoke('text-compare-review-start',['local-1','local-2']);
  assert.deepEqual(start.destinations,[left,right]);
+ const inspect=sources=>h.invoke('text-compare-run',sources,false,undefined,true,null,true);
+ await assert.rejects(inspect(['local-1','local-2']),/只接受兩份文字/);
+ assert.deepEqual((await inspect([{text:'first'},{text:'second'}])).differences,[0]);
  const output=(action,request={choices:['both']})=>h.invoke('text-compare-review-output',start.token,action,request);
  await assert.rejects(output('copy',{choices:[null]}),/所有差異/);
  assert.deepEqual(await output('copy'),{copied:true});
@@ -774,6 +777,12 @@ test('virtual text scrolling keeps the actual bottom after mixed-height row meas
  const rows=Array.from({length:200},(_,index)=>[index+1,'short',index+1,'short']);
  const scroll=window.textCompareScroll.create({viewport,body,createFold:()=>{throw Error('unexpected fold');},createRow:(_,index)=>{const row=document.createElement('tr');row.actualHeight=index>180?100:24;row.getBoundingClientRect=()=>({height:row.actualHeight});return row;}});
  scroll.set(rows,rows.map((_,i)=>i),{...view.normalize(),wrap:true});
+ scroll.jump(61);
+ const aligned=viewport.scrollTop;
+ scroll.jump(61,false,true);
+ assert.ok(viewport.scrollTop<aligned-20&&viewport.scrollTop>aligned-60,'context leaves lines above the target');
+ scroll.jump(0,false,true);
+ assert.equal(viewport.scrollTop,0);
  viewport.scrollTop=viewport.scrollHeight;await viewport.dispatch('scroll');
  assert.ok(viewport.scrollHeight-viewport.clientHeight-viewport.scrollTop<=2);
  assert.ok(body.children.some(row=>row.getAttribute('aria-rowindex')==='201'));
@@ -1081,4 +1090,17 @@ test('three-way UI suggests independent changes and requires resolution before p
  assert.equal($('review-preview').disabled,false);
  await $('review-preview').dispatch('click');
  assert.equal($('review-text').value,'L\ncommon\n自訂\n');
+});
+
+test('filtered comparison cannot enter an editor through Ctrl+E, line number or button',async()=>{
+ const document=documentFromHTML(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'));
+ const $=name=>document.getElementById('text-compare-'+name);
+ mount(document,{textCompareAPI:{compare:async()=>compare('x\n\nkeep','y\nkeep',false,undefined,false,50000,{blank:true})}});
+ for(const side of ['left','right'])await $('paste-mode-'+side).dispatch('click');
+ await $('run').dispatch('click');
+ assert.equal($('edit').disabled,true);
+ await $('row-0').children[0].dispatch('dblclick');
+ assert.equal($('editor').hidden,true);
+ await $('page').dispatch('keydown',{key:'e',ctrlKey:true});
+ assert.equal($('editor').hidden,true);
 });

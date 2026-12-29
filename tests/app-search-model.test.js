@@ -49,3 +49,47 @@ test('parent lookups honor excluded content and ignore recycled masters',t=>{
  const parent=h.store.get().document.records.find(record=>record.id===h.acme);h.store.trash('record',parent.id,parent.version);
  assert.equal(h.run('ParentPrivateNote',{criteria,includeRelated:true}).total,0);
 });
+
+test('overview is opt-in, bounded to the current page and uses live, in-scope references',t=>{
+ const f=fixture(t);
+ const basic=f.run('Alice');assert.equal(basic.sheets,undefined);
+ assert.equal(section(basic,'records').items[0].fields,undefined);
+ const enhanced=f.run('Alice',{overview:true});
+ const contact=section(enhanced,'records').items.find(r=>r.id===f.alice);
+ assert.equal(contact.parents[0].id,f.acme);
+ assert.ok(contact.fields.some(pair=>pair.value==='001234'));
+ assert.equal(enhanced.sheets.length,f.store.get().document.sheets.length);
+ f.store.change(doc=>{doc.records.find(r=>r.id===f.acme).notes='parent-only-keyword';});
+ const narrowed=f.run('parent-only-keyword',{overview:true,criteria:{tableMode:'selected',sheetIds:[f.contacts.id]}});
+ const only=section(narrowed,'records').items;
+ assert.deepEqual(only.map(r=>r.id),[f.alice]);assert.equal(only[0].match,'主紀錄欄位符合');
+ assert.deepEqual(only[0].parents,[]);
+ const doc=section(f.run('Document A',{overview:true}),'records').items.find(r=>r.id===f.docA);
+ assert.equal(doc.files[0].favoriteId,undefined);assert.equal(doc.files[0].pending,true);
+ const excluded=section(f.run('Document A',{overview:true,criteria:{includePaths:false}}),'records').items.find(r=>r.id===f.docA);
+ assert.deepEqual(excluded.files,[]);
+});
+test('sort is within the entire category before independent pages and is stable on unknown values',t=>{
+ const f=fixture(t);
+ const transient={sources:Array.from({length:57},(_,i)=>'/a/'+(57-i)+'.txt')};
+ const page=(sort,offset)=>section(f.run('txt',{limit:25,sort,offsets:{sources:offset},overview:true},{transient}),'sources');
+ assert.equal(page('az',0).items[0].title,'/a/1.txt');
+ assert.equal(page('az',25).items[0].title,'/a/26.txt');
+ assert.equal(page('za',25).items.at(-1).title,'/a/8.txt');
+ assert.equal(page('az',900).items.length,7);
+ assert.deepEqual(page('recent',0),page('unknown',0));
+ const favorites=['2025-01-01','2025-04-01','2025-02-01'].map((updatedAt,id)=>({...f.favorite,id:'fav'+id,updatedAt}));
+ assert.deepEqual(section(f.run('Shared',{sort:'recent',overview:true},{favorites}),'favorites').items.map(t=>t.id),['fav1','fav2','fav0']);
+});
+test('favorite search cannot substitute a changed path before or during verification',async()=>{
+ const {openFavorite}=require('../src/favorites-network');
+ let calls=0;
+ const shell={openPath(){calls++;},showItemInFolder(){calls++;}};
+ for(const action of ['open','show']){
+  for(const changed of [true,false]){
+   const favorites={get:(_,ready)=>({path:changed||ready?__filename:__dirname})};
+   await assert.rejects(openFavorite({id:'item',expectedPath:__dirname,action,shell,favorites}),/收藏位置已變更/);
+  }
+ }
+ assert.equal(calls,0);
+});

@@ -145,7 +145,7 @@ test('draft sticker saves inline after typing, flushes on blur, and preserves te
  const document=documentFromHTML(fs.readFileSync(require.resolve('../src/log-sticker.html'),'utf8'));
  const $=id=>document.getElementById(id),full='完整正文'.repeat(3500),calls=[];
  const idle=()=>new Promise(setImmediate);
- let update,runTimer,version=3;
+ let update,runTimer,fade,version=3;
  let latest={kind:'draft',heading:'草稿',title:'草稿',notes:'清單項目',fields:[],links:[],draft:{body:full,version,maxLength:null}};
  const window={confirm:()=>true,logSticker:{
   get:async()=>latest,readDraft:async()=>latest.draft,onChanged:callback=>update=callback,onError(){},
@@ -156,7 +156,7 @@ test('draft sticker saves inline after typing, flushes on blur, and preserves te
   }
  }};
  vm.runInNewContext(fs.readFileSync(require.resolve('../src/log-sticker-ui'),'utf8'),{
-  window,document,setTimeout:task=>{runTimer=task;return 1;},clearTimeout:()=>{runTimer=null;}
+  window,document,setTimeout:(task,ms)=>{if(ms===1700){fade=task;return 2;}runTimer=task;return 1;},clearTimeout:id=>{if(id===2)fade=null;else if(id===1)runTimer=null;}
  });
  await idle();
  assert.equal($('edit-draft'),null);
@@ -187,6 +187,7 @@ test('draft sticker saves inline after typing, flushes on blur, and preserves te
  assert.equal(runTimer,null);
  assert.equal(body.value,'新內容');
  assert.equal($('draft-status').textContent,'已自動儲存');
+ assert.ok($('draft-bar').classList.contains('active'));fade();assert.ok(!$('draft-bar').classList.contains('active'));
  assert.equal($('notes').textContent,'清單項目');
 });
 
@@ -328,4 +329,116 @@ test('sticker attachment visibility and compact icons keep menu access and leave
  update({...hybrid,links:data.links.slice(1)});
  assert.equal($('image-previews').hidden,true);
  assert.equal($('attachment-icons').children.length,1);
+});
+
+test('desktop attachment filtering keeps original index, revision, location and hidden columns private',async()=>{
+ const document=documentFromHTML(fs.readFileSync(require.resolve('../src/log-sticker.html'),'utf8'));
+ const $=id=>document.getElementById(id);
+ const links=[{kind:'url',label:'project'},...Array.from({length:4},(_,i)=>({kind:'file',label:'sample-'+i,location:'hidden-path',ref:50+i}))];
+ let keyboard;
+ document.addEventListener=(event,fn)=>{if(event==='keydown')keyboard=fn;};
+ const data={design:'v2211',heading:'工作',title:'核對',links,version:9,notes:'',fields:[],showAttachmentLocation:false,showAttachmentName:true};
+ const calls=[];
+ let render;
+ const window={logSticker:{get:async()=>data,onChanged:f=>render=f,onError(){},openLink:async(...args)=>calls.push(args)}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../src/log-sticker-ui'),'utf8'),{window,document,setTimeout,clearTimeout});
+ await Promise.resolve();
+ const search=$('attachment-search');
+ assert.equal($('attachment-tools').hidden,false);
+ search.value='hidden-path';
+ await search.dispatch('input');
+ assert.equal($('attachment-empty').hidden,false);
+ search.value='SAMPLE-3';
+ await search.dispatch('input');
+ assert.equal($('attachment-matches').textContent,'1 / 4');
+ const rows=$('attachment-rows').children;
+ assert.ok(rows[0].hidden&&!rows[3].hidden);
+ await rows[3].querySelector('button').dispatch('click',{detail:0});
+ assert.deepEqual(calls,[[4,53,'open','hidden-path']]);
+ assert.equal($('links').children.length,1);
+ render({...data,attachmentView:'icons'});
+ assert.ok($('attachment-icons').children[0].hidden);
+ await search.dispatch('keydown',{key:'Escape'});
+ assert.equal($('attachment-matches').textContent,'4 / 4');
+ render({...data,design:'improved'});
+ assert.equal($('attachment-tools').hidden,true);
+ keyboard({ctrlKey:true,key:'f',preventDefault(){}});
+ assert.equal($('attachment-tools').hidden,false);
+ await search.dispatch('keydown',{key:'Escape'});
+ assert.equal($('attachment-tools').hidden,true);
+ render({...data,design:'improved',links:[...links,...links.slice(1)]});
+ assert.equal($('attachment-tools').hidden,true);
+ assert.equal($('find-files'),null);
+ keyboard({ctrlKey:true,key:'f',preventDefault(){}});
+ assert.equal($('attachment-tools').hidden,false);
+ assert.equal($('attachment-matches').textContent,'8 / 8');
+ await search.dispatch('keydown',{key:'Escape'});
+ assert.equal($('attachment-tools').hidden,true);
+ render({...data,showAttachmentName:false});
+ assert.equal($('attachment-tools').hidden,true);
+});
+
+test('UC01–40 attachment-only content uses one interactive preview, searchable display names and fresh refs',async()=>{
+ const document=documentFromHTML(fs.readFileSync(require.resolve('../src/log-sticker.html'),'utf8'));
+ const $=id=>document.getElementById(id);
+ const image={kind:'draft-file',label:'aaabbbcc-ab12-4182-8420-bca32151ab32-000002.png',image:true,location:'not searchable',ref:'old'};
+ const data={design:'improved',heading:'草稿筆記 · 簡報',title:'簡報',draft:{version:1,body:''},fields:[],notes:'',visit:'開啟草稿',
+  showAttachmentName:true,showAttachmentLocation:false,attachmentView:'icons-preview',openClick:'single',
+  links:[image,{kind:'draft-file',label:'附件資料夾',location:'not searchable',type:'folder',ref:'dir'}]};
+ let render;
+ const calls=[];
+ const window={logSticker:{get:async()=>data,onChanged:f=>render=f,onError(){},openLink:async(...args)=>{
+  calls.push(args);
+  if(args[2]==='preview')throw Error('missing');
+ }}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../src/log-sticker-ui'),'utf8'),{window,document,setTimeout,clearTimeout});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal($('title').hidden,true);
+ assert.equal($('draft-body').hidden,true);
+ assert.equal($('content-source'),null);
+ assert.equal($('attachment-icons').children.length,1);
+ const figure=$('image-previews').children[0];
+ assert.equal(figure.children[0].disabled,true);
+ assert.equal(figure.children[1].textContent,'貼上的圖片 2.png');
+ assert.equal(figure.textContent.includes('not searchable'),false);
+ render({...data,links:[{...image,ref:'current'},data.links[1]]});
+ await figure.children[1].dispatch('click',{detail:0});
+ assert.deepEqual(calls.at(-1),[0,'current','open','not searchable']);
+ const search=$('attachment-search');
+ for(const [value,expected] of [['not searchable','0 / 2'],['aaabbbcc','0 / 2'],['圖片 2','1 / 2']]){
+  search.value=value;await search.dispatch('input');
+  assert.equal($('attachment-matches').textContent,expected);
+ }
+ await search.dispatch('keydown',{key:'Escape'});
+ render({...data,attachmentView:'icons'});
+ assert.equal($('image-previews').hidden,true);
+ assert.equal($('attachment-icons').children.length,2);
+ render({...data,design:'legacy'});
+ assert.equal($('draft-body').hidden,false);
+ assert.equal($('attachment-icons').children.length,2);
+ assert.equal($('content-actions').hidden,true);
+});
+test('UC41–50 URL reader uses validated offsets, never sends arbitrary text and keeps raw editing',async()=>{
+ const document=documentFromHTML(fs.readFileSync(require.resolve('../src/log-sticker.html'),'utf8'));
+ const $=id=>document.getElementById(id);
+ const body='https://example.com/a?x=2&b=3\nhttps://example.org/b';
+ const data={design:'improved',heading:'網址',title:'網址',draft:{version:5,body},notes:'',fields:[],links:[]};
+ const calls=[];let render;
+ const window={webLinkModel:require('../src/web-link-model'),logSticker:{get:async()=>data,onChanged:f=>render=f,onError(){},
+  draftLink:async(...args)=>calls.push(args)}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../src/log-sticker-ui'),'utf8'),{window,document,setTimeout,clearTimeout,URL});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal($('draft-reader').hidden,false);
+ const buttons=$('draft-reader').querySelectorAll('button');
+ assert.equal(buttons.length,4);
+ assert.equal(buttons[0].title,'https://example.com/a?x=2&b=3');
+ await buttons[2].dispatch('click');
+ assert.deepEqual(calls,[[5,1,'open',undefined]]);
+ await $('draft-mode').dispatch('click');
+ assert.equal($('draft-body').value,body);
+ assert.equal($('draft-reader').hidden,true);
+ render({...data,draft:{version:6,body:'javascript:fake\nhttps://user:pass@example.org'}});
+ assert.equal($('draft-reader').hidden,true);
+ assert.equal($('draft-body').hidden,false);
+ assert.equal(calls.length,1);
 });

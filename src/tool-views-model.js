@@ -13,6 +13,20 @@ function configuration(input={}){
  return {kind,sheetId,scope:input.scope==='master'?'master':'all',query:P.text(input.query||'',256,'搜尋')};
 }
 
+// Only carry navigation state into the main renderer. Its own calendar permissions and scope still apply.
+function planningTarget(filters){
+ if(!filters||!['calendar','list','board'].includes(filters.mode))throw Error('檢視無效');
+ const mode=filters.mode,query=P.text(filters.query||'',256,'搜尋');
+ if(mode!=='board'){
+  const day=filters.day;
+  if(typeof day!=='string'||!/^\d{4}-\d\d-\d\d$/.test(day)||day.startsWith('0000')||!Number.isFinite(Date.parse(day))||new Date(day).toISOString().slice(0,10)!==day)throw Error('日期無效');
+  return {mode,query,day};
+ }
+ const {sheetId='',stateField=''}=filters;
+ for(const id of [sheetId,stateField])if(typeof id!=='string'||id&&!M.ID.test(id))throw Error('表格或狀態欄位無效');
+ return {mode,query,sheetId,stateField,stateValue:filters.unsetOnly===true?'':filters.value?P.text(filters.value,256,'狀態'):null};
+}
+
 function snippetRows(snippets,query,category){
  const folded=P.text(query,256,'搜尋').toLocaleLowerCase();
  return snippets.filter(item=>(!category||item.category===category)&&
@@ -42,7 +56,7 @@ function viewData(doc,reminders,snippets,config,filters={},logView,logPins){
    const stateFields=table?.fields.filter(field=>field.type==='select')||[];
    const state=stateFields.find(field=>field.id===filters.stateField)||stateFields[0];
    const columns=state?P.board(doc,table.id,state.id):[];
-   const rows=columns.filter(column=>!filters.value||column.value===filters.value).flatMap(column=>
+   const rows=columns.filter(column=>filters.unsetOnly===true?!column.value:!filters.value||column.value===filters.value).flatMap(column=>
     column.records.filter(record=>(record.title+' '+record.notes+' '+masterLabel(record)).toLocaleLowerCase().includes(query))
      .map(record=>({id:record.id,title:record.title,group:column.label,detail:[table.name,masterLabel(record)].filter(Boolean).join(' · '),summary:record.notes.slice(0,180)})));
    return {...paginate(rows),tables:tables.map(({id,name})=>({id,name})),sheetId:table?.id,
@@ -50,9 +64,12 @@ function viewData(doc,reminders,snippets,config,filters={},logView,logPins){
   }
   const month=filters.month||new Date().toLocaleDateString('sv-SE').slice(0,7);
   const byId=new Map(records.map(record=>[record.id,record]));
+  const schedule=new Map(reminders.map(item=>[item.id,item]));
   const rows=P.agenda(doc,reminders,month)
    .filter(event=>[event.title,event.sheet,event.label,event.master,event.itemLabel,byId.get(event.recordId)?.notes].some(value=>value?.toLocaleLowerCase().includes(query)))
-   .map(event=>({id:event.recordId||event.reminderId,title:event.itemLabel||event.title,group:event.date,detail:[event.sheet,event.master,event.itemLabel&&event.title,event.label].filter(Boolean).join(' · '),eventKind:event.kind}));
+   .map(event=>({id:event.recordId||event.reminderId,title:event.itemLabel||event.title,group:event.date,detail:[event.sheet,event.master,event.itemLabel&&event.title,event.label].filter(Boolean).join(' · '),eventKind:event.kind,
+    ...(event.reminderId?{at:event.at,reminderId:event.reminderId,status:event.status}:{}),
+    summary:(schedule.get(event.reminderId)?.messageContent||byId.get(event.recordId)?.notes||'').slice(0,220)}));
   if(filters.mode!=='calendar')return paginate(rows);
   const counts={};
   for(const row of rows)counts[row.group]=(counts[row.group]||0)+1;
@@ -102,8 +119,16 @@ function viewData(doc,reminders,snippets,config,filters={},logView,logPins){
  });
  const pinned=logPins&&pinnedRows(doc,records,tables,logPins,filters,settings);
  const {previewLines,showCount,showEmptyPins,showWindowPin}=settings;
+ const groups=new Map(doc.areas.map(group=>[group.id,group]));
+ const amounts=new Map();
+ if(showCount)for(const r of records)amounts.set(r.sheetId,(amounts.get(r.sheetId)||0)+1);
+ const tableInfo=tables.map(({id,name,areaId})=>{
+  const group=groups.get(areaId);
+  return {id,name,areaId,area:group?.name||'未分組',master:group?.masterSheetId===id,
+    ...(showCount?{count:amounts.get(id)||0}:{})};
+ });
  return {...paginate(rows),...(pinned?{pinned,filterError}:{}),sort,layout,presentation:{previewLines,showCount,showEmptyPins,showWindowPin},restricted:!config.sheetId&&settings.scope==='selected',
-  tables:tables.map(({id,name})=>({id,name})),sheetId:table?.id,
+  tables:tableInfo,sheetId:table?.id,followUp:followUp?.label||'',
   masters:masters.map(({id,title})=>({id,title})),masterRequired:Boolean(parent&&config.scope==='master'),
   dateFields:dateFields.map(({id,label})=>({id,label})),
   stateFields:stateFields.map(({id,label})=>({id,label})),states,checkbox:stateField?.type==='checkbox'};
@@ -133,7 +158,7 @@ function pinnedRows(doc,records,tables,ids,filters,settings){
    .filter(field=>field.value);
   const parent=M.parentField(doc,table);
   const context=parent?(record.values[parent.id]||[]).map(id=>byId.get(id)?.title).filter(Boolean).join('、'):'';
-  rows.push({id,title:record.title,sheet:table.name,markers,context,date:logDay(record,explicit,followUp),summary:record.notes.slice(0,800)});
+  rows.push({id,title:record.title,sheet:table.name,markers,context,tags:record.tags.slice(0,3),tagCount:record.tags.length,date:logDay(record,explicit,followUp),summary:record.notes.slice(0,800)});
  }
  return rows;
 }
@@ -151,10 +176,10 @@ function logRecord(doc,config,settings,id){
  return record;
 }
 
-function logDetail(doc,record){
+function logDetail(doc,record,display){
  const sheet=doc.sheets.find(sheet=>sheet.id===record.sheetId);
  return {title:record.title,sheet:sheet.name,updatedAt:record.updatedAt,notes:record.notes,tags:record.tags,
-  fields:sheet.fields.map(field=>({label:field.label,value:logValue(doc,record,field)})).filter(field=>field.value)};
+  ...require('./search-display').project(sheet,display,field=>logValue(doc,record,field),{limit:Infinity})};
 }
 
-module.exports={configuration,viewData,snippetRows,logRecord,logDetail,logValue};
+module.exports={configuration,planningTarget,viewData,snippetRows,logRecord,logDetail,logValue};

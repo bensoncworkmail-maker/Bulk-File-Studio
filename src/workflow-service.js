@@ -16,7 +16,10 @@ class WorkflowService{
   const keys=W.parameters(item.body),fieldIds=keys.filter(key=>key.startsWith('field.')).map(key=>key.slice(6));
   const needsRecord=Boolean(fieldIds.length||keys.includes('record.title')||keys.includes('record.notes'));
   const builtIn=new Set(['today','time','year','month','day','clipboard','record.title','record.notes']);
-  const fields=keys.filter(key=>!builtIn.has(key)&&!key.startsWith('field.')).map(key=>({key,label:key==='customer'?'客戶／稱呼':key}));
+  const fields=keys.filter(key=>!builtIn.has(key)&&!key.startsWith('field.')).map(key=>{
+   const def=item.defs?.[key];
+   return {key,label:def?.label||(key==='customer'?'客戶／稱呼':key),...(def?{def}:{})};
+  });
   if(!needsRecord)return {title:item.name,fields,needsRecord,records:[]};
   const doc=this.notes().get().document;
   const sheets=new Map(doc.sheets.filter(sheet=>!sheet.deletedAt&&fieldIds.every(id=>sheet.fields.some(field=>field.id===id))).map(sheet=>[sheet.id,sheet.name]));

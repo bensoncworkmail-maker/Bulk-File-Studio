@@ -42,16 +42,49 @@
   const actual=node.actual===''?'空白':String(node.actual)+unit;
   parent.append(el('p',(node.matched?'符合 · ':'未符合 · ')+(fields[node.field]||node.field)+' '+(operators[node.op]||node.op)+value+'（檔案實際值 '+actual+'）'));
  }
+ function suggestTemplate(parent){
+  if(!snippetOptions.modal||snippetOptions.external||document.documentElement?.dataset.toolDesign!=='improved')return;
+  const note=el('div',undefined,'workflow-example');
+  note.append(el('span','在片段內加入 {{customer}}，即可填寫客戶名稱。'));
+  if(window.snippetWorkspace?.canCreateTemplate?.()){
+   button('用範例新增片段',()=>{
+    if(!canLeave()||!window.snippetWorkspace.canCreateTemplate())return;
+    modal.close();
+    window.snippetWorkspace.createTemplate();
+   },note,{direct:true});
+  }
+  parent.append(note);
+ }
  function snippets(){
   const items=state.productivity.snippets;
   const selected=items.find(item=>item.id===selectedSnippet);
   if(!items.length||snippetOptions.external&&!selected){
+   if(!items.length)suggestTemplate(body);
    detail(items.length?'原片段已移除，請重新開啟外部選單。':'請先在常用文字片段建立一個範本。');
    return;
   }
   const grid=el('div',undefined,'workflow-snippet-grid');body.append(grid);
-  const form=section('選擇範本與資料',grid),result=section('預覽與使用',grid);
-  const picker=select('常用文字片段',items,selected?.id||items[0].id,form);
+  const form=section('範本與資料',grid),result=section('代入結果',grid);
+  const compact=snippetOptions.modal&&document.documentElement?.dataset.toolDesign==='improved';
+  const templates=compact?items.filter(row=>W.parameters(row.body||'').length):[];
+  const ids=new Set(templates.map(item=>item.id));
+  const first=selected||templates[0]||items[0];
+  const picker=select('常用文字片段',templates.length?[...templates,...items.filter(row=>!ids.has(row.id))]:items,first.id,form);
+  if(compact&&!snippetOptions.external){
+   if(templates.length&&templates.length<items.length){
+    const toggle=el('label',undefined,'workflow-template-toggle');
+    const filter=el('input');filter.type='checkbox';filter.checked=ids.has(first.id);
+    toggle.append(filter,el('span','僅顯示含參數的片段（'+templates.length+'）'));
+    form.insertBefore(toggle,picker.parentElement);
+    const constrain=()=>{
+     for(const option of picker.options)option.hidden=filter.checked&&!!option.value&&!ids.has(option.value);
+     if(filter.checked&&!ids.has(picker.value)){
+      picker.value=templates[0].id;fields();
+     }
+    };
+    filter.addEventListener('change',constrain);constrain();
+   }else if(!templates.length)suggestTemplate(form);
+  }
   picker.disabled=snippetOptions.external===true;
   const recordFilter=input('篩選工作區紀錄','','search',form);
   recordFilter.placeholder='搜尋表格或紀錄名稱';
@@ -59,19 +92,37 @@
   recordLabel.append(recordText,record);form.append(recordLabel);
   const hints=el('p',undefined,'workflow-hint');form.append(hints);
   const parameters=watch(el('div',undefined,'workflow-snippet-fields'));form.append(parameters);
-  const preview=el('textarea');preview.readOnly=true;preview.rows=10;
+  const preview=el('textarea');preview.readOnly=true;preview.rows=compact?4:10;
   preview.placeholder='按「預覽內容」查看代入後的文字。';
   preview.setAttribute('aria-label','範本預覽');result.append(preview);
-  const cache=Object.create(null);let inputs=[],recordRows=[];
+  const original=disclosure('檢視範本原文',form);
+  const source=el('pre');original.append(source);
+  const note=el('p','','workflow-hint');form.append(note);
+  const count=el('small','','workflow-output-count');result.append(count);
+  form.insertBefore(original,parameters);
+  const recordsByTemplate=new Map(),cache=new Map();let inputs=[],recordRows=[],generation=0;
   const args=()=>Object.fromEntries(inputs.map(([key,input])=>[key,input.value]));
-  const actions=el('div',undefined,'productivity-actions');result.append(actions);
+  const actions=el('div',undefined,'productivity-actions');
+  if(compact){
+   modal.classList.add('parameter-compact');
+   modal.querySelector('.modal-buttons').append(actions);
+   lead.hidden=steps.hidden=true;
+  }else result.append(actions);
   const previewButton=button('預覽內容',async()=>{
-   preview.value=(await api.snippet(picker.value,args(),record.value,false)).text;
+   invalidate();
+   const missing=inputs.find(([,control,required])=>required&&!control.value.trim());
+   if(missing){missing[1].focus();return {notice:'請先填寫必填欄位。'};}
+   const stamp=generation;
+   const value=await api.snippet(picker.value,args(),record.value,false);
+   if(stamp!==generation)return {notice:'欄位已變更，請重新預覽。'};
+   present(value.text);
    copy.disabled=false;if(paste)paste.disabled=false;
-   return {notice:'可複製或貼上預覽內容。'};
+   return {notice:paste?'已產生預覽，可複製或貼上。':'已產生預覽，可複製內容。'};
   },actions);
   const copy=button('複製內容',async()=>{
-   preview.value=(await api.snippet(picker.value,args(),record.value,true)).text;
+   const stamp=generation;
+   const value=await api.snippet(picker.value,args(),record.value,true);
+   if(stamp===generation)present(value.text);
    return {notice:'已複製。'};
   },actions,{primary:true});
   const external=snippetOptions.external,pasteToken=snippetOptions.pasteToken;
@@ -82,7 +133,18 @@
     return value;
    },actions):null;
   if(external)detail(pasteToken?'原視窗的貼上目標保留 60 秒。':'填寫後可複製到剪貼簿。',result);
-  function invalidate(){preview.value='';copy.disabled=true;if(paste)paste.disabled=true;}
+  function present(text){
+   preview.value=text;
+   if(compact)preview.rows=Math.min(9,Math.max(4,text.split(/\r\n?|\n/).length+1));
+   count.textContent=text.length.toLocaleString()+' 字元 · '+text.split(/\r\n?|\n/).length+' 行';
+  }
+  function invalidate(){
+   generation++;
+   if(!busy)message('');
+   if(compact)preview.rows=4;
+   preview.value='';copy.disabled=true;if(paste)paste.disabled=true;
+   count.textContent=compact?'':'填妥後請按「預覽內容」';
+  }
   function syncRecord(){
    previewButton.disabled=!picker.value||record.required&&!record.value;
    invalidate();
@@ -99,11 +161,17 @@
    recordFilter.value='';
    parameters.replaceChildren();inputs=[];
    const item=items.find(row=>row.id===picker.value),keys=W.parameters(item?.body||'');
+   original.open=false;original.hidden=!item;
+   source.textContent=item?.body||'';
+   note.hidden=!keys.includes('clipboard');
+   note.textContent=note.hidden?'':'預覽、複製及貼上時會重新讀取剪貼簿文字。';
+   if(!cache.has(picker.value))cache.set(picker.value,Object.create(null));
+   const values=cache.get(picker.value);
    const requiredFields=keys.filter(key=>key.startsWith('field.')).map(key=>key.slice(6));
    record.required=Boolean(requiredFields.length||keys.includes('record.title')||keys.includes('record.notes'));
    recordLabel.hidden=recordFilter.parentElement.hidden=!record.required;
    recordText.textContent='帶入工作區紀錄';
-   const previous=record.value||ctx().recordId||ctx().masterId;
+   const previous=recordsByTemplate.get(picker.value)??(ctx().recordId||ctx().masterId);
    const eligible=sheets().filter(sheet=>requiredFields.every(id=>sheet.fields.some(field=>field.id===id)));
    const eligibleIds=new Set(eligible.map(sheet=>sheet.id));
    const records=record.required?live().filter(row=>eligibleIds.has(row.sheetId)):[];
@@ -118,17 +186,36 @@
     '找不到含有所需欄位的有效紀錄。可回到常用文字片段檢查欄位變數。';
    const builtIn=new Set(['today','time','year','month','day','clipboard','record.title','record.notes']);
    for(const key of keys.filter(key=>!builtIn.has(key)&&!key.startsWith('field.'))){
-    const field=input(key==='customer'?'客戶／稱呼':key,cache[key]||'','text',parameters);
-    field.addEventListener('input',()=>{cache[key]=field.value;invalidate();});inputs.push([key,field]);
+    const def=Object.hasOwn(item.defs||{},key)?item.defs[key]:null;
+    const label=def?.label||(key==='customer'?'客戶／稱呼':key);
+    const value=values[key]??def?.value??'';
+    const choices=def?.type==='是／否'?['是','否']:def?.type==='選單'?(def.choices||'').split(',').filter(Boolean):null;
+    const type=({'日期':'date','數值':'number','多行':'textarea'})[def?.type]||'text';
+    const field=choices?select(label,choices.map(id=>({id,name:id})),value,parameters):input(label,value,type,parameters);
+    if(type==='number')field.step='any';
+    if(!choices)field.maxLength=20000;
+    field.required=!def?.optional;
+    field.setAttribute('aria-required',String(field.required));
+    field.addEventListener('input',()=>{values[key]=field.value;invalidate();});inputs.push([key,field,field.required]);
    }
-   if(!inputs.length)detail(record.required?'選好紀錄後即可預覽。':'可直接預覽，日期等內建值會自動填入。',parameters);
+   if(compact&&!keys.length){
+    detail('這是一般片段，可直接預覽原文。',parameters);
+   }else if(!inputs.length)detail(record.required?'選好紀錄後即可預覽。':'可直接預覽，日期等內建值會自動填入。',parameters);
    syncRecord();
   }
-  picker.addEventListener('change',fields);recordFilter.addEventListener('input',()=>filterRecords());record.addEventListener('change',syncRecord);fields();
+  picker.addEventListener('change',fields);recordFilter.addEventListener('input',()=>filterRecords());record.addEventListener('change',()=>{recordsByTemplate.set(picker.value,record.value);syncRecord();});
+  previewButton.title='預覽內容（Ctrl+Enter）';
+  grid.addEventListener('keydown',event=>{
+   if(event.isComposing||event.defaultPrevented||!event.ctrlKey||event.key!=='Enter')return;
+   event.preventDefault();event.stopPropagation();if(!busy)previewButton.click();
+  });
+  fields();
  }
  function rules(){
   const fromOrganizer=window.productivityUI.ruleSources?.();
   const tools=section('比對來源');
+  tools.classList.add('ft-compare-source');
+  button('返回整理預覽',()=>window.productivityUI.openSection('rules'),tools,{direct:true});
   const actions=el('div',undefined,'organize-toolbar');tools.append(actions);
   detail('同一檔案符合多條規則，而且目的地不同時，會標記為衝突。每次最多比對 1,000 個檔案，資料夾只掃描第一層。',tools);
   const root=section('比對結果'),metrics=el('p',undefined,'workflow-hint'),list=el('div'),inspect=el('div');
@@ -140,6 +227,9 @@
   ],'all',filters);
   const paging=el('div',undefined,'organize-toolbar'),pageLabel=el('span');
   pageLabel.setAttribute('role','status');
+  root.classList.add('ft-compare-results');list.classList.add('ft-compare-list');inspect.classList.add('ft-compare-inspect');
+  const query=input('搜尋來源檔名或路徑','','search',filters);
+  query.addEventListener('input',()=>{if(result){page=0;paint();}});
   root.append(metrics,filters,list,paging,inspect);root.hidden=true;
   let result,page=0,viewRevision=0;
   const previous=button('上一頁',()=>{page--;paint();},paging,{direct:true});
@@ -148,7 +238,8 @@
   const size=25;
   function paint(){
    viewRevision++;
-   const rows=result.rows.filter(row=>({
+   const keyword=query.value.trim().toLocaleLowerCase();
+   const rows=result.rows.filter(row=>(!keyword||[row.source,row.name].some(x=>x?.toLocaleLowerCase().includes(keyword)))&&({
     all:true,conflict:row.conflict,matched:row.matched>0,unmatched:!row.error&&row.matched===0,error:Boolean(row.error)
    }[filter.value]));
    list.replaceChildren();inspect.replaceChildren();
@@ -156,9 +247,13 @@
    for(const row of rows.slice(page*size,(page+1)*size)){
     const line=el('div',undefined,'workflow-row organize-conflict-row');
     const name=el('strong',row.name),resultText=el('span',row.error?'無法比對':row.conflict?'目的地衝突 · '+row.matched+' 條規則':'符合 '+row.matched+' 條規則');
+    line.dataset.state=row.error?'error':row.conflict?'conflict':row.matched?'matched':'none';
     name.title=row.source;line.append(name,resultText);
     if(!row.error){
-     const view=button('查看比對原因',()=>showDetails(row),line);
+     const view=button('查看比對原因',()=>{
+      for(const other of list.querySelectorAll('button'))other.setAttribute('aria-pressed',String(view===other));
+      return showDetails(row);
+     },line);
      view.setAttribute('aria-label','查看 '+row.name+' 的比對原因');
     }
     const location=el('small',row.source+(row.error?' · '+row.error:''));line.append(location);list.append(line);
@@ -186,7 +281,7 @@
   }
   async function scan(input){
    root.hidden=true;viewRevision++;
-   result=await api.rulesPreview(input);page=0;filter.value='all';root.hidden=false;
+   result=await api.rulesPreview(input);page=0;filter.value='all';query.value='';root.hidden=false;
    const rows=result.rows;
    metrics.textContent='共 '+rows.length+' 個檔案 · '+rows.filter(row=>row.conflict).length+' 個目的地衝突 · '+rows.filter(row=>row.error).length+' 個無法比對';
    paint();metrics.tabIndex=-1;metrics.focus();
@@ -208,9 +303,15 @@
   sourceTools(body,{image:true});const root=section('2. 辨識文字'),advanced=disclosure('辨識語言（通常不必設定）',root),language=input('語言代碼（留空使用系統語言）','','text',advanced);detail('例如 zh-Hant。需要已安裝的 Windows OCR 語言元件。',advanced);const recognize=button('辨識圖片',async()=>{ocrResult=await api.ocr(selection.token,language.value);render();return {notice:'辨識完成，請對照原圖校正文字。'};},root,{primary:true});const validImage=selection?.rows.length===1&&/\.(?:png|jpe?g|bmp|gif|webp)$/i.test(selection.rows[0].path);recognize.disabled=!validImage||state.platform!=='win32';if(!validImage)detail('先在上方選擇一張 PNG、JPG、BMP、GIF 或 WebP 圖片，才能開始辨識。',root);if(state.platform!=='win32')detail('此功能需要 Windows 10／11。其他工具仍可正常使用。',root);
   if(ocrResult){const result=watch(section('3. 核對後儲存'));detail('已使用 '+ocrResult.language+' 辨識。金額、日期及名稱請逐項核對。',result);const title=input('草稿標題',ocrResult.title||'圖片文字','text',result),text=input('校正辨識結果',ocrResult.corrected??ocrResult.text,'textarea',result);title.addEventListener('input',()=>ocrResult.title=title.value);text.addEventListener('input',()=>ocrResult.corrected=text.value);button('複製辨識文字',()=>api.ocrCopy(text.value),result);button('校正完成，存成草稿',async()=>{await api.ocrDraft({title:title.value,body:text.value,selectionToken:selection.token,source:'離線 OCR'});return {notice:'已儲存到草稿筆記，可稍後建立工作區紀錄。'};},result,{reload:true,primary:true});button('開啟草稿筆記',()=>go(()=>{if(modal?.open)modal.close();return window.workspaceAPI.openDrafts();}),result,{direct:true});}
  }
- function renderGuide(){const guide=window.workflowGuideModel?.sections[tab];if(!guide)return;const help=el('details',undefined,'workflow-guide');help.append(el('summary','用途、使用情境與操作例子'));for(const [label,key]of [['用途','purpose'],['適用情境','when'],['例子','example']]){const row=el('p');row.append(el('strong',label+'：'),el('span',guide[key]));help.append(row);}const steps=el('ol');for(const step of guide.steps)steps.append(el('li',step));help.append(steps,el('p','結果：'+guide.result),el('p',guide.note,'workflow-guide-note'));body.append(help);}
+ function renderGuide(){const guide=window.workflowGuideModel?.sections[tab];if(!guide)return;const help=el('details',undefined,'workflow-guide');help.append(el('summary',tab==='snippets'&&snippetOptions.modal&&document.documentElement?.dataset.toolDesign==='improved'?'使用說明與範例':'用途、使用情境與操作例子'));for(const [label,key]of [['用途','purpose'],['適用情境','when'],['例子','example']]){const row=el('p');row.append(el('strong',label+'：'),el('span',guide[key]));help.append(row);}const steps=el('ol');for(const step of guide.steps)steps.append(el('li',step));help.append(steps,el('p','結果：'+guide.result),el('p',guide.note,'workflow-guide-note'));body.append(help);}
+ function clearFooter(){
+  if(!modal?.classList.contains('parameter-compact'))return;
+  modal.querySelector('.modal-buttons .productivity-actions')?.remove();
+  modal.classList.remove('parameter-compact');
+ }
  function render(){
   if(!state)return;
+  clearFooter();
   body.replaceChildren();
   const comparing=tab==='rules';
   heading.hidden=lead.hidden=comparing;
@@ -260,7 +361,7 @@
  if(modal){
   function requestClose(event){if(!canLeave()){event.preventDefault();return;}if(event.type==='click')modal.close();}
   modal.addEventListener('cancel',requestClose);
-  modal.addEventListener('close',()=>{active=false;formDirty=false;selection=null;ocrResult=null;body.replaceChildren();});
+  modal.addEventListener('close',()=>{clearFooter();active=false;formDirty=false;selection=null;ocrResult=null;body.replaceChildren();});
   document.getElementById('workflow-tool-close').addEventListener('click',requestClose);
  }
  function open(target='snippets',source){return window.productivityUI.openSection(T.fromWorkflow(target),{source});}

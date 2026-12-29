@@ -203,3 +203,29 @@ test('workspace favorite sort follows the active tag including independent all a
  const stored=require('../src/settings-model').normalize(JSON.parse(JSON.stringify(h.settings))).workspaceFavoriteSorts;
  assert.deepEqual(stored.untagged,{column:'updatedAt',direction:'desc'});
 });
+
+test('FA51–54 overview follows filtered results without treating a preview as batch selection',async t=>{
+ const h=fixture(t);await flush();
+ await find(h.$('workspace-favorite-list'),'Man').dispatch('click');await flush();
+ assert.equal(h.$('workspace-favorite-bulk-remove').disabled,true);
+ const search=h.$('workspace-favorite-search');
+ search.value='St John';await search.dispatch('input');
+ assert.equal(h.$('workspace-favorite-detail').hidden,false);
+ const sort=h.$('workspace-favorite-sort');sort.value='title';await sort.dispatch('change');
+ assert.equal(h.$('workspace-favorite-detail').hidden,false);
+ search.value='no-result-FA53';await search.dispatch('input');
+ assert.equal(h.$('workspace-favorite-detail').hidden,true);
+ search.value='';await search.dispatch('input');
+ assert.equal(h.$('workspace-favorite-detail').hidden,true);
+});
+
+test('FA55 locked overview survives search and closes on unlocking an excluded result',async t=>{
+ const h=fixture(t);await flush();
+ let toggle,pinned;
+ h.window.favoriteLayout={panelState:(open,fixed,fn)=>{toggle=fn;pinned=fixed;},workspaceDetails(){},sync(){},filter:(w,v)=>v,workspace(){},used(){}};
+ await find(h.$('workspace-favorite-list'),'Man').dispatch('click');await flush();
+ toggle();assert.equal(pinned,true);
+ const search=h.$('workspace-favorite-search');search.value='missing-FA55';await search.dispatch('input');
+ assert.match(h.$('workspace-favorite-detail-body').textContent,/不在目前篩選結果/);
+ toggle();assert.equal(h.$('workspace-favorite-detail').hidden,true);
+});

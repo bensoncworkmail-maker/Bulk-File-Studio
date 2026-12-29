@@ -41,13 +41,15 @@ class NotesStore {
   this.db=new DatabaseSync(filename,{allowExtension:false});
   try{
    this.db.exec('PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=3000;');
-   const version=this.db.prepare('PRAGMA user_version').get().user_version;if(version>3)throw new Error('資料工作區來自較新版本，請更新 Studio');
+   const version=this.db.prepare('PRAGMA user_version').get().user_version;if(version>4)throw new Error('資料工作區來自較新版本，請更新 Studio');
+   if(version>=1&&version<=3&&path.basename(filename)==='workspace.sqlite')
+    this.upgradeSnapshot=require('./upgrade-snapshot').snapshot(this.db,filename,version);
    this.db.exec('PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL;');
    this.db.exec('CREATE TABLE IF NOT EXISTS workspace (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, document TEXT NOT NULL); CREATE TABLE IF NOT EXISTS record_history (id TEXT PRIMARY KEY, record_id TEXT NOT NULL, saved_at TEXT NOT NULL, document TEXT NOT NULL); CREATE INDEX IF NOT EXISTS history_by_record ON record_history(record_id,saved_at);');
    this.db.exec('CREATE TABLE IF NOT EXISTS record_history_details (history_id TEXT PRIMARY KEY, metadata TEXT NOT NULL); CREATE TABLE IF NOT EXISTS share_merge_base (profile_id TEXT PRIMARY KEY, data TEXT NOT NULL);');
    this.db.exec('CREATE TABLE IF NOT EXISTS note_drafts (id TEXT PRIMARY KEY, version INTEGER NOT NULL, updated_at TEXT NOT NULL, data TEXT NOT NULL)');
    if(!this.db.prepare('SELECT id FROM workspace WHERE id=1').get()){if(version>=1)throw new Error('工作區主資料遺失，已停止寫入；請保留檔案並使用備份還原');const document={schemaVersion:3,id:crypto.randomUUID(),name:'我的資料工作區',sheets:[],records:[]};this.db.prepare('INSERT INTO workspace VALUES (1,0,?)').run(JSON.stringify(document));}
-   this.get();if(version===1||version===2)this.backup('before-upgrade');this.db.exec('PRAGMA user_version=3;');
+   this.get();if(version===1||version===2)this.backup('before-upgrade');if(version<4)this.db.exec('PRAGMA user_version=4;');
   }catch(error){this.db.close();throw error;}
  }
  close(){this.db.close();}
@@ -89,7 +91,7 @@ class NotesStore {
   const backup=this.backup('before-sheet-change');return this.change(doc=>{Object.assign(doc,pending.document);return {id:pending.result.id,backup,removed:pending.result.removed.length};},pending.revision,{operation:'確認移除欄位（已備份）'});
  }
  draftList(){
-  return this.db.prepare("SELECT id, updated_at AS updatedAt, json_extract(data,'$.title') AS title, substr(CASE WHEN trim(json_extract(data,'$.body'))='' THEN COALESCE(json_extract(data,'$.items[0].label'),'') ELSE json_extract(data,'$.body') END,1,80) AS summary FROM note_drafts ORDER BY updated_at DESC, rowid DESC").all();
+  return this.db.prepare("SELECT id, version, updated_at AS updatedAt, json_extract(data,'$.title') AS title, substr(CASE WHEN trim(json_extract(data,'$.body'))='' THEN COALESCE(json_extract(data,'$.items[0].label'),'') ELSE json_extract(data,'$.body') END,1,80) AS summary FROM note_drafts ORDER BY updated_at DESC, rowid DESC").all();
  }
  draftAttachmentPaths(){
   return this.db.prepare("SELECT json_extract(attachment.value,'$.path') AS path FROM note_drafts, json_each(data,'$.attachments') AS attachment WHERE json_type(attachment.value,'$.path')='text'").all().map(item=>item.path);
@@ -101,10 +103,23 @@ class NotesStore {
   return {id,version:row.version,updatedAt:row.updatedAt,type:'text',items:[],...JSON.parse(row.data)};
  }
  createDraft(){
-  const id=crypto.randomUUID(),now=new Date().toISOString(),data={title:'',body:'',attachments:[]};
+  const id=crypto.randomUUID(),now=new Date().toISOString(),data={title:'',body:'',attachments:[],createdAt:now};
   const insert=this.db.prepare('INSERT INTO note_drafts SELECT ?,1,?,? WHERE (SELECT count(*) FROM note_drafts)<50');
   if(!insert.run(id,now,JSON.stringify(data)).changes)throw new Error('最多保留 50 份草稿，請先送出或刪除一份');
   return this.draft(id);
+ }
+ copyDraftText(title,body,limit){
+  // Create and validate together so a failed copy never leaves a blank draft.
+  this.db.exec('SAVEPOINT sticker_copy');
+  try{
+   const draft=this.createDraft();
+   const saved=this.saveDraft(draft.id,draft.version,{title:(title||'草稿').slice(0,190)+'（正文副本）',body},limit);
+   this.db.exec('RELEASE sticker_copy');
+   return saved;
+  }catch(error){
+   this.db.exec('ROLLBACK TO sticker_copy; RELEASE sticker_copy');
+   throw error;
+  }
  }
  saveDraft(id,version,patch,limit=100000){
   const old=this.draft(id);
@@ -113,10 +128,12 @@ class NotesStore {
   const rows=type==='text'?[]:model.structured.normalize(type,items);
   model.text(title,200,'草稿標題');if(!Number.isSafeInteger(limit)||limit<0||limit>10000000)throw new Error('草稿上限設定無效');if(typeof body!=='string'||body.includes('\0')||limit>0&&body.length>limit&&body.length>old.body.length)throw new Error('草稿內容超過設定上限或格式無效');
   if(old.version!==version)throw new Error('草稿已變更，請重新開啟');
-  if(title===old.title&&body===old.body&&attachments===old.attachments&&type===old.type&&JSON.stringify(rows)===JSON.stringify(old.items))return old;
+  const views=require('./draft-workspace');
+  const layout=patch.layout?views.layout(patch.layout,body,attachments):views.reconcile(old,body,attachments);
+  if(JSON.stringify(layout)===JSON.stringify(old.layout)&&title===old.title&&body===old.body&&attachments===old.attachments&&type===old.type&&JSON.stringify(rows)===JSON.stringify(old.items))return old;
   const now=new Date().toISOString();
   const update=this.db.prepare('UPDATE note_drafts SET version=version+1,updated_at=?,data=? WHERE id=? AND version=?');
-  if(!update.run(now,JSON.stringify({title,body,attachments,type,items:rows}),id,version).changes)throw new Error('草稿已變更，請重新開啟');
+  if(!update.run(now,JSON.stringify({title,body,attachments,type,items:rows,layout,createdAt:old.createdAt||old.updatedAt}),id,version).changes)throw new Error('草稿已變更，請重新開啟');
   return this.draft(id);
  }
  deleteDraft(id,version){
@@ -135,7 +152,7 @@ class NotesStore {
    if(old)doc.records[doc.records.indexOf(old)]=record;else doc.records.push(record);
    if(draft)this.deleteDraft(draft.id,draft.version);if(context.receiptDraftId){this.db.exec('CREATE TABLE IF NOT EXISTS workflow_receipts (draft_id TEXT PRIMARY KEY, record_id TEXT NOT NULL)');this.db.prepare('INSERT INTO workflow_receipts VALUES (?,?)').run(model.id(context.receiptDraftId),record.id);}
    return {id:record.id};
-  },undefined,context);
+  },context.expectedRevision,context);
  }
  batchSheets(entries,revision){if(!Number.isSafeInteger(revision))throw new Error('請重新整理表格選取');return this.change(doc=>{const plan=model.sheetDeletionPlan(doc,entries),now=new Date().toISOString();for(const entry of plan.sheets){const sheet=doc.sheets.find(sheet=>sheet.id===entry.id);sheet.deletedAt=now;sheet.updatedAt=now;sheet.version++;}return {count:plan.sheets.length,records:plan.records};},revision,{operation:'批次回收主表／明細表'});}
 

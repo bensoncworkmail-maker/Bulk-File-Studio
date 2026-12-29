@@ -1,0 +1,37 @@
+<svg class="heroArt" viewBox="0 0 360 162" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="flap" x2=".82" y2="1"><stop stop-color="#C7B5FF"/><stop offset=".46" stop-color="#A18AFA"/><stop offset="1" stop-color="#7953E3"/></linearGradient>
+<linearGradient id="deep" x1=".04" x2=".66" y2=".94"><stop stop-color="#9570F1"/><stop offset="1" stop-color="#5432B5"/></linearGradient>
+<linearGradient id="fpage" x2=".29" y2="1"><stop stop-color="#FFFFFF"/><stop offset=".6" stop-color="#F4F6FF"/><stop offset="1" stop-color="#C3B7F8"/></linearGradient>
+<linearGradient id="shine" x2=".92" y2=".67"><stop stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="blueSheet" x1=".5" x2=".8" y2="1"><stop stop-color="#9FCBFF"/><stop offset="1" stop-color="#7E79EC"/></linearGradient>
+<linearGradient id="gold" x2=".42" y2="1"><stop stop-color="#FFE7A1"/><stop offset=".52" stop-color="#FFC966"/><stop offset="1" stop-color="#FFAB3D"/></linearGradient>
+<radialGradient id="under"><stop stop-color="#8464DC" stop-opacity=".32"/><stop offset="1" stop-color="#B8ACFA" stop-opacity="0"/></radialGradient>
+<path id="twinkle" d="M0-9Q1-1 8 0 1 1 0 9-1 1-8 0-1-1 0-9"/>
+</defs>
+<g opacity=".7"><ellipse cx="185" cy="130" rx="124" ry="24" fill="url(#under)" transform="rotate(-4 185 130)"/>
+<path d="M46 133 274 103M90 149 318 119" stroke="#A99CEF" opacity=".25"/>
+<path d="M28 57c28-15 55 1 45 17-14 20-34-2-6-7 35-7 39 33 69 24M233 93c41 0 53-18 72-49" stroke="#9682F0" stroke-dasharray="3.5 5" stroke-linecap="round" stroke-width="1.5"/></g>
+<g transform="rotate(-7 175 90)"><path d="M90 46q-1-9 8-9h34q4 0 8 4l8 9h84q9 0 10 9l9 63q1 7-10 8l-121 5q-11 0-14-12z" fill="url(#deep)"/>
+<path d="M91 45q0-7 7-7h33q6 0 10 6l6 6" stroke="#C3ACFB" stroke-width="1.6"/>
+<g transform="rotate(-7 173 79)"><rect x="119" y="37" width="94" height="77" rx="5" fill="url(#blueSheet)" stroke="#C6DDFF"/></g>
+<g transform="rotate(12 175 65)"><rect x="161" y="28" width="82" height="78" rx="5" fill="url(#blueSheet)" stroke="#D7E6FF" stroke-width="1.2"/>
+<path d="M231 39v14" stroke="#E0F0FF" stroke-width="3.5" stroke-linecap="round"/></g>
+<g transform="rotate(1 166 58)"><path d="M137 26q0-5 6-5h60l15 15v63h-81Z" fill="#A098DB"/>
+<path d="M137 24q0-5 6-5h60l15 15v62h-81Z" fill="url(#fpage)" stroke="white" stroke-width="1.4"/>
+<path d="M203 19v10q0 6 6 6h9" fill="#DBD6FE"/>
+<path d="M149 35h27" stroke="#8C6FE6" stroke-width="5.6" stroke-linecap="round"/>
+<path d="M149 47h53m-53 9h42" stroke="#CFC5F9" stroke-width="3.7" stroke-linecap="round"/></g>
+<path d="M117 55h56l9 9h42v33H111V61Z" fill="#FCFCFF" stroke="#E4E4FF"/>
+<path d="M107 71q0-8 8-8h52q6 0 10 5l5 5h73q9 0 6 10l-11 42q-1 8-11 8l-124 2q-8 0-8-8z" fill="#7855DC"/>
+<path d="M107 71q0-8 8-8h51q6 0 10 5l5 5h73q9 0 6 10l-12 41q-2 7-10 7l-123 2q-8 0-8-8z" fill="url(#flap)" stroke="#B9A4FF" stroke-width="1.1"/>
+<path d="M108 111V72q0-8 7-8h51q5 0 9 5l5 5h74q7 0 6 7" stroke="url(#shine)" stroke-width="2"/>
+<g stroke="#FFF" stroke-width="2.5" opacity=".93" stroke-linejoin="round" stroke-linecap="round" transform="translate(162 88) skewX(-10) scale(1.33)">
+<path d="M1 6 12 1l11 5-11 5Z M1 12l11 5 11-5M1 18l11 5 11-5"/></g></g>
+<g transform="translate(242 107) rotate(9)"><path d="M1-19Q4-22 7-15L11-8 21-7Q27-6 22 0L16 6l1 12q0 4-5 2L2 15l-9 5q-6 2-5-5l1-9-7-6q-4-6 3-7l9-1Z" fill="#D48838" opacity=".65" transform="translate(-1 2)"/>
+<path d="M1-19Q4-22 7-15L11-8 21-7Q27-6 22 0L16 6l1 12q0 4-5 2L2 15l-9 5q-6 2-5-5l1-9-7-6q-4-6 3-7l9-1Z" fill="url(#gold)" stroke="#FFE6A4" stroke-width="1.4"/></g>
+<g transform="translate(280 24) rotate(-6)">
+<path d="m0 9 49-10-31 24-2 12-6-17Z" fill="#B3A0FE"/><path d="m16 35 7-16 7 6Z" fill="#7755DD"/><path d="m0 9 49-10-35 18Z" fill="#BDAFFF"/><path d="M14 17 49-1 21 20l-5 15Z" fill="#FEFCFF"/><path d="M21 20 49-1 34 30Z" fill="url(#flap)"/></g>
+<use href="#twinkle" transform="translate(82 29)" fill="#AA91FF"/><use href="#twinkle" transform="translate(298 87) scale(.8)" fill="#B19AFD"/><use href="#twinkle" transform="translate(60 107) scale(.75)" fill="#87B8F7"/>
+<circle cx="233" cy="14" r="2.9" fill="#FFA947"/><circle cx="305" cy="119" r="3.5" fill="#98BBFD"/><circle cx="36" cy="87" r="2.5" fill="#CBB7FF"/>
+</svg>

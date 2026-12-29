@@ -57,7 +57,7 @@ test('tool shortcuts and direct navigation open the same independent pages',asyn
  assert.equal(h.$('worksets-page'),null);
  assert.equal(h.failure(),null);
 });
-test('repair UI sends only checked valid rows and invalidates preview when roots change',async()=>{const h=harness();await h.load();h.$('repair-from').value='/old';h.$('repair-to').value='/new';await h.submit('repair-form');const checks=h.$('repair-list').querySelectorAll('input');assert.equal(checks[0].checked,true);assert.equal(checks[1].disabled,true);await h.click('repair-apply');assert.deepEqual(Array.from(h.calls.find(value=>value[0]==='repair')[2]),['a']);await h.submit('repair-form');h.$('repair-to').value='/other';await h.$('repair-to').dispatch('input');assert.equal(h.$('repair-apply').disabled,true);});
+test('repair UI sends only checked valid rows and invalidates preview when roots change',async()=>{const h=harness();await h.load();h.$('repair-from').value='/old';h.$('repair-to').value='/new';await h.submit('repair-form');const checks=h.$('repair-list').querySelectorAll('input');assert.equal(checks[0].checked,false);assert.equal(checks[1].disabled,true);assert.equal(h.$('repair-apply').disabled,true);await h.click('repair-select');assert.equal(checks[0].checked,true);assert.equal(checks[1].checked,false);await h.click('repair-apply');assert.deepEqual(Array.from(h.calls.find(value=>value[0]==='repair')[2]),['a']);await h.submit('repair-form');h.$('repair-to').value='/other';await h.$('repair-to').dispatch('input');assert.equal(h.$('repair-apply').disabled,true);});
 test('backup UI shows restore counts and restores persisted interface settings before reload',async()=>{const h=harness();await h.load();await h.click('backup-create');assert.match(h.$('backup-list').textContent,/new.bfsbackup/);await h.click('backup-import');assert.equal(h.$('backup-preview').hidden,false);assert.match(h.$('backup-counts').textContent,/1 → 3/);h.setRestore({settings:{theme:'light'},shortcuts:{x:'F1'},naming:{presets:[],activeRules:{prefix:'R_'}}});await h.click('backup-restore');assert.equal(JSON.parse(h.storage.get('brs-settings-v1')).theme,'light');assert.equal(JSON.parse(h.storage.get('brs-rules-v1')).prefix,'R_');assert.equal(h.reloaded(),1);assert.equal(h.failure(),null);});
 test('rule editor uses its own prefix field and forwards move target and rename prefix',async()=>{const h=harness();await h.load();await h.click('tab-rules');h.$('rule-name').value='文件';h.$('rule-extensions').value='txt';h.$('organize-prefix').value='P_';h.$('rule-tags').value='文件';await h.submit('rule-form');assert.equal(h.state.data.rules[0].prefix,'P_');assert.equal(h.$('rule-prefix').value,'');await h.click('rule-add-files');await h.listeners['rule-source-drop'](['/data/folder','/data/a.txt']);await tick();assert.match(h.$('rule-source-count').textContent,/2 個位置/);await h.click('rule-preview');assert.equal(h.$('rule-result-table').hidden,false);await h.click('rule-move');const move=h.calls.find(value=>value[0]==='move-ui');assert.equal(move[2].targetFolder,'/new');assert.ok(h.$('rule-rename').disabled);await h.click('rule-preview');await h.click('rule-rename');assert.equal(h.calls.find(value=>value[0]==='rename-ui')[2],'P_');assert.equal(h.failure(),null);});
 test('snippet search combines category and text while preview and copy expand the saved text safely',async()=>{
@@ -191,7 +191,7 @@ test('calendar selection updates the day agenda and clears successful loading fe
  assert.match(calendar.querySelector('.planning-agenda').textContent,/客戶 A/);
  await other.dispatch('click');
  assert.equal(other.getAttribute('aria-pressed'),'true');
- assert.match(calendar.querySelector('.planning-agenda').textContent,/沒有符合條件/);
+ assert.match(calendar.querySelector('.planning-agenda').textContent,/這一天沒有行程/);
  await days.find(day=>day.dataset.today==='true').dispatch('click');
  assert.match(calendar.querySelector('.planning-agenda').textContent,/客戶 A/);
 });
@@ -227,6 +227,10 @@ test('calendar displays and searches timeline item names and opens the original 
  assert.equal(preview.children[0].textContent,'交付文件');
  assert.match(event.textContent,/交付文件.*客戶 A.*專案階段/);
  await event.dispatch('click');
+ assert.equal(event.getAttribute('aria-expanded'),'true');
+ assert.equal(preview.dataset.selected,'true');
+ assert.ok(!h.calls.some(call=>call.includes(h.record.id)));
+ await root.querySelector('.cp-open-record').dispatch('click');
  assert.ok(h.calls.some(call=>call.includes(h.record.id)));
 });
 
@@ -365,4 +369,178 @@ test('file tool selection is transferred without directory expansion or stale ap
  assert.equal(ui.openFileRules(['/data/two.txt']),true);
  assert.deepEqual(Array.from(ui.ruleSources().paths),['/data/two.txt']);
  assert.equal(h.$('rule-result-table').hidden,true);
+});
+
+test('file handoff over the configured limit preserves the original sources and explains the limit',async()=>{
+ const h=harness();
+ h.state.ruleLimit=1;
+ await h.load();
+ const ui=h.window.productivityUI;
+ assert.equal(ui.openFileRules(['/data/one.txt']),true);
+ assert.equal(ui.openFileRules(['/data/a.txt','/data/b.txt']),false);
+ assert.match(h.failure().message,/最多可帶入 1 個檔案/);
+ assert.deepEqual(Array.from(ui.ruleSources().paths),['/data/one.txt']);
+});
+
+test('month agenda can collapse and re-open without changing display preferences',async()=>{
+ const h=harness();
+ await h.load();
+ const root=h.$('planning-content'),agenda=root.querySelector('.planning-agenda');
+ const toggle=root.querySelector('.planning-calendar-summary').querySelector('button');
+ assert.equal(toggle.getAttribute('aria-expanded'),'true');
+ await toggle.dispatch('click');
+ assert.equal(agenda.hidden,true);
+ await root.querySelector('.productivity-day').dispatch('click');
+ assert.equal(agenda.hidden,false);
+ assert.equal(toggle.getAttribute('aria-expanded'),'true');
+ assert.equal(h.state.preferences?.calendarShowAgenda,undefined);
+});
+
+test('calendar and agenda keep a shared query independent of the board and support plain text results',async()=>{
+ const h=harness();
+ await h.load();
+ await h.click('planning-list-mode');
+ const find=h.$('planning-query'),root=h.$('planning-content');
+ find.value='客戶 A';await find.dispatch('input');
+ assert.equal(root.querySelectorAll('.cp-list-item').length,1);
+ assert.equal(root.querySelectorAll('script').length,0);
+ await h.click('planning-board-mode');
+ assert.equal(find.value,'');
+ find.value='no match';await find.dispatch('input');
+ assert.equal(root.querySelectorAll('.productivity-board-card').length,0);
+ await h.click('planning-calendar-mode');
+ assert.equal(find.value,'客戶 A');
+ assert.equal(root.querySelectorAll('.planning-day-preview').length,1);
+ await h.click('planning-board-mode');
+ assert.equal(find.value,'no match');
+});
+test('moving a card can be reversed once and an older undo cannot overwrite concurrent changes',async()=>{
+ const h=harness();await h.load();await h.click('planning-board-mode');
+ const root=h.$('planning-content'),field=h.sheet.fields.find(f=>f.type==='select');
+ const move=async()=>{const input=root.querySelector('select');input.value=field.options[0];await input.dispatch('change');await tick()};
+ await move();assert.equal(h.$('cp-undo').hidden,false);
+ await h.click('cp-undo');await tick();
+ assert.equal(h.record.values[field.id],'');
+ assert.equal(h.$('cp-undo').hidden,true);
+ await move();h.state.workspace.revision++;
+ await h.window.productivityUI.refreshSnippets();
+ assert.equal(h.$('cp-undo').hidden,true);
+ await h.click('cp-undo');await tick();
+ assert.equal(h.calls.filter(call=>call[0]==='board').length,3);
+});
+test('the day view keeps separate reminders for a single record and passes the chosen reminder to the manager',async()=>{
+ const h=harness(),at=new Date().toISOString();
+ h.state.reminders.items=['a','b'].map(id=>({id,recordId:h.record.id,at,status:'pending',messageContent:'項目 '+id,available:true}));
+ await h.load();
+ let params;
+ h.window.recordRemindersUI={open:(_,auto,p)=>{params=p}};
+ const root=h.$('planning-content'),rows=root.querySelectorAll('.cp-entry');
+ assert.equal(rows.length,3);
+ await rows[1].querySelector('.cp-entry-head').dispatch('click');
+ const detail=root.querySelector('.cp-detail');
+ assert.match(detail.textContent,/項目 b/);
+ await detail.querySelectorAll('button').at(-1).dispatch('click');
+ assert.equal(params.id,'b');
+});
+
+test('calendar quick display keeps the layout local, sends only changed preferences and recovers from failed saves',async()=>{
+ const h=harness(), patches=[];
+ h.window.desktopAPI.configure=async patch=>{patches.push(patch);return {settings:{...h.state.preferences,...patch}};};
+ await h.load();
+ const view=h.$('cp-view');
+ await view.dispatch('beforetoggle',{newState:'open'});
+ assert.equal(h.$('cp-colors').value,'kind');
+ h.$('cp-colors').value='master';
+ await h.$('cp-colors').dispatch('change');
+ h.$('cp-density').value='roomy';
+ await h.$('cp-density').dispatch('change');
+ assert.deepEqual(JSON.parse(h.storage.get('bfs-planning-layout-v1')),{side:true,density:'roomy',colors:'master',width:0});
+ assert.equal(patches.length,0);
+ h.$('cp-count').checked=false;
+ await h.$('cp-count').dispatch('change');
+ assert.deepEqual({...patches[0]},{calendarShowCount:false});
+ assert.equal(h.$('planning-content').querySelector('.cp-num'),null);
+ h.window.desktopAPI.configure=async()=>{throw Error('拒絕寫入')};
+ h.$('cp-agenda').checked=false;
+ await h.$('cp-agenda').dispatch('change');
+ assert.equal(h.$('cp-agenda').checked,true);
+ assert.equal(h.$('cp-agenda').disabled,false);
+ assert.match(h.$('planning-status').textContent,/拒絕寫入/);
+});
+
+test('one day merges date labels once, keeps duplicate timeline entries independently selectable, and opens source on double click',async()=>{
+ const h=harness(), day=new Date().toLocaleDateString('sv-SE');
+ const key=crypto.randomUUID(), timeline=crypto.randomUUID();
+ h.sheet.fields.push({id:key,label:'下次跟進',type:'date'},{id:timeline,label:'進度',type:'timeline'});
+ h.record.values[key]=day;
+ h.record.values[timeline]=[{label:'相同名稱',date:day},{label:'相同名稱',date:day}];
+ h.record.notes='<img src=x> 內容';
+ await h.load();
+ const root=h.$('planning-content');
+ assert.equal(root.querySelector('.cp-date-summary').textContent,'3 項全天行程');
+ assert.equal(root.querySelector('.cp-agenda-body').textContent.split('下次跟進').length,2);
+ assert.equal(root.querySelector('.cp-agenda-body').querySelector('img'),null);
+ await h.click('planning-list-mode');
+ const events=root.querySelectorAll('.cp-list-item').filter(node=>node.dataset.eventKind==='timeline');
+ assert.equal(events.length,2);
+ await events[1].dispatch('click');
+ assert.equal(events[1].dataset.selected,'true');
+ assert.equal(events[0].dataset.selected,'false');
+ const open=root.querySelectorAll('.cp-entry').filter(item=>item.dataset.open==='true');
+ assert.equal(open.length,1);
+ await open[0].querySelector('.cp-entry-head').dispatch('dblclick');
+ assert.ok(h.calls.some(call=>call.includes(h.record.id)));
+});
+
+test('calendar preserves count-only mode and distinguishes an empty day from a filtered day',async()=>{
+ const h=harness();
+ h.state.preferences={calendarEventLimit:0,calendarShowCount:false};
+ await h.load();
+ const root=h.$('planning-content');
+ assert.ok(root.querySelector('.cp-num'));
+ assert.equal(root.querySelector('.planning-day-preview'),null);
+ await h.$('cp-view').dispatch('beforetoggle',{newState:'open'});
+ assert.equal(h.$('cp-count').disabled,true);
+ h.$('planning-query').value='no match';
+ await h.$('planning-query').dispatch('input');
+ assert.match(h.$('cp-tally').textContent,/符合 0 項/);
+ assert.match(root.querySelector('.planning-agenda').textContent,/沒有符合條件/);
+});
+
+test('returning to a rule renews its preview, retains only still matching checks and never selects newly matched paths',async()=>{
+ const h=harness(),rule=P.entry('rules',{id:crypto.randomUUID(),name:'報表',prefix:'R_'});
+ h.state.data.rules=[rule];
+ const paths=['/reports/1.pdf','/reports/2.pdf','/reports/3.pdf'];
+ let generation=0,invalidated=0;
+ h.api.rulesChoose=async()=>paths;
+ h.api.rulesInvalidate=async()=>{invalidated++};
+ h.api.rulesPreview=async()=>{
+  generation++;
+  return {token:String(generation),rule,rows:paths.map((source,i)=>({
+   source,name:source.split('/').at(-1),matched:generation===1?i!==2:i!==0,tags:[]
+  }))};
+ };
+ await h.click('tab-rules');await h.click('rule-add-files');await h.click('rule-preview');
+ const checks=h.$('rule-results').querySelectorAll('input');
+ checks[1].checked=false;await checks[1].dispatch('change');
+ h.$('rule-result-query').value='1.pdf';await h.$('rule-result-query').dispatch('input');
+ h.window.productivityUI.leaveRules();
+ assert.equal(invalidated,1);assert.equal(h.$('rule-rename').disabled,true);
+ await h.window.productivityUI.activate('rules');
+ assert.equal(generation,2);assert.equal(h.$('rule-result-query').value,'1.pdf');
+ assert.match(h.$('rule-result-summary').textContent,/已選 0/);
+ assert.equal(h.$('rule-rename').disabled,true);
+});
+
+test('reset restores saved rule and clears dirty state without applying an edited plan',async()=>{
+ const h=harness();
+ h.state.data.rules=[P.entry('rules',{id:crypto.randomUUID(),name:'公司報價',prefix:'OK_'})];
+ await h.load();await h.click('tab-rules');
+ h.$('organize-prefix').value='NEW_';await h.$('rule-form').dispatch('input');
+ assert.equal(h.$('rule-form').dataset.dirty,'true');
+ h.window.productivityUI.fileActions.resetRule();
+ assert.equal(h.$('organize-prefix').value,'OK_');
+ assert.equal(h.$('rule-form').dataset.dirty,'false');
+ assert.equal(h.$('rule-rename').disabled,true);
+ assert.equal(h.calls.some(call=>['tag','rename','move'].includes(call[0])),false);
 });

@@ -38,3 +38,28 @@ body[data-group-tone="strong"] :is(.picker-group-count,.picker-group summary::be
 .picker-parameter-actions button { min-height:30px; padding:3px 9px; border:1px solid var(--line); background:var(--surface); border-radius:5px; }
 .picker-parameter-actions button:not(:disabled):hover { border-color:var(--picker-accent); }
 #parameter-paste:not(:disabled),#parameter-copy:not(:disabled) { color:var(--picker-on-accent);background:var(--picker-accent); }
+
+.picker-header {padding:8px 10px;min-height:44px}
+.picker-close {width:30px;height:30px;border-radius:7px}
+.picker-toolbar {padding-inline:8px;flex-wrap:wrap;gap:4px}
+.picker-toolbar button {min-height:28px;border-radius:6px}
+.picker-toolbar button[aria-pressed=true] {background:color-mix(in srgb,var(--picker-accent) 15%,var(--panel));color:var(--text);box-shadow:inset 0 0 0 1px var(--picker-accent)}
+#copy-notice {padding:6px 10px;margin-bottom:4px;background:var(--surface);color:var(--text)}
+.picker-row {border-radius:7px;position:relative}
+.picker-row[data-parameter] .picker-row-title {padding-right:3.3em}
+.picker-tag {font-size:.82em;position:absolute;right:7px;top:.53em;padding:1px 6px;border-radius:5px;color:var(--text);background:color-mix(in srgb,var(--picker-accent) 14%,var(--panel))}
+#parameter-state {margin:9px 0 0;color:var(--muted);font-size:.9em}
+.picker-parameters {scroll-padding-bottom:55px}
+.picker-parameters :is(input,select,textarea) {border-radius:7px;min-height:34px;line-height:1.5}
+.picker-parameters label {overflow-wrap:anywhere;min-width:0}
+.picker-parameter-actions {border-top:1px solid var(--line);justify-content:flex-end;padding:8px 0}
+.picker-parameter-actions button {font-size:.94em;min-height:32px;border-radius:7px}
+@media(max-height:360px),(max-width:380px){
+ .picker-header {min-height:34px;padding:2px 7px}
+ .picker-toolbar {padding:0 5px 3px;gap:2px}
+ .picker-toolbar button {font-size:clamp(12px,.88em,14px);padding:2px 4px}
+ .picker-total {font-size:12px}
+ #hint,#parameter-hint,#copy-notice {font-size:12px;padding:4px 7px}
+ .picker-parameters {padding:6px 8px}
+ .picker-parameter-actions button {font-size:14px;padding-inline:6px}
+}

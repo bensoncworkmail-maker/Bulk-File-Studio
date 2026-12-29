@@ -1,0 +1,52 @@
+name: Windows Electron
+on:
+  push:
+    branches: [main, codex/plan-b-studio-ui]
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install project dependencies and declared Electron binary
+        shell: cmd
+        run: |
+          call npm install --no-save --no-fund --no-audit --ignore-scripts
+          if errorlevel 1 exit /b 1
+          node node_modules\electron\install.js
+          if errorlevel 1 exit /b 1
+          call npm run check:deps
+      - name: Stabilization, migration and rollback contracts
+        run: node --test tests/stabilization-2215.test.js tests/desktop-sticker-ui.test.js tests/zip-preferences.test.js
+      - name: Comparison and preview contracts
+        run: node --test tests/compare-2133.test.js tests/compare-2134.test.js
+      - name: Draft persistence, transfer, security and attachment contracts
+        run: node --test tests/draft-214.test.js tests/draft-2141.test.js tests/draft-2142.test.js tests/draft-2143.test.js tests/draft-2144.test.js tests/draft-2145.test.js tests/draft-2146.test.js tests/draft-drop-ui.test.js
+      - name: Global search, preferences, navigation and floating panel
+        run: |
+          node --test tests/app-search-model.test.js tests/app-search-ui.test.js tests/floating-search.test.js tests/floating-search-ui.test.js tests/floating-search-state.test.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node build/run-search-ci.js
+      - name: Launch Electron and check settings, focus, preview and DPI
+        run: node build/run-preview-ci.js
+      - name: Draft notes, attachments, native persistence and 550 scenarios
+        run: node build/run-draft-ci.js
+      - name: Save isolated test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-electron-${{ github.run_id }}
+          path: dist/preview-evidence/
+          if-no-files-found: warn
+          retention-days: 10
