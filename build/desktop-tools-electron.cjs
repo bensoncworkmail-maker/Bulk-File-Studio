@@ -171,6 +171,14 @@ app.on('web-contents-created', (_, c) => {
       if (headless) await resize(bar, 230, 40);
       await wait('innerWidth>=229 && innerWidth<=232', bar);
       await wait("document.querySelectorAll('[data-action-id]').length===5", bar);
+      const firstId="document.querySelector('[data-action-id]').dataset.actionId";
+      const priorActionId=await js(firstId,bar);
+      const moveFirst=()=>js("document.querySelector('[data-action-id]').dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,key:'ArrowRight',altKey:true}))",bar);
+      await moveFirst();
+      await wait(firstId+'!=='+JSON.stringify(priorActionId),bar);
+      await moveFirst();
+      await wait(firstId+'==='+JSON.stringify(priorActionId),bar);
+      test(true,'UD88 move and restore quick action order via keyboard');
       await snap('toolbar', bar);
       // Build the real Electron native menu, substituting only the blocking popup.
       const {Menu}=require('electron');
@@ -249,7 +257,7 @@ app.on('web-contents-created', (_, c) => {
       }
       const closeTool = async (t) => {
         await js("setTimeout(()=>document.querySelector('[data-action=close]').click(),30);true", t);
-        await delay(300);
+        for(let i=0;i<80&&!t.isDestroyed();i++)await delay(50);
         test(t.isDestroyed(), 'close tool');
       };
       const files = await tool('files');
@@ -405,26 +413,61 @@ app.on('web-contents-created', (_, c) => {
       await wait("window.logSticker.readDraft().then(d=>d.body==='')",sticker);
       test(await js(`window.logSticker.draftLink(${revision},0,'copy').then(()=>false,()=>true)`,sticker),'stale link rejected');
       await resize(sticker,390,280);
-      await js(`(async()=>{
+      // Use the DOM paste listener and real IPC. Keep the OS clipboard untouched.
+      const pasteImage=async n=>js(`(async n=>{
         const canvas=document.createElement('canvas');
-        canvas.width=160;canvas.height=96;
+        canvas.width=n<=3?160:640;canvas.height=n<=3?96:360;
         const g=canvas.getContext('2d');
-        for(const [n,fill] of ['#5265B9','#278172','#8458AC'].entries()){
-          g.fillStyle=fill;g.fillRect(0,0,160,96);
-          g.fillStyle='white';g.font='18px sans-serif';g.fillText('Preview '+(n+1),32,54);
-          const bytes=new Uint8Array(await (await new Promise(r=>canvas.toBlob(r))).arrayBuffer());
-          await window.logSticker.pasteDraft((await window.logSticker.readDraft()).version,bytes);
-        }
-      })()`,sticker);
+        g.fillStyle=['#5265B9','#278172','#8458AC'][n-1]||'hsl('+n*13+' 50% 50%)';
+        g.fillRect(0,0,canvas.width,canvas.height);
+        g.fillStyle='white';g.font=(n<=3?18:40)+'px sans-serif';
+        g.fillText('PNG '+n,24,canvas.height/2);
+        const png=await new Promise(r=>canvas.toBlob(r,'image/png'));
+        const data=new DataTransfer();
+        data.items.add(new File([png],'image.png',{type:'image/png'}));
+        const editor=document.querySelector('#draft-body');
+        const accepted=!editor.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+        for(let j=0;j<300&&editor.readOnly;j++)await new Promise(resolve=>setTimeout(resolve,30));
+        const status=document.querySelector('#draft-status').textContent;
+        const count=document.querySelectorAll('#image-previews figure').length;
+        if(!accepted||editor.readOnly||count!==Math.min(n,24))throw Error('Paste '+n+' / '+count+' '+status);
+        return status;
+      })(${n})`,sticker);
+      const startedPaste=Date.now();
+      for(let i=1;i<=3;i++)await pasteImage(i);
       await wait("document.querySelectorAll('#image-previews figure').length===3",sticker);
       await wait("[...document.querySelectorAll('#image-previews img')].every(img=>img.naturalWidth)",sticker);
       test(await js("document.querySelectorAll('#attachment-icons button,#attachment-rows tr').length===0 && document.querySelector('#image-previews .sticker-caption').textContent==='貼上的圖片 1.png'",sticker),'one representation per image');
       await snap('images',sticker);
+      test(await js("document.getElementById('attachment-tools').hidden",sticker),'UD41 search is opt-in');
+      await click('#find-files',sticker);
       await input('#attachment-search','圖片 2',sticker);
       test(await js("document.querySelectorAll('#image-previews figure:not([hidden])').length===1 && document.querySelector('#attachment-matches').textContent==='1 / 3'",sticker),'friendly name filter with original indices');
-      await input('#attachment-search','',sticker);
+      await key('#attachment-search','Escape',sticker);
+      test(await js("document.getElementById('attachment-tools').hidden&&document.getElementById('attachment-search').value===''",sticker),'UD53 Esc clears and collapses');
+      for(let i=4;i<=24;i++){
+        await pasteImage(i);
+        if(i===8)test(await js("document.getElementById('attachment-tools').hidden",sticker),'UD42 no layout shift at eight files');
+      }
+      const beforeReject=await js("window.logSticker.readDraft().then(d=>d.version)",sticker);
+      const blocked=/24 張/.test(await pasteImage(25));
+      const batch=await js(`window.logSticker.get().then(data=>({unchanged:data.draft.version===${beforeReject},count:data.links.length}))`,sticker);
+      Object.assign(batch,{blocked,method:'ClipboardEvent',elapsedMs:Date.now()-startedPaste});
+      fs.writeFileSync(dest+'-paste24.json',JSON.stringify({scale,...batch}));
+      test(batch.blocked&&batch.unchanged&&batch.count===24,'UD59 24 PNGs, rejected 25th leaves version intact');
+      await wait("document.querySelectorAll('#image-previews figure').length===24",sticker);
+      test(await js("document.getElementById('attachment-tools').hidden",sticker),'UD43 search on demand with 24 images');
+      await js("document.querySelector('#image-previews figure:last-child').scrollIntoView()",sticker);
+      await wait("document.querySelector('#image-previews figure:last-child img')?.naturalWidth>0",sticker);
+      await snap('images24',sticker);
+      await key('#heading','f',sticker,true);
+      await input('#attachment-search','圖片 24',sticker);
+      test(await js("document.querySelector('#attachment-matches').textContent==='1 / 24'&&document.querySelector('#image-previews figure:not([hidden])').dataset.linkIndex==='23'",sticker),'UD55 filter preserves original index 23');
+      await key('#attachment-search','Escape',sticker);
       await resize(sticker,155,160);
       test(await fits('#record',sticker),'native narrow image layout');
+      if(process.platform==='win32')await require('./sticker-native.cjs')(note,dest+'-images24','improved',scale);
+      await snap('images24-narrow',sticker);
       await resize(sticker,original.width,original.height);
       await js("window.settingsUI.openCategory('floating')");
       await wait("!!document.querySelector('#sc-tab-floating-2')");

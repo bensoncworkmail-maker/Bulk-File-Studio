@@ -204,7 +204,7 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
  }
  const catalogue=window.studioPages,header44=catalogue.tabs,names44=catalogue.fromTab;
  const readNav44=()=>{try{return JSON.parse(localStorage.getItem('draft-view-214')||'{}')||{};}catch{return {};}};
- const pages=()=>Object.values(header44).filter(id=>$(id)?.classList.contains('studio-tab')||(id===header44.calendar&&$(id)));
+ const pages=()=>Object.values(header44).filter(id=>$(id)?.classList.contains('studio-tab')||([header44.calendar,header44.draftWindow].includes(id)&&$(id)));
  const titleOf=id=>catalogue.pages[names44.get(id)][1];
  const iconOf=id=>catalogue.pages[names44.get(id)][3];
  function pressed(id){
@@ -244,8 +244,8 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
    if(from!==''){e.preventDefault();e.stopPropagation();move(+from,index);}
   };
  }
- function savePins(order,hidden){
-  const next={...readNav44(),...catalogue.config(order.map(id=>names44.get(id))),hideQuick45:hidden};
+ function savePins(order,hidden,all45=readNav44().all45===true){
+  const next={...readNav44(),all45,...catalogue.config(order.map(id=>names44.get(id))),hideQuick45:hidden};
   localStorage.setItem('draft-view-214',JSON.stringify(next));
   window.dispatchEvent(new Event('bfs-pins'));
   update({pins:order,pinsConfigured:true,hideQuick:hidden});
@@ -257,6 +257,9 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
   let order=pins();
   show.type='checkbox';show.checked=!(readNav44().hideQuick45??config().hideQuick);
   label.append(show,'顯示頂部快捷導覽');
+  const full=el('input'),fullLabel=el('label','w-show');
+  full.type='checkbox';full.id='w-full-nav';full.checked=readNav44().all45===true;
+  fullLabel.append(full,'顯示完整功能列');
   function move(from,to){order=reorder(order,from,to);render();list.querySelectorAll('.w-pick')[to]?.focus();}
   function render(){
    const top=list.scrollTop;
@@ -280,8 +283,8 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
   }
   const head=el('div','w-row'),end=el('div','w-row w-end');
   head.append(el('h2','','自訂快捷導覽'),button('x','',()=>dlg.close(),'關閉'));
-  end.append(button(null,'取消',()=>dlg.close()),button(null,'套用',()=>{dlg.close();savePins(order,!show.checked);},'套用','w-primary'));
-  dlg.replaceChildren(head,el('p','','拖曳常用頁面調整順序，或使用上下箭頭。空間不足時，後面的項目會移入「更多」。'),label,list,
+  end.append(button(null,'取消',()=>dlg.close()),button(null,'套用',()=>{dlg.close();savePins(order,!show.checked,full.checked);},'套用','w-primary'));
+  dlg.replaceChildren(head,el('p','','拖曳常用頁面調整順序，或使用上下箭頭。空間不足時，後面的項目會移入「更多」。'),label,fullLabel,list,
    button('reset','還原預設排列',()=>{order=window.notesTableState.headerPins({},pages());order.splice(1,0,header44.draft);show.checked=true;render();}),end);
   render();dlg.showModal();list.scrollTop=0;
  }
@@ -308,6 +311,7 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
   more.setAttribute('aria-label',visible?'更多頁面與自訂快捷導覽':label+' · 更多頁面與自訂快捷導覽');
  }
  function renderPins(){
+  document.body.classList.toggle('w-expanded',readNav44().all45===true);
   const rail=$('w-pins'),order=(readNav44().hideQuick45??config().hideQuick)?[]:pins();
   if(rail.dataset.order!==order.join(',')){
    rail.dataset.order=order.join(',');
@@ -333,11 +337,6 @@ Object.assign(paths,{collapse:'M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3',expand:'M3 4h
   group('常用頁面',extra.map(entry));
   for(const [name,keys] of catalogue.menuGroups){
    const rows=keys.map(k=>header44[k]).filter(id=>available.includes(id)&&(id==='draft-page-tab'||!pinned.includes(id))).map(entry);
-   if(name==='資料與筆記'){
-    const draft=rows.findIndex(b=>b.textContent.trim()===titleOf('draft-page-tab'));
-    rows.splice(draft<0?rows.length:draft+1,0,item('openDraft','在獨立視窗開啟草稿',fire('notes-open-drafts')));
-   }
-   if(name==='系統')rows.push(item('stack',document.body.classList.contains('w-expanded')?'收合原有功能列':'展開原有功能列',()=>document.body.classList.toggle('w-expanded')));
    group(name,rows);
   }
   menu(trigger,items);

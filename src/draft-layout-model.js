@@ -2,6 +2,7 @@
 
 // Pure validation at the main-process boundary. Layer snapshots contain no file
 // system locations. Only an image already owned by this draft may back a canvas.
+const MAX_DRAFT_IMAGES=24;
 const languages=new Set('auto sql plsql pgsql mysql js ts html css json xml yaml py csharp dart java kotlin c cpp go rs rb ps1 sh txt'.split(' '));
 function requireValue(ok){if(!ok)throw Error('草稿排版或圖層資料無效');}
 function whole(x,min,max){requireValue(Number.isSafeInteger(x)&&x>=min&&x<=max);return x;}
@@ -84,7 +85,7 @@ function editor(input,attachments){
  requireValue(typeof code==='boolean'&&languages.has(lang)&&(!code||!input.md));
  requireValue(['auto','fold','expand','thumb'].includes(picMode)&&['auto','single'].includes(packing));
  whole(gap,6,32);
- requireValue(Array.isArray(boards)&&boards.length<=8);
+ requireValue(Array.isArray(boards)&&boards.length<=MAX_DRAFT_IMAGES);
  const seen=new Set(),budget={left:12*1024*1024};
  const layers=boards.map(({index,board})=>{
   whole(index,0,attachments.length-1);
@@ -110,4 +111,4 @@ function placement(ref,width){
  }else requireValue(ref.even===undefined||ref.even===0);
  return out;
 }
-module.exports={editor,placement};
+module.exports={editor,placement,MAX_DRAFT_IMAGES};

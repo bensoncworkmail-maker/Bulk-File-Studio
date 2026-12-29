@@ -367,8 +367,13 @@ test('desktop attachment filtering keeps original index, revision, location and 
  await search.dispatch('keydown',{key:'Escape'});
  assert.equal($('attachment-tools').hidden,true);
  render({...data,design:'improved',links:[...links,...links.slice(1)]});
+ assert.equal($('attachment-tools').hidden,true);
+ assert.equal($('find-files').hidden,false);
+ await $('find-files').dispatch('click');
  assert.equal($('attachment-tools').hidden,false);
  assert.equal($('attachment-matches').textContent,'8 / 8');
+ await search.dispatch('keydown',{key:'Escape'});
+ assert.equal($('attachment-tools').hidden,true);
  render({...data,showAttachmentName:false});
  assert.equal($('attachment-tools').hidden,true);
 });

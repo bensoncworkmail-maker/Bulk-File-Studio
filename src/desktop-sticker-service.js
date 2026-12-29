@@ -139,7 +139,17 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
  function changeDraft(id,version,pinned){
   if(typeof pinned!=='boolean')throw Error('釘選狀態無效');
   if(notes().draft(id).version!==version)throw Error('草稿已變更，請重新開啟');
-  if(!pinned)return remove(model.fileKey('draft',id));
+  if(!pinned){
+   const key=model.fileKey('draft',id),owner=manager.windows.get(key)?.window;
+   // The sticky editor may own an IME session or a conflicting unsaved revision.
+   // Let its existing close path finish saving before removing the pin.
+   if(owner&&!owner.isDestroyed()&&!owner.webContents.isLoadingMainFrame?.()){
+    if(!owner.isVisible())manager.reveal(key);
+    owner.webContents.send('log-sticker-request-unpin');
+    return;
+   }
+   return remove(key);
+  }
   sourceEnabled('draft');
   return pinFile({kind:'draft',id});
  }

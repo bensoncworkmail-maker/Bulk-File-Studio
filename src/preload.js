@@ -84,6 +84,7 @@ contextBridge.exposeInMainWorld('desktopAPI',Object.freeze({openPromptBuilder:()
  defaults:()=>invoke('desktop-settings-defaults'),
  runFloatingCommand:id=>invoke('floating-directory-run',id),
  openFloatingHeaderMenu:anchor=>invoke('floating-header-menu',anchor),
+ reorderFloating:(from,to)=>invoke('floating-reorder',from,to),
  patchToolLayout:(kind,patch)=>invoke('desktop-tool-layout-patch',kind,patch),
  toggleFocusMode:()=>invoke('focus-mode-toggle'),
  beginFloatingDrag:mode=>invoke('floating-drag-start',mode),moveFloatingDrag:(token,dx,dy)=>invoke('floating-drag-move',token,dx,dy),endFloatingDrag:token=>invoke('floating-drag-end',token),

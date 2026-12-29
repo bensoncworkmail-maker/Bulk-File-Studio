@@ -13,12 +13,13 @@ function topbar(){
  let navs=nav.map(k=>B(navId44(k),pages44[k][0],E(pages44[k][1]),'sm '+(surface===k?'on':''),pages44[k][1],'data-page44="'+k+'" '+(surface===k?'aria-current="page"':''))).join('')
  let before=single?'':B('nav43:more','Menu44','','compact43 navAll44','全部功能','aria-expanded="false" aria-haspopup="menu"')
  let main=single?'<div class="grow"></div>'+B('nav43:draft','Dock44','<span class="hideS">移回主程式</span>','sm dock44','移回主程式編輯'):'<nav class="nav43 bar44" aria-label="快捷導覽">'+navs+'</nav><div class="grow"></div>'+B('nav43:more','ChevronDown','<span>更多</span>','sm gray43 more44','更多頁面','aria-expanded="false" aria-haspopup="menu"')+B('custom44','SlidersHorizontal','','tune44','自訂快捷導覽')+sep+B('sync44','RefreshCw','<span>共享與同步</span>','sm sync44','共享與同步')+B('history45','History','','wsClock44','最近開啟')
- html('top',before+brand+main+B('new','Plus','','newIcon','新增草稿（Ctrl+N）','id="newTop" hidden')+B('helpMenu','CircleHelp','','help45','說明與情境導覽（F1）')+B('theme',p.theme==='light'?'Sun':p.theme==='dark'?'Moon':'Palette','','theme45','外觀主題')+B('prefs45','Settings','','prefs45','設定')+B('focus',focus&&surface==='draft'?'Minimize':'Maximize','','focus45',surface==='draft'?'專注模式（F9）':surface==='tags'?'切換標籤總覽':surface==='ws'?'切換資料表側欄':'切換緊湊檢視'))
+ const popout=!single&&surface==='draft'&&!nav.includes('draftWindow')?B('nav43:win','ExternalLink','','sm','在獨立視窗開啟草稿'):''
+ html('top',before+brand+main+popout+B('new','Plus','','newIcon','新增草稿（Ctrl+N）','id="newTop" hidden')+B('helpMenu','CircleHelp','','help45','說明與情境導覽（F1）')+B('theme',p.theme==='light'?'Sun':p.theme==='dark'?'Moon':'Palette','','theme45','外觀主題')+B('prefs45','Settings','','prefs45','設定')+B('focus',focus&&surface==='draft'?'Minimize':'Maximize','','focus45',surface==='draft'?'專注模式（F9）':surface==='tags'?'切換標籤總覽':surface==='ws'?'切換資料表側欄':'切換緊湊檢視'))
  let ver=q('#top .version');ver.tabIndex=0;ver.setAttribute('role','button');ver.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();about()}}
  if(back44&&surface!=='tags')$('newTop').insertAdjacentHTML('beforebegin',B('restoreTags44','Reply','<span class="hideS">返回標籤</span>','sm on','返回標籤管理'))
  document.body.classList.toggle('stand43',!!single);document.body.dataset.page44=surface
  $('all45')?.remove()
- if(p.all45&&!single)$('top').insertAdjacentHTML('afterend','<div class="all45" id="all45"><nav>'+groups45.flatMap(([_,ks])=>ks).map(k=>B(navId44(k),pages44[k][0],pages44[k][1],'sm '+(surface===k?'on':''))).join('')+'</nav>'+B('all45','X','','sm','收合原有功能列')+'</div>')
+ if(p.all45&&!single)$('top').insertAdjacentHTML('afterend','<div class="all45" id="all45"><nav>'+groups45.flatMap(([_,ks])=>ks).map(k=>B(navId44(k),pages44[k][0],pages44[k][1],'sm '+(surface===k?'on':''))).join('')+'</nav>'+B('all45','X','','sm','收合完整功能列')+'</div>')
  fit44()
  mountDensity45()
 }
@@ -42,9 +43,7 @@ function more44(anchor){
  group('常用頁面',overflow.map(row))
  for(let [label,keys] of groups45){
  let entries=keys.filter(k=>k==='draft'||!pins.includes(k)).map(row)
- if(label==='資料與筆記')entries.splice(entries.findIndex(r=>r[0]===navId44('draft'))+1,0,['nav43:win','ExternalLink','在獨立視窗開啟草稿'])
  if(label==='系統'){
- entries.push(['all45','PanelsTopLeft',p.all45?'收合原有功能列':'展開原有功能列'])
  if(innerWidth<=730||$('app').clientWidth<=730)entries.push(['sync44','RefreshCw','共享與同步'],['history45','History','最近開啟'])
  if(innerWidth<=520)entries.push(['theme','Palette','外觀主題'],['guide','Compass','情境導覽','F1'])
  }

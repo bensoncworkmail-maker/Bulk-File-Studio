@@ -177,7 +177,8 @@ app.on('web-contents-created', (_, c) => {
             await new Promise(resolve=>requestAnimationFrame(resolve));
             const objective=document.getElementById('pb-objective');
             const active=!!root.clientWidth,shown=active&&objective&&getComputedStyle(objective).visibility==='visible';
-            samples.push({active,shown:!!shown,theme:root.dataset.theme,inert:root.inert,
+            samples.push({active,shown:!!shown,theme:root.dataset.theme,inert:root.inert,design:root.dataset.design,
+              width:objective?.getBoundingClientRect().width,advanced:!!document.getElementById('pb-advanced')?.getClientRects().length,
               height:objective?.getBoundingClientRect().height,chars:document.getElementById('pb-preview')?.value.length});
             if(shown&&++visible===3)break;
           }
@@ -191,6 +192,8 @@ app.on('web-contents-created', (_, c) => {
       console.log('PROMPT_FRAMES',JSON.stringify({scale,paint:paint.length,failed:failed.length,samples:frames.length,first:displayed[0]}));
       test(paint.length>=2&&!failed.length,'first menu visit has no dark or blank frame');
       test(frames.every(s=>!s.active||s.theme==='light')&&displayed.length===3&&displayed.every(s=>!s.inert&&s.chars>0&&Math.abs(s.height-158)<2),'first visible frames use saved size and preview');
+      test(displayed.every(s=>s.design==='improved'&&!s.advanced&&s.width>0&&Math.abs(s.width-displayed[0].width)<2),
+        'UD172 stable first layout without a transient advanced section');
       if(process.env.BFS_CHECK_FIRST_OPEN==='1'){
         assert.deepEqual(errors,[]);
         fs.writeFileSync(dest+'.json',JSON.stringify({version:app.getVersion(),scale,steps,errors}));
@@ -205,8 +208,10 @@ app.on('web-contents-created', (_, c) => {
       test(await js("document.querySelector('.pb-jump').getBoundingClientRect().top<=document.querySelector('#pb-editor').getBoundingClientRect().top+1"),'section bar flush with scrollport');
       test(await js("document.querySelector('[data-jump=context]').getAttribute('aria-current')==='location'"),'jump reflects focused section');
       test(await js("document.querySelectorAll('.pb-menu-items [data-export]').length===3&&!document.querySelector('.pb-preview-card [data-export]')"),'export commands grouped in more');
-      await click('[data-jump="advanced"]');
-      test(await js("document.getElementById('pb-advanced').open"),'advanced settings reachable');
+      test(await js("!document.getElementById('pb-advanced').getClientRects().length&&!document.querySelector('[data-jump=advanced]').getClientRects().length"),'UD131 no duplicate advanced tools');
+      await click('.pb-toolbar-menu summary');
+      test(await js("['layout-edit','shortcuts','settings'].every(k=>document.getElementById('pb-'+k).getClientRects().length)"),'UD132 all advanced tools in menu');
+      await click('.pb-toolbar-menu summary');
       await click('[data-jump="task"]');
       await input('#pb-objective', '整理交付文件');
       await input('#pb-req', '檢查格式。');
@@ -274,11 +279,36 @@ app.on('web-contents-created', (_, c) => {
       quick.setSize(938, 708);
       await delay(420);
       test(
-        await js($('#pb-preview') + '.getClientRects().length && ' + $('#pb-editor') + '.getClientRects().length', q),
-        'wide split',
+        await js($('#pb-preview') + '.getClientRects().length && !' + $('#pb-editor') + '.getClientRects().length', q),
+        'UD136 single pane at wide sizes',
       );
       await snap('wide', q);
-      await click('#pb-close-panel', q);
+      await click('button[data-pane="templates"]',q);
+      test(await js("!!document.querySelector('#pb-template-query').getClientRects().length&&!document.querySelector('#pb-preview').getClientRects().length",q),'UD141 quick template picker');
+      await click('button[data-pane="edit"]',q);
+      test(await js("document.querySelector('#pb-objective').value==='本次任務'&&!!document.querySelector('#pb-insert-snippet').getClientRects().length",q),'UD142 preserved task and insert action');
+      // Drive a real Electron menu without blocking on native pointer input.
+      const {Menu:quickMenu}=require('electron'),quickBuild=quickMenu.buildFromTemplate;
+      try{
+        quickMenu.buildFromTemplate=function(rows){
+          const menu=quickBuild.call(quickMenu,rows);
+          const item=rows.flatMap(r=>r.submenu||[]).find(r=>r.label===demo[0][0]);
+          if(item)menu.popup=({callback})=>{item.click();callback();};
+          return menu;
+        };
+        await input('#pb-req','原有內容',q);
+        await click('#pb-insert-snippet',q);
+        await wait("document.querySelector('#pb-req').value.includes('{{customer}}')",q);
+        test(await js("document.querySelector('#pb-req').value.startsWith('原有內容')",q),'UD150 append only selected snippet, retain raw tokens');
+      }finally{quickMenu.buildFromTemplate=quickBuild;}
+      for(const design of ['legacy','v2211','improved']){
+        await js("window.desktopAPI.configure({toolDesign:'"+design+"'})");
+        await wait("document.querySelector('#prompt-builder-root').dataset.design==='"+design+"'",q);
+        test(await js("!!document.querySelector('#pb-preview').getClientRects().length==="+(design!=='improved'),q),'UD143 wide quick '+design);
+      }
+      await js("setTimeout(()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})),30);true",q);
+      for(let i=0;i<40&&!quick.isDestroyed();i++)await delay(50);
+      test(quick.isDestroyed(),'UD145 Esc closes quick panel');
       await js("window.favoritesUI.show('snippets')");
       await wait($('[data-id]', shadow));
       await snap('snip');

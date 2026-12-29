@@ -124,6 +124,11 @@ test('the native panel is reused and only the two trusted frames can share build
  assert.equal(owner,first);
  const frame={sender:owner.webContents,senderFrame:owner.webContents.mainFrame};
  const invoke=(action,...args)=>bindings.get('prompt-builder-'+action)(frame,...args);
+ assert.ok(!first.visible);
+ assert.throws(()=>bindings.get('prompt-builder-prepared')(mainFrame),/不受信任/);
+ assert.throws(()=>bindings.get('prompt-builder-pick-snippet')(mainFrame),/不受信任/);
+ invoke('prepared');
+ assert.ok(first.visible&&first.focused);
  assert.equal(invoke('data').theme,'dark');
  assert.equal(first.bounds.width,730);
  invoke('page','page');

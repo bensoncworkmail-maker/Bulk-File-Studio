@@ -16,8 +16,8 @@ const tools=[
  ['stickers','桌面便條','sticker-controls']
 ];
 function initial(){
- return tools.slice(0,5).map(([tool,label,type,icon],index)=>({
-  id:`90a62fc0-e6ad-4353-a800-3633ce53000${index}`,type,label,enabled:true,buttonDisplay:'both',icon,
+ return tools.slice(0,4).map(([tool,label,type,icon],index)=>({
+  id:`90a62fc0-e6ad-4353-a800-3633ce53000${index}`,type,label,enabled:true,buttonDisplay:'text',icon,
   ...(type==='open-floating-tool'?{tool}:{})
  }));
 }
@@ -48,4 +48,14 @@ function sections(settings,visible){
  }
  return groups.filter(group=>group.length);
 }
-module.exports={initial,directory,sections};
+// Resolve both ends against the live settings. No command definitions come from drag data.
+function reorder(settings,from,to){
+ const list=settings.floatingQuickActions.slice();
+ const at=id=>list.findIndex(a=>a.enabled&&a.id===id);
+ const i=at(from),j=at(to);
+ if(!settings.floatingShowQuickActions||settings.toolDesign!=='improved'||i<0||j<0||i===j)
+  throw Error('快捷動作已變更，請重新排序');
+ list.splice(j,0,...list.splice(i,1));
+ return list;
+}
+module.exports={initial,directory,sections,reorder};

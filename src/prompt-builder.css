@@ -469,3 +469,44 @@
 .pb[data-side] .pb-resources .pb-snippet-list{gap:2px}
 .pb[data-side] .pb-resources .pb-snippet-list .btn{border-color:transparent;border-radius:6px}
 .pb[data-side] .pb-resources .pb-snippet-list .btn:is(:hover,:focus-visible){background:var(--pb-tint);color:var(--accent)}
+
+/* UD121–160. A single set of controls keeps values and manual sizes intact. */
+.pb .pb-quick-only,.pb .pb-insert-title,.pb #pb-pending-goal{display:none}
+.pb[data-design=improved] :is(#pb-advanced,[data-jump=advanced]){display:none}
+.pb[data-design=improved] #pb-objective:not([data-pb-sized]){height:clamp(96px,12vh,120px)}
+.pb[data-design=improved] #pb-req:not([data-pb-sized]){height:clamp(160px,20vh,200px)}
+.pb[data-design=improved] .pb-insert-title{display:block;margin:14px 0 6px;font-size:1em}
+.pb[data-design=improved] #pb-context-chips{gap:4px;margin:0 0 12px}
+.pb[data-design=improved] #pb-context-chips .pb-actions{gap:4px}
+.pb[data-design=improved] #pb-context-chips span{min-width:6em;color:var(--muted);font-size:.94em}
+.pb[data-design=improved] #pb-context-chips .btn{
+ padding:4px 8px;font-weight:500;border:1px solid transparent;border-radius:6px;
+ background:color-mix(in srgb,var(--accent) 6%,var(--panel));color:var(--accent)}
+.pb[data-design=improved] #pb-context-chips .btn:hover{border-color:currentColor}
+.pb[data-design=improved] #pb-context-chips .btn:active{background:var(--accent);color:var(--panel)}
+.pb[data-design=improved] #pb-principles .pb-check{background:transparent;padding:8px;border-color:var(--line)}
+.pb[data-design=improved] #pb-principles .pb-check:is(:hover,:focus-within,:has(:checked)){background:var(--pb-tint)}
+.pb[data-design=improved] #pb-pending-goal{display:inline;color:var(--muted)}
+.pb[data-design=improved] #pb-char-count{font-weight:400;color:var(--muted)}
+.pb[data-mode=quick][data-design=improved] .pb-heading,
+.pb[data-mode=quick][data-design=improved] #pb-split,
+.pb[data-mode=quick][data-design=improved]:not([data-pane=edit]) #pb-editor,
+.pb[data-mode=quick][data-design=improved][data-pane=edit] #pb-preview-pane,
+.pb[data-mode=quick][data-design=improved][data-pane=preview] [data-view-group=templates],
+.pb[data-mode=quick][data-design=improved][data-pane=templates] .pb-preview-card{display:none}
+.pb[data-mode=quick][data-design=improved] :is(.pb-switch,.pb-quick-only){display:flex;align-items:center;justify-content:center}
+.pb[data-mode=quick][data-design=improved] .pb-header{padding:8px 12px;gap:6px}
+.pb[data-mode=quick][data-design=improved] .pb-switch{padding:2px;background:var(--bg);border-radius:8px;gap:2px}
+.pb[data-mode=quick][data-design=improved] .pb-switch .btn{display:inline-flex;align-items:center;justify-content:center;border:0;padding:4px 10px;background:transparent;color:var(--muted)}
+.pb[data-mode=quick][data-design=improved] .pb-switch .btn:hover{color:var(--accent);background:var(--pb-tint)}
+.pb[data-mode=quick][data-design=improved] .pb-switch .btn[aria-pressed=true]{background:var(--panel);color:var(--accent);box-shadow:0 1px 3px #18284c24}
+.pb[data-mode=quick][data-design=improved] .pb-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);overflow:hidden;padding:0 6px;align-content:stretch}
+.pb[data-mode=quick][data-design=improved] .pb-column{overflow:auto;padding:0 4px 10px;scrollbar-width:thin;align-content:start}
+.pb[data-mode=quick][data-design=improved] #pb-objective:not([data-pb-sized]){height:68px}
+.pb[data-mode=quick][data-design=improved] #pb-req:not([data-pb-sized]){height:clamp(90px,18vh,164px)}
+.pb[data-mode=quick][data-design=improved] .pvHeader #pb-preview-title{position:static;clip-path:none;width:auto;height:auto}
+.pb[data-mode=quick][data-design=improved] #pb-preview:not([data-pb-sized]){height:clamp(160px,calc(100dvh - 268px),850px)}
+@container prompt-builder (width < 510px){
+ .pb[data-design=improved] #pb-context-chips span{flex-basis:100%}
+ .pb[data-mode=quick][data-design=improved] .pb-header :is(.btn,summary){padding-inline:5px;font-size:13px}
+}

@@ -6,7 +6,7 @@ fs.mkdirSync(out,{recursive:true});
 for(const scale of [1]){
  const dir=fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'bfs-electron-check-'));
  const dest=path.join(out,'draft-'+scale);
- const args=['--disable-gpu','--force-device-scale-factor='+scale,'--user-data-dir='+dir,path.join(__dirname,'draft-electron.cjs'),dir,dest];
+ const args=[...(process.platform==='linux'&&!process.env.DISPLAY?['--ozone-platform=headless','--ozone-override-screen-size=1920,1080']:[]),'--disable-gpu','--force-device-scale-factor='+scale,'--user-data-dir='+dir,path.join(__dirname,'draft-electron.cjs'),dir,dest];
  const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;delete env.NODE_OPTIONS;
  try{
   const result=spawnSync(require('electron'),args,{env,stdio:'inherit',timeout:600000,windowsHide:false});

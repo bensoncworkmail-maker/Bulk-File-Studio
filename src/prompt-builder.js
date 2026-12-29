@@ -22,7 +22,7 @@ function renderPromptHtml(text){
 <style>body{margin:0;background:#f4f6fa;color:#17202f;font:16px/1.65 system-ui}main{max-width:960px;margin:auto;padding:clamp(16px,5vw,56px)}h1{font-size:1.55rem}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border:1px solid #d8dfe9;border-radius:10px;padding:clamp(12px,3vw,30px);font:inherit}</style>
 </head><body><main><h1>開發提示詞</h1><pre>${escaped}</pre></main></body></html>`;
 }
-function register({handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipboard,settings,desktop,mainWindow,showPage,filename,onError,log}){
+function register({handle,ipcMain,pickSnippet,BrowserWindow,screen,secureWindow,dialog,clipboard,settings,desktop,mainWindow,showPage,filename,onError,log}){
  let window,store,exporting=false,importing=false;
  const ruleCaches=new WeakMap(),pickingRules=new WeakSet();
  function send(target,channel,value){
@@ -61,7 +61,16 @@ function register({handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipb
   secureWindow(owner);
   desktop.attach('promptBuilder',owner,onError);
   owner.once('closed',()=>{if(window===owner)window=null;});
-  owner.once('ready-to-show',()=>{if(window===owner){owner.show();owner.focus();}});
+  let painted=false,prepared=false;
+  const reveal=()=>{
+   if(window===owner&&painted&&prepared&&!owner.isDestroyed()&&!owner.isVisible()){
+    owner.show();owner.focus();
+   }
+  };
+  owner.once('ready-to-show',()=>{painted=true;reveal();});
+  owner.promptReady=()=>{clearTimeout(fallback);prepared=true;reveal();};
+  const fallback=setTimeout(owner.promptReady,4000);
+  owner.once('closed',()=>clearTimeout(fallback));
   owner.webContents.on('render-process-gone',()=>{if(!owner.isDestroyed())owner.destroy();});
   owner.loadURL(html).catch(error=>{onError(error);if(!owner.isDestroyed())owner.destroy();});
   return {opened:true,popup:true};
@@ -114,7 +123,7 @@ function register({handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipb
    }finally{pickingRules.delete(owner);}
   },
   'reload-rules':(owner,ids)=>rulesFor(owner,ids).map(readRule),
-  data:()=>({...dataStore().get(),theme:settings().theme}),
+  data:()=>({...dataStore().get(),theme:settings().theme,toolDesign:settings().toolDesign}),
   update:(_,command)=>dataStore().apply(command),
   copy:(_,text)=>{checkText(text);clipboard.writeText(text);},
   'read-clipboard':owner=>{
@@ -162,6 +171,12 @@ function register({handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipb
    throw Error('不受信任的操作來源');
   }));
  }
+ for(const [action,task] of [['prepared',owner=>owner.promptReady()],['pick-snippet',pickSnippet]]){
+  ipcMain.handle('prompt-builder-'+action,event=>log('prompt-builder','prompt-builder-'+action,()=>{
+   if(!ownsPage(event,window,'prompt-builder.html'))throw Error('不受信任的操作來源');
+   return task(window);
+  }));
+ }
  ipcMain.handle('prompt-builder-close',event=>log('prompt-builder','prompt-builder-close',()=>{
   if(!ownsPage(event,window,'prompt-builder.html'))throw Error('不受信任的操作來源');
   close();
@@ -177,6 +192,7 @@ function register({handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipb
    const next=settings();
    try{
     if(next.promptBuilderWindowWidth!==previous.promptBuilderWindowWidth||next.promptBuilderWindowHeight!==previous.promptBuilderWindowHeight)resetSize();
+    if(next.toolDesign!==previous.toolDesign)send(window,'prompt-builder-design',next.toolDesign);
     if(next.theme!==previous.theme)broadcast('prompt-builder-theme-changed',next.theme);
    }catch(error){onError(error);}
   }

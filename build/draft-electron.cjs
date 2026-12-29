@@ -6,6 +6,8 @@ const [home,dest]=process.argv.slice(-2);
 assert.equal(fs.realpathSync.native(path.dirname(home)),fs.realpathSync.native(os.tmpdir()));
 assert.match(path.basename(home),/^bfs-electron-check-[a-zA-Z0-9]+$/);
 assert.equal(path.dirname(dest),path.resolve('dist/preview-evidence'));
+app.setPath('appData',home);
+if(process.platform==='linux'&&!process.env.DISPLAY)require('../src/desktop-shell').DesktopShell.prototype.ensureTray=()=>false;
 app.setPath('userData',home);
 app.setPath('sessionData',home);
 app.setVersion(require('../package.json').version);
@@ -72,10 +74,16 @@ async function run(win){
  test(await js("!mode && doc.title===''"),'DN04 switch clears drop mode');
  await js("(async()=>{const c=document.createElement('canvas');c.width=80;c.height=40;c.getContext('2d').fillRect(5,5,20,20);await importNative([await new Promise(ok=>c.toBlob(ok))],true,'paste');await flush()})()");
  test(await js("doc.files.length===1&&doc.body===marker(doc.files[0].id)&&!raw()"),'PNG in body');
- await js("sticky(doc)");
+ await js("act('pin')");
+ await wait(()=>js("doc.pin&&!nativeBusy"));
+ test(await js("$('veil').hidden&&!!q('[data-a=pin].on')"),'UD01 one click pin without management modal');
+ await js("act('managePin')");
  test(await js("!!q('.sticky-review img')&&$('stBody').value===''&&q('[data-a=syncSticky]').disabled"),'UC51 single image in sync review');
  await capture('sync-image');
- await js("closeDialog();exportsUI()");
+ await js("closeDialog();act('pin')");
+ await wait(()=>js("!doc.pin&&!nativeBusy"));
+ test(await js("$('veil').hidden&&doc.files.length===1"),'UD06 unpin via sticky owner keeps the attachment');
+ await js("exportsUI()");
  test(await js("!!$('oneImg')&&q('[data-a=\"exp:txt\"]').disabled"),'DN01 single image export');
  await js("closeDialog();preview(doc.files[0],'inline')");
  await wait(()=>js("!!$('pic')?.naturalWidth"));
@@ -255,13 +263,13 @@ async function run(win){
  const nativeState=await js("JSON.stringify([doc.id,doc.body,historyOf().back.length,cursor])");
  await js("api.navigate('draft','')");
  await wait(()=>js("inMain43&&!!q('#top .more44')"));
- test(await js("(()=>{act('nav43:more',q('#top .more44'));const ok=!!q('[data-a=\"nav43:win\"]');closeMenu();return ok;})()"),'X01 independent window command in unified menu');
+ test(await js(`(()=>{act('nav43:more',q('#top .more44'));const ok=!!q('#top [data-a="nav43:win"]')&&!q('#menu [data-a="nav43:win"]');closeMenu();return ok;})()`),'UD109 independent window action in draft header only');
  test(nativeState===await js("JSON.stringify([doc.id,doc.body,historyOf().back.length,cursor])"),'NV01/02 same renderer, undo stack and caret when docking');
  await js("api.navigate('ws','')");
  await win.webContents.executeJavaScript("workspaceAPI.draftPage()");
  await wait(()=>js("inMain43"));
  test(await js("doc.id")==richId,'NV03 exact draft after main workspace navigation');
- await js("act('nav43:more',q('#top .more44'));q('#menu [data-a=\\\"nav43:win\\\"]').click()");
+ await js(`q('#top [data-a="nav43:win"]').click()`);
  await wait(()=>js("!inMain43"));
  await js("cursor=doc.body.length;addGrid([['拍攝','時間'],['瑞芳','08:40']]);flush()");
  test(await js("qa('.grid43 [data-rc]').length===4&&q('.grid43 th')===document.activeElement"),'TB01/02 four editable cells at caret');
@@ -346,12 +354,13 @@ async function run(win){
  await wait(()=>mainJS("document.body.classList.contains('w206')&&!!document.querySelector('#w-pins [data-page=\"draft-page-tab\"]')"));
  await mainJS("document.getElementById('w-pages').click()");
  await wait(()=>mainJS("document.getElementById('w-menu').innerText.includes('標籤管理')"));
- test(await mainJS("['草稿筆記','標籤管理','在獨立視窗開啟草稿','ZIP 工具'].every(t=>['w-menu','w-pins'].some(k=>document.getElementById(k).innerText.includes(t)))"), 'V01/V18 actual workspace menu');
- test(await mainJS("['草稿筆記','在獨立視窗開啟草稿'].every(t=>[...document.querySelectorAll('#w-menu button')].filter(b=>b.textContent.trim()===t).length===1)"),'UC116 both draft destinations once even when pinned');
+ test(await mainJS("['草稿筆記','標籤管理','ZIP 工具'].every(t=>['w-menu','w-pins'].some(k=>document.getElementById(k).innerText.includes(t)))"), 'V01/V18 actual workspace menu');
+ test(await mainJS("[...document.querySelectorAll('#w-menu button')].filter(b=>b.textContent.trim()==='草稿筆記').length===1 && !/獨立視窗開啟草稿|原有功能列/.test(document.querySelector('#w-menu').innerText)"),'UD106 single draft destination, layout choices in customization');
  await mainCapture('menu');
  await mainJS("[...document.querySelectorAll('#w-menu button')].find(b=>b.textContent.trim()==='草稿筆記').click()");
  await wait(()=>js("inMain43&&surface==='draft'&&!nativeBusy"));
- test(await js('doc.id')===richId,'UC117 actual menu docks the original draft');
+ test(await js('doc.id')===richId,'UD107 actual menu docks the original draft');
+ test(await js(`!!q('#top [data-a="nav43:win"]')`),'UD109 draft pop-out action is reachable');
  await js("act('nav43:ws')");
  await wait(()=>mainJS("!!document.getElementById('w-pages').getClientRects().length&&!document.querySelector('.studio-transition')"));
  await mainJS("document.getElementById('w-pages').click()");
@@ -362,6 +371,12 @@ async function run(win){
  await js("act('nav43:draft');act('custom44');act('navChange44:tags');act('applyNav44');flush()");
  await wait(()=>mainJS("!!document.querySelector('#w-pins [data-page=\"tags-page-tab\"]')"));
  test(true,'V02/V27 synchronize pins with main header');
+ await js("act('custom44');act('navChange44:draftWindow');$('fullNav44').checked=true;act('applyNav44');flush()");
+ await wait(()=>mainJS("!!document.querySelector('#w-pins [data-page=notes-open-drafts]')"));
+ test(await js(`!!$('all45')&&!!q('#top [data-page44="draftWindow"]')`),'UD112/117 independent shortcut and full bar from customization');
+ await js("act('custom44');act('navChange44:draftWindow');$('fullNav44').checked=false;act('applyNav44');flush()");
+ await wait(()=>mainJS("!document.querySelector('#w-pins [data-page=notes-open-drafts]')"));
+ test(await js("!$('all45')"),'UD118 collapse full bar without dropping other pins');
  await js("act('nav43:ws')");
  await delay(280);
  const fold=()=>mainJS("document.getElementById('notes-panel-toggle').click()");
@@ -390,7 +405,7 @@ async function run(win){
   const read=()=>{
    act('nav43:more',q('#top .more44'));
    try{
-    if(qa('#menu [data-a="to45:draft"]').length!==1||qa('#menu [data-a="nav43:win"]').length!==1)throw Error('Both draft commands must be unique');
+    if(qa('#menu [data-a="to45:draft"]').length!==1||q('#menu [data-a="nav43:win"]')||q('#menu [data-a="all45"]'))throw Error('Unexpected duplicate draft or feature bar action');
     // Drafts is the one intentional shortcut also kept in the menu.
     return qa('#top .bar44 button:not([hidden]):not([data-page44="draft"]),#menu .menuitem')
     .map(b=>b.dataset.a).filter(a=>a?.startsWith('to45:')).map(a=>a.slice(5)).sort();}

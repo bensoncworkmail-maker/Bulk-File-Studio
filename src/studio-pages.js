@@ -21,6 +21,7 @@
   ws:['Stack','資料工作區','notes','stack'],draft:['NotebookPen','草稿筆記',null,'notebook'],
   tags:['Tags','標籤管理',null,'tags'],fav:['Star','我的收藏','favorites','star'],
   track:['Search','Everything 追蹤','tracking','search'],snip:['FileText','常用文字片段','snippets','file'],
+  draftWindow:['ExternalLink','在獨立視窗開啟草稿',null,'openDraft'],
   calendar:['CalendarClock','提醒排程',null,'clock'],
   zip:['Archive','ZIP 工具','zip','box'],boardday:['CalendarClock','日曆／看板','planning','cal'],
   search:['Search','全域搜尋','search','search'],prompt:['WandSparkles','提示詞產生器','prompt-builder','edit'],
@@ -29,9 +30,9 @@
   home:['Home','首頁','home','grid'],prefs:['Settings','設定','settings','gear']
  };
  // Reminders are a pinnable action, separate from the planning tab.
- const shortcuts=Object.keys(pages),keys=shortcuts.filter(k=>k!=='calendar');
+ const shortcuts=Object.keys(pages),keys=shortcuts.filter(k=>k!=='calendar'&&k!=='draftWindow');
  const defaults=['ws','draft','fav','track','zip','snip'];
- const tabs=Object.fromEntries(shortcuts.map(k=>[k,k==='calendar'?'notes-reminders-open':pages[k][2]?'tab-'+(k==='compare'?'text-compare':pages[k][2]):k+'-page-tab']));
+ const tabs=Object.fromEntries(shortcuts.map(k=>[k,k==='draftWindow'?'notes-open-drafts':k==='calendar'?'notes-reminders-open':pages[k][2]?'tab-'+(k==='compare'?'text-compare':pages[k][2]):k+'-page-tab']));
  const fromTab=new Map(Object.entries(tabs).map(([k,id])=>[id,k]));
  const unique=values=>[...new Set(values.filter(k=>typeof k==='string'&&Object.hasOwn(pages,k)))];
  function pins(pref={},workspace={}){

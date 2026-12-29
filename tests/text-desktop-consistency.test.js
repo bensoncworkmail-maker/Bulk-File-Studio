@@ -137,3 +137,20 @@ test('native menu icons use bounded, local alpha masks',()=>{
  }
  assert.deepEqual(makeIcon(mock,'../../not-an-icon',false),{});
 });
+
+test('UD76–105 text defaults, scoped reorder and opt-in edge behavior',()=>{
+ const defaults=desktop.normalize();
+ assert.equal(defaults.floatingQuickActions.length,4);
+ assert.ok(defaults.floatingQuickActions.every(item=>item.buttonDisplay==='text'));
+ assert.equal(defaults.floatingTopAutoHide,false);
+ const actions=commands.initial();
+ actions[2].enabled=false;
+ actions[1].shortcut='Ctrl+Alt+J';
+ const s={...defaults,floatingQuickActions:actions},[a,b,c,d]=actions;
+ assert.deepEqual(commands.reorder(s,a.id,d.id),[b,c,d,a]);
+ assert.deepEqual(s.floatingQuickActions,[a,b,c,d]);
+ for(const value of ['fake',c.id,{},null])assert.throws(()=>commands.reorder(s,value,a.id));
+ assert.throws(()=>commands.reorder({...s,toolDesign:'legacy'},a.id,b.id));
+ assert.equal(desktop.normalize({floatingTopAutoHide:'true'}).floatingTopAutoHide,false);
+ assert.equal(desktop.normalize({floatingTopAutoHide:true}).floatingTopAutoHide,true);
+});

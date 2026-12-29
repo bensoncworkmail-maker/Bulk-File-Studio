@@ -106,7 +106,7 @@ function handlers(get,{configure,reminders,notify,reveal}){
   const {title,body,type,items,keys}=input;
   if(!Array.isArray(keys)||keys.length>48||new Set(keys).size!==keys.length)throw Error('附件清單無效');
   const attachments=keys.map(k=>handles.get(d.id)?.get(k));
-  if(attachments.some(x=>!x)||attachments.filter(x=>x.image).length>8)throw Error('附件已變更，請重新整理');
+  if(attachments.some(x=>!x)||attachments.filter(x=>x.image).length>composition.MAX_DRAFT_IMAGES)throw Error('附件已變更，請重新整理');
   return {title,body,type,items,attachments,layout:layout(input.layout,body,attachments)};
  }
  function saveCanvas(d,input){
@@ -117,8 +117,8 @@ function handlers(get,{configure,reminders,notify,reveal}){
      input.keys.length!==d.attachments.length+(existing?0:1)||input.keys[at]!==null||
      input.keys.some((key,i)=>i!==at&&handles.get(d.id)?.get(key)?.path!==d.attachments[i]?.path))
    throw Error('畫布與草稿附件不相符');
-  if(!existing&&(d.attachments.length>=48||d.attachments.filter(f=>f.image).length>=8))
-   throw Error('每份草稿最多 48 個附件，其中貼圖與畫布合計最多 8 張');
+  if(!existing&&(d.attachments.length>=48||d.attachments.filter(f=>f.image).length>=composition.MAX_DRAFT_IMAGES))
+   throw Error('每份草稿最多 48 個附件，其中貼圖與畫布合計最多 '+composition.MAX_DRAFT_IMAGES+' 張');
   const attachments=d.attachments.slice();
   attachments[at]={path:'canvas.png',type:'file',image:true};
   const next=layout(input.layout,input.body,attachments);

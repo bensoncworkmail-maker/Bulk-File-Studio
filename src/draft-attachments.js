@@ -34,14 +34,14 @@ function chooseFiles(){
  $('dropChoice').onchange=hintMode;hintMode()
 }
 function dropHint(m){return hint(({link:'只記住原始路徑，原檔仍留在原處。',copy:'複製到本稿的附件資料夾，保留原位置，同名會自動編號。',move:'移動前需再次確認。會在完成複製、校驗和草稿儲存後才移除原檔。'})[m],m==='move'?'warn':'')}
-function dropInfo(){dialog('附件儲存方式','<div class="stack">'+F('本份草稿接下來的拖入方式',S('dropChoice',drops,fmode()))+'<div id="choiceHint">'+dropHint(fmode())+'</div><p>變更只影響往後加入的附件，既有附件不會重新搬移。同一份草稿共用一個附件資料夾，保留原有的子目錄結構。</p><p>直接貼上的 PNG 會保存在草稿儲存區。每張上限 5 MB、寬高各 4,096 像素，最多 8 張。連同檔案與資料夾共 48 個附件。</p>'+hint('移除附件只解除連結。送往工作區時可另外選擇附件處理方式。')+'</div>',cancel()+primary('dropApply','套用'),480,'Paperclip');$('dropChoice').onchange=()=>html('choiceHint',dropHint(val('dropChoice')))}
+function dropInfo(){dialog('附件儲存方式','<div class="stack">'+F('本份草稿接下來的拖入方式',S('dropChoice',drops,fmode()))+'<div id="choiceHint">'+dropHint(fmode())+'</div><p>變更只影響往後加入的附件，既有附件不會重新搬移。同一份草稿共用一個附件資料夾，保留原有的子目錄結構。</p><p>直接貼上的 PNG 會保存在草稿儲存區。每張上限 5 MB、寬高各 4,096 像素，貼圖與畫布合計最多 24 張。連同檔案與資料夾共 48 個附件。</p>'+hint('移除附件只解除連結。送往工作區時可另外選擇附件處理方式。')+'</div>',cancel()+primary('dropApply','套用'),480,'Paperclip');$('dropChoice').onchange=()=>html('choiceHint',dropHint(val('dropChoice')))}
 const cleanName=n=>String(n||'草稿').trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').replace(/^[. ]+|[. ]+$/g,'').slice(0,180)||'草稿'
 function uniqueName(name,files){let n=cleanName(name),i=1,idx=n.lastIndexOf('.'),base=idx>0?n.slice(0,idx):n,tail=idx>0?n.slice(idx):'';while(files.some(f=>f.name.toLowerCase()===n.toLowerCase()))n=base+' ('+(++i)+')'+tail;return n}
 function problem(head,description,action='',cb=null){dialog(E(head),'<div class="stack"><p>'+E(description)+'</p>'+hint('原草稿與來源檔案均保留。','warn')+'</div>',cancel('close','關閉')+action,454,'TriangleAlert','',cb)}
 function addFiles(files,method=fmode(),pos=cursor){
  if(!doc||!files.length)return
  if(doc.files.length+files.length>48)return problem('附件數量超出上限','每份草稿最多 48 個附件，目前還可加入 '+(48-doc.files.length)+' 個。')
- if(method==='paste'&&doc.files.filter(f=>f.pasted).length+files.length>8)return problem('貼上圖片已達上限','每份草稿最多貼上 8 張圖片，請先移除部分圖片。')
+ if(method==='paste'&&doc.files.filter(f=>f.pasted||f.board).length+files.length>24)return problem('貼上圖片已達上限','每份草稿的貼圖與畫布合計最多 24 張，請先移除部分圖片。')
  let target=doc.id,rev=doc.rev
  function commit(){
  if(doc?.id!==target||doc.rev!==rev)return toast('草稿已更新，請重新加入附件。','Info')

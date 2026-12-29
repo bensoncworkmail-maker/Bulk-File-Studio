@@ -50,6 +50,7 @@
   }
   function refresh(){
    const hasObjective=Boolean(state.objective.trim());
+   $('pending-goal').hidden=hasObjective;
    const validUrl=model.gitUrl(state)!==null,validBase=model.gitBase(state)!==null,valid=validUrl&&validBase;
    const text=model.generate(state,rules);
    if($('preview').value!==text)$('preview').value=text;
@@ -178,6 +179,10 @@
    if(!quick&&(name==='preview'||root.dataset.resource))showPreview?.();
    if(root.dataset.pane===name)return;
    root.dataset.pane=name;
+   if(quick&&name==='templates'){
+    root.querySelector('[data-view-group="templates"]').open=true;
+    $('preview-pane').scrollTop=0;
+   }
    root.querySelector('.pb-layout').scrollTop=0;
    for(const control of root.querySelectorAll('[data-pane]'))control.setAttribute('aria-pressed',String(control.dataset.pane===name));
   }
@@ -185,7 +190,7 @@
    for(const group of groups){
     const key=group.dataset.viewGroup;
     const change=pendingGroups.get(key);
-    if(showPreview&&key==='templates'&&!group.hidden)continue;
+    if((showPreview&&!group.hidden||quick&&root.dataset.pane==='templates')&&key==='templates')continue;
     group.open=change?.open??model.isGroupOpen(viewGroups,mode,key);
    }
   }
@@ -279,7 +284,8 @@
     row.append(heading);
     for(const [name,english,chinese] of model.chips[group])row.append(button(name,()=>{
      const line=state.language==='zh'?chinese:english;
-     if(!state.context.split('\n').includes(line))appendField('context',line);
+     if(state.context.split('\n').includes(line))notice('系統背景已有「'+name+'」');
+     else if(appendField('context',line))notice('已插入「'+name+'」');
     }));
     $('context-chips').append(row);
    }
@@ -504,6 +510,7 @@
    const start=editorTop()+16;
    let active=root.dataset.design==='legacy'?jumps[1]:jumps[0];
    for(const entry of (root.dataset.design==='legacy'?[jumps[1],jumps[0],...jumps.slice(2)]:jumps)){
+    if(!entry.card.getClientRects().length)continue;
     const bounds=entry.card.getBoundingClientRect();
     if(bounds.top<=start)active=entry;
     if(editor.scrollTop+editor.clientHeight>=editor.scrollHeight-1&&editor.scrollTop>0){
@@ -632,6 +639,21 @@
    catch(error){notice(String(error.message||error));}
    finally{closing=false;}
   }
+  function quickDesign(value){
+   root.dataset.design=value||'improved';
+   if(value!=='improved'&&root.dataset.pane==='templates')pane('preview');
+   if(value==='improved'&&$('advanced').contains(document.activeElement))menuSummary.focus();
+  }
+  if(quick){
+   api.onDesign(quickDesign);
+   $('insert-snippet').addEventListener('click',()=>run(async()=>{
+    const result=await api.pickSnippet();
+    if(!result)return;
+    if(result.empty)return notice('目前沒有已儲存的文字片段。');
+    if(result.stale)return notice('片段已變更，請重新選擇。');
+    if(appendField('req',result.body))focusEditor('req');
+   }));
+  }
   $('close-panel').hidden=!quick;
   $('close-panel').addEventListener('click',closePanel);
   $('other-view').textContent=quick?'完整頁面':'快捷面板';
@@ -707,6 +729,7 @@
    const initial=await request;
    ready=true;
    appTheme=initial.theme;
+   if(quick)quickDesign(initial.toolDesign);
    received(initial);
    earlyChanges.forEach(received);
    earlyChanges.length=0;
@@ -720,7 +743,10 @@
     root.classList.remove('pb-loading');
     root.removeAttribute('aria-busy');
     root.inert=false;
-    if(quick)$('objective').focus();
+    if(quick){
+     $('objective').focus();
+     requestAnimationFrame(()=>requestAnimationFrame(()=>void api.prepared().catch(()=>{})));
+    }
    }
   }
   function failed(error){

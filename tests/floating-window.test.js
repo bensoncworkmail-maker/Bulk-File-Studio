@@ -85,3 +85,31 @@ test('resize commits the last requested width through recovery and delayed nativ
   assert.equal(pending.width, 384);
   assert.equal(h.toolbar.endDrag(resize.token).settings.floatingCollapsedWidth, 384);
 });
+
+test('UD91–98 top snap clips hit region only when idle and restores it on hover, focus and preference changes',()=>{
+ const {toolbar,screen,desktop,window}=createToolbar({floatingCollapsedWidth:280});
+ const shapes=[];
+ window.setShape=r=>shapes.push(r);
+ screen.getDisplayMatching=()=>({workArea:{x:0,y:-960,width:1600,height:960}});
+ screen.getAllDisplays=()=>[screen.getDisplayMatching()];
+ let point={x:600,y:-200};
+ screen.getCursorScreenPoint=()=>point;
+ desktop.update({floatingTopAutoHide:true});
+ toolbar.apply();
+ toolbar.place({x:20,y:-955,width:280,height:40});
+ toolbar.endDrag(toolbar.startDrag().token);
+ const saved={...window.bounds};
+ assert.equal(saved.y,-960);
+ toolbar.edgeTick(10);toolbar.edgeTick(1100);
+ assert.deepEqual(shapes.at(-1),[{x:0,y:0,width:280,height:6}]);
+ point={x:30,y:-959};toolbar.edgeTick(1150);
+ assert.deepEqual(shapes.at(-1),[]);
+ point={x:30,y:-100};toolbar.edgeTick(1300);toolbar.edgeTick(2300);
+ window.emit('focus');assert.deepEqual(shapes.at(-1),[]);
+ toolbar.edgeTick(2500);toolbar.edgeTick(3500);
+ desktop.update({toolDesign:'legacy'});toolbar.apply();
+ assert.deepEqual(shapes.at(-1),[]);
+ assert.deepEqual(window.bounds,saved);
+ assert.ok(!toolbar.edgeTimer);
+ window.emit('closed');
+});

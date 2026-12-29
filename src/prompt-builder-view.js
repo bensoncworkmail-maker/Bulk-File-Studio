@@ -8,12 +8,13 @@
    </div>
    <div class="pb-switch" role="group" aria-label="快捷面板檢視">
     <button class="btn btn-secondary" type="button" data-pane="edit" aria-pressed="true" aria-controls="pb-editor">編輯</button>
+    <button class="btn btn-secondary pb-quick-only" type="button" data-pane="templates" aria-pressed="false" aria-controls="pb-preview-pane">常用範本</button>
     <button class="btn btn-secondary" type="button" data-pane="preview" aria-pressed="false" aria-controls="pb-preview-pane">預覽</button>
    </div>
    <div class="pb-actions pb-header-actions" role="group" aria-label="提示詞工具列">
     <button class="btn btn-secondary" type="button" id="pb-other-view"></button>
     <details class="pb-toolbar-menu">
-     <summary class="btn btn-ghost">更多</summary>
+     <summary class="btn btn-ghost" aria-label="提示詞工具">工具</summary>
      <div class="pb-menu-items">
       <button class="btn btn-ghost" id="pb-import" type="button">匯入備份</button>
       <button class="btn btn-ghost" id="pb-backup" type="button">匯出備份</button>
@@ -62,7 +63,8 @@
       <div>
        <div class="pb-field-header">
         <label for="pb-req">具體需求</label>
-        <button class="btn btn-ghost" id="pb-paste" type="button" aria-keyshortcuts="Control+Alt+V Meta+Alt+V">貼上需求</button>
+        <div class="pb-actions"><button type="button" class="btn btn-ghost pb-quick-only" id="pb-insert-snippet">插入片段</button>
+        <button class="btn btn-ghost" id="pb-paste" type="button" aria-keyshortcuts="Control+Alt+V Meta+Alt+V">貼上需求</button></div>
        </div>
        <textarea id="pb-req" data-pb-size="req" data-size-label="具體需求" aria-keyshortcuts="Control+Alt+2 Meta+Alt+2" rows="4" placeholder="列出要修改的功能、重現步驟或預期行為。"></textarea>
       </div>
@@ -134,6 +136,7 @@
      <div class="pb-group-body" id="pb-contextGroup-size" data-pb-size="contextGroup" data-size-label="系統背景與開發原則">
       <label for="pb-context">系統背景</label>
       <textarea id="pb-context" data-pb-size="context" data-size-label="系統背景" rows="2" placeholder="例如：以附件中的最新原始碼為準。"></textarea>
+      <strong class="pb-insert-title">快速插入背景</strong>
       <div id="pb-context-chips" class="pb-stack" aria-label="常用系統背景"></div>
       <fieldset class="pb-rules">
        <legend>規範文件</legend>
@@ -145,6 +148,7 @@
        <div id="pb-rule-files"></div>
        <p id="pb-rule-status" class="pb-hint" role="status">選取後會將規範原文加入提示詞。本次視窗關閉後需重新選取。</p>
       </fieldset>
+      <strong class="pb-insert-title">開發原則</strong>
       <div id="pb-principles" class="pb-checks"></div>
       <label for="pb-constraints">自訂限制</label>
       <textarea id="pb-constraints" data-pb-size="constraints" data-size-label="自訂限制" rows="2"></textarea>
@@ -170,7 +174,7 @@
    <div id="pb-split"></div>
    <aside id="pb-preview-pane" class="pb-column" aria-label="預覽與常用範本" tabindex="0">
     <section class="pb-card pb-stack pb-preview-card" aria-labelledby="pb-preview-title">
-     <div class="pb-field-header pvHeader"><h2 id="pb-preview-title"><label for="pb-preview">即時預覽</label></h2><small id="pb-char-count"></small><button class="btn btn-ghost" id="pb-select" type="button">全選</button></div>
+     <div class="pb-field-header pvHeader"><h2 id="pb-preview-title"><label for="pb-preview">即時預覽</label></h2><small id="pb-pending-goal">尚未填寫任務目標</small><small id="pb-char-count"></small><button class="btn btn-ghost" id="pb-select" type="button">全選</button></div>
      <div id="pb-output-tags" aria-label="目前輸出設定"></div>
      <textarea id="pb-preview" data-pb-size="preview" data-size-label="即時預覽" readonly rows="13" spellcheck="false"></textarea>
 

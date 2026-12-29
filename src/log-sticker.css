@@ -201,3 +201,29 @@ body[data-design=improved] #image-previews .sticker-image-button.sticker-unavail
 @media(max-width:295px){
  .draft-url .sticker-link:has(.draft-url-tail){display:grid;gap:0}
 }
+
+/* UD16–55. Keep images stable while cycling through caption actions. */
+body[data-design=improved] #record{container-type:inline-size}
+body[data-design=improved] #image-previews:is([data-tiles="2"],[data-tiles=grid],[data-tiles=dense]){
+ grid-template-columns:repeat(2,minmax(0,1fr))
+}
+@container (width < 180px){
+ body[data-design=improved] #image-previews:is([data-tiles="2"],[data-tiles=grid],[data-tiles=dense]){grid-template-columns:minmax(0,1fr)}
+}
+@container (width >= 300px){
+ body[data-design=improved] #image-previews:is([data-tiles=grid],[data-tiles=dense]){grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (width >= 440px){
+ body[data-design=improved] #image-previews:is([data-tiles=grid],[data-tiles=dense]){grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr))}
+}
+#image-previews .generated-name{position:relative}
+#image-previews .generated-name:has(img):not(:has(.sticker-caption + .sticker-caption)) .sticker-image-button + .sticker-caption{
+ position:absolute;inset: auto 0 0;opacity:0;pointer-events:none;background:var(--sticker-background);min-height:21px
+}
+#image-previews .generated-name:has(img):not(:has(.sticker-caption + .sticker-caption)):is(:hover,:focus-within) .sticker-image-button + .sticker-caption{
+ opacity:1;pointer-events:auto
+}
+#content-actions #find-files{display:inline-flex;justify-content:center;align-items:center;min-width:26px;min-height:24px}
+body[data-design=improved] #draft-editor:not(:focus-within) #draft-bar:not(.persistent) #draft-length{display:none}
+body[data-design=improved] #draft-editor:not(:focus-within) #draft-bar:not(.persistent,.active):has(#draft-status:empty){display:none}
+body[data-design=improved] #attachment-search:focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:-2px}

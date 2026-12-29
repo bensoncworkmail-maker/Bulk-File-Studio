@@ -459,7 +459,7 @@ app.whenReady().then(() => {
     const main=mainIssue===null;
     const auxiliary=toolOverlay?.owner(event);
     const mini=ownsPage(event,floating,'floating.html');
-    const floatingAllowed=['diagnostics-report','floating-drop','floating-quick-action','desktop-settings-get','focus-mode-toggle','floating-hide','floating-drag-start','floating-drag-move','floating-drag-end','floating-header-menu'];
+    const floatingAllowed=['diagnostics-report','floating-drop','floating-quick-action','desktop-settings-get','focus-mode-toggle','floating-hide','floating-drag-start','floating-drag-move','floating-drag-end','floating-header-menu','floating-reorder'];
     return loggedInvocation(main?'main-renderer':mini?'floating':'untrusted',channel,()=>{
       if(!main&&!(mini&&floatingAllowed.includes(channel))&&!(auxiliary&&['floating-tool-data','floating-tool-action'].includes(channel))&&!(channel==='diagnostics-report'&&(capture?.owns(event)||recordAttention?.owns(event)||floatingSearch?.owns(event)))){
         packagedCheck?.rejected(mainIssue);
@@ -499,6 +499,21 @@ app.whenReady().then(() => {
     edit:(file,index,recheck)=>launchWithShell(()=>require('./smart-preview').openEditor(file,index,recheck)),notes:()=>notesStore().get().document},
    locate:filepath=>shell.showItemInFolder(filepath),favorites:()=>favorites,tracking:()=>everythingTracking});
   promptBuilder=require('./prompt-builder').register({
+   pickSnippet:owner=>new Promise(resolve=>{
+    // Keep the isolated panel away from the store. The native menu returns
+    // only the user's selection, with a fresh check before disclosing text.
+    const groups=[...snippetMenuGroups()].filter(([,rows])=>rows.length);
+    if(!groups.length)return resolve({empty:true});
+    const template=groups.map(([category,rows])=>({
+     label:menuLabel(snippetList.categoryLabel(category)),
+     submenu:rows.map(({id,name,body})=>({label:menuLabel(name),click:()=>{
+      if(owner.isDestroyed())return resolve(null);
+      const live=productivity.store.get().snippets.find(x=>x.id===id);
+      resolve(live&&live.name===name&&live.body===body?{body:live.body}:{stale:true});
+     }}))
+    }));
+    Menu.buildFromTemplate(template).popup({window:owner,callback:()=>resolve(null)});
+   }),
    handle,ipcMain,BrowserWindow,screen,secureWindow,dialog,clipboard,settings:()=>desktop.settings,desktop,mainWindow:()=>win,
    showPage:target=>{
     focusMain();
@@ -1255,6 +1270,8 @@ app.whenReady().then(() => {
     popupFloatingMenu([
       ...choices,...(choices.length?[{type:'separator'}]:[]),
       {...icon('all'),label:'全部工具…',click:floatingAction(()=>openInMainWindow('open-app-page',{floatingDirectory:all}))},
+      ...(improved?[{type:'separator'},{type:'checkbox',label:'靠近頂端時自動收合',checked:!!settings.floatingTopAutoHide,
+        click:floatingAction(()=>configureDesktop({floatingTopAutoHide:!desktop.settings.floatingTopAutoHide}))}]:[]),
       {...icon('layout'),label:'顯示與寬度…',click:openSettings('width')},
       {...icon('sliders'),label:'自訂快捷動作…',click:openSettings('actions')},
       {...icon('settings'),label:'浮動工具設定…',click:openSettings()},
@@ -1263,6 +1280,9 @@ app.whenReady().then(() => {
     return {menu:true};
   }
 
+  handle('floating-reorder',(_,from,to)=>configureDesktop({
+    floatingQuickActions:commands.reorder(desktop.settings,from,to)
+  }));
   handle('floating-header-menu', (_, anchor) => {
     const settings=desktop.settings;
     if(Array.isArray(anchor?.visible))return overflowMenu(anchor,settings);
@@ -1272,6 +1292,7 @@ app.whenReady().then(() => {
     });
     popupFloatingMenu([
       toggle('保持置頂','floatingOnTop'),
+      toggle('靠近頂端時自動收合','floatingTopAutoHide'),
       toggle('專注模式','focusMode'),
       toggle('顯示專注模式按鈕','floatingShowFocusButton'),
       toggle('顯示快捷按鈕','floatingShowQuickActions'),

@@ -323,9 +323,17 @@ function syncPins(ids){
  if(!scene&&doc){list();toolbar();}
 }
 async function pinNative(on){
+ const target=doc,wasPinned=target.pin;
+ if(conflict)return showConflict();
  return runNative(async()=>{
-  syncPins(await api.pinSticker(doc.id,versionOf(doc),on));
-  if(on)sticky(doc);else {closeDialog();toast('已取消桌面便條釘選');}
+  if(doc!==target||target.pin!==wasPinned)return;
+  const ids=await api.pinSticker(target.id,versionOf(target),on);
+  syncPins(ids);
+  if(on)toast(wasPinned?'已顯示桌面便條':'已釘選至桌面','Pin',B('managePin','Settings','管理便條','sm'));
+  else{
+   closeDialog();
+   if(!ids.includes(target.id))toast('已取消桌面便條釘選');
+  }
  });
 }
 async function compareRemote(d){
@@ -424,7 +432,9 @@ function dispatchNative(k,d,f,v){
  case 'system':inspectNative(f,'system');break;
  case 'savePic':outputNative('pic',f);break;
  case 'copyPic':runNative(async()=>{const r=await api.inspect(doc.id,versionOf(doc),doc.files.indexOf(f),'inline');await clipboard(r.data,true);});break;
- case 'pin':if(doc.pin)sticky(doc);else pinNative(true);break;
+ case 'pin':pinNative(!doc.pin);break;
+ case 'showPin':if(doc.pin)pinNative(true);break;
+ case 'managePin':if(conflict)showConflict();else if(doc.pin)sticky(doc);break;
  case 'unpin':pinNative(false);break;
  case 'syncSticky':{const body=remoteBody(val('stBody'));if(lim(body))return toast('已超過正文上限。','CircleAlert')||true;closeDialog();edit(d=>d.body=body);flush();break;}
  case 'send':case 'reloadTables':loadTables(k==='reloadTables');break;

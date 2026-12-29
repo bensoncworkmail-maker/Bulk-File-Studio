@@ -12,7 +12,7 @@ Object.assign(icons,{
 Object.assign(defaults,{nav44:studioPages.defaults.slice(),navVersion45:1,hideQuick45:false,all45:false,remember45:true,canvas45:{mode:'smart',pad:16,bg:'board'},density44:'normal',display44:'cards',cols44:'auto',guide44:true,pinTags44:false,tagL44:224,tagR44:338,hideTL44:false,tagSort44:'use'})
 let previous44=null,returnTag44=null,back44=null,chosen44=null,navEdit44=[]
 const pages44=Object.fromEntries(studioPages.shortcuts.map(k=>[k,studioPages.pages[k].slice(0,2)]))
-const navId44=k=>'to45:'+k
+const navId44=k=>k==='draftWindow'?'nav43:win':'to45:'+k
 const navSet44=()=>[...new Set([...(p.nav44||defaults.nav44),...(p.pin43?['draft']:[]),...(p.pinTags44?['tags']:[])])].filter(k=>pages44[k]&&(k!=='draft'||p.pin43)&&(k!=='tags'||p.pinTags44))
 function seed(){
  let s=base44_seed()
@@ -47,7 +47,7 @@ function resize44(){
 }
 
 function customize44(init=true){
- if(init){navEdit44=navSet44();dialog('自訂快捷導覽','<div class="stack"><span class="muted">拖曳調整順序。空間不足的頁面仍可從「更多」開啟。</span><div id="pins44"></div></div>',B('defNav44','RotateCcw','還原預設','sm')+'<span class="grow"></span>'+cancel()+primary('applyNav44','套用','Check'),525,'Tune44')}
+ if(init){navEdit44=navSet44();dialog('自訂快捷導覽','<div class="stack"><span class="muted">拖曳調整順序。空間不足的頁面仍可從「更多」開啟。</span><label class="row"><input type="checkbox" id="fullNav44" '+(p.all45?'checked':'')+'>顯示完整功能列</label><div id="pins44"></div></div>',B('defNav44','RotateCcw','還原預設','sm')+'<span class="grow"></span>'+cancel()+primary('applyNav44','套用','Check'),525,'Tune44')}
  const row=(k,i)=>'<div class="row pinned44" data-order="'+i+'">'+(i>=0?handle44(pages44[k][1]):'')+I(pages44[k][0])+'<span class="grow ellipsis">'+E(pages44[k][1])+'</span>'+(i>=0?B('pinStep44:u'+i,'ArrowUp','','sm','往上移動',i===0?'disabled':'')+B('pinStep44:d'+i,'ArrowDown','','sm','往下移動',i===navEdit44.length-1?'disabled':'')+B('navChange44:'+k,'PinOff','取消固定','sm muted'):B('navChange44:'+k,'Pin','固定','sm accent'))+'</div>'
  let rest=Object.keys(pages44).filter(k=>!navEdit44.includes(k))
  html('pins44','<strong>已固定 · '+navEdit44.length+'</strong>'+navEdit44.map(row).join('')+(rest.length?'<strong>其他頁面</strong>'+rest.map(k=>row(k,-1)).join(''):''))
@@ -92,7 +92,7 @@ function action44(k,v,i,a,f){
  case 'defNav44':navEdit44=defaults.nav44.slice();customize44(false);modeGuard=true;break
  case 'pinStep44':{let j=+v.slice(1);shuffle44(navEdit44,j,j+(v[0]==='u'?-1:1));customize44(false);modeGuard=true;break}
  case 'navChange44':navEdit44=navEdit44.includes(v)?navEdit44.filter(id=>id!==v):[...navEdit44,v];customize44(false);modeGuard=true;break
- case 'applyNav44':p.nav44=navEdit44.slice();p.pin43=p.nav44.includes('draft');p.pinTags44=p.nav44.includes('tags');closeDialog();topbar();save();toast('已更新快捷導覽');break
+ case 'applyNav44':p.all45=$('fullNav44').checked;p.nav44=navEdit44.slice();p.pin43=p.nav44.includes('draft');p.pinTags44=p.nav44.includes('tags');closeDialog();topbar();save();toast('已更新快捷導覽');break
  case 'guidePref44':p.guide44=p.guide44===false;status();save();break
  case 'helpMenu':menu(a,'說明與操作',[['lab45','Clock3','首次載入體驗'],['tour45','PanelsTopLeft','自由畫布範例'],['guide','Compass','情境導覽','F1'],['guidePref44',p.guide44===false?'Square':'SquareCheck','在狀態列顯示導覽'],['keys','Keyboard','快捷鍵'],['mdHelp','FileCode','Markdown 語法'],['tryOCR','ScanText','試用時刻表辨識'],['diagnostics','FileCheck2','檢查草稿資料'],'-',['about','Info','關於草稿筆記']]);break
  case 'linked44':showLinked44(...v.split(':'));break

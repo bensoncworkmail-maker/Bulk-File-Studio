@@ -45,7 +45,7 @@ function reminderList(){
 }
 function pin(d){
  if(!p.stickers&&!d.pin)return toast('桌面便條來源已停用。','Info')
- if(!d.pin){d.pin=true;save();render(true);sticky(d)}else sticky(d)
+ if(!d.pin){d.pin=true;save();render(true);toast('已釘選至桌面','Pin')}else sticky(d)
 }
 function stickerFiles(d){
  const files=activeFiles()

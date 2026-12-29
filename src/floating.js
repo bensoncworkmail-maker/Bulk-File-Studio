@@ -39,6 +39,25 @@
 
   const rail = $('mini-rail'), previous = $('mini-prev'), nextStep = $('mini-next'), menu = $('mini-menu');
   const pending = new Set();
+  let dragged=null;
+  function clearDrag(){
+    dragged=null;
+    for(const b of actions.children)b.classList.remove('move-target');
+  }
+  actions.addEventListener('dragend',clearDrag);
+  actions.addEventListener('dragover',event=>{
+    if(!dragged||isFileDrag(event))return;
+    event.preventDefault();event.stopPropagation();event.dataTransfer.dropEffect='move';
+    const target=event.target.closest('button');
+    for(const b of actions.children)b.classList.toggle('move-target',b===target&&b!==dragged);
+  });
+  actions.addEventListener('drop',event=>{
+    if(!dragged||isFileDrag(event))return;
+    event.preventDefault();event.stopPropagation();
+    const from=dragged,to=event.target.closest('button');
+    clearDrag();
+    if(to&&to!==from)void run(()=>api.reorderFloating(from.dataset.actionId,to.dataset.actionId));
+  });
   function edges() {
     previous.disabled = rail.scrollLeft < 1;
     nextStep.disabled = rail.scrollWidth - rail.scrollLeft - rail.clientWidth < 1;
@@ -136,6 +155,7 @@
     first=0;
     quickSignature = signature;
     const focusedId = document.activeElement?.dataset.actionId;
+    clearDrag();
     const priorScroll = rail.scrollLeft;
     actions.replaceChildren();
     for (const item of itemsToRender) {
@@ -147,7 +167,23 @@
       if(item.icon&&item.buttonDisplay==='both')button.dataset.symbol=item.icon;
       if(active(item))button.dataset.open='true';
       button.title = active(item)&&next.toolDesign==='improved'?item.label+'（已開啟）':item.label;
-      button.setAttribute('aria-label', item.label);
+      if(next.toolDesign==='improved'){
+        const hint=item.shortcut?' · '+item.shortcut:'';
+        button.title+=hint+' · 拖曳排序或按 Alt + ← / →';
+        button.draggable=true;
+        button.setAttribute('aria-keyshortcuts','Alt+ArrowLeft Alt+ArrowRight');
+        button.addEventListener('dragstart',event=>{
+          dragged=button;event.dataTransfer.effectAllowed='move';
+          event.dataTransfer.setData('application/x-bfs-quick-order','move');
+        });
+        button.addEventListener('keydown',event=>{
+          if(!event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.isComposing||!['ArrowLeft','ArrowRight'].includes(event.key))return;
+          event.preventDefault();event.stopPropagation();
+          const to=itemsToRender[itemsToRender.indexOf(item)+(event.key==='ArrowLeft'?-1:1)];
+          if(to)void run(()=>api.reorderFloating(item.id,to.id));
+        });
+      }
+      button.setAttribute('aria-label', item.label+(active(item)?'，已開啟':''));
       button.addEventListener('click', async () => {
         if (pending.has(item.id)) return;
         pending.add(item.id);
@@ -161,7 +197,7 @@
     rail.scrollLeft = priorScroll;
     if (focusedId) {
       const prior = Array.from(actions.children).find(b => b.dataset.actionId === focusedId);
-      (prior || rail.querySelector('button:not([hidden])'))?.focus();
+      (prior&&!prior.hidden?prior:menu).focus();
     }
   }
 

@@ -457,7 +457,7 @@ test('app-wide search uses stored metadata and clipboard only, and rejects float
  const h=harness(t),state=h.handlers.get('notes-template')(),root=state.document.sheets[0];h.handlers.get('notes-record-save')(null,{sheetId:root.id,title:'SearchClient',notes:'Search note',tags:[],values:{},favoriteIds:[],keepUnlinked:[]});const r=h.handlers.get('studio-search')(null,'SearchClient',{sources:['records']},{});assert.equal(r.sections[0].items[0].title,'SearchClient');assert.equal(h.opened.length,0);h.handlers.get('studio-search-copy')(null,'C:\\Pending\\path.txt');assert.equal(h.getCopied(),'C:\\Pending\\path.txt');h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};for(const channel of ['studio-search','studio-search-copy'])assert.throws(()=>h.rawHandlers.get(channel)(event,'SearchClient'),/不受信任/);assert.throws(()=>h.handlers.get('studio-search')(null,'x'.repeat(257)),/搜尋文字/);
 });
 
-test('native preference defaults are complete, detached and restricted to the main window',t=>{const h=harness(t),defaults=h.handlers.get('desktop-settings-defaults')();assert.deepEqual(JSON.parse(JSON.stringify(defaults)),JSON.parse(JSON.stringify(require('../src/desktop-state').DEFAULTS)));defaults.floatingQuickActions.push({type:'open-page'});assert.equal(h.handlers.get('desktop-settings-defaults')().floatingQuickActions.length,5);h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};assert.throws(()=>h.rawHandlers.get('desktop-settings-defaults')(event),/不受信任/);});
+test('native preference defaults are complete, detached and restricted to the main window',t=>{const h=harness(t),defaults=h.handlers.get('desktop-settings-defaults')();assert.deepEqual(JSON.parse(JSON.stringify(defaults)),JSON.parse(JSON.stringify(require('../src/desktop-state').DEFAULTS)));defaults.floatingQuickActions.push({type:'open-page'});assert.equal(h.handlers.get('desktop-settings-defaults')().floatingQuickActions.length,4);h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};assert.throws(()=>h.rawHandlers.get('desktop-settings-defaults')(event),/不受信任/);});
 
 test('home returns local overview metadata and only the main window can request the snapshot',t=>{const h=harness(t),state=h.handlers.get('notes-template')(),root=state.document.sheets[0];h.handlers.get('notes-record-save')(null,{sheetId:root.id,title:'DashboardClient',notes:'Hidden note',tags:[],values:{},favoriteIds:[],keepUnlinked:[]});const snapshot=h.handlers.get('studio-home')();assert.equal(snapshot.counts.groups,1);assert.equal(snapshot.counts.masters,1);assert.equal(snapshot.recentRecords[0].title,'DashboardClient');assert.doesNotMatch(JSON.stringify(snapshot),/Hidden note/);assert.equal(h.opened.length,0);h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};assert.throws(()=>h.rawHandlers.get('studio-home')(event),/不受信任/);});
 
@@ -2418,7 +2418,7 @@ test('the floating context menu shows toolbar controls and keeps custom actions 
  assert.equal(h.popup().options.x,40);
  assert.equal(h.popup().options.y,20);
  const controls=labels();
- assert.deepEqual(controls,['保持置頂','專注模式','顯示專注模式按鈕','顯示快捷按鈕','開啟主視窗','浮動工具設定…','隱藏浮動工具']);
+ assert.deepEqual(controls,['保持置頂','靠近頂端時自動收合','專注模式','顯示專注模式按鈕','顯示快捷按鈕','開啟主視窗','浮動工具設定…','隱藏浮動工具']);
 
  const action={id:require('node:crypto').randomUUID(),type:'open-floating-tool',label:'剪貼簿',tool:'clipboard'};
  H.get('desktop-settings-set')(null,{floatingQuickActions:[action]});
@@ -2762,6 +2762,10 @@ test('UX47–UX53, UX87–UX90 draft version, conflict copy, pin ownership and s
  assert.equal(saved.summary,'保留修改');
  assert.equal(saved.sticker,false);
  await pin(next.version,false);
+ assert.ok(h.messages.some(([channel])=>channel==='log-sticker-request-unpin'));
+ assert.equal(list().find(row=>row.id===original.id).sticker,true);
+ raw.get('log-sticker-close')(sticker);
+ assert.equal(list().find(row=>row.id===original.id).sticker,false);
  assert.equal(draft('read',original.id).body,next.body);
  assert.equal(list().length,2);
 });

@@ -194,6 +194,8 @@ window.promptWorkspace=(root,jumps,library,track)=>{
   toggle.title=compact?'展開側欄':'收合側欄';
   toggle.setAttribute('aria-label',toggle.title);
   toggle.setAttribute('aria-expanded',String(!compact));
+  if(mode==='improved'&&($('#pb-advanced').contains(document.activeElement)||document.activeElement===jumps.at(-1).button))
+   $('.pb-toolbar-menu summary').focus();
   const legacy=mode==='legacy';
   if(legacy){
    jumps[0].card.before(jumps[1].card);

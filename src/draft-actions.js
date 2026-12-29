@@ -1,7 +1,7 @@
 'use strict';
 
 function renameNote(d){dialog('重新命名草稿',F('標題（選填）',T('newName',d.title,title(d),'maxlength="200"')),cancel()+primary('saveTitle:'+d.id,'儲存'),420,'Pencil');$('newName').select()}
-function noteMenu(d,a){if(!d)return;menu(a,title(d),[['open:'+d.id,'FileText','開啟草稿'],['renameDoc:'+d.id,'Pencil','重新命名'],['clone:'+d.id,'CopyPlus','複製草稿'],['tags:'+d.id,'Tags','管理標籤'],'-',(p.stickers||d.pin)&&['pin:'+d.id,d.pin?'PinOff':'Pin',d.pin?'檢視或取消桌面便條':'釘選為桌面便條'],p.rem&&['remind:'+d.id,'Bell','設定提醒'],['export:'+d.id,'FileDown','另存與匯出'],['send:'+d.id,'Send','送往資料工作區'],'-',['delete:'+d.id,'Trash2','刪除草稿','Del','danger']])}
+function noteMenu(d,a){if(!d)return;menu(a,title(d),[['open:'+d.id,'FileText','開啟草稿'],['renameDoc:'+d.id,'Pencil','重新命名'],['clone:'+d.id,'CopyPlus','複製草稿'],['tags:'+d.id,'Tags','管理標籤'],'-',(p.stickers||d.pin)&&['pin:'+d.id,d.pin?'PinOff':'Pin',d.pin?'取消桌面便條釘選':'釘選為桌面便條'],p.rem&&['remind:'+d.id,'Bell','設定提醒'],['export:'+d.id,'FileDown','另存與匯出'],['send:'+d.id,'Send','送往資料工作區'],'-',['delete:'+d.id,'Trash2','刪除草稿','Del','danger']])}
 function menuFor(a,dic,cur,key,h){menu(a,h,Object.entries(dic).map(([k,t])=>[key+':'+k,cur===k?'Check':'',t,'',cur===k?'accent':'']))}
 function tagInput(){return [...new Set(val('tagInput').split(/[,，、\n]/).map(t=>t.trim().replace(/^#/,'')).filter(Boolean))]}
 function tokenRemove(f,also=false){
@@ -139,7 +139,9 @@ function act(code,a){
  case 'fire':{let r=state.rem.find(r=>r.id===v);dialog('提醒通知 · 模擬','<div class="stack"><h3>'+E(r.title)+'</h3><small>'+dt(r.at,true)+' · '+freq[r.repeat]+'</small><pre class="diff">'+E(r.body)+'</pre></div>',B('snooze:'+v,'Timer','10 分鐘後提醒','outline')+primary('remList','知道了'),420,'BellRing');break}
  case 'snooze':state.rem.find(r=>r.id===v).at=Date.now()+600000;save();reminderList();break
  case 'linkDoc':closeDialog();switchDraft(v,true);break
- case 'pin':if(conflict)return showConflict();pin(doc);break
+ case 'showPin':toast('已顯示桌面便條');break
+ case 'managePin':if(doc.pin)sticky(doc);break
+ case 'pin':if(conflict)return showConflict();if(doc.pin)act('unpin');else pin(doc);break
  case 'unpin':closeDialog();doc.pin=false;render(true);save();toast('已取消桌面便條釘選');break
  case 'syncSticky':{let s=remoteBody(val('stBody'));if(lim(s))return toast('已超過正文上限。','CircleAlert');closeDialog();edit(d=>d.body=s);toast('已同步便條內容至原型草稿');break}
  case 'tryConflict':{let text=val('stBody');closeDialog();startConflict(text+'\n便條新增的文字。');break}

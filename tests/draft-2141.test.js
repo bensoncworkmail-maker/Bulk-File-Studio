@@ -100,3 +100,33 @@ test('DN10/13 O08 source bytes, selection whitelist, local assets and isolated s
  const v=store.get().revision;
  assert.equal(panel.probe(),true);assert.equal(store.get().revision,v);
 });
+
+test('UD56–75 24 pasted PNGs survive panel save, undo, reopen and workspace copy, with both caps enforced',async t=>{
+ const {app,panel,store,d,file,profile}=fixture(t);
+ let row=panel.panelRead(d.id);
+ while(row.attachments.length<24)row=app.paste(d.id,row.version,png);
+ const files=()=>fs.readdirSync(profile,{recursive:true}).filter(f=>f.endsWith('.png'));
+ assert.equal(files().length,24);
+ assert.throws(()=>app.paste(d.id,row.version,png),/24 張/);
+ assert.equal(files().length,24);
+ assert.equal(store.draft(d.id).version,row.version);
+ const all=panel.panelRead(d.id),keys=all.attachments.map(a=>a.key);
+ const save=(version,ids)=>panel.savePanel(d.id,version,{keys:ids,title:'圖集',body:'交付',items:[],type:'text',layout:{refs:[],tags:[],names:ids.map((_,i)=>'圖'+i+'.png')}});
+ const reduced=save(all.version,keys.slice(0,23));
+ assert.equal(reduced.attachments.length,23);
+ const restored=save(reduced.version,keys);
+ assert.equal(restored.attachments.length,24);
+ assert.throws(()=>save(restored.version,keys.with(-1,'unknown')),/附件/);
+ const other=new NotesStore(file);
+ try{assert.deepEqual(other.draft(d.id).attachments,store.draft(d.id).attachments);}finally{other.close();}
+ const sheet=store.saveSheet({name:'圖集',fields:[]}).document.sheets.at(-1);
+ const result=await app.send(d.id,restored.version,sheet.id,'',false,{},'copy','keep',{title:'圖集',notes:'交付',revision:store.get().revision});
+ assert.equal(result.copiedAttachments,24);
+ assert.equal(new Set(result.record.files).size,24);
+ for(const link of result.record.files)assert.deepEqual(fs.readFileSync(link),png);
+ const paths=Array.from({length:25},(_,i)=>{const name=path.join(profile,'file'+i+'.txt');fs.writeFileSync(name,'x');return name;});
+ const full=await app.attach(d.id,restored.version,paths.slice(0,24),'link');
+ assert.equal(full.attachments.length,48);
+ await assert.rejects(app.attach(d.id,full.version,paths.slice(-1),'link'),/48/);
+ assert.equal(store.draft(d.id).attachments.length,48);
+});

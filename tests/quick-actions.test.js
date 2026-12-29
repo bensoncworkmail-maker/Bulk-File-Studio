@@ -7,7 +7,7 @@ test('quick actions normalize a bounded whitelist, reject invalid targets and pr
  const result=M.normalize([a,b],true);assert.equal(result[0].label,'新增客戶');assert.equal(result[0].enabled,false);assert.equal(result[0].script,undefined);assert.equal(result[0].path,undefined);assert.deepEqual(result[1].tags,['工作','work']);assert.equal(result[1].useClipboard,true);
  for(const invalid of [{...a,type:'run-command'},{...a,sheetId:'bad'},{...a,masterId:'bad'},{...a,enabled:'true'},{...b,tags:['x'.repeat(33)]},{...b,useClipboard:'true'}])assert.throws(()=>M.normalize([invalid],true));
  assert.throws(()=>M.normalize([a,a],true),/重複/);assert.throws(()=>M.normalize(Array(13).fill(a),true),/12/);assert.deepEqual(M.normalize([a,{id:'bad'},b]),result);
- const settings=desktop.normalize({floatingShowQuickActions:false,floatingQuickActions:result});assert.deepEqual(settings.floatingQuickActions,result);assert.equal(settings.floatingShowQuickActions,false);assert.deepEqual(desktop.DEFAULTS.floatingQuickActions.map(row=>row.label),['文字片段','草稿筆記','日曆','提示詞','快捷新增']);
+ const settings=desktop.normalize({floatingShowQuickActions:false,floatingQuickActions:result});assert.deepEqual(settings.floatingQuickActions,result);assert.equal(settings.floatingShowQuickActions,false);assert.deepEqual(desktop.DEFAULTS.floatingQuickActions.map(row=>row.label),['文字片段','草稿筆記','日曆','提示詞']);
  assert.deepEqual(desktop.normalize({floatingQuickActions:[]}).floatingQuickActions,[]);
  assert.deepEqual(desktop.normalize().floatingQuickActions,desktop.DEFAULTS.floatingQuickActions);
 });

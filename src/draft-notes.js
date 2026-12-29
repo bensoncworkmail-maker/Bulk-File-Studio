@@ -8,7 +8,7 @@ const {withIntranetPaths}=require('./intranet-path');
 const {assertLocalPath}=require('./offline-policy');
 const {readStableBytes}=require('./bounded-file-read');
 const toolPreferences=require('./tool-preferences');
-const MAX_IMAGE=5*1024*1024,MAX_ATTACHMENTS=48,MAX_IMAGES=8;
+const MAX_IMAGE=5*1024*1024,MAX_ATTACHMENTS=48,MAX_IMAGES=require('./draft-layout-model').MAX_DRAFT_IMAGES;
 const fileKey=value=>process.platform==='win32'?value.toLowerCase():value;
 const html=pageURL('draft-notes.html');
 const textField=field=>['text','longtext'].includes(field.type);
@@ -155,7 +155,7 @@ class DraftNotes{
   const bytes=pngBytes(input),store=this.store(),draft=store.draft(id);
   if(draft.version!==version)throw new Error('草稿已變更，請重新開啟');
   if(draft.attachments.length>=MAX_ATTACHMENTS||draft.attachments.filter(item=>item.image).length>=MAX_IMAGES){
-   throw new Error('每份草稿最多 48 個附件，其中最多 8 張貼上的圖片');
+   throw new Error('每份草稿最多 48 個附件，其中貼圖與畫布合計最多 '+MAX_IMAGES+' 張');
   }
   const file=this.writeImage(draft,bytes);
   try{return store.saveDraft(id,version,{attachments:[...draft.attachments,file]});}

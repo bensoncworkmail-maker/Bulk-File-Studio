@@ -197,7 +197,7 @@ window.addEventListener('storage',e=>{
  try{
   const next=JSON.parse(e.newValue);
   if(!Array.isArray(next.nav44))return;
-  const config={...studioPages.config(studioPages.pins(next)),hideQuick45:!!next.hideQuick45};
+  const config={...studioPages.config(studioPages.pins(next)),hideQuick45:!!next.hideQuick45,all45:next.all45===true};
   if(scene){pendingNav44=config;return;}
   Object.assign(p,config);Object.assign(lastPrefs,config);topbar();
  }catch{}

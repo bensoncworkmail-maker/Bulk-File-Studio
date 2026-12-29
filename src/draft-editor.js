@@ -35,7 +35,7 @@ function list(){
 }
 function toolbar(){
  let h=B('left','PanelLeft','','','展開或收合草稿清單（Ctrl+B）')+sep
- if(doc)h+=B('type','','<span class="narrow">'+I(typeIc[doc.type])+'</span>'+types[doc.type]+I('ChevronDown',14),'sm','筆記類型')+sep+B('undo','Undo2','','med','復原')+B('redo','Redo2','','wide','重做')+B('find','Search','','thin','搜尋及取代（Ctrl+F）')+'<span class="grow"></span>'+(p.stickers||doc.pin?B('pin','Pin','','med '+(doc.pin?'on':''),doc.pin?'已釘選為桌面便條，檢視或取消釘選':'釘選為桌面便條','aria-pressed="'+!!doc.pin+'"'):'')+(p.rem?B('remind',remindOf(doc)?'BellDot':'Bell','<span class="wide">提醒</span>','slim '+(remindOf(doc)?'on':''),'草稿提醒（Alt+R）'):'')+B('right','Paperclip','<span class="med">附件</span>','', '附件管理（Alt+A）')+B('more','Ellipsis','','','更多操作')+sep+B('send','Send','<span class="slim">送往工作區</span>','primary','送往資料工作區')
+ if(doc)h+=B('type','','<span class="narrow">'+I(typeIc[doc.type])+'</span>'+types[doc.type]+I('ChevronDown',14),'sm','筆記類型')+sep+B('undo','Undo2','','med','復原')+B('redo','Redo2','','wide','重做')+B('find','Search','','thin','搜尋及取代（Ctrl+F）')+'<span class="grow"></span>'+(p.stickers||doc.pin?B('pin','Pin','','med '+(doc.pin?'on':''),doc.pin?'取消桌面便條釘選':'釘選為桌面便條','aria-pressed="'+!!doc.pin+'"'):'')+(p.rem?B('remind',remindOf(doc)?'BellDot':'Bell','<span class="wide">提醒</span>','slim '+(remindOf(doc)?'on':''),'草稿提醒（Alt+R）'):'')+B('right','Paperclip','<span class="med">附件</span>','', '附件管理（Alt+A）')+B('more','Ellipsis','','','更多操作')+sep+B('send','Send','<span class="slim">送往工作區</span>','primary','送往資料工作區')
  else h+='<span class="grow"></span>'+primary('new','新草稿','Plus')
  html('bar',h);syncButtons()
 }
