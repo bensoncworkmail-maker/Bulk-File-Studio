@@ -436,7 +436,12 @@ function dispatchNative(k,d,f,v){
  case 'showPin':if(doc.pin)pinNative(true);break;
  case 'managePin':if(conflict)showConflict();else if(doc.pin)sticky(doc);break;
  case 'unpin':pinNative(false);break;
- case 'syncSticky':{const body=remoteBody(val('stBody'));if(lim(body))return toast('已超過正文上限。','CircleAlert')||true;closeDialog();edit(d=>d.body=body);flush();break;}
+ case 'syncSticky':{const body=remoteBody(val('stBody'));if(lim(body))return toast('已超過正文上限。','CircleAlert')||true;let marks;
+  try{
+   const mask=s=>s.replace(refsFor(doc),m=>'\n'+'\0'.repeat(m.length-2)+'\n');
+   marks=restoreStyles(window.draftContent.remap(mask(doc.body),mask(body),storeStyles(doc.marks)));
+  }catch(error){nativeFailure(error);return true;}
+  closeDialog();edit(d=>{d.body=body;d.marks=marks});flush();break;}
  case 'send':case 'reloadTables':loadTables(k==='reloadTables');break;
  case 'recordRem':runNative(async()=>{await api.recordReminder(v);closeDialog();});break;
  case 'delRem':ask('取消這個提醒？','只會移除排程，原草稿仍保留。','確定取消提醒',()=>runNative(async()=>{readSchedule(await api.updateReminder(v,null));render(true);reminderList();}),true,reminderList);break;

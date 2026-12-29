@@ -217,7 +217,8 @@
       else pref.jobs.pop();
       d.error.textContent='無法儲存，請確認本機儲存空間';return;
      }
-     if(rollback&&current()===original)active[getMode()]=null;
+     if(rollback){snapshots.clear();reading.delete(j.id);}
+    if(rollback&&current()===original)active[getMode()]=null;
      scope=0;search.value='';pref.closed=[];d.close();refresh();status('工作已儲存。點選側欄工作即可載入。');
     },'primary'));
    }
@@ -318,7 +319,7 @@
    if(!allow())return;
    const id=++serial;waiting=null;warning='';missing=null;
    if(!how&&j.opening==='只載入設定'){
-    await ctx.loadOnly(j);mark(j);status('已載入設定，尚未比較');return;
+    await ctx.loadOnly(j,()=>id===serial);if(id!==serial)return;mark(j);status('已載入設定，尚未比較');return;
    }
    if(!how&&j.opening==='每次手動選擇')how='choose';
    let row=picked;
@@ -367,7 +368,7 @@
   }
   const startLoading=j=>{
    const same=current()?.id===j.id&&!!getPlan();
-   const start=performance.now(),cached=pref.options.cache?snapshots.read(j):null;
+   const start=performance.now(),cached=pref.options.cache&&j.type!==types[3]?snapshots.read(j):null;
    loadingJob=j;loading=true;paint();
    main.classList.toggle('zu-pending',!same);comp.setAttribute('aria-busy','true');
    const oldTitle=title.textContent;
@@ -398,7 +399,8 @@
   }
   async function open(...args){
    if(loading){
-    pending=args;++serial;loadingJob=args[0];main.classList.add('zv-wait');
+    pending=args;++serial;loadingJob=args[0];main.classList.add('zv-wait','zu-pending');
+    meter.removeAttribute('value');
     title.textContent=loadingJob.name;message.textContent='切換至 '+loadingJob.name;
     paint();busyControls();await command('cancel');return;}
    if(ctx.busy())return;
@@ -531,13 +533,22 @@
    const actions=make('td'),review=make('td'),target=make('td','',r?.targetSize==null?'—':format(r.targetSize));
    const controls=state.querySelector('.zip-difference-actions');
    if(controls){
-    const b=controls.querySelector('button');b.title=b.textContent;b.replaceChildren(window.workspace206.icon('branch'));b.className='zj-btn ico';
+    const b=controls.querySelector('button');b.title=b.textContent;b.replaceChildren(window.workspace206.icon('branch'));b.className='zj-btn ico zip-review-open';
+    b.setAttribute('aria-keyshortcuts','Alt+ArrowUp Alt+ArrowDown');
+    b.title+=' · Alt + ↑ / ↓ 上一個或下一個未審查檔案';
     actions.append(b);controls.remove();
    }
    if(r){
-    const text=state.textContent;state.replaceChildren(make('span','zj-badge '+r.status,text));
+    const text=state.textContent;
+    const badge=make(controls?'button':'span','zj-badge '+r.status,text);
+    if(controls){
+     badge.type='button';badge.classList.add('zip-status-open');
+     badge.title='查看差異';badge.setAttribute('aria-label',text+'，查看 '+r.name+' 差異');
+     badge.onclick=e=>{e.stopPropagation();actions.querySelector('.zip-review-open')?.click();};
+    }
+    state.replaceChildren(badge);
     review.append(make('span','zj-badge '+(r.review?.kind||''),r.error||({current:'保留本機',incoming:'採用 ZIP',merged:'已合併'})[r.review?.kind]||(r.status==='changed'?'未審查':'—')));
-    actions.append(ico('檔案操作','more',e=>{e.stopPropagation();menu(e,[...(r.status==='changed'?[{label:'審查決定',children:['保留本機','採用 ZIP','清除決定'].map((label,i)=>op(label,()=>runTask(()=>ctx.decide(r,['current','incoming',null][i]))))}]:[]),op('複製檔名',()=>copy(base(r.name))),op('複製相對路徑',()=>copy(r.relative)),op('複製目標路徑',()=>copy(destination)),op('開啟與定位…',()=>tr.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true})))]);}));
+    actions.append(ico('檔案操作','more',e=>{e.stopPropagation();menu(e,[...(r.status==='changed'?[{label:'審查決定',children:['保留本機','採用 ZIP','清除決定'].map((label,i)=>op(label,()=>runTask(()=>ctx.decide(r,['current','incoming',null][i]))))}]:[]),op('複製檔名',()=>copy(base(r.name))),op('複製相對路徑',()=>copy(r.relative)),op('複製目標路徑',()=>copy(destination)),op('開啟與定位…',()=>tr.dispatchEvent(new KeyboardEvent('keydown',{key:'ContextMenu'})))]);}));
    }else{state.title=state.textContent;state.textContent=entry.members.length+' 項';}
    tr.replaceChildren(sel,file,path,state,bytes,target,review,actions);
   }
@@ -645,7 +656,6 @@ top.append(other);
    summaryText.classList.toggle('zj-brief',Boolean(plan));
    if(selected&&mode==='compare')by('apply').title='已選 '+selected.size+' 項';
   }
-  root.addEventListener('click',e=>{if(e.target.closest('#zip-update-cancel')){pending=null;serial++;}},true);
   document.addEventListener('keydown',e=>{
    if(root.classList.contains('hidden')||document.querySelector('dialog[open]'))return;
    if(e.key==='Escape'&&drawer){drawer=false;layout();}
@@ -662,7 +672,7 @@ top.append(other);
   loader.hidden=true;loader.setAttribute('role','status');
   const time=make('small');
   loader.append(message,time,meter,button('取消比較','x',()=>{pending=null;by('cancel').click();}));
-  main.append(panel);comp.before(loader);
+  main.append(panel);main.querySelector('.zip-update-scroll').before(loader);
   const grip=make('div','zt-grip'),caption=make('div','zt-caption');
   caption.append(make('strong','','目標獨有檔案（唯讀）'),ico('關閉目標獨有檔案','x',()=>panel.open=false));
   panel.querySelector('summary').after(grip,caption);
@@ -745,7 +755,7 @@ top.append(other);
    },
    refresh,allow,mismatch,scene,isLoading:()=>loading,options:()=>pref.options,filter:(j,existing)=>rules.filter(pref,j?.id||current()?.id,existing),linked:()=>pref.linked,compact:()=>pref.compact!==false,decorate,syncSelection,cancelWait:()=>{waiting=null;},hasJob:()=>!!current(),pinned:()=>pref.pin,activeCompare:()=>current()?.mode==='compare',latest:()=>launch(current(),'quick'),
    applied:r=>{history.tag(r);snapshots.clear();reading.clear();if(current()&&matched&&r.status==='completed'){current().last=matched;save();}},
-   busyControls,position:j=>pref.pin||(manual??!j.collapse),showSetup(){manual=setup.open=true;syncSetup();},
+   busyControls,stopLoading:()=>{if(loading){pending=null;++serial;message.textContent='正在取消比較…';}},position:j=>pref.pin||(manual??!j.collapse),showSetup(){manual=setup.open=true;syncSetup();},
    progress(v){
     runner.progress(v);
     if(loading&&!pending){meter.max=Math.max(1,v.total||1);meter.value=v.current||0;message.textContent=(v.phase==='compare'?'比較內容':'讀取 ZIP')+' '+v.current+'／'+v.total+' · '+(v.name||'');}

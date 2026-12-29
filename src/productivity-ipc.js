@@ -63,6 +63,18 @@ function registerProductivity(options){
   try{return await profile.inspect(name);}finally{inspecting=false;}
  });
  handle('productivity-backup-trial',(_,name,token)=>{ensure();if(name)return profile.trial(readJSON(profile.historyPath(name)));const pending=profile.pending;if(!pending||pending.token!==token||pending.kind!=='restore'||pending.expires<Date.now())throw Error('請先重新預覽備份');return profile.trial(pending.data);});
+ handle('productivity-backup-estimate',(_,documents)=>{
+  ensure();
+  const store=notes(),doc=store.get().document;
+  if(documents===true){
+   const current=new Map(favorites.read().items.map(item=>[item.id,item]));
+   for(const record of doc.records)for(const link of record.fileLinks){
+    const entry=current.get(link.favoriteId);
+    if(entry){link.path=entry.path;link.type=entry.type;}
+   }
+  }
+  return require('./profile-extra').packAssets(doc,{drafts:store.draftList().map(d=>({data:store.draft(d.id)}))},documents===true,true);
+ });
  handle('productivity-backup-create',(_,ui,options)=>{ensure();return profile.backup(ui,'手動備份',options||{});});
  handle('productivity-backup-tick',(_,ui)=>{if(blocked())return {created:false,skipped:true,reason:'busy',last:schedule.last};return schedule.tick(ui);});
  function backupNames(names){if(!Array.isArray(names)||!names.length||names.length>500||new Set(names).size!==names.length)throw new Error('請選取 1–500 份備份');return names.map(name=>({name,path:profile.historyPath(name)}));}

@@ -383,7 +383,12 @@ test('opening text comparison from a ZIP result preserves filtering, scrolling a
  const scroll=h.$('page').querySelector('.zip-update-scroll');
  scroll.scrollTop=180;
  const button=h.$('rows').querySelector('.zip-text-compare-action');
- await button.dispatch('click');
+ const label=button.closest('tr').querySelector('.zip-tree-label');
+ let doubleOpen;
+ button.click=()=>{doubleOpen=button.dispatch('click');};
+ await label.dispatch('dblclick',{shiftKey:true});
+ assert.equal(opened,undefined);
+ await label.dispatch('dblclick');await doubleOpen;
  assert.equal(opened,pair);
  assert.equal(h.calls.at(-1)[0],'text-compare');
  assert.equal(h.calls.at(-1)[1].id,'nested');

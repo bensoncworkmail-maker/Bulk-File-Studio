@@ -176,9 +176,8 @@
   for(const figure of loaders.keys())imageObserver.observe(figure);
  }
 
- const modeButton=$('draft-mode'),reader=$('draft-reader'),origin=$('content-source');
+ const modeButton=$('draft-mode'),reader=$('draft-reader');
  let reading=null,readerVersion=null;
- origin.addEventListener('click',()=>api.visit().catch(report));
  function renderReader(body,links,version){
   reader.replaceChildren();
   let pos=0;
@@ -242,10 +241,7 @@
   modeButton.hidden=!improved||!current.draft||(!empty&&!links.length&&!/https?:\/\//i.test(body));
   modeButton.disabled=!!conflict||!!composing||available&&!links.length&&!empty;
   modeButton.textContent=view?(empty?'＋ 文字':'編輯原文'):(empty?'收合正文':'閱讀連結');
-  origin.hidden=!improved||!current.visit||!$('title').hidden;
-  origin.textContent=current.draft?'開啟草稿':'開啟來源';
-  origin.title=current.visit||'';
-  $('content-actions').hidden=modeButton.hidden&&origin.hidden&&$('find-files').hidden;
+  $('content-actions').hidden=modeButton.hidden;
   $('record').classList.toggle('no-body',view&&empty);
  }
  modeButton.addEventListener('click',async()=>{
@@ -297,27 +293,29 @@
   renderAttachments(data);
   contentMode();
  }
- const attachmentSearch=$('attachment-search'),finder=$('find-files');
+ const attachmentSearch=$('attachment-search');
  function toggleSearch(open){
   manualSearch=open;
   const hide=!open&&(current.design==='improved'||smallList());
   $('attachment-tools').hidden=hide;
-  finder.setAttribute('aria-expanded',String(!hide));
   if(open){
    attachmentSearch.focus();attachmentSearch.select?.();
   }else{
    attachmentSearch.value='';filterAttachments();
-   if(hide)(finder.hidden?heading:finder).focus?.({preventScroll:true});
+   if(hide)heading.focus?.({preventScroll:true});
   }
  }
- finder.addEventListener('click',()=>toggleSearch($('attachment-tools').hidden));
  let manualSearch=false;
  function smallList(){
   return Number($('attachment-count').textContent)<(current?.design==='v2211'?4:8);
  }
+ function canFind(){
+  return current&&!current.collapsed&&!$('attachments').hidden&&
+    (current.showAttachmentName!==false||current.showAttachmentLocation!==false);
+ }
+ api.onFind?.(()=>{if(canFind())toggleSearch(true);});
  function findAttachments(event){
-  if(event.isComposing||!current||current.collapsed||$('attachments').hidden||
-     (current.showAttachmentName===false&&current.showAttachmentLocation===false))return;
+  if(event.isComposing||!canFind())return;
   if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key?.toLowerCase()==='f'){
    event.preventDefault();toggleSearch(true);
   }
@@ -410,9 +408,7 @@
    manualSearch=false;attachmentSearch.value='';
   }
   $('attachments-title').title='搜尋附件（Ctrl+F）';
-  finder.hidden=!improved||!count||(!showName&&!showLocation);
   $('attachment-tools').hidden=!count||(!manualSearch&&!attachmentSearch.value&&(improved||smallList()||(!showName&&!showLocation)));
-  finder.setAttribute('aria-expanded',String(!$('attachment-tools').hidden));
   if($('attachment-tools').hidden)attachmentSearch.value='';
   filterAttachments();
  }

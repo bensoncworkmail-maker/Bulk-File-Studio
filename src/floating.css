@@ -112,8 +112,8 @@ button[aria-busy="true"] { cursor: progress; background: var(--button) !importan
 #mini-rail button:focus-visible,#mini-menu:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 #mini-rail button.condensed{font-size:0;padding:0;width:28px;min-width:28px}
 #mini-rail button.condensed::before{content:attr(data-symbol);font-size:15px}
-#mini-header .mini-grip{width:9px;height:16px;flex:none;background:radial-gradient(circle,currentColor 1px,transparent 1.4px) 0 0/4px 5px;opacity:.48}
-@media(max-width:130px){#mini-header .mini-grip{display:none}#mini-menu{width:26px}}
+#mini-header .mini-drag-space{width:9px;height:16px;flex:none;background:radial-gradient(circle,currentColor 1px,transparent 1.4px) 0 0/4px 5px;opacity:.48}
+@media(max-width:130px){#mini-header .mini-drag-space{display:none}#mini-menu{width:26px}}
 
 :root[data-design=legacy] #mini-quick-actions button{border-color:var(--border);background:var(--button)}
 :root[data-design=improved] #mini-header{border-radius:8px}
@@ -129,9 +129,9 @@ button[aria-busy="true"] { cursor: progress; background: var(--button) !importan
 @media(forced-colors:active){#mini-quick-actions button[data-open=true]{text-decoration:underline}}
 
 @media(min-width:160px){
- :root[data-design=improved] #mini-header .mini-grip{width:17px;height:20px;background-clip:content-box;padding:2px 4px;background-origin:content-box}
+ :root[data-design=improved] #mini-header .mini-drag-space{width:13px;height:24px}
 }
-:root[data-design=improved] #mini-header:hover .mini-grip{opacity:.9;color:var(--accent)}
+:root[data-design=improved] #mini-header .mini-drag-space{background:none;cursor:inherit}
 :root[data-design=improved] #mini-header:active{cursor:grabbing}
 :root[data-design=improved] #mini-quick-actions button.move-target{outline:2px dashed var(--accent);outline-offset:-2px}
 :root[data-design=improved] #mini-quick-actions button[data-open=true]{box-shadow:inset 0 -2px var(--accent)}

@@ -8,6 +8,12 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-29|v1.221.5|zip-update-mode-compare|DS16、DS46、DS55、DS56、DS58、DS59|SV56～SV95 分層選目錄、核對路徑、直接審查差異、捲動區外顯示進度。|[v1.221.5 穩定性與回退](STABILIZATION_2215.md) · PR #201|
+|2026-12-29|v1.221.5|draft-notes.html|DS19、DS20、DS24、DS48、DS55、DS56、DS60、DS65|SV16～SV55、SV96～SV110 依位置保留段落格式，框選隨捲動延伸，對話框只移焦。|[v1.221.5 穩定性與回退](STABILIZATION_2215.md) · PR #201|
+|2026-12-29|v1.221.5|snippets、prompt-builder|DS19、DS20、DS24、DS55、DS56|SV96～SV110 對話框按鈕群組導覽，保留表單、組字與原快捷操作。|[v1.221.5 穩定性與回退](STABILIZATION_2215.md) · PR #201|
+|2026-12-29|v1.221.5|log-sticker.html|DS20、DS36、DS48、DS54、DS55、DS56|SV111～SV117 來源與附件篩選移至標題選單，保留 Ctrl+F 與權限檢查。|[v1.221.5 穩定性與回退](STABILIZATION_2215.md) · PR #201|
+|2026-12-29|v1.221.5|floating.html|DS07、DS24、DS30、DS54、DS55、DS56|SV118～SV125 改善版移除點狀圖示，保留空白拖曳區與更多工具。|[v1.221.5 穩定性與回退](STABILIZATION_2215.md) · PR #201|
+|2026-12-29|v1.221.5|settings-tab-data、tool/backup|DS19、DS24、DS36、DS48、DS55、DS60、DS65|SV01～SV15、SV126～SV140 升級快照、容量估算、略過項目與還原核對。|[v1.221.5 穩定性與回退](STABILIZATION_2215.md) · PR #201|
 |2026-12-29|v1.221.4|notes|DS19、DS20、DS24、DS30、DS31、DS65|UD106～UD120 共用導覽只留草稿筆記。完整功能列移入自訂快捷導覽，資料工作區本身維持凍結。|[桌面便條、浮動工具列與快捷操作 v1.221.4](TEXT_DESKTOP_2214.md) · PR #201|
 |2026-12-29|v1.221.4|draft-notes.html|DS19、DS20、DS24、DS48、DS55、DS56、DS60、DS65|UD01～UD15、UD56～UD75 直接釘選，管理與同步獨立。每份草稿貼圖與畫布合計 24 張，附件仍限 48 個。|[桌面便條、浮動工具列與快捷操作 v1.221.4](TEXT_DESKTOP_2214.md) · PR #201|
 |2026-12-29|v1.221.4|log-sticker.html|DS20、DS36、DS48、DS54、DS55、DS56、DS65|UD16～UD55 空正文與自動檔名節省空間，依寬度排列圖片，按需開啟附件篩選。|[桌面便條、浮動工具列與快捷操作 v1.221.4](TEXT_DESKTOP_2214.md) · PR #201|

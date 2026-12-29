@@ -34,6 +34,11 @@ function pickDown44(e,t,u,edge){
  if(!selectMode&&!edge)return
  if(t.closest('#mdTools,#menu,#dialog,#meta,#bar,#top,#status,#toast,#scenario,#left,#right,.line,button:not(#body button),input,select,textarea,#tasks'))return
  if(!t.closest('#paper'))return
+ // A scrollbar drag is a viewport operation, never a blank click or a marquee.
+ if(t===$('paper')||t===$('body')){
+  const box=t.getBoundingClientRect()
+  if(e.clientX>=box.left+t.clientLeft+t.clientWidth||e.clientY>=box.top+t.clientTop+t.clientHeight)return
+ }
  if(u&&!available44(parts43[+u.dataset.unit]))u=null
  e.preventDefault();e.stopImmediatePropagation()
  let before=mod?[...picks]:[],i=u?+u.dataset.unit:-1
@@ -41,16 +46,88 @@ function pickDown44(e,t,u,edge){
  let valid=qa('#body>[data-unit]'),selected=valid.filter(el=>el.classList.contains('sel43'))
  return startDrag44(e,valid,i,()=>['已選 '+selected.length+' 項',parts43[i].kind==='img'?photoName(att(parts43[i].file)):parts43[i].s],(_,to)=>bulk43('drop',to),$('paper'),selected,()=>pickClick44(e,u))
  }
- drawBox(e,()=>qa('#body>[data-unit]'),ids=>{
- if(!selectMode)setSelect()
- picks=new Set([...before,...ids]);paintPicks()
- },(moved,ev)=>{
- if(moved&&selectMode){
- let x=Math.min(e.clientX,ev.clientX),y=Math.min(e.clientY,ev.clientY),r=Math.max(e.clientX,ev.clientX),b=Math.max(e.clientY,ev.clientY)
- picks=new Set([...before,...qa('#body>[data-unit]').flatMap((el,j)=>{let a=el.getBoundingClientRect();return r>=a.left&&x<=a.right&&b>=a.top&&y<=a.bottom?[j]:[]})])
- paintPicks();lead=[...picks].at(-1)??-1
- }else if(selectMode)pickClick44(e,u)
- })
+ pickRange44(e,u,before)
+}
+// Canvas selection uses drawBox. Document selection has a scrolling coordinate
+// space, which can itself be nested inside the paper when height is manual.
+function pickRange44(e,u,before){
+ cancelDrag44?.()
+ const owner=doc, paper=$('paper'),original=new Set(picks),initialLead=lead,wasSelecting=selectMode
+ const box=document.createElement('div'),listeners=new AbortController()
+ box.className='marquee43'
+ const pos=()=>{const node=$('body'),r=node.getBoundingClientRect();return {x:r.left-node.scrollLeft,y:r.top-node.scrollTop}}
+ const origin=pos(),anchor={x:e.clientX-origin.x,y:e.clientY-origin.y}
+ let last=e,frame=0,started=false,closed=false,body
+ function draw(){
+  if(!started||closed)return
+  if(doc!==owner||body!==$('body')||!selectMode||!$('veil').hidden)return finish()
+  const p=pos(),a=paper.getBoundingClientRect(),b=body.getBoundingClientRect()
+  const left=Math.min(p.x+anchor.x,last.clientX),right=Math.max(p.x+anchor.x,last.clientX)
+  const top=Math.min(p.y+anchor.y,last.clientY),bottom=Math.max(p.y+anchor.y,last.clientY)
+  const x=Math.max(a.left,left),y=Math.max(a.top,b.top,top)
+  Object.assign(box.style,{left:x+'px',top:y+'px',width:Math.max(0,Math.min(right,a.right)-x)+'px',height:Math.max(0,Math.min(bottom,a.bottom,b.bottom)-y)+'px'})
+  const next=new Set(before)
+  for(const node of qa('#body>[data-unit]')){
+   const i=Number(node.dataset.unit)
+   if(!available44(parts43[i]))continue
+   const r=node.getBoundingClientRect()
+   if(r.right>=left&&r.left<=right&&r.bottom>=top&&r.top<=bottom)next.add(i)
+  }
+  if(next.size!==picks.size||[...next].some(i=>!picks.has(i))){picks=next;paintPicks()}
+ }
+ function schedule(){if(!frame&&started&&!closed)frame=requestAnimationFrame(tick)}
+ function tick(){
+  frame=0
+  if(closed||body!==$('body'))return finish()
+  const inner=body.classList.contains('manual')&&body.scrollHeight>body.clientHeight
+  const a=paper.getBoundingClientRect(),b=inner?body.getBoundingClientRect():a
+  const gap=Math.min(36,Math.min(a.height,b.height)/4)
+  const y=last.clientY,dy=y<Math.max(a.top,b.top)+gap?-10:y>Math.min(a.bottom,b.bottom)-gap?10:0
+  if(dy)for(const el of inner?[body,paper]:[paper]){
+   let prev=el.scrollTop;el.scrollTop+=dy
+   if(prev!==el.scrollTop){schedule();break}
+  }
+  draw()
+ }
+ function move(ev){
+  if(ev.pointerId!==e.pointerId||closed)return
+  if(!started){
+   if(Math.hypot(e.clientX-ev.clientX,e.clientY-ev.clientY)<5)return
+   if(!selectMode){
+    const top=paper.scrollTop,inner=$('body').scrollTop
+    setSelect();paper.scrollTop=top;$('body').scrollTop=inner
+   }
+   started=true;body=$('body');document.body.append(box)
+   try{paper.setPointerCapture(e.pointerId)}catch{}
+  }
+  last=ev;draw();schedule()
+ }
+ function finish(ev){
+  if(closed||ev?.pointerId!=null&&ev.pointerId!==e.pointerId)return
+  if(ev?.type==='keydown'){
+   if(ev.key!=='Escape')return
+   ev.preventDefault();ev.stopImmediatePropagation()
+  }
+  if(ev?.type==='pointerup'&&started&&body===$('body')){last=ev;draw();if(closed)return}
+  closed=true;listeners.abort();cancelAnimationFrame(frame);box.remove();cancelDrag44=null
+  if(paper.hasPointerCapture?.(e.pointerId))paper.releasePointerCapture(e.pointerId)
+  if(owner!==doc||started&&body!==$('body'))return
+  if(started)suppressClick()
+  if(ev?.type==='pointerup'){
+   if(started)lead=[...picks].at(-1)??-1
+   else if(selectMode)pickClick44(e,u)
+  }else if(started&&selectMode){
+   if(!wasSelecting)setSelect(false)
+   else{picks=original;lead=initialLead;paintPicks()}
+  }
+ }
+ const opts={capture:true,signal:listeners.signal}
+ cancelDrag44=finish
+ window.addEventListener('pointermove',move,opts)
+ paper.addEventListener('scroll',draw,opts)
+ paper.addEventListener('lostpointercapture',finish,opts)
+ for(const key of ['pointerup','pointercancel','keydown'])window.addEventListener(key,finish,opts)
+ window.addEventListener('blur',finish,{signal:listeners.signal})
 }
 function pickClick44(e,u){
  suppressClick()

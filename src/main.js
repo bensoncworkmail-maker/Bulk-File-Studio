@@ -471,6 +471,13 @@ app.whenReady().then(() => {
   });
   handle('desktop-launch-ready',event=>{launchReadyContents=event.sender;deliverLaunch();});
   handle('desktop-copy-launch-item',(_,kind,id)=>copyLaunchItem(kind,id));
+  // Snapshot existing profiles before desktop preferences are normalized.
+  if(fs.existsSync(path.join(app.getPath('userData'),'workspace.sqlite'))){
+   try{notesStore();}catch(error){
+    dialog.showErrorBox('資料工作區未開啟','已停止啟動，請保留原始資料並檢查可用空間及資料夾權限。\n'+error.message);
+    app.quit();return;
+   }
+  }
   if(fs.existsSync(path.join(app.getPath('userData'),'profile-transaction.json')))require('./profile-service').recoverProfile(app.getPath('userData'),notesStore());
   desktop=new DesktopState(path.join(app.getPath('userData'),'desktop-state.json'));
   require('./row-context-menu').register(handle,Menu,()=>win,clipboard);
@@ -1270,10 +1277,10 @@ app.whenReady().then(() => {
     popupFloatingMenu([
       ...choices,...(choices.length?[{type:'separator'}]:[]),
       {...icon('all'),label:'全部工具…',click:floatingAction(()=>openInMainWindow('open-app-page',{floatingDirectory:all}))},
+      {...icon('sliders'),label:'自訂快捷動作…',click:openSettings('actions')},
       ...(improved?[{type:'separator'},{type:'checkbox',label:'靠近頂端時自動收合',checked:!!settings.floatingTopAutoHide,
         click:floatingAction(()=>configureDesktop({floatingTopAutoHide:!desktop.settings.floatingTopAutoHide}))}]:[]),
       {...icon('layout'),label:'顯示與寬度…',click:openSettings('width')},
-      {...icon('sliders'),label:'自訂快捷動作…',click:openSettings('actions')},
       {...icon('settings'),label:'浮動工具設定…',click:openSettings()},
       {type:'separator'},{...icon('minus'),label:'隱藏工具列',click:floatingAction(hideFloating)}
     ],{anchor:{x:anchor.x,y:anchor.y}});

@@ -1,8 +1,8 @@
 # 應用程式功能與模組盤點
 
-版本：v1.221.4。以 `npm run audit:functions` 重新產生。
+版本：v1.221.5。以 `npm run audit:functions` 重新產生。
 
-讀取 src 全部 400 個 JS／HTML／CSS 檔案；核對 17 個頁面、7 個工具入口、31 項功能導覽與 257 個介面／桌面偏好。
+讀取 src 全部 402 個 JS／HTML／CSS 檔案；核對 17 個頁面、7 個工具入口、31 項功能導覽與 257 個介面／桌面偏好。
 
 ## 盤點與整合結果
 
@@ -133,6 +133,7 @@
 | [renderer.js](../src/renderer.js) | `$`、`addFromResult`、`append`、`applyFontSize`、`applyRules`、`applyTheme`、`basename`、`bind`、`bindFileSelection`、`choose`、`chooseFiles`、`chooseFolder`、`chosen`、`chosenFiles`、`clearFiles`、`confirmRename`、`describe`、`dirname`、`dragOver`、`dropTarget`、`element`、`enqueuePreview`、`executeRename`、`executeUndo`、`expandGroups`、`exportCSV`、`fileActions`、`filterFiles`、`getRules`、`groupHeader`、`grouped`、`init`、`initPresets`、`isFileDrag`、`moveListedSelection`、`norm`、`openLaunchTarget`、`paintPreviewSort`、`previewOrder`、`receiveSelection`、`relocate`、`render`、`renderFiles`、`renderSavedPresets`、`renderTable`、`renderWorkspaceControls`、`saveCollapsedLocations`、`saveRulePreferences`、`select`、`selectFiltered`、`setBusy`、`setRuleTab`、`shortDir`、`showDrop`、`showFailure`、`showToast`、`single`、`storeSavedPresets`、`syncPrevious`、`undo`、`updatePreview`、`updateRuleControls`、`visibleGroupRows`、`wireEvents`、`withoutPrefix` |
 | [row-context-menu.js](../src/row-context-menu.js) | `done`、`register`、`template` |
 | [scheduled-backup.js](../src/scheduled-backup.js) | `tick` |
+| [shared-dialog-keys.js](../src/shared-dialog-keys.js) | `button`、`navigate` |
 | [shared-draft-loading.css](../src/shared-draft-loading.css) | 版面、主題與互動狀態樣式 |
 | [shared-draft-loading.js](../src/shared-draft-loading.js) | `begin`、`finish`、`layoutReady` |
 | [size-grip.css](../src/size-grip.css) | 版面、主題與互動狀態樣式 |
@@ -159,6 +160,7 @@
 | [theme.js](../src/theme.js) | 宣告、設定或共用模型 |
 | [themes.css](../src/themes.css) | 版面、主題與互動狀態樣式 |
 | [toolbox-model.js](../src/toolbox-model.js) | `get` |
+| [upgrade-snapshot.js](../src/upgrade-snapshot.js) | `copy`、`digest`、`file`、`snapshot`、`stageRollback`、`validateDatabase`、`visit` |
 | [upgrades.css](../src/upgrades.css) | 版面、主題與互動狀態樣式 |
 | [user-guide-model.js](../src/user-guide-model.js) | `progress`、`search` |
 | [user-guide-ui.js](../src/user-guide-ui.js) | `$`、`button`、`filter`、`mount`、`persist`、`select`、`update` |
@@ -184,7 +186,7 @@
 | [zip-create.js](../src/zip-create.js) | `addFile`、`checkSize`、`create`、`creationService`、`diskKey`、`escapeRegex`、`folder`、`format`、`identity`、`outputBase`、`pad`、`preview`、`publish`、`readUint8Array`、`reservedNames`、`rules`、`scan`、`settings`、`skip`、`sourceItems`、`transform`、`verifyLarge`、`walk`、`writeArchive` |
 | [zip-history.js](../src/zip-history.js) | `act`、`add`、`all`、`badge`、`call`、`change`、`choose`、`detail`、`draw`、`exportRows`、`field`、`flash`、`hide`、`label`、`mount`、`notice`、`paint`、`safe`、`scopes`、`show`、`tone`、`width` |
 | [zip-jobs.js](../src/zip-jobs.js) | `candidates`、`excluded`、`match`、`select` |
-| [zip-preferences.js](../src/zip-preferences.js) | `field`、`filter`、`group`、`identify`、`key`、`policy`、`put`、`read`、`risk`、`settings`、`snapshots`、`stage`、`summary`、`update` |
+| [zip-preferences.js](../src/zip-preferences.js) | `field`、`filter`、`group`、`identify`、`key`、`policy`、`put`、`read`、`risk`、`rootGroups`、`settings`、`snapshots`、`stage`、`summary`、`update` |
 | [zip-runner.js](../src/zip-runner.js) | `cell`、`click`、`commitJob`、`common`、`configure`、`context`、`copyFiles`、`directories`、`draftButtons`、`draw`、`effective`、`exportRows`、`filterBatch`、`find`、`group`、`hide`、`history`、`invoke`、`jobs`、`keys`、`mb`、`migrate`、`parent`、`pathFor`、`preview`、`progress`、`remember`、`renderGroup`、`report`、`revealDir`、`run`、`saveDraft`、`seconds`、`select`、`show`、`split`、`summary`、`validLocation`、`visible` |
 | [zip-update-browser.js](../src/zip-update-browser.js) | `check`、`clear`、`inside`、`parent`、`read`、`resolve`、`snapshot` |
 | [zip-update-ipc.js](../src/zip-update-ipc.js) | `batchDefaultPath`、`batchSources`、`batchTargetState`、`browseBatchFolder`、`choose`、`createProfiles`、`existing`、`index`、`loadZip`、`menuEntry`、`open`、`readLocation`、`refreshBatchFolder`、`refreshLocations`、`register`、`rememberedPaths`、`saveCreateProfiles`、`setBatchTarget`、`sourceSets`、`state`、`target`、`targetState`、`validateBatchTarget` |
@@ -244,7 +246,7 @@
 | [draft-cases-2144.js](../src/draft-cases-2144.js) | `agenda44`、`art44`、`clients44`、`contact44`、`featured44`、`improve44`、`kit44`、`noPins44`、`onTask44`、`photos44`、`quiet44`、`selectAll44`、`spaces44`、`tagsPick44`、`toolbar44`、`waitPic44`、`win44` |
 | [draft-cases-2145.js](../src/draft-cases-2145.js) | `boardPage45`、`closed45`、`dark45`、`density45`、`editBoard45`、`fewPins45`、`fill45`、`first45`、`full45`、`group45`、`install45`、`mountDensity45`、`narrow45`、`open45`、`openBoard`、`plain45`、`richTest`、`sceneArt45`、`seePhoto45`、`tagsFront45` |
 | [draft-code.js](../src/draft-code.js) | `$`、`autoLang`、`codePreview`、`codeSelection`、`detectLang`、`fmtLang`、`formatPreview`、`hide`、`importCode`、`md`、`mdButtons`、`mountCode`、`prev_mdTools`、`prev_showFloat`、`switchCode`、`textAction` |
-| [draft-content.js](../src/draft-content.js) | `caption`、`cut`、`positions` |
+| [draft-content.js](../src/draft-content.js) | `caption`、`cut`、`positions`、`remap`、`restyle`、`rows`、`uncertain`、`walk`、`withImages` |
 | [draft-controls.js](../src/draft-controls.js) | `anchorPreview`、`col`、`ctxAction`、`diff43`、`drawFields43`、`extraAction`、`fastFormat`、`formatMenu`、`marks`、`otherFields`、`preset43`、`prev_validTime`、`q`、`readSend`、`reading`、`restore`、`sendEdit`、`snippetList43`、`syncSend43`、`taskField43`、`textContext`、`validTime` |
 | [draft-editing.css](../src/draft-editing.css) | 版面、主題與互動狀態樣式 |
 | [draft-editor.js](../src/draft-editor.js) | `addItem`、`askDelete`、`block`、`cloneNote`、`deleteDoc`、`findOpen`、`focusTextBlock`、`insert`、`lim`、`list`、`measureTextBlocks`、`metaTags`、`paper`、`prev_addDoc`、`prev_switchDraft`、`progress`、`rail`、`remindOf`、`render`、`renderBodyBlocks`、`renderTaskList`、`reorder`、`room`、`scan`、`scopeOpts`、`structured`、`structuredSummary`、`syncButtons`、`syncTextBlock`、`toolbar`、`tstamp`、`typePick`、`updateMetaTime`、`updateNotice` |
@@ -262,14 +264,14 @@
 | [draft-modules.js](../src/draft-modules.js) | `base44_assignTag`、`base44_checkMerge`、`base44_mergeTags`、`base44_showWorkspace`、`base44_tagForm`、`base44_wsDraw`、`byTag`、`html`、`set`、`tagEditor`、`tagEnsure`、`tagFor`、`tagTargets`、`tagUses`、`uses`、`wInfo`、`wView`、`workspaceAction`、`wsRows`、`wsSplit` |
 | [draft-native-pages.js](../src/draft-native-pages.js) | `applyVisualStyles`、`captureTags43`、`collect`、`commitTagEdits43`、`compose43`、`galleryAction43`、`linkKey43`、`nativeAction43`、`nativeValue43`、`navigateNative43`、`openGallery43`、`persistLocal43`、`prepareNative43`、`refreshLinks43`、`refreshVisibleTags46`、`rememberPlace46`、`restorePlace46`、`restoreStyles`、`spans43`、`storeStyles`、`valid`、`writeTagLinks43` |
 | [draft-notes-preload.js](../src/draft-notes-preload.js) | `invoke` |
-| [draft-notes-ui.js](../src/draft-notes-ui.js) | `applyCanvas`、`boardReady`、`canvasAttachment`、`closeNative`、`compareRemote`、`current`、`defaultTarget`、`deleteNative`、`dirty`、`dispatchNative`、`exportBatch`、`exportCanvas`、`fromStore`、`go`、`importNative`、`inspectNative`、`itemFields`、`leaf`、`loadParents`、`loadTables`、`loadThumbs`、`makeCopy`、`nativeExtra`、`nativeFailure`、`nativeOCR`、`nativeSend`、`newNative`、`openCodeCopy`、`outputNative`、`panelPrefs`、`persist`、`pinNative`、`prepareSamples`、`processEvents`、`readSchedule`、`realTables`、`resolveNative`、`restartDraft46`、`reveal45`、`runNative`、`safeMessage`、`scheduleNative`、`start`、`storePrefs`、`syncPins`、`toStore`、`versionOf`、`write` |
+| [draft-notes-ui.js](../src/draft-notes-ui.js) | `applyCanvas`、`boardReady`、`canvasAttachment`、`closeNative`、`compareRemote`、`current`、`defaultTarget`、`deleteNative`、`dirty`、`dispatchNative`、`exportBatch`、`exportCanvas`、`fromStore`、`go`、`importNative`、`inspectNative`、`itemFields`、`leaf`、`loadParents`、`loadTables`、`loadThumbs`、`makeCopy`、`mask`、`nativeExtra`、`nativeFailure`、`nativeOCR`、`nativeSend`、`newNative`、`openCodeCopy`、`outputNative`、`panelPrefs`、`persist`、`pinNative`、`prepareSamples`、`processEvents`、`readSchedule`、`realTables`、`resolveNative`、`restartDraft46`、`reveal45`、`runNative`、`safeMessage`、`scheduleNative`、`start`、`storePrefs`、`syncPins`、`toStore`、`versionOf`、`write` |
 | [draft-notes.css](../src/draft-notes.css) | 版面、主題與互動狀態樣式 |
 | [draft-notes.html](../src/draft-notes.html) | 視窗／頁面結構及本機資源引用 |
 | [draft-notes.js](../src/draft-notes.js) | `attach`、`cancelClose`、`close`、`commit`、`configure`、`constructor`、`data`、`destroy`、`draftText`、`export`、`extraField`、`fileKey`、`image`、`masters`、`open`、`owns`、`paste`、`pngBytes`、`preview`、`remind`、`removeAttachment`、`requestClose`、`save`、`textField`、`updateSettings`、`writeImage` |
 | [draft-ocr-worker.js](../src/draft-ocr-worker.js) | 宣告、設定或共用模型 |
 | [draft-ocr.js](../src/draft-ocr.js) | `boxAll`、`cleanScan`、`clearTimeout`、`drawCrop`、`err`、`finish`、`ocrAlive`、`ocrCount`、`pickScan`、`point`、`readSelection`、`regionChanged`、`replaceOCR`、`runOCR`、`sampleReading`、`scanAction`、`scanMessage`、`scanSource`、`stop`、`stopScan`、`useWindows`、`wireCrop` |
 | [draft-output.js](../src/draft-output.js) | `$`、`apply`、`artOpts45`、`bindOpt45`、`canvasAction45`、`canvasControls45`、`canvasPrefs45`、`commitPref45`、`cue45`、`frame45`、`initCanvas45`、`normal45`、`output45`、`queuePreview45`、`reflect45`、`renderOut45` |
-| [draft-pick-2144.js](../src/draft-pick-2144.js) | `arrangeArt44`、`artRefresh`、`available44`、`bulk43`、`cellImage44`、`chosenParts44`、`done`、`drag44`、`handle44`、`highlightPhoto`、`import44`、`importLayers44`、`paintPicks`、`pickClick44`、`pickDown44`、`pulse44`、`q`、`rows`、`select44`、`shuffle44`、`startDrag44`、`suppressClick`、`take44`、`tasks`、`tick`、`track`、`updateBoard44`、`valid44` |
+| [draft-pick-2144.js](../src/draft-pick-2144.js) | `arrangeArt44`、`artRefresh`、`available44`、`bulk43`、`cellImage44`、`chosenParts44`、`done`、`drag44`、`draw`、`finish`、`handle44`、`highlightPhoto`、`import44`、`importLayers44`、`move`、`paintPicks`、`pickClick44`、`pickDown44`、`pickRange44`、`pos`、`pulse44`、`q`、`rows`、`schedule`、`select44`、`shuffle44`、`startDrag44`、`suppressClick`、`take44`、`tasks`、`tick`、`track`、`updateBoard44`、`valid44` |
 | [draft-proof.js](../src/draft-proof.js) | `batchRun`、`beginBatch`、`displayFiles`、`fileAction`、`guessCrop`、`renderAttachments`、`rightPane`、`scanFilter`、`sync`、`toggleRaw`、`upgradeOCR` |
 | [draft-reading.js](../src/draft-reading.js) | `$`、`about`、`askClose`、`autoHeight`、`base44_tasks`、`closeGuard`、`inputText`、`label`、`listMeta`、`newCodeFile`、`prev_bodyView`、`prev_locate`、`prev_reading`、`prev_seed`、`rangeCtrl`、`resetGuard`、`rowTitle`、`sync`、`typography`、`updateRanges`、`vTools` |
 | [draft-rich.js](../src/draft-rich.js) | `applyParts`、`blockHTML`、`bodyView`、`change`、`cleanRT`、`editorAction`、`getOff`、`locate`、`mdTools`、`mode43`、`modeTo`、`pick`、`put`、`readParts`、`rememberRange`、`richCommand`、`richKeys`、`richSelect`、`rtButtons`、`safe`、`showFloat`、`split`、`syncControls`、`targetRT`、`visualGrid`、`writeParts` |
@@ -348,14 +350,14 @@
 | [global-shortcuts.js](../src/global-shortcuts.js) | `fromEvent`、`normalize`、`validatePair` |
 | [layout-editor.js](../src/layout-editor.js) | `bind`、`main` |
 | [log-sticker-preload.js](../src/log-sticker-preload.js) | 宣告、設定或共用模型 |
-| [log-sticker-ui.js](../src/log-sticker-ui.js) | `act`、`add`、`addDraftAttachment`、`adoptDraft`、`args`、`attachmentContext`、`attachmentGesture`、`attachmentIcon`、`contentMode`、`displayName`、`draftCanAttach`、`draftDirty`、`draftLength`、`draftStatus`、`error`、`fileCell`、`filterAttachments`、`findAttachments`、`finishClose`、`finishDrag`、`flushDraft`、`headerAction`、`imageArgs`、`linkButton`、`locate`、`moveDrag`、`normalizeLines`、`open`、`openHeaderMenu`、`plain`、`pump`、`queueDraft`、`render`、`renderAttachments`、`renderImages`、`renderReader`、`report`、`show`、`smallList`、`text`、`toggle`、`toggleAt`、`toggleSearch`、`unavailable` |
+| [log-sticker-ui.js](../src/log-sticker-ui.js) | `act`、`add`、`addDraftAttachment`、`adoptDraft`、`args`、`attachmentContext`、`attachmentGesture`、`attachmentIcon`、`canFind`、`contentMode`、`displayName`、`draftCanAttach`、`draftDirty`、`draftLength`、`draftStatus`、`error`、`fileCell`、`filterAttachments`、`findAttachments`、`finishClose`、`finishDrag`、`flushDraft`、`headerAction`、`imageArgs`、`linkButton`、`locate`、`moveDrag`、`normalizeLines`、`open`、`openHeaderMenu`、`plain`、`pump`、`queueDraft`、`render`、`renderAttachments`、`renderImages`、`renderReader`、`report`、`show`、`smallList`、`text`、`toggle`、`toggleAt`、`toggleSearch`、`unavailable` |
 | [log-sticker.css](../src/log-sticker.css) | 版面、主題與互動狀態樣式 |
 | [log-sticker.html](../src/log-sticker.html) | 視窗／頁面結構及本機資源引用 |
 | [log-stickers.js](../src/log-stickers.js) | `applyOpacity`、`bounds`、`checkpoint`、`clear`、`close`、`constructor`、`currentBounds`、`drag`、`loadLayout`、`open`、`owner`、`payload`、`persist`、`recover`、`refresh`、`remember`、`resize`、`restoreOnStartup`、`reveal`、`scheduleOpacity`、`setAllCollapsed`、`setCollapsed`、`setHidden`、`show`、`showAll`、`syncOpacity`、`syncTopmost`、`toggle`、`updateCorners`、`visibleCount` |
 | [log-view-settings-model.js](../src/log-view-settings-model.js) | `allowedSheet`、`logFilterKey`、`normalize`、`normalizeFilters`、`normalizeHistory` |
 | [log-view-settings.js](../src/log-view-settings.js) | `$`、`init`、`refreshTables`、`renderTables`、`sync` |
 | [resizable-split.js](../src/resizable-split.js) | `attach`、`bounds`、`end`、`persist`、`set` |
-| [settings-backups.js](../src/settings-backups.js) | `$`、`activate`、`badge`、`choose`、`closePreview`、`copy`、`date`、`details`、`drain`、`draw`、`enlarge`、`expired`、`filterBy`、`inspect`、`kind`、`label`、`layout`、`more`、`mount`、`on`、`period`、`pin`、`render`、`resize`、`restore`、`row`、`selectionChanged`、`showPreview`、`size`、`sort`、`stamp`、`tick`、`tile`、`toggleAll`、`trial`、`trialResult`、`visible` |
+| [settings-backups.js](../src/settings-backups.js) | `$`、`activate`、`badge`、`choose`、`closePreview`、`copy`、`date`、`details`、`drain`、`draw`、`enlarge`、`estimate`、`expired`、`filterBy`、`inspect`、`kind`、`label`、`layout`、`more`、`mount`、`on`、`period`、`pin`、`render`、`resize`、`restore`、`row`、`selectionChanged`、`showPreview`、`size`、`sort`、`stamp`、`tick`、`tile`、`toggleAll`、`trial`、`trialResult`、`visible` |
 | [settings-catalog.js](../src/settings-catalog.js) | `find`、`resetPatch` |
 | [settings-center.css](../src/settings-center.css) | 版面、主題與互動狀態樣式 |
 | [settings-center.js](../src/settings-center.js) | `$`、`action`、`btn`、`closer`、`control`、`drawer`、`el`、`fetchShare`、`files`、`focusSearch`、`goto`、`icon`、`menu`、`meta`、`mount`、`pending`、`resetLayout`、`row`、`sample`、`schedule`、`scopeText`、`selectCard`、`summaryView`、`sync`、`toggle`、`toolbars`、`transfer`、`value` |

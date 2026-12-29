@@ -41,13 +41,15 @@ class NotesStore {
   this.db=new DatabaseSync(filename,{allowExtension:false});
   try{
    this.db.exec('PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=3000;');
-   const version=this.db.prepare('PRAGMA user_version').get().user_version;if(version>3)throw new Error('資料工作區來自較新版本，請更新 Studio');
+   const version=this.db.prepare('PRAGMA user_version').get().user_version;if(version>4)throw new Error('資料工作區來自較新版本，請更新 Studio');
+   if(version>=1&&version<=3&&path.basename(filename)==='workspace.sqlite')
+    this.upgradeSnapshot=require('./upgrade-snapshot').snapshot(this.db,filename,version);
    this.db.exec('PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL;');
    this.db.exec('CREATE TABLE IF NOT EXISTS workspace (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, document TEXT NOT NULL); CREATE TABLE IF NOT EXISTS record_history (id TEXT PRIMARY KEY, record_id TEXT NOT NULL, saved_at TEXT NOT NULL, document TEXT NOT NULL); CREATE INDEX IF NOT EXISTS history_by_record ON record_history(record_id,saved_at);');
    this.db.exec('CREATE TABLE IF NOT EXISTS record_history_details (history_id TEXT PRIMARY KEY, metadata TEXT NOT NULL); CREATE TABLE IF NOT EXISTS share_merge_base (profile_id TEXT PRIMARY KEY, data TEXT NOT NULL);');
    this.db.exec('CREATE TABLE IF NOT EXISTS note_drafts (id TEXT PRIMARY KEY, version INTEGER NOT NULL, updated_at TEXT NOT NULL, data TEXT NOT NULL)');
    if(!this.db.prepare('SELECT id FROM workspace WHERE id=1').get()){if(version>=1)throw new Error('工作區主資料遺失，已停止寫入；請保留檔案並使用備份還原');const document={schemaVersion:3,id:crypto.randomUUID(),name:'我的資料工作區',sheets:[],records:[]};this.db.prepare('INSERT INTO workspace VALUES (1,0,?)').run(JSON.stringify(document));}
-   this.get();if(version===1||version===2)this.backup('before-upgrade');this.db.exec('PRAGMA user_version=3;');
+   this.get();if(version===1||version===2)this.backup('before-upgrade');if(version<4)this.db.exec('PRAGMA user_version=4;');
   }catch(error){this.db.close();throw error;}
  }
  close(){this.db.close();}

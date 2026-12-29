@@ -248,6 +248,9 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   const collapsed=entry.collapsed;
   showMenu(entry,anchor,[
    {label:'在程式內開啟原項目',enabled:Boolean(entry.detail.visit),action:'visit',task:()=>openTitle(entry)},
+   ...(!collapsed&&entry.appearance.design==='improved'&&entry.detail.links?.length&&
+      (entry.appearance.showAttachmentName!==false||entry.appearance.showAttachmentLocation!==false)
+     ?[{label:'篩選附件（Ctrl+F）',action:'find',task:()=>window.webContents.send('log-sticker-find')}]:[]),
    {label:'複製內文標題',action:'copy-title',task:()=>clipboard.writeText(entry.detail.title)},
    {type:'separator'},
    {label:collapsed?'展開這張便條':'收合這張便條',action:'toggle',task:()=>{

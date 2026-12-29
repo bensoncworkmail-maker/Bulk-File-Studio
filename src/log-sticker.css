@@ -223,7 +223,6 @@ body[data-design=improved] #image-previews:is([data-tiles="2"],[data-tiles=grid]
 #image-previews .generated-name:has(img):not(:has(.sticker-caption + .sticker-caption)):is(:hover,:focus-within) .sticker-image-button + .sticker-caption{
  opacity:1;pointer-events:auto
 }
-#content-actions #find-files{display:inline-flex;justify-content:center;align-items:center;min-width:26px;min-height:24px}
 body[data-design=improved] #draft-editor:not(:focus-within) #draft-bar:not(.persistent) #draft-length{display:none}
 body[data-design=improved] #draft-editor:not(:focus-within) #draft-bar:not(.persistent,.active):has(#draft-status:empty){display:none}
 body[data-design=improved] #attachment-search:focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:-2px}

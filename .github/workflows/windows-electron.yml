@@ -27,6 +27,8 @@ jobs:
           node node_modules\electron\install.js
           if errorlevel 1 exit /b 1
           call npm run check:deps
+      - name: Stabilization, migration and rollback contracts
+        run: node --test tests/stabilization-2215.test.js tests/desktop-sticker-ui.test.js tests/zip-preferences.test.js
       - name: Comparison and preview contracts
         run: node --test tests/compare-2133.test.js tests/compare-2134.test.js
       - name: Draft persistence, transfer, security and attachment contracts

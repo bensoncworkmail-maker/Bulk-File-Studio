@@ -87,8 +87,20 @@
     }
     schedule.addEventListener('change', period);
     on('sb-edit', () => $('sb-schedule').showModal());
+    let estimateId=0;
+    async function estimate(){
+      const id=++estimateId;
+      text('sb-estimate','正在估算附件容量…');
+      try{
+        const {bytes,packed,omitted}=await api.backupEstimate($('backup-include-files').checked);
+        if(id!==estimateId)return;
+        text('sb-estimate','預計封裝 '+packed+' 個檔案，'+(bytes/1048576).toFixed(1)+' / 24 MiB。單檔最多 8 MiB。'+
+          (omitted?'另有 '+omitted+' 項只保留連結，還原時需保留原始檔案。':''));
+      }catch{if(id===estimateId)text('sb-estimate','無法估算，請在建立後核對略過項目。');}
+    }
+    $('backup-include-files').addEventListener('change',estimate);
     on('sc-create', () => {
-      if (!isBusy()) $('sb-options').showModal();
+      if (!isBusy()) { $('sb-options').showModal();estimate(); }
     });
     on('backup-create', () => {
       if (!isBusy()) $('sb-options').close();
@@ -109,7 +121,7 @@
     function showPreview(value, labels) {
       if (expanded.open) expanded.close();
       text('sb-from', value.label + ' · ' + date(value.createdAt));
-      text('sb-test-result', '');
+      text('sb-test-result', value.coverage?.omittedCount?'有 '+value.coverage.omittedCount+' 項只保留連結，請確認原檔仍可讀取。':'');
       const table = el('table', 'sb-diff'),
         row = table.insertRow();
       for (const label of ['備份內容', '本機', '還原後', '差異']) row.append(el('th', '', label));
@@ -120,6 +132,14 @@
         if (diff) r.lastChild.className = diff < 0 ? 'sc-danger' : 'sc-good';
       }
       $('backup-counts').replaceChildren(table);
+      const omitted=value.coverage?.omitted;
+      if(Array.isArray(omitted)&&omitted.length){
+        const detail=el('details','sc-note'),items=el('ul','');
+        detail.append(el('summary','','檢視只保留連結的項目及原因'),items);
+        for(const item of omitted.slice(0,100))items.append(el('li','',item.path+' · '+item.reason));
+        if(omitted.length>100)items.append(el('li','','另有 '+(omitted.length-100)+' 項。'));
+        $('backup-counts').append(detail);
+      }
       clearInterval(timer);
       expires = Date.now() + 600000;
       $('sb-expiry').setAttribute('aria-live', 'off');

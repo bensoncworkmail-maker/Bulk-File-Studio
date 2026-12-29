@@ -19,7 +19,7 @@
  // No token, content, password, selection or review can enter a display snapshot.
  function snapshots(){
   const map=new Map();
-  const key=j=>JSON.stringify([j.id,j.source,j.target,j.mask,j.rank,j.type,j.root,j.skip]);
+  const key=j=>JSON.stringify([j.id,j.source,j.target,j.mask,j.rank,j.type,j.root,j.skip,j.track,j.cmd]);
   return {
    clear:()=>map.clear(),
    read(j){const k=key(j),v=map.get(k);if(v){map.delete(k);map.set(k,v);}return v;},
@@ -93,6 +93,24 @@
   const expected=identify(target)||identify(job);
   return expected&&kinds.size===1&&!kinds.has(expected)?'ZIP 內容屬於 '+[...kinds][0]+'，與 '+expected+' 目標可能不符。':'';
  }
- const api={risk,filters,modes,defaults,filter,stage,settings,snapshots,policy,summary};
+ function rootGroups(roots,target=''){
+  const leaf=target.replace(/[\\/]+$/,'').split(/[\\/]/).pop().toLowerCase();
+  const cmp=new Intl.Collator('zh-Hant',{numeric:true,sensitivity:'base'});
+  const sorted=Array.from(new Set(roots),value=>({value,parts:value.split('/')}));
+  sorted.sort((a,b)=>{
+   for(let i=0;i<Math.min(a.parts.length,b.parts.length);i++){
+    const order=cmp.compare(a.parts[i],b.parts[i]);
+    if(order)return order;
+   }
+   return a.parts.length-b.parts.length||a.value.localeCompare(b.value);
+  });
+  const groups=[['建議來源',[]],['第一層',[]],['其他目錄',[]]];
+  for(const {value,parts} of sorted){
+   const top=parts.length===1;
+   groups[top&&leaf===value.toLowerCase()?0:top?1:2][1].push(value);
+  }
+  return groups.filter(([,values])=>values.length);
+ }
+ const api={rootGroups,risk,filters,modes,defaults,filter,stage,settings,snapshots,policy,summary};
  if(typeof module!=='undefined')module.exports=api;else window.zipPreferences=api;
 })();

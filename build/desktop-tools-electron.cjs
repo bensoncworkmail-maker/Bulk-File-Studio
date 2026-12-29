@@ -171,6 +171,7 @@ app.on('web-contents-created', (_, c) => {
       if (headless) await resize(bar, 230, 40);
       await wait('innerWidth>=229 && innerWidth<=232', bar);
       await wait("document.querySelectorAll('[data-action-id]').length===5", bar);
+      test(await js("getComputedStyle(document.querySelector('.mini-drag-space')).backgroundImage==='none' && document.querySelector('.mini-drag-space').offsetWidth>=9",bar),'SV118 toolbar keeps a clear drag area');
       const firstId="document.querySelector('[data-action-id]').dataset.actionId";
       const priorActionId=await js(firstId,bar);
       const moveFirst=()=>js("document.querySelector('[data-action-id]').dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,key:'ArrowRight',altKey:true}))",bar);
@@ -440,7 +441,8 @@ app.on('web-contents-created', (_, c) => {
       test(await js("document.querySelectorAll('#attachment-icons button,#attachment-rows tr').length===0 && document.querySelector('#image-previews .sticker-caption').textContent==='貼上的圖片 1.png'",sticker),'one representation per image');
       await snap('images',sticker);
       test(await js("document.getElementById('attachment-tools').hidden",sticker),'UD41 search is opt-in');
-      await click('#find-files',sticker);
+      test(await js("!document.getElementById('find-files')&&!document.getElementById('content-source')",sticker),'SV111 sticker content has no redundant source or filter buttons');
+      await js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true,cancelable:true}))",sticker);
       await input('#attachment-search','圖片 2',sticker);
       test(await js("document.querySelectorAll('#image-previews figure:not([hidden])').length===1 && document.querySelector('#attachment-matches').textContent==='1 / 3'",sticker),'friendly name filter with original indices');
       await key('#attachment-search','Escape',sticker);

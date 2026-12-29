@@ -91,4 +91,3 @@ test('FE140 11 to 24 px values are saved as displayed, cancel and reset keep the
   assert.equal(api.settings().size,size);
  }
 });
-

@@ -368,8 +368,8 @@ test('desktop attachment filtering keeps original index, revision, location and 
  assert.equal($('attachment-tools').hidden,true);
  render({...data,design:'improved',links:[...links,...links.slice(1)]});
  assert.equal($('attachment-tools').hidden,true);
- assert.equal($('find-files').hidden,false);
- await $('find-files').dispatch('click');
+ assert.equal($('find-files'),null);
+ keyboard({ctrlKey:true,key:'f',preventDefault(){}});
  assert.equal($('attachment-tools').hidden,false);
  assert.equal($('attachment-matches').textContent,'8 / 8');
  await search.dispatch('keydown',{key:'Escape'});
@@ -395,7 +395,7 @@ test('UC01–40 attachment-only content uses one interactive preview, searchable
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal($('title').hidden,true);
  assert.equal($('draft-body').hidden,true);
- assert.equal($('content-source').hidden,false);
+ assert.equal($('content-source'),null);
  assert.equal($('attachment-icons').children.length,1);
  const figure=$('image-previews').children[0];
  assert.equal(figure.children[0].disabled,true);

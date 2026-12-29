@@ -303,6 +303,36 @@ async function run(win){
  await js("act('nav43:win')");
  await wait(()=>js("!inMain43&&!nativeBusy"));
  await js("newNative()");
+ test(await js(`(()=>{
+  let clicked=false;
+  ask('刪除草稿？','測試取消優先','刪除草稿',()=>clicked=true,true);
+  const [cancel,remove]=qa('#df button');
+  const key=(key,extra={})=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,composed:true,cancelable:true,...extra}));
+  const start=document.activeElement===cancel;
+  key('ArrowRight',{ctrlKey:true});const modified=document.activeElement===cancel;
+  key('ArrowRight');const next=document.activeElement===remove;
+  key('ArrowUp');const previous=document.activeElement===cancel;
+  remove.disabled=true;key('ArrowDown');
+  const ok=start&&modified&&next&&previous&&document.activeElement===cancel&&!clicked;
+  closeDialog();return ok;
+ })()`),'SV96-110 draft confirmation moves focus only and skips disabled actions');
+ await js("edit(d=>{d.title='捲動選取';d.body=Array.from({length:54},(_,i)=>i===1?'長段落與換行'.repeat(38):'段落 '+i).join('\\n')});flush()");
+ test(await js(`(()=>{
+  setSelect(true);const paper=$('paper');paper.scrollTop=0;
+  const rows=qa('#body>[data-unit]'),rect=i=>rows[i].getBoundingClientRect();
+  const top=rect(0).top+6,x=rect(0).left+10,y=Math.min(rect(3).top+12,paper.getBoundingClientRect().bottom-45);
+  const down={pointerId:123,clientX:x,clientY:top};
+  const move=type=>window.dispatchEvent(new PointerEvent(type,{pointerId:123,clientX:x+90,clientY:y}));
+  const first=rect(2).top;
+  pickRange44(down,rows[0],[]);move('pointermove');
+  const count=picks.size,stable=rect(2).top===first;
+  paper.scrollTop=260;paper.dispatchEvent(new Event('scroll'));
+  const grown=picks.has(0)&&picks.size>count;move('pointerup');
+  const saved=JSON.stringify([...picks]);
+  pickRange44({...down,clientY:y-10},null,[]);move('pointermove');move('pointercancel');
+  const ok=stable&&count>=2&&grown&&saved===JSON.stringify([...picks])&&!q('.marquee43');
+  setSelect(false);paper.scrollTop=0;return ok;
+ })()`),'SV36-55 long text stays stable while range scrolls, release keeps it and pointercancel restores it');
  await js("edit(d=>{d.title='畫布驗收';d.body='第一段\\n\\n第二段'});flush()");
  await js("setSelect(true);bulk43('all')");
  test(await js("picks.size===2&&!!q('.spacer44')"),'V05 excludes placeholder paragraphs');

@@ -8,7 +8,7 @@ const rtSizes=[12,13,14,15,16,17,18,20,22,24,26,28,32,36,40,48]
 function readParts(d=doc){
  let pieces=[],pos=0,seen={},available=copy(d.marks||[])
  function put(kind,s,from,more={}){
- let index=available.findIndex(z=>z.s===s&&z.from===from);if(index<0)index=available.findIndex(z=>z.s===s)
+ let index=available.findIndex(z=>z.s===s&&z.from===from);if(index<0&&!d.rich)index=available.findIndex(z=>z.s===s)
  let z={kind,s,from,end:from+s.length,mark:index>=0?available.splice(index,1)[0]:{},...more}
  pieces.push(z)
  }
@@ -71,7 +71,7 @@ function blockHTML(z,i,num){
  if(z.kind==='rule')return '<div class="rule43"'+attrs+'><hr></div>'
  if(!doc.rich&&!selectMode)return '<textarea class="text" rows="1" spellcheck="'+!!p.spell+'" aria-label="Markdown 段落"'+attrs+'>\n'+E(z.s)+'</textarea>'
  let prefix=shape==='task'?'<input type="checkbox" aria-label="完成項目" '+(mark.done?'checked':'')+'>':shape==='li'?'•':shape==='num'?num+'.':''
- return '<div class="rtRow '+shape+'"'+attrs+'>'+(prefix?'<span class="bullet43">'+prefix+'</span>':'')+'<div class="rt43" role="textbox" aria-label="正文段落 '+(i+1)+'" data-ph="輸入筆記，或直接貼上圖片…" contenteditable="'+!selectMode+'" spellcheck="'+!!p.spell+'">'+E(z.s)+'</div></div>'
+ return '<div class="rtRow '+shape+'"'+attrs+'>'+(prefix?'<span class="bullet43">'+prefix+'</span>':'')+'<div class="rt43" role="textbox" aria-label="正文段落 '+(i+1)+'" data-ph="'+(!selectMode&&!doc.body&&i===0?'輸入筆記，或直接貼上圖片…':'')+'" contenteditable="'+!selectMode+'" spellcheck="'+!!p.spell+'">'+E(z.s)+'</div></div>'
 }
 function bodyView(){
  editRange=null;inlineTarget=null;gridCell=null;parts43=[]

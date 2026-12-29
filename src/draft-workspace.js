@@ -42,7 +42,9 @@ function reconcile(old,body,attachments){
  const next=content.positions(old.body,body,view.refs.map(r=>r.offset));
  const refs=view.refs.flatMap((ref,i)=>map[ref.index]<0?[]:[{...ref,index:map[ref.index],offset:next[i]}]);
  const boards=(view.boards||[]).filter(b=>map[b.index]>=0).map(b=>({...b,index:map[b.index]}));
- return layout({...view,names,refs,boards},body,attachments);
+ const marks=view.marks?.length&&body!==old.body?
+  content.remap(content.withImages(old.body,view.refs),content.withImages(body,refs),view.marks):view.marks;
+ return layout({...view,names,refs,boards,marks},body,attachments);
 }
 function uniqueNames(d){
  const used=new Set();

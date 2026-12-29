@@ -358,3 +358,12 @@
 .zv-page .zv-file>.zv-path{min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .zv-row small.zv-path{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .zj-rail .zj-edge{right:-5px}
+
+/* Keep the loading state directly below the active job, outside the scroll area. */
+#zip-update-page .zj-main>.zt-loading{flex:none;margin:6px 16px;min-width:0}
+#zip-update-page .zj-main>.zt-loading[data-stage="1"]{margin-block:0}
+#zip-update-page .zu-pending #zip-update-setup,
+#zip-update-page .zv-wait #zip-update-comparison{display:none}
+#zip-update-page #zip-update-mapping-sample{overflow-wrap:anywhere;margin-block:4px}
+#zip-update-page button.zip-status-open{cursor:pointer;border:1px solid transparent;font:inherit;font-size:.92em;text-decoration:underline;text-underline-offset:3px}
+#zip-update-page button.zip-status-open:is(:hover,:focus-visible){border-color:currentColor}
