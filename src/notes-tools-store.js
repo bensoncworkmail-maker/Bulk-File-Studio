@@ -135,6 +135,12 @@ class NotesToolsStore{
    data.logPins=ids;
   });
  }
+ setStickerDisplay(id,display){
+  const pins=this.data.fileStickerPins||[];
+  if(!pins.some(p=>p.kind==='draft'&&p.id===id))throw Error('便條已取消釘選');
+  const valid=stickerModel.filePins(pins.map(p=>p.kind==='draft'&&p.id===id?{...p,display}:p));
+  if(JSON.stringify(valid)!==JSON.stringify(pins))this.change(data=>{data.fileStickerPins=valid;});
+ }
  setFileStickerPin(pin,pinned){
   if(!pin)return;
   const current=this.data.fileStickerPins||[];

@@ -167,7 +167,31 @@
   }
   return found;
  }
- const api=Object.freeze({project,unpack,pack,replace,format,insert,paths,segment});
+ // Indices refer to the main process's two independent lists. Sorting for
+ // rendering must never change which entry is copied or opened.
+ function inlineLinks(body,web,styles=[]){
+  const rules=new Map(styles.map(s=>[s.text,s]));
+  return [...web.links(body).slice(0,200).map((l,index)=>({...l,index,kind:'url'})),
+   ...paths(body).map((l,index)=>({...l,index,kind:'path'}))]
+   .sort((a,b)=>a.start-b.start).map(l=>({...l,style:rules.get(l.text)}));
+ }
+ function shortName(link){
+  if(link.kind==='path'){
+   const parts=link.text.split('\\').filter(Boolean);
+   return {title:link.style?.label||parts.at(-1)||link.text,detail:parts.length>1?parts[0]:''};
+  }
+  const {host,pathname,search,hash}=new URL(link.url);
+  const parts=pathname.split('/').filter(Boolean);
+  const last=parts.at(-1)||search||hash;
+  // Prefer a readable project slug over adjacent opaque IDs, without
+  // querying the destination or substituting a guessed page title.
+  const slug=parts.slice(0,-1).reverse().find(s=>/[a-z]{2,}-[a-z]{2,}/i.test(s));
+  const name=slug?.replace(/^g-[a-f0-9-]{12,}-/i,'').replace(/[-_]+/g,' ');
+  const alias=link.style?.label;
+  const tail=last.length>16?'…'+last.slice(-10):last;
+  return {title:alias||(name&&name!==host?name+' · '+host:host),detail:alias?host:tail};
+ }
+ const api=Object.freeze({project,unpack,pack,replace,format,insert,paths,segment,inlineLinks,shortName});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else window.stickerContent=api;
 })();

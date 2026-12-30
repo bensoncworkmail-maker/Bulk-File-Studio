@@ -410,22 +410,7 @@ app.on('web-contents-created', (_, c) => {
       await key('#heading', 'Enter', sticker);
       await wait('!' + $('#record') + '.hidden', sticker);
       test(await js($('#draft-body') + '.value==="核對附件與文件內容"', sticker), 'sticker draft survives collapse');
-      const links='https://example.org/projects/7aa7d4e9-b593-4b91-82bf-76aa80e24e45\nhttps://example.org/view?q=test&n=2';
-      await editNote(links);
-      await wait("!document.getElementById('draft-mode').hidden && document.getElementById('draft-status').textContent==='已自動儲存'",sticker);
-      await click('#draft-mode',sticker);
-      test(await js("document.querySelectorAll('.draft-url').length===2 && document.getElementById('draft-body').hidden",sticker),'URL list without changing stored text');
-      const revision=await js("window.logSticker.readDraft().then(d=>d.version)",sticker);
-      await click('.draft-url .sticker-link:last-child',sticker);
-      test(scratchClip===links.split('\n')[0],'copy complete checked URL');
-      await resize(sticker,165,180);
-      test(await fits('#record',sticker),'narrow URL reader');
-      await snap('links',sticker);
-      await click('#draft-mode',sticker);
-      test(await js("document.activeElement===document.querySelector('#draft-rich')&&document.querySelector('#draft-body').value==="+JSON.stringify(links),sticker),'edit unmodified original');
-      await editNote('');
-      await wait("window.logSticker.readDraft().then(d=>d.body==='')",sticker);
-      test(await js(`window.logSticker.draftLink(${revision},0,'copy').then(()=>false,()=>true)`,sticker),'stale link rejected');
+      await require('./sticker-links-electron.cjs')({sticker,js,wait,test,snap,resize,delay,editNote,fits,clip:()=>scratchClip,dest});
       await resize(sticker,390,280);
       await editNote('Testing');
       await js(`(()=>{
@@ -438,7 +423,7 @@ app.on('web-contents-created', (_, c) => {
       // Use the DOM paste listener and real IPC. Keep the OS clipboard untouched.
       const pasteImage=async n=>js(`(async n=>{
         const canvas=document.createElement('canvas');
-        canvas.width=n<=3?160:640;canvas.height=n<=3?96:360;
+        canvas.width=n<=3?160:640;canvas.height=n===1?82:n<=3?96:360;
         const g=canvas.getContext('2d');
         g.fillStyle=['#5265B9','#278172','#8458AC'][n-1]||'hsl('+n*13+' 50% 50%)';
         g.fillRect(0,0,canvas.width,canvas.height);
@@ -456,11 +441,18 @@ app.on('web-contents-created', (_, c) => {
         return status;
       })(${n})`,sticker);
       const startedPaste=Date.now();
-      for(let i=1;i<=3;i++)await pasteImage(i);
+      await resize(sticker,382,324);
+      await pasteImage(1);
+      await wait("document.querySelector('#draft-rich img')?.naturalWidth>0",sticker);
+      test(await js("(()=>{const p=document.getElementById('record');return p.scrollHeight<=p.clientHeight+1&&getComputedStyle(document.querySelector('#draft-rich figure')).outlineStyle==='none'&&!document.getElementById('draft-bar').offsetHeight})()",sticker),'single screenshot fits between text without a redundant scrollbar');
+      await snap('inline-picture',sticker);
+      await resize(sticker,390,280);
+      for(let i=2;i<=3;i++)await pasteImage(i);
       await wait("document.querySelectorAll('#draft-rich figure').length===3",sticker);
       await wait("[...document.querySelectorAll('#draft-rich img')].every(img=>img.naturalWidth)",sticker);
       test(await js("document.querySelectorAll('#attachment-icons button,#attachment-rows tr').length===0 && !document.querySelector('#image-previews figure')&&document.querySelector('#draft-rich figure').getAttribute('aria-label')==='貼上的圖片 1.png'",sticker),'one representation per image');
       test(await js("window.logSticker.readDraft().then(d=>d.body==='Testing'&&d.content.refs.every(r=>r.offset===1)&&d.content.marks.at(-1).s==='esting'&&d.content.marks.at(-1).from===121)",sticker),'styled text split at caret without changing plain text');
+      test(await js("getComputedStyle(document.querySelector('#draft-rich figure')).outlineStyle==='none'&&document.querySelector('#draft-bar').offsetHeight===0",sticker),'unselected picture has no frame or success row');
       await snap('images',sticker);
       test(await js("document.getElementById('attachment-tools').hidden",sticker),'UD41 search is opt-in');
       test(await js("!document.getElementById('find-files')&&!document.getElementById('content-source')",sticker),'SV111 sticker content has no redundant source or filter buttons');

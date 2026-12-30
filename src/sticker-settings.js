@@ -53,7 +53,10 @@
   surface.style.opacity=String(opacity/100);
   surface.style.borderRadius=field('radius').value+'px';
   head.style.order=field('position').value==='bottom'?'1':'0';
-  $('sticker-demo-status').textContent=(field('status-mode').value==='always'?'已自動儲存':'編輯時顯示')+(field('draft-count').checked?' · 9 字元':'');
+  const mode=field('status-mode').value,count=field('draft-count').checked;
+  $('sticker-demo-status').textContent=mode==='auto'&&design()==='improved'
+   ?(count?'接近上限時顯示剩餘字數':'需要處理時顯示')
+   :(mode==='always'?'已自動儲存':'編輯時顯示')+(count?' · 9 字元':'');
   for(const sample of $('sticker-settings-form').querySelectorAll('[data-corner]')){
    sample.style.borderRadius=sample.dataset.corner+'px';
    sample.setAttribute('aria-pressed',String(field('radius').value===sample.dataset.corner));

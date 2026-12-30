@@ -89,3 +89,53 @@ test('file and UNC locations are limited to whole lines or quoted paths and reta
  for(const l of paths)assert.equal(body.slice(l.start,l.start+l.text.length),l.text);
  assert.equal(m.paths('C:\\A\n'.repeat(205)).length,200);
 });
+
+test('Plan C preserves mixed links, query strings, drive and UNC text and per-kind indices',()=>{
+ const web=require('../src/web-link-model');
+ const first='https://example.org/p/one?x=one&y=two#last',second='https://example.org/g/team-notes/c/abcdef0123456789-ab1';
+ const unc='\\\\server\\group folder\\report.pdf',drive='D:\\file notes\\spec.txt';
+ const body='查閱 '+first+'\n'+unc+'\n請讀 "'+drive+'"\n'+second;
+ const found=m.inlineLinks(body,web);
+ assert.deepEqual(found.map(l=>[l.kind,l.index,l.text]),[['url',0,first],['path',0,unc],['path',1,drive],['url',1,second]]);
+ for(const l of found)assert.equal(body.slice(l.start,l.start+l.text.length),l.text);
+ assert.equal(m.shortName(found[3]).title,'team notes · example.org');
+ assert.equal(m.shortName(found[1]).title,'report.pdf');
+ assert.deepEqual(m.inlineLinks('javascript:noop()\nhttps://me:secret@example.org\n\\\\?\\C:\\test',web),[]);
+ assert.equal(m.pack(m.unpack({body}),false).body,body);
+});
+
+test('labels and plain text apply to the exact target, not the row, and survive reopening just that pin',t=>{
+ const display=require('../src/sticker-link-display');
+ const {NotesToolsStore}=require('../src/notes-tools-store');
+ const file=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'bfs-label-')),'workspace-tools.json');
+ t.after(()=>fs.rmSync(path.dirname(file),{recursive:true,force:true}));
+ const a='https://example.org/p/?a=123456',b='https://example.org/p/?a=123457',body=a+'\n'+b;
+ const {randomUUID}=require('node:crypto'),id=randomUUID(),second=randomUUID();
+ const store=new NotesToolsStore(file);
+ for(const pin of [id,second])store.setFileStickerPin({kind:'draft',id:pin},true);
+ const named=display.change({compact:true},body,a,{label:'  研發文件  '});
+ const rule=display.change(named,body,b,{plain:true});
+ store.setStickerDisplay(id,rule);
+ const pins=new NotesToolsStore(file).get().fileStickerPins;
+ assert.deepEqual(pins[0],{kind:'draft',id:second});
+ assert.equal(pins[1].display.compact,true);
+ assert.equal(fs.readFileSync(file,'utf8').includes('example.org'),false);
+ assert.deepEqual(display.view(pins[1].display,b+'\n'+a).styles,[{text:b,plain:true,label:''},{text:a,plain:false,label:'研發文件'}]);
+ assert.deepEqual(display.view(rule,'https://example.org/p/?a=123458').styles,[]);
+ assert.equal(display.change({...named,compact:false},body,a,{label:''}),undefined);
+ assert.throws(()=>display.change(rule,body,'not supplied',{label:'replacement'}),/變更/);
+ for(const value of ['x'.repeat(81),true,'fake\nlabel','text\u202eexe'])assert.throws(()=>display.change(rule,body,a,{label:value}),/顯示名稱/);
+ store.setFileStickerPin(pins[1],false);
+ assert.throws(()=>store.setStickerDisplay(id,rule),/取消釘選/);
+ assert.equal(new NotesToolsStore(file).get().fileStickerPins.length,1);
+});
+test('compact labels are optional and the default and existing footer preferences round-trip',()=>{
+ const {settings,filePins}=require('../src/desktop-sticker-model');
+ const id=require('node:crypto').randomUUID();
+ assert.deepEqual(filePins([{kind:'draft',id,display:{compact:'bad',rules:[{}]}}]),[{kind:'draft',id}]);
+ for(const statusMode of ['auto','editing','always']){
+  const prefs=settings({statusMode,showCount:false},true);
+  assert.equal(settings(prefs,true).statusMode,statusMode);
+  assert.equal(settings(prefs,true).showCount,false);
+ }
+});

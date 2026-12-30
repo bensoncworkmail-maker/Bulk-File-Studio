@@ -2837,3 +2837,53 @@ test('sticker paths are resolved from stored text, cancelled before file access 
  assert.throws(()=>action(sticker,next.version,0,'copy'),/不受信任|取消釘選/);
  assert.equal(count,1);
 });
+
+test('sticker display commands revalidate the owner and stored revision without modifying draft text',async t=>{
+ const h=harness(t),raw=h.rawHandlers,eventFor=w=>({sender:w.webContents,senderFrame:w.webContents.mainFrame});
+ h.handlers.get('draft-open')();
+ const owner=eventFor(h.windows.at(-1)),draft=(op,...args)=>raw.get('draft-'+op)(owner,...args);
+ const url='https://example.org/project/123?q=one&b=two';
+ const a=draft('new'),d=draft('save',a.id,a.version,{title:'Test',body:url});
+ draft('sticker-pin',d.id,d.version,true);
+ const event=eventFor(h.windows.at(-1)),set=raw.get('log-sticker-draft-display'),get=()=>raw.get('log-sticker-get')(event);
+ assert.throws(()=>set(owner,d.version,'url',0,'x'),/不受信任/);
+ assert.throws(()=>set(event,d.version,'url',1,'x'),/無效/);
+ assert.throws(()=>set(event,d.version,'compact',0,'true'),/無效/);
+ assert.throws(()=>set(event,d.version,'bogus',0,'x'),/無效/);
+ assert.throws(()=>set(event,d.version,'url',0,'a\nb'),/顯示名稱/);
+ assert.equal(set(event,d.version,'compact',0,true).display.compact,true);
+ assert.equal(set(event,d.version,'url',0,'待辦').display.styles[0].label,'待辦');
+ assert.equal(get().draft.body,url);
+ assert.equal(draft('read',a.id).version,d.version);
+ raw.get('log-sticker-draft-link')(event,d.version,0,'copy');
+ assert.equal(h.getCopied(),url);
+ const next=await draft('save',a.id,d.version,{body:url+'2',title:'Test'});
+ assert.throws(()=>set(event,d.version,'url',0,'wrong row'),/草稿已變更/);
+ assert.deepEqual(get().display.styles,[]);
+ raw.get('log-sticker-close')(event);
+ assert.throws(()=>set(event,next.version,'compact',0,false),/不受信任|取消釘選/);
+});
+
+test('sticker snapshot mode still permits full link copy but blocks all launches before location checks',async t=>{
+ const h=harness(t),raw=h.rawHandlers,owner=w=>({sender:w.webContents,senderFrame:w.webContents.mainFrame});
+ h.handlers.get('draft-open')();
+ const editor=owner(h.windows.at(-1)),draft=(kind,...args)=>raw.get('draft-'+kind)(editor,...args);
+ const a=draft('new'),url='https://example.org/?test=1',location='\\\\test-host\\shared docs\\one.txt';
+ const d=draft('save',a.id,a.version,{title:'Links',body:url+'\n'+location});
+ draft('sticker-pin',d.id,d.version,true);
+ const event=owner(h.windows.at(-1)),invoke=(kind,action)=>raw.get('log-sticker-draft-'+kind)(event,d.version,0,action);
+ const old=process.env.BFS_SNAPSHOT_ONLY;
+ try{
+  process.env.BFS_SNAPSHOT_ONLY='1';
+  let confirmations=0;
+  h.dialog.showMessageBox=async()=>{confirmations++;return {response:0};};
+  assert.throws(()=>invoke('link','open'),/隔離預覽/);
+  await assert.rejects(invoke('path','open'),/隔離預覽/);
+  await assert.rejects(invoke('path','show'),/隔離預覽/);
+  assert.equal(confirmations,0);
+  invoke('link','copy');assert.equal(h.getCopied(),url);
+  await invoke('path','copy');assert.equal(h.getCopied(),location);
+ }finally{
+  if(old===undefined)delete process.env.BFS_SNAPSHOT_ONLY;else process.env.BFS_SNAPSHOT_ONLY=old;
+ }
+});

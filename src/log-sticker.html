@@ -58,6 +58,15 @@
    <button type="button" id="draft-mode" aria-controls="draft-reader draft-body draft-rich" hidden></button>
   </div>
  </main>
+ <dialog id="link-name" aria-labelledby="link-name-title">
+  <form id="link-name-form">
+   <label id="link-name-title" for="link-label">精簡顯示名稱</label>
+   <input id="link-label" type="text" maxlength="80" placeholder="留空可恢復預設" autocomplete="off">
+   <small>僅用於這張便條的同一連結，不更改原文。</small>
+   <span id="link-name-error" role="alert" hidden></span>
+   <div><button id="link-cancel" type="button">取消</button><button type="submit">套用</button></div>
+  </form>
+ </dialog>
  <div id="note-format" role="toolbar" aria-label="便條格式" hidden></div>
  <div id="note-caret" aria-hidden="true" hidden></div>
  <p id="status" role="status" hidden></p>

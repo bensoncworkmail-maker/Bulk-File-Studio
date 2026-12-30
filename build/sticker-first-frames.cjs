@@ -25,22 +25,33 @@ module.exports=function observe(contents,win,dest){
    const timer=setInterval(()=>contents.invalidate(),30);
    try{
     const first=contents.capturePage();
-    const samples=await contents.executeJavaScript(`(async()=>{
+    // Read consecutive renderer frames independently from the compositor.
+    // A static document may submit fewer than eight paints on Windows.
+    const pixels=(async()=>{
+     for(let i=0;i<8;i++){
+      await contents.executeJavaScript('new Promise(done=>requestAnimationFrame(done))');
+      sample(await contents.capturePage(),'capture-'+i);
+     }
+    })();
+    const [,samples]=await Promise.all([pixels,contents.executeJavaScript(`(async()=>{
      const frames=[];
      for(let i=0;i<8;i++){
       const node=document.querySelector('#draft-rich'),box=node.getBoundingClientRect();
-      frames.push({design:document.body.dataset.design,chars:node.textContent.length,width:box.width,
+      const scroller=document.querySelector('#record');
+      frames.push({bar:document.querySelector('#draft-bar').offsetHeight,
+       overflow:scroller.scrollWidth-scroller.clientWidth,scroll:scroller.scrollHeight-scroller.clientHeight,
+       design:document.body.dataset.design,chars:node.textContent.length,width:box.width,
        top:box.top,shown:!!node.offsetHeight&&!!document.querySelector('#heading').textContent});
       await new Promise(requestAnimationFrame);
      }
      return frames;
-    })()`);
+    })()`)]);
     sample(await first,'first');
     sample(await contents.capturePage(),'settled');
     fs.writeFileSync(dest+'-sticker-frames.json',JSON.stringify({samples,paints}));
-    resolve(samples.length===8&&samples.every(f=>f.design==='improved'&&f.shown&&f.chars>0&&f.width>0&&
+    resolve(samples.length===8&&samples.every(f=>f.design==='improved'&&f.shown&&f.chars>0&&f.width>0&&f.bar===0&&f.overflow<=1&&f.scroll===samples[0].scroll&&
      Math.abs(samples[0].width-f.width)<2&&Math.abs(samples[0].top-f.top)<2)&&
-     paints.length>=2&&paints.every(f=>f.n&&f.ink>f.n*.02&&f.dark>0&&f.dark<f.n*.85));
+     paints.filter(f=>f.source.startsWith("capture-")).length===8&&paints.every(f=>f.n&&f.ink>f.n*.02&&f.dark>0&&f.dark<f.n*.85));
    }catch(e){console.error(e);resolve(false);}
    finally{clearInterval(timer);contents.endFrameSubscription();}
   };

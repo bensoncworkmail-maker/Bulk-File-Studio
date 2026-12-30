@@ -22,7 +22,7 @@ function settings(input,strict=false){
  const value=object(input)?input:{},result={...structuredClone(DEFAULTS)};
  const requireValid=(valid)=>{if(!valid&&strict)throw Error('桌面便條設定無效');return valid;};
  requireValid(value===input);
- for(const [key,allowed] of Object.entries({radius:[0,4,6,8],improvedRadius:[0,4,6,8],statusMode:['auto','always'],headerPosition:['auto','top','bottom']})){
+ for(const [key,allowed] of Object.entries({radius:[0,4,6,8],improvedRadius:[0,4,6,8],statusMode:['auto','editing','always'],headerPosition:['auto','top','bottom']})){
   if(Object.hasOwn(value,key)&&requireValid(allowed.includes(value[key])))result[key]=value[key];
  }
  if(!Object.hasOwn(value,'improvedRadius')&&[0,4,6].includes(value.radius))result.improvedRadius=value.radius;
@@ -89,7 +89,11 @@ function filePins(input){
   const id=M.id(pin.id),key=fileKey(pin.kind,id);
   if(keys.has(key))throw Error('檔案便條釘選重複');
   keys.add(key);
-  if(['favorite','draft','workset'].includes(pin.kind))return {kind:pin.kind,id};
+  if(pin.kind==='draft'){
+   const display=require('./sticker-link-display').normalize(pin.display);
+   return display?{kind:'draft',id,display}:{kind:'draft',id};
+  }
+  if(['favorite','workset'].includes(pin.kind))return {kind:pin.kind,id};
   if(pin.kind==='tag'){
    if(!TAG_SCOPES.includes(pin.scope))throw Error('便條標籤來源無效');
    return {kind:'tag',id,scope:pin.scope,tag:tagName(pin.tag)};

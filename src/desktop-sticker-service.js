@@ -5,6 +5,7 @@ const M=require('./notes-model');
 const model=require('./desktop-sticker-model');
 const web=require('./web-link-model');
 const content=require('./sticker-content');
+const display=require('./sticker-link-display');
 const network=require('./intranet-path');
 const {inspectPath,sameIdentity}=require('./favorites-store');
 const {assertOpenableLocation,inspectLocation,openRecordLink}=require('./notes-location-links');
@@ -105,7 +106,12 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
     if(!tagged.has(pin.scope))tagged.set(pin.scope,tagItems(pin.scope,catalog,doc,saved));
     result.set(key,tagPreview(pin,matchingTag(tagged.get(pin.scope),pin.tag),records,favoritesById,prefs));
    }else if(pin.kind==='draft'){
-    if(draftIds.has(pin.id))result.set(key,model.draftDetail(notes().draft(pin.id),preferences().draftBodyLimit??100000,prefs.showStickerType));
+    if(draftIds.has(pin.id)){
+     const draft=notes().draft(pin.id);
+     const detail=model.draftDetail(draft,preferences().draftBodyLimit??100000,prefs.showStickerType);
+     if(pin.display)detail.display=display.view(pin.display,draft.body);
+     result.set(key,detail);
+    }
    }else result.set(key,model.locationDetail(pin,pin.kind==='favorite'?favoritesById.get(pin.id):pin,prefs));
   }
   return result;
@@ -152,7 +158,7 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
    return remove(key);
   }
   sourceEnabled('draft');
-  return pinFile({kind:'draft',id});
+  return pinFile(filePinByKey(tools().get().fileStickerPins||[],model.fileKey('draft',id))||{kind:'draft',id});
  }
  function draftChanged(id,deleted){
   const key=model.fileKey('draft',id);
@@ -188,6 +194,44 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
   const limit=preferences().draftBodyLimit??100000;
   return {body,version,content:content.project(draft),maxLength:limit?Math.max(limit,body.length):null};
  }
+ function displayTarget(entry,version,kind,index){
+  if(entry.collapsed||entry.appearance.design!=='improved'||!Number.isSafeInteger(version))
+   throw Error('便條狀態已變更');
+  const id=editableDraft(entry),source=notes().draft(id);
+  if(source.version!==version||entry.detail.draft?.version!==version)throw Error('草稿已變更，請重新選取連結');
+  const presentation=filePinByKey(tools().get().fileStickerPins||[],entry.id)?.display;
+  if(kind==='compact')return {id,source,presentation};
+  if(!Number.isSafeInteger(index)||index<0||index>=200)throw Error('草稿連結無效');
+  const target=kind==='url'?web.links(source.body)[index]:kind==='path'?content.paths(source.body)[index]:null;
+  if(!target)throw Error('草稿連結無效');
+  return {id,source,presentation,text:target.text};
+ }
+ function setDisplay(entry,version,kind,index,value){
+  const {id,source,presentation,text}=displayTarget(entry,version,kind,index);
+  if(kind==='compact'&&typeof value!=='boolean')throw Error('無效的連結顯示方式');
+  const next=kind==='compact'?{...presentation,compact:value}:
+   display.change(presentation,source.body,text,{label:value});
+  tools().setStickerDisplay(id,next);
+  manager.refresh([entry.id]);
+  return manager.payload(entry);
+ }
+ function styleMenu(entry,version,kind,index,text){
+  const plain=!!entry.detail.display?.styles.find(s=>s.text===text)?.plain;
+  const send=command=>()=>{
+   displayTarget(entry,version,kind,index);
+   entry.window.webContents.send('log-sticker-link-command',version,kind,index,command);
+  };
+  return [
+   {type:'separator'},
+   {label:'編輯連結原文',action:'edit-link',task:send('edit')},
+   {label:'設定精簡顯示名稱…',action:'label-link',task:send('label')},
+   {label:plain?'恢復連結格式':'移除連結格式',action:'style-link',task:()=>{
+    const {id,source,presentation}=displayTarget(entry,version,kind,index);
+    tools().setStickerDisplay(id,display.change(presentation,source.body,text,{plain:!plain}));
+    manager.refresh([entry.id]);
+   }}
+  ];
+ }
  // Never accept a URL or clipboard value from the renderer. A menu command
  // can run after a sync, unpin, or collapse, so resolve it again at execution.
  function draftLink(entry,version,index,action,point){
@@ -198,10 +242,13 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
   const link=web.links(source.body)[index];
   if(!link)throw Error('草稿連結無效');
   if(action==='copy')return clipboard.writeText(link.text);
+  const snapshot=process.env.BFS_SNAPSHOT_ONLY==='1';
+  if(action==='open'&&snapshot)throw Error('隔離預覽已停用外部程式。');
   if(action==='open')return shell.openExternal(web.normalize(link.url));
   if(action!=='menu')throw Error('草稿連結操作無效');
-  showMenu(entry,point,[{label:'開啟網址',action:'open-link',task:()=>draftLink(entry,version,index,'open')},
-   {label:'複製完整網址',action:'copy-link',task:()=>draftLink(entry,version,index,'copy')}]);
+  showMenu(entry,point,[{label:'開啟網址',enabled:!snapshot,action:'open-link',task:()=>draftLink(entry,version,index,'open')},
+   {label:'複製完整網址',action:'copy-link',task:()=>draftLink(entry,version,index,'copy')},
+   ...styleMenu(entry,version,'url',index,link.text)]);
  }
  function pathSource(entry,version,index){
   if(entry.collapsed||entry.appearance.design!=='improved'||!Number.isSafeInteger(index)||index<0||index>=200)
@@ -214,10 +261,15 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
  }
  async function draftPath(entry,version,index,action,point){
   const value=pathSource(entry,version,index);
+  const snapshot=process.env.BFS_SNAPSHOT_ONLY==='1';
   if(action==='copy')return clipboard.writeText(value);
-  if(action==='menu')return showMenu(entry,point,[['open','開啟位置'],['show','在檔案總管定位'],['copy','複製完整路徑']]
-   .map(([key,label])=>({label,action:'draft-path-'+key,task:()=>draftPath(entry,version,index,key)})));
+  if(action==='menu'){
+   const actions=[['open','開啟位置'],['show','在檔案總管定位'],['copy','複製完整路徑']]
+    .map(([key,label])=>({label,enabled:!snapshot||key==='copy',action:'draft-path-'+key,task:()=>draftPath(entry,version,index,key)}));
+   return showMenu(entry,point,actions.concat(styleMenu(entry,version,'path',index,value)));
+  }
   if(!['open','show'].includes(action))throw Error('草稿位置操作無效');
+  if(snapshot)throw Error('隔離預覽已停用存取外部位置。');
   const {locationPath,safeLocationOpen,inspectIntranetLocation}=require('./notes-location-links');
   const file=locationPath(value);
   const result=await dialog.showMessageBox(entry.window,{type:'question',buttons:['取消',action==='open'?'開啟':'定位'],
@@ -321,6 +373,11 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
   const collapsed=entry.collapsed;
   showMenu(entry,anchor,[
    {label:'在程式內開啟原項目',enabled:Boolean(entry.detail.visit),action:'visit',task:()=>openTitle(entry)},
+   ...(!collapsed&&entry.appearance.design==='improved'&&entry.detail.kind==='draft'&&
+      !entry.detail.draft.content?.refs.length&&
+      (entry.detail.display?.compact||web.links(entry.detail.draft.body).length||content.paths(entry.detail.draft.body).length)
+     ?[{label:entry.detail.display?.compact?'顯示完整原文（F2）':'精簡連結顯示（F2）',action:'link-display',
+        task:()=>window.webContents.send('log-sticker-link-command',entry.detail.draft.version,'compact',0,'toggle')}]:[]),
    ...(!collapsed&&entry.appearance.design==='improved'&&entry.detail.links?.length&&
       (entry.appearance.showAttachmentName!==false||entry.appearance.showAttachmentLocation!==false)
      ?[{label:'篩選附件（Ctrl+F）',action:'find',task:()=>window.webContents.send('log-sticker-find')}]:[]),
@@ -529,6 +586,7 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
   ['attachment-menu',showAttachmentMenu],
   ['draft-read',readDraftBody],
   ['draft-link',draftLink],
+  ['draft-display',setDisplay],
   ['draft-path',draftPath],
   ['ready',entry=>manager.contentReady(entry)],
   ['draft-save',saveDraftBody],

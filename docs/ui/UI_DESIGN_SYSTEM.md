@@ -185,6 +185,8 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 ### DS15　搜尋
 
+[桌面便條介面微調 v1.222.1](STICKY_REFINEMENT_2221.md) · DS19、DS20、DS24、DS30、DS31、DS36、DS48、DS54、DS55、DS56、DS60、DS65。改善版正文預設採用連結方案 C，鍵盤仍有焦點提示。
+
 [桌面便條圖文編輯 v1.222.0](STICKY_RICH_2220.md) · DS19、DS20、DS24、DS30、DS31、DS36、DS48、DS54、DS55、DS56、DS60、DS65。沿用方案 B 與個人配色，選取時才顯示局部工具列。
 
 [v1.221.5 穩定性與回退](STABILIZATION_2215.md) · DS19、DS24、DS48、DS55、DS56。對話框方向鍵只在可用按鈕間移焦。捲動以文件座標保留選取，勾選前後行寬一致。備份以實際封裝及僅保留連結兩種結果說明範圍。

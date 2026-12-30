@@ -3,6 +3,7 @@
 window.createStickerEditor=function({api,$,current,args,name,changed,status,flush,composition}){
  const model=window.stickerContent,root=$('draft-rich'),toolbar=$('note-format'),indicator=$('note-caret'),scroll=$('record');
  const doc=root.ownerDocument;
+ let rulesKey;
  let rows=[],rich=false,active=false,locked=false,ime=null,selected=-1,drag=null,lastRange;
  let rev=0,saved=0,lastVersion,limit,coalesce=0,lastKey='',pictures=new Map(),pending=0;
  const undo=[],redo=[],queue=[];
@@ -73,6 +74,7 @@ window.createStickerEditor=function({api,$,current,args,name,changed,status,flus
  }
  function linkAction(node,action,event){
   const {link,index}=node.dataset;
+  if(node.dataset.plain&&action!=='menu')return;
   const point=event&&{x:event.clientX,y:event.clientY};
   if(dirty()||lastVersion!==current().draft.version){status('請先完成儲存再開啟連結。');return;}
   const call=link==='path'?api.draftPath:api.draftLink;
@@ -90,9 +92,23 @@ window.createStickerEditor=function({api,$,current,args,name,changed,status,flus
    if(pos<at||next>row.s.length)continue;
    append(line,at,pos);
    const span=el('span');
-   span.dataset.link=l.kind;span.dataset.index=l.index;span.setAttribute('role','link');
-   span.title='Ctrl + 點擊開啟 · 右鍵更多操作\n'+l.text;
-   append(span,pos,next);line.append(span);
+   span.dataset.link=l.kind;span.dataset.index=l.index;
+   if(l.style?.plain){
+    span.dataset.plain='true';span.title='右鍵恢復連結格式';
+   }else{
+    span.setAttribute('role','link');span.setAttribute('aria-keyshortcuts','Control+Enter');
+    span.title='Ctrl + 點擊或 Ctrl + Enter 開啟 · 右鍵更多操作\n'+l.text;
+   }
+   append(span,pos,next);
+   // WBR has zero text length. Selection, copy, IME and the saved offsets
+   // therefore still use the exact original characters, including query strings.
+   const nodes=[],w=doc.createTreeWalker(span,NodeFilter.SHOW_TEXT);
+   while(w.nextNode())nodes.push(w.currentNode);
+   for(const n of nodes){
+    const parts=n.data.split(/(?<=[/\\?&])(?=[^/\\?&])/);
+    if(parts.length>1)n.replaceWith(...parts.flatMap((part,i)=>i?[el('wbr'),part]:[part]));
+   }
+   line.append(span);
    at=next;
   }
   append(line,at,row.s.length);
@@ -159,8 +175,7 @@ window.createStickerEditor=function({api,$,current,args,name,changed,status,flus
  function draw(){
   toolbar.hidden=true;
   const data=view(),used=new Map(),nodes=[];
-  const links=[...window.webLinkModel.links(data.body).slice(0,200).map((l,index)=>({...l,index,kind:'url'})),
-   ...model.paths(data.body).map((l,index)=>({...l,index,kind:'path'}))].sort((a,b)=>a.start-b.start);
+  const links=model.inlineLinks(data.body,window.webLinkModel,current().display?.styles);
   let offset=0,num=0,linkAt=0;
   for(const [i,row] of rows.entries()){
    const line=el('div'),mark=rich?row.mark:{};
@@ -432,7 +447,7 @@ window.createStickerEditor=function({api,$,current,args,name,changed,status,flus
  });
  root.addEventListener('click',e=>{
   const link=e.target.closest('[data-link]');
-  if(link&&(e.ctrlKey||e.metaKey)){e.preventDefault();linkAction(link,'open');}
+  if(link&&!link.dataset.plain&&(e.ctrlKey||e.metaKey)){e.preventDefault();linkAction(link,'open');}
  });
  async function imageMenu(i,x,y){
   selectPicture(i);
@@ -486,9 +501,14 @@ window.createStickerEditor=function({api,$,current,args,name,changed,status,flus
   if(ctrl&&e.shiftKey&&['7','8','9'].includes(e.code.replace('Digit',''))){
    e.preventDefault();block('block',{Digit7:'num',Digit8:'li',Digit9:'task'}[e.code]);return;
   }
-  if(ctrl&&key==='enter'){
-   const link=getSelection().anchorNode?.parentElement?.closest('[data-link]');
-   if(link){e.preventDefault();linkAction(link,'open');}
+  if(ctrl&&key==='enter'||key==='contextmenu'||e.shiftKey&&key==='f10'){
+   const s=getSelection(),node=s.anchorNode;
+   const link=(node?.nodeType===1?node:node?.parentElement)?.closest('[data-link]');
+   if(link&&root.contains(link)){
+    e.preventDefault();
+    const box=s.rangeCount?s.getRangeAt(0).getBoundingClientRect():link.getBoundingClientRect();
+    linkAction(link,key==='enter'?'open':'menu',{clientX:box.left,clientY:box.bottom});
+   }
   }
  });
  root.addEventListener('keyup',e=>{if(e.shiftKey||e.key==='Shift'||e.key.startsWith('Arrow')||e.key==='a'&&e.ctrlKey)showSelection();});
@@ -589,11 +609,29 @@ window.createStickerEditor=function({api,$,current,args,name,changed,status,flus
   update(draft,force=false){
    const enabled=current().design==='improved'&&!!draft.content;
    limit=draft.maxLength;
+   const rules=JSON.stringify(current().display?.styles);
    if(force||enabled!==active||lastVersion!==draft.version)reset(draft);
+   else if(active&&rulesKey!==rules){
+    const keep=root.contains(doc.activeElement)&&selection();
+    draw();
+    if(keep)restore(keep.a,keep.b);
+   }
+   rulesKey=rules;
   },
   ack(version,revision){saved=revision;lastVersion=version;},
   show(visible){root.hidden=!(active&&visible);if(root.hidden||current().collapsed)toolbar.hidden=true;},
   focus(){if(active)root.focus();},
+  focusEnd(){
+   if(!canEdit())return;
+   deselect();lastKey='';restore(end(rows.length-1));
+  },
+  selectLink(kind,index){
+   const node=root.querySelector('[data-link="'+kind+'"][data-index="'+index+'"]');
+   if(!canEdit()||!node)return;
+   deselect();
+   const a=locate(node,0),b=locate(node,node.childNodes.length);
+   node.scrollIntoView({block:'nearest'});restore(a,b);
+  },
   lock(value){locked=value;root.contentEditable=String(!value);},
   insert(index){
    if(!canEdit())return;

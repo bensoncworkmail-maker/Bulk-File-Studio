@@ -5,6 +5,8 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 原始基準 · v1.207.5 · 2026-12-22 · bb5436645f
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
+[桌面便條介面微調 v1.222.1](STICKY_REFINEMENT_2221.md) · 核對原文換行、鍵盤、動態狀態、偏好、三種介面、24 張貼圖與原生首幀。
+
 [桌面便條圖文編輯 v1.222.0](STICKY_RICH_2220.md) · 核對游標貼圖、24 張貼圖、圖片縮放與拖曳、跨視窗衝突、逐幀量測及 Windows 原生視窗。
 
 [v1.221.5 穩定性與回退](STABILIZATION_2215.md) · SV01～SV180 依資料保護、互動、跨模組及實機分組。自動取樣及實機簽收分開登記。
