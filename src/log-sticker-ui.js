@@ -7,7 +7,13 @@
  let imageSignature,imageObserver;
  const draftBody=$('draft-body'),recoverDraft=$('recover-draft');
  const normalizeLines=value=>value.replace(/\r\n?/g,'\n');
- const draftDirty=()=>editSession&&normalizeLines(editSession.body)!==draftBody.value;
+ const rich=window.createStickerEditor?.({api,$,current:()=>current,args:imageArgs,name:displayName,status:draftStatus,
+  flush:flushDraft,composition:value=>{composing=value;if(value)clearTimeout(saveTimer);else queueDraft();},
+  changed:body=>{
+   draftBody.value=body;reading=false;draftLength();queueDraft();
+   renderAttachments(current);contentMode();
+  }});
+ const draftDirty=()=>editSession&&(rich?.dirty||normalizeLines(editSession.body)!==draftBody.value);
  function error(message){const status=$('status');status.hidden=false;status.textContent=message;}
  const report=failure=>error(failure.message);
  function text(tag,label){
@@ -86,10 +92,11 @@
  }
  function renderImages(data,show,showName){
   const improved=data.design==='improved',showLocation=data.showAttachmentLocation!==false;
+  const inline=rich?.visible?rich.indices():new Set();
   const entries=!show||data.collapsed?[]:data.links
    .map(({kind,image,label,location,imageKey},index)=>({kind,image,label,location,imageKey,index}))
-   .filter(link=>link.image&&link.location!==undefined);
-  const signature=JSON.stringify([data.design,data.attachmentView,data.openClick,data.locationClick,showLocation,data.imageOpen,showName,data.attachmentMenuEnabled,data.imageOcrEnabled,entries]);
+   .filter(link=>link.image&&link.location!==undefined&&!inline.has(link.index));
+  const signature=JSON.stringify([!!rich?.active,data.design,data.attachmentView,data.openClick,data.locationClick,showLocation,data.imageOpen,showName,data.attachmentMenuEnabled,data.imageOcrEnabled,entries]);
   if(signature===imageSignature)return;
   imageSignature=signature;imageObserver?.disconnect();
   const root=$('image-previews'),loaders=new Map();
@@ -134,6 +141,14 @@
     };
     add(label,'open',data.openClick);
     if(showLocation&&data.attachmentView!=='icons-preview')add(location,'show',data.locationClick);
+    if(rich?.active&&kind==='draft-file'){
+     const insert=linkButton('插入正文',()=>{
+      if(conflict||attaching||composing)return;
+      reading=false;contentMode();rich.insert(index);
+     });
+     insert.className='sticker-insert';insert.title='在上次游標位置插入圖片';
+     figure.append(insert);
+    }
    }else if(showName)figure.append(text('figcaption',label));
    if(data.attachmentMenuEnabled||data.imageOcrEnabled)attachmentContext(figure,controls,()=>imageArgs(index));
    figure.dataset.linkIndex=String(index);
@@ -221,24 +236,25 @@
   const improved=current?.design==='improved';
   const body=draftBody.value||'';
   const available=improved&&!!current.draft&&!draftDirty()&&!conflict&&!composing;
-  const empty=available&&!body.trim()&&current.links.some(item=>item.location!==undefined);
-  const links=available&&/https?:\/\//i.test(body)?window.webLinkModel.links(body).slice(0,200):[];
+  const empty=available&&!body.trim()&&!(rich?.active&&rich.count)&&current.links.some(item=>item.location!==undefined);
+  const links=available&&!(rich?.active&&rich.count)&&/https?:\/\//i.test(body)?window.webLinkModel.links(body).slice(0,200):[];
   if(reading===null&&available){
    let pos=0,onlyLinks=true;
    for(const link of links){
     if(body.slice(pos,link.start).trim()){onlyLinks=false;break;}
     pos=link.start+link.text.length;
    }
-   reading=(empty||links.length>0&&onlyLinks&&!body.slice(pos).trim())&&document.activeElement!==draftBody;
+   reading=(empty||links.length>0&&onlyLinks&&!body.slice(pos).trim())&&document.activeElement!==draftBody&&!rich?.focused;
   }
   const view=Boolean(available&&reading&&(links.length||empty));
-  draftBody.hidden=view;
+  draftBody.hidden=view||!!rich?.active;
+  rich?.show(!view);
   reader.hidden=!view||empty;
   if(!reader.hidden&&readerVersion!==editSession.version){
    renderReader(body,links,editSession.version);
    readerVersion=editSession.version;
   }
-  modeButton.hidden=!improved||!current.draft||(!empty&&!links.length&&!/https?:\/\//i.test(body));
+  modeButton.hidden=!improved||!current.draft||!!(rich?.active&&rich.count)||(!empty&&!links.length&&!/https?:\/\//i.test(body));
   modeButton.disabled=!!conflict||!!composing||available&&!links.length&&!empty;
   modeButton.textContent=view?(empty?'＋ 文字':'編輯原文'):(empty?'收合正文':'閱讀連結');
   $('content-actions').hidden=modeButton.hidden;
@@ -246,13 +262,20 @@
  }
  modeButton.addEventListener('click',async()=>{
   if(composing||conflict||!await flushDraft())return;
-  reading=!draftBody.hidden;
-  contentMode();
-  if(!draftBody.hidden)draftBody.focus();
+  reading=rich?.active?rich.visible:!draftBody.hidden;
+  contentMode();renderAttachments(current);
+  if(rich?.visible)rich.focus();
+  else if(!draftBody.hidden)draftBody.focus();
   else if(!reader.hidden)reader.querySelector('button')?.focus();
  });
  function render(data){
-  if(data.draft&&current?.draft?.version>data.draft.version)data={...data,draft:current.draft};
+  if(data.draft&&current?.draft?.version>data.draft.version)return;
+  if(rich?.active&&data.draft&&current?.draft&&data.draft.version!==current.draft.version&&
+    (draftDirty()||composing)&&!writing&&!attaching){
+   conflict=true;clearTimeout(saveTimer);
+   draftStatus('草稿在另一個視窗更新。此處未儲存的修改已保留。','載入最新正文');
+   return;
+  }
   if(data.design==='improved'&&data.draft&&!data.draft.body.trim()&&!draftDirty()&&
     !current?.links?.length&&data.links.length&&document.activeElement!==draftBody)reading=null;
   updated=true;current=data;
@@ -283,15 +306,15 @@
   $('notes').textContent=data.notes;
   $('draft-editor').hidden=!data.draft;
   $('notes').hidden=!data.notes;
-  if(data.draft&&!draftDirty()&&!writing&&!composing)adoptDraft(data.draft);
+  if(data.draft&&!draftDirty()&&!writing&&!composing&&!attaching)adoptDraft(data.draft);
   $('fields').hidden=!data.fields.length;
   $('fields').replaceChildren(...data.fields.flatMap(({label,value})=>[text('dt',label),text('dd',value)]));
   const items=data.items||[];
   $('tag-items').replaceChildren(...items.map(label=>text('li',label)));
   $('tag-items').hidden=!items.length;
   $('record').hidden=data.collapsed;
-  renderAttachments(data);
   contentMode();
+  renderAttachments(data);
  }
  const attachmentSearch=$('attachment-search');
  function toggleSearch(open){
@@ -333,10 +356,13 @@
   for(const figure of $('image-previews').children){
    figure.classList.toggle('sticker-filtered',!visible.has(figure.dataset.linkIndex));
   }
+  if(rich?.visible)for(const figure of rich.figures()){
+   figure.classList.toggle('filtered',!!query&&!visible.has(figure.dataset.linkIndex));
+  }
   const empty=Boolean(query&&!visible.size);
   $('attachment-empty').hidden=!empty;
   $('attachment-matches').textContent=visible.size+' / '+itemsForFilter.length;
-  $('attachment-hint').hidden=empty||current.showAttachmentHint!==true;
+  $('attachment-hint').hidden=empty||current.showAttachmentHint!==true||!!(rich?.visible&&rich.count&&!$('attachment-rows').children.length&&!$('attachment-icons').children.length);
   $('attachment-table').hidden=empty||!$('attachment-rows').children.length;
   $('attachment-icons').hidden=empty||!$('attachment-icons').children.length;
  }
@@ -357,6 +383,7 @@
   renderImages(data,iconsWithPreviews||!icons,showName);
   const tiles=new Map();
   if(improved)for(const figure of $('image-previews').children)tiles.set(Number(figure.dataset.linkIndex),figure);
+  if(rich?.visible)for(const f of rich.figures())tiles.set(+f.dataset.linkIndex,f);
   for(const [index,link] of attachments.entries()){
    const {kind,location,ref,type,image}=link;
    const label=displayName(link,improved);
@@ -421,7 +448,7 @@
   if(!recovery&&['已自動儲存','已複製網址','附件已儲存','已載入最新正文','已另存正文副本，原稿已更新'].includes(message)){
    barTimer=setTimeout(()=>bar.classList.remove('active'),1700);
   }
-  $('draft-status').textContent=message;
+  $('draft-status').textContent=message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/,'');
   recoverDraft.textContent=recovery;
   recoverDraft.hidden=!recovery;
  }
@@ -429,8 +456,9 @@
   const value=draftBody.value||'';
   $('draft-length').textContent=value.length+' 字元';
  }
- function adoptDraft(draft){
+ function adoptDraft(draft,force=false){
   editSession=draft;
+  rich?.update(draft,force);
   const body=normalizeLines(draft.body);
   if(draftBody.value!==body)draftBody.value=body;
   draftLength();
@@ -440,17 +468,22 @@
  function flushDraft(){
   clearTimeout(saveTimer);
   if(writing)return writing;
-  if(!draftDirty()||conflict||composing)return Promise.resolve(!draftDirty());
+  if(!draftDirty()||conflict||composing)return Promise.resolve(!draftDirty()&&!composing&&!conflict);
   writing=(async()=>{
    try{
     while(!composing&&draftDirty()){
      draftStatus('正在儲存…');
-     const data=await api.saveDraft(editSession.version,draftBody.value);
+     const revision=rich?.rev;
+     const data=await api.saveDraft(editSession.version,draftBody.value,rich?.payload());
+     rich?.ack(data.draft.version,revision);
      editSession=data.draft;
      // A save can finish after a newer update from the full draft window.
      if(data.draft.version>=current.draft.version)render(data);
     }
-    if(!draftDirty()){draftStatus('已自動儲存');contentMode();}
+    if(!draftDirty()){
+     if(rich&&rich.active!==(current.design==='improved'&&!!current.draft.content))adoptDraft(current.draft);
+     draftStatus('已自動儲存');contentMode();
+    }
     return !draftDirty();
    }catch(failure){
     conflict=/草稿已變更/.test(failure.message);
@@ -460,7 +493,7 @@
    }
   })().finally(()=>{
    writing=null;
-   if(!draftDirty()&&current?.draft&&current.draft.version>editSession.version)adoptDraft(current.draft);
+   if(!draftDirty()&&current?.draft&&current.draft.version>editSession.version)render(current);
   });
   return writing;
  }
@@ -471,18 +504,28 @@
   draftStatus('等候自動儲存…');
   saveTimer=setTimeout(()=>void flushDraft(),350);
  }
- const draftCanAttach=()=>current?.draft&&!current.collapsed&&!attaching&&!closing;
- async function addDraftAttachment(task){
+ const draftCanAttach=()=>current?.draft&&!current.collapsed&&!attaching&&!closing&&!composing&&!conflict;
+ async function addDraftAttachment(task,point){
   if(!draftCanAttach())return;
-  attaching=true;draftBody.readOnly=true;
+  const old=rich?.beforeAttachment();
+  attaching=true;draftBody.readOnly=true;rich?.lock(true);
   try{
    if(!await flushDraft())return;
    draftStatus('正在加入附件…');
-   const result=await task(editSession.version);
-   if(result.draft.version>=current.draft.version)render(result);
+   const result=await task(editSession.version,point);
+   if(result.draft.version>=current.draft.version){
+    current=result;editSession=result.draft;
+    if(point)reading=false;
+    rich?.lock(false);
+    rich?.attached(old,point,result.draft);
+    render(result);
+   }
    draftStatus('附件已儲存');
   }catch(failure){draftStatus(failure.message);}
-  finally{attaching=false;draftBody.readOnly=false;}
+  finally{
+   attaching=false;draftBody.readOnly=false;rich?.lock(false);
+   if(current?.draft&&!draftDirty()&&current.draft.version>editSession.version)render(current);
+  }
  }
  window.addEventListener?.('paste',event=>{
   if(!draftCanAttach())return;
@@ -491,7 +534,7 @@
   event.preventDefault();
   const image=images.find(item=>item.type==='image/png')?.getAsFile();
   if(!image||image.size>5*1024*1024){draftStatus('請貼上 5 MB 以下的 PNG 圖片。');return;}
-  void addDraftAttachment(async version=>api.pasteDraft(version,new Uint8Array(await image.arrayBuffer())));
+  void addDraftAttachment(async (version,point)=>api.pasteDraft(version,new Uint8Array(await image.arrayBuffer()),point),rich?.anchor(event));
  });
  window.addEventListener?.('dragover',event=>{
   if(!event.dataTransfer.types.includes('Files'))return;
@@ -511,7 +554,7 @@
   try{
    const paths=[...event.dataTransfer.files].map(file=>api.pathForFile(file)).filter(Boolean);
    if(!paths.length)throw Error('找不到檔案路徑，請從檔案總管拖入。');
-   void addDraftAttachment(version=>api.attachDraft(version,paths));
+   void addDraftAttachment((version,point)=>api.attachDraft(version,paths,point),rich?.anchor(event));
   }catch(failure){draftStatus(failure.message);}
  });
  draftBody.addEventListener('input',()=>{reading=false;draftLength();queueDraft();});
@@ -525,14 +568,16 @@
  $('copy-draft').addEventListener('click',async()=>{
   if(!conflict||composing||writing||recoverDraft.disabled)return;
   const button=$('copy-draft'),text=draftBody.value;
-  button.disabled=recoverDraft.disabled=draftBody.readOnly=true;
+  button.disabled=recoverDraft.disabled=draftBody.readOnly=true;rich?.lock(true);
   try{
-   const latest=await api.copyDraft(editSession.version,text);
+   const detail=rich?.payload();
+   if(detail)detail.keys=current.links.map(link=>link.imageKey);
+   const latest=await api.copyDraft(editSession.version,text,detail);
    if(text!==draftBody.value)return;
-   adoptDraft(current.draft?.version>latest.version?current.draft:latest);
-   conflict=false;draftStatus('已另存正文副本，原稿已更新');draftBody.focus();
+   adoptDraft(current.draft?.version>latest.version?current.draft:latest,true);
+   conflict=false;render(await api.get());draftStatus('已另存正文副本，原稿已更新');if(rich?.visible)rich.focus();else draftBody.focus();
   }catch(failure){draftStatus(failure.message,'載入最新正文');}
-  finally{button.disabled=recoverDraft.disabled=draftBody.readOnly=false;}
+  finally{button.disabled=recoverDraft.disabled=draftBody.readOnly=false;rich?.lock(false);}
  });
  recoverDraft.addEventListener('click',async()=>{
   if(!conflict){await flushDraft();return;}
@@ -540,18 +585,18 @@
   recoverDraft.disabled=true;
   try{
    const draft=await api.readDraft();
-   adoptDraft(current.draft?.version>draft.version?current.draft:draft);
-   conflict=false;draftStatus('已載入最新正文');draftBody.focus();
+   adoptDraft(current.draft?.version>draft.version?current.draft:draft,true);
+   conflict=false;render(await api.get());draftStatus('已載入最新正文');if(rich?.visible)rich.focus();else draftBody.focus();
   }catch(failure){draftStatus(failure.message,'載入最新正文');}
   finally{recoverDraft.disabled=false;}
  });
  async function finishClose(action){
-  if(closing||attaching)return;
+  if(closing||attaching||composing)return;
   closing=true;
   try{
    if(!await flushDraft()){
     if(!window.confirm('關閉便條並放棄未儲存的正文？'))return;
-    if(editSession)adoptDraft(editSession);
+    if(editSession)adoptDraft(editSession,true);
    }
    allowClose=true;await action();
   }catch(failure){report(failure);}
@@ -646,11 +691,14 @@
  $('close').addEventListener('click',()=>finishClose(()=>api.close()));
  window.addEventListener?.('blur',()=>{lastTap=null;void flushDraft();});
  window.addEventListener?.('beforeunload',event=>{
-  if(allowClose||(!draftDirty()&&!writing&&!attaching))return;
+  if(allowClose||(!draftDirty()&&!writing&&!attaching&&!composing))return;
   event.returnValue=false;
   void finishClose(()=>window.close());
  });
  api.onChanged(render);
  api.onError(error);
- api.get().then(data=>{if(!updated)render(data);}).catch(report);
+ api.get().then(data=>{
+  if(!updated)render(data);
+  if(api.ready)requestAnimationFrame(()=>requestAnimationFrame(()=>api.ready().catch(report)));
+ }).catch(report);
 })();

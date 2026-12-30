@@ -194,7 +194,7 @@ function draftDetail(draft,limit,showStickerType=true){
  const items=M.structured.isType(draft.type)?M.structured.format(draft.type,draft.items):'';
  const links=draft.attachments.map((item,index)=>({...attachmentRow('draft-file',item.path),type:item.type,index,version:draft.version}));
  return {kind:'draft',title,heading:headline(showStickerType?'草稿筆記':'',title),fields:[],notes:items.slice(0,12000),links,visit:'在草稿筆記開啟',
-  draft:{body:draft.body,version:draft.version,maxLength:limit?Math.max(limit,draft.body.length):null}};
+  draft:{body:draft.body,version:draft.version,content:require('./sticker-content').project(draft),maxLength:limit?Math.max(limit,draft.body.length):null}};
 }
 
 module.exports={desktopLayout,attachmentLabel,attachmentRow,draftDetail,LIMIT,SOURCES,TAG_SCOPES,tagName,tagDetail,DEFAULTS,DIMENSIONS,FILE_HEADERS,settings,filePins,fileKey,tableOptions,recordDetail,locationDetail,colorText,pathName};

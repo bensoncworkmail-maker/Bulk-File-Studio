@@ -1689,7 +1689,7 @@ app.whenReady().then(() => {
     if(target.webContents.isLoadingMainFrame?.())target.webContents.once('did-finish-load',open);else open();
   }
   stickerService=require('./desktop-sticker-service').register({
-    handle,ipcMain,Menu,imageOcrItem:imageOcr.item,onMenuSettled:recoverFloatingPins,BrowserWindow,screen,secureWindow,notes:notesStore,tools:toolsStore,
+    handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem:imageOcr.item,onMenuSettled:recoverFloatingPins,BrowserWindow,screen,secureWindow,notes:notesStore,tools:toolsStore,
     deferOpacity:shellHandoffActive,
     readLayout:()=>desktop.stickerLayout(),saveLayout:value=>desktop.saveStickerLayout(value),
     onClosed:()=>{desktopShell.refreshTrayMenu();send(win,'desktop-stickers-changed');},
@@ -1697,8 +1697,12 @@ app.whenReady().then(() => {
     showImage:(data,owner)=>productivity.showImage(data,owner,recoverFloatingPins),
     visitTag:(scope,tag)=>openInMainWindow('open-app-page',{stickerTag:{scope,tag}}),
     visitDraft:id=>{openDrafts();sendDraftSelection(id);},
-    attachDraft:(id,version,paths)=>fileOperation(()=>draftNotes().attach(id,version,paths,'link')),
-    pasteDraft:(id,version,bytes)=>draftNotes().paste(id,version,bytes),
+    attachDraft:(id,version,paths,place)=>fileOperation(()=>draftNotes().attach(id,version,paths,'link',place)),
+    pasteDraft:(id,version,bytes,place)=>draftNotes().paste(id,version,bytes,place),
+    copyStickerContent:(source,patch,indices)=>{
+     const panel=draftPanel.panelRead(source.id);
+     return draftPanel.duplicate(source.id,source.version,{...patch,keys:indices.map(i=>panel.attachments[i].key),type:'text',items:[]});
+    },
     onDraftCopy:()=>toolOverlay.invalidate('drafts'),
     onDraftBodySaved:value=>{
       if(drafts?.active)send(drafts.window,'draft-sticker-body-saved',value);

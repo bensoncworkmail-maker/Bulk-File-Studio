@@ -4,6 +4,7 @@ const crypto=require('node:crypto');
 const M=require('./notes-model');
 const model=require('./desktop-sticker-model');
 const web=require('./web-link-model');
+const content=require('./sticker-content');
 const network=require('./intranet-path');
 const {inspectPath,sameIdentity}=require('./favorites-store');
 const {assertOpenableLocation,inspectLocation,openRecordLink}=require('./notes-location-links');
@@ -12,7 +13,7 @@ const {LogStickers}=require('./log-stickers');
 const {FloatingMenu}=require('./floating-menu');
 const {readSelectedPreview,isPreviewImage}=require('./document-preview');
 
-function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,notes,tools,favorites,tracking,preferences,changed,visitRecord,visitTag,visitDraft,attachDraft,pasteDraft,onDraftCopy,onDraftBodySaved,visitFavorite,visitTracking,openFavorite,showImage,shell,clipboard,...windowOptions}){
+function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSettled,invokeOwned,notes,tools,favorites,tracking,preferences,changed,visitRecord,visitTag,visitDraft,attachDraft,pasteDraft,copyStickerContent,onDraftCopy,onDraftBodySaved,visitFavorite,visitTracking,openFavorite,showImage,shell,clipboard,...windowOptions}){
  const document=()=>notes().get().document;
  const config=()=>preferences().desktopStickers;
  const filePinByKey=(list,key)=>list.find(pin=>model.fileKey(pin.kind,pin.id)===key);
@@ -183,9 +184,9 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   return pin.id;
  }
  function readDraftBody(entry){
-  const {body,version}=notes().draft(editableDraft(entry));
+  const draft=notes().draft(editableDraft(entry)),{body,version}=draft;
   const limit=preferences().draftBodyLimit??100000;
-  return {body,version,maxLength:limit?Math.max(limit,body.length):null};
+  return {body,version,content:content.project(draft),maxLength:limit?Math.max(limit,body.length):null};
  }
  // Never accept a URL or clipboard value from the renderer. A menu command
  // can run after a sync, unpin, or collapse, so resolve it again at execution.
@@ -202,11 +203,79 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   showMenu(entry,point,[{label:'開啟網址',action:'open-link',task:()=>draftLink(entry,version,index,'open')},
    {label:'複製完整網址',action:'copy-link',task:()=>draftLink(entry,version,index,'copy')}]);
  }
- function saveDraftBody(entry,version,body){
+ function pathSource(entry,version,index){
+  if(entry.collapsed||entry.appearance.design!=='improved'||!Number.isSafeInteger(index)||index<0||index>=200)
+   throw Error('草稿位置無效');
+  const source=notes().draft(editableDraft(entry));
+  if(source.version!==version||entry.detail.draft?.version!==version)throw Error('草稿已變更，請重新選取位置');
+  const item=content.paths(source.body)[index];
+  if(!item)throw Error('草稿位置無效');
+  return item.text;
+ }
+ async function draftPath(entry,version,index,action,point){
+  const value=pathSource(entry,version,index);
+  if(action==='copy')return clipboard.writeText(value);
+  if(action==='menu')return showMenu(entry,point,[['open','開啟位置'],['show','在檔案總管定位'],['copy','複製完整路徑']]
+   .map(([key,label])=>({label,action:'draft-path-'+key,task:()=>draftPath(entry,version,index,key)})));
+  if(!['open','show'].includes(action))throw Error('草稿位置操作無效');
+  const {locationPath,safeLocationOpen,inspectIntranetLocation}=require('./notes-location-links');
+  const file=locationPath(value);
+  const result=await dialog.showMessageBox(entry.window,{type:'question',buttons:['取消',action==='open'?'開啟':'定位'],
+   defaultId:0,cancelId:0,noLink:true,message:'存取便條內的位置？',detail:file});
+  if(result.response!==1)return;
+  const check=()=>{
+   if(manager.windows.get(entry.id)!==entry||manager.hidden||entry.window.isDestroyed()||
+    pathSource(entry,version,index)!==value)throw Error('草稿已變更，請重新選取位置');
+  };
+  check();
+  if(action==='show'){
+   const item=await network.withIntranetPaths([file],()=>network.isUNC(file)?inspectIntranetLocation(file):inspectLocation(file));
+   check();return shell.showItemInFolder(item.path);
+  }
+  return network.withIntranetPaths([file],async()=>{
+   const target=await safeLocationOpen(file);
+   check();assertOpenableLocation(target);
+   const error=await shell.openPath(target);if(error)throw Error(error);
+  });
+ }
+ function saveDraftBody(entry,version,body,detail){
   const id=editableDraft(entry);
   if(!Number.isSafeInteger(version)||typeof body!=='string')throw Error('草稿正文無效');
-  const saved=notes().saveDraft(id,version,{body},preferences().draftBodyLimit??100000);
+  const patch={body};
+  if(detail!==undefined){
+   const draft=notes().draft(id);
+   if(draft.version!==version)throw Error('草稿已變更，請重新開啟');
+   if(!content.project(draft)||typeof detail?.rich!=='boolean'||!Array.isArray(detail.refs)||!Array.isArray(detail.marks))
+    throw Error('草稿圖文格式無效');
+   // Only these three fields belong to the sticky editor. Attachment paths,
+   // tags, canvases, backups and panel preferences always come from storage.
+   const {refs,marks,rich}=detail;
+   patch.layout=require('./draft-workspace').layout({...draft.layout,refs,marks,rich},body,draft.attachments);
+   content.unpack({body,...patch.layout});
+  }
+  const saved=notes().saveDraft(id,version,patch,preferences().draftBodyLimit??100000);
   return publishDraft(entry,version,saved);
+ }
+ // A conflict copy is a new draft. Resolve references by stable identity
+ // against the current source. Do not accept attachment paths from IPC.
+ function copyContent(source,body,detail){
+  const {rich,marks,refs,keys}=detail;
+  if(!Array.isArray(refs)||refs.length>4096||!Array.isArray(keys)||keys.length>48||
+     !Array.isArray(marks)||typeof rich!=='boolean')throw Error('草稿圖文格式無效');
+  const available=source.attachments.map(f=>crypto.createHash('sha256').update(f.path).digest('hex'));
+  const indices=[];
+  const remapped=refs.map(ref=>{
+   if(!Number.isSafeInteger(ref.index))throw Error('圖片引用位置無效');
+   const i=available.indexOf(keys[ref.index]);
+   if(i<0)throw Error('有圖片已從來源移除。已保留本機修改，請先複製正文。');
+   if(!indices.includes(i))indices.push(i);
+   return {...ref,index:indices.indexOf(i)};
+  });
+  const boards=(source.layout?.boards||[]).filter(b=>indices.includes(b.index)).map(b=>({...b,index:indices.indexOf(b.index)}));
+  const names=indices.map(i=>source.layout?.names?.[i]||'');
+  const layout=require('./draft-workspace').layout({rich,marks,refs:remapped,boards,names},body,indices.map(i=>source.attachments[i]));
+  content.unpack({body,...layout});
+  return copyStickerContent(source,{title:(source.title||'草稿').slice(0,190)+'（正文副本）',body,layout},indices);
  }
  function publishDraft(entry,version,saved,attachmentsChanged=false){
   if(saved.version!==version){
@@ -217,10 +286,14 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   }
   return manager.payload(entry);
  }
- async function addDraftAttachment(entry,version,input,add){
+ async function addDraftAttachment(entry,version,input,add,point){
   const id=editableDraft(entry);
   if(entry.collapsed)throw Error('請先展開草稿便條');
-  return publishDraft(entry,version,await add(id,version,input),true);
+  const place=point==null?undefined:(draft,indices)=>{
+   if(editableDraft(entry)!==id||entry.collapsed||entry.appearance.design!=='improved')throw Error('請重新選擇圖片位置');
+   return content.insert(draft,point,indices);
+  };
+  return publishDraft(entry,version,await add(id,version,input,place),true);
  }
  async function openTitle(entry){
   if(entry.detail.kind==='record'){recordFor(entry.id);return visitRecord(entry.id);}
@@ -282,6 +355,38 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
     return clipboard.writeText(value);
    }
   }));
+  if(type==='圖片'&&link.kind==='draft-file'&&entry.appearance.design==='improved'&&anchor?.inline===true){
+   const check=()=>{
+    if(entry.collapsed||manager.windows.get(entry.id)!==entry||entry.window.isDestroyed()||
+      JSON.stringify(attachmentAt(read([entry.id]).get(entry.id)))!==selection)throw Error('圖片已變更，請重新選取');
+   };
+   const image=async()=>{
+    check();
+    const src=await openLink(entry,index,version,'preview',location);
+    check();
+    const decoded=nativeImage.createFromDataURL(src);
+    if(decoded.isEmpty())throw Error('無法讀取圖片');
+    return decoded;
+   };
+   actions.unshift(
+    {label:'放大預覽',action:'enlarge',task:()=>{check();return openLink(entry,index,version,'enlarge',location);}},
+    {label:'複製圖片',action:'copy-image',task:async()=>clipboard.writeImage(await image())},
+    {label:'另存圖片為 PNG…',action:'save-image',task:async()=>{
+     check();
+     const choice=await dialog.showSaveDialog(entry.window,{title:'另存圖片',defaultPath:'便條圖片.png',filters:[{name:'PNG',extensions:['png']}]});
+     if(choice.canceled)return;
+     const file=require('./offline-policy').assertLocalPath(require('./notes-location-links').locationPath(choice.filePath));
+     if(!/\.png$/i.test(file))throw Error('請使用 .png 副檔名');
+     const bytes=(await image()).toPNG();
+     check();
+     try{require('node:fs').writeFileSync(require('./offline-policy').assertLocalPath(file),bytes,{flag:'wx',mode:0o600});}
+     catch(e){if(e.code==='EEXIST')throw Error('檔案已存在，請另選名稱。');throw e;}
+    }},
+    ...[['size','大小與對齊'],['remove','從正文移除（保留附件）']].map(([key,label])=>({label,action:'picture-'+key,task:()=>{
+     check();entry.window.webContents.send('log-sticker-image-command',index,version,key);
+    }}))
+   );
+  }
   if(type==='圖片'&&imageOcrItem&&process.platform==='win32'){
    const ocr=imageOcrItem(entry.window,async()=>{
     if(entry.collapsed||JSON.stringify(attachmentAt(read([entry.id]).get(entry.id)))!==selection)throw Error('附件清單已更新，請重新選取');
@@ -424,16 +529,18 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   ['attachment-menu',showAttachmentMenu],
   ['draft-read',readDraftBody],
   ['draft-link',draftLink],
+  ['draft-path',draftPath],
+  ['ready',entry=>manager.contentReady(entry)],
   ['draft-save',saveDraftBody],
-  ['draft-copy',(entry,version,body)=>{
+  ['draft-copy',(entry,version,body,detail)=>{
    const store=notes(),source=store.draft(editableDraft(entry));
    if(!Number.isSafeInteger(version)||version>=source.version||typeof body!=='string')throw Error('草稿版本無效，請重新檢查');
-   const saved=store.copyDraftText(source.title,body,preferences().draftBodyLimit??100000);
+   const saved=detail?copyContent(source,body,detail):store.copyDraftText(source.title,body,preferences().draftBodyLimit??100000);
    onDraftCopy?.(saved.id);
    return readDraftBody(entry);
   }],
-  ['draft-attach',(entry,version,paths)=>addDraftAttachment(entry,version,paths,attachDraft)],
-  ['draft-paste',(entry,version,bytes)=>addDraftAttachment(entry,version,bytes,pasteDraft)],
+  ['draft-attach',(entry,version,paths,point)=>addDraftAttachment(entry,version,paths,attachDraft,point)],
+  ['draft-paste',(entry,version,bytes,point)=>addDraftAttachment(entry,version,bytes,pasteDraft,point)],
   ['toggle',(entry,point)=>manager.toggle(entry,point)],
   ['drag',(entry,...args)=>manager.drag(entry,...args)],
   ['close',entry=>remove(entry.id)],

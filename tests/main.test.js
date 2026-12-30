@@ -2780,3 +2780,60 @@ test('UX55–UX61 a clipboard item must still exist before an editable snippet i
  await act('clear');
  await assert.rejects(act('snippet',item.id),/已移除/);
 });
+
+test('rich sticky IPC saves approved fields, rejects foreign images and copies conflicting edits with independent PNGs',async t=>{
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aSOkAAAAASUVORK5CYII=','base64');
+ const h=harness(t,{nativeImage:{createFromBuffer:()=>({isEmpty:()=>false,toPNG:()=>png})}}),raw=h.rawHandlers;
+ const eventFor=w=>({sender:w.webContents,senderFrame:w.webContents.mainFrame});
+ h.handlers.get('draft-open')();
+ const editor=eventFor(h.windows.at(-1)),draft=(cmd,...args)=>raw.get('draft-'+cmd)(editor,...args);
+ const d=draft('new'),original=draft('save',d.id,d.version,{title:'Test',body:'Testing'});
+ draft('sticker-pin',d.id,original.version,true);
+ const window=h.windows.at(-1),event=eventFor(window);
+ const note=(cmd,...args)=>raw.get('log-sticker-'+cmd)(event,...args);
+ window.emit('ready-to-show');
+ assert.equal(window.options.show,false);assert.ok(!window.inactiveShown);
+ note('ready');assert.equal(window.inactiveShown,true);
+ const a=await note('draft-paste',original.version,png,{row:0,at:1});
+ assert.deepEqual(a.draft.content.refs,[{offset:1,index:0}]);
+ const detail={rich:true,marks:[{s:'esting',from:41,block:'task',done:true}],refs:[{offset:1,index:0,width:50}],
+  attachments:[],tags:['untrusted'],title:'bad',boards:[{}]};
+ assert.throws(()=>note('draft-save',a.draft.version,'Testing',{...detail,refs:[{index:5,offset:1}]}),/引用/);
+ assert.throws(()=>note('draft-save',a.draft.version,'Testing',{...detail,marks:[{s:'T',from:0,spans:[{tag:'img',children:[],style:{}}]}]}),/格式|圖層/);
+ const b=note('draft-save',a.draft.version,'Testing',detail);
+ const stored=draft('read',d.id);
+ assert.deepEqual(stored.layout.tags,[]);assert.equal(stored.title,'Test');
+ assert.equal(stored.attachments.length,1);assert.equal(stored.layout.refs[0].width,50);
+ assert.equal(stored.layout.marks[0].done,true);
+ assert.throws(()=>note('draft-save',a.draft.version,'Testing',detail),/草稿已變更/);
+ assert.throws(()=>note('draft-copy',a.draft.version,'Testing',{...detail,keys:['replaced']}),/移除/);
+ note('draft-copy',a.draft.version,'Testing',{...detail,keys:[b.links[0].imageKey]});
+ const second=h.handlers.get('floating-tool-data')(null,'drafts').rows.find(x=>x.id!==d.id);
+ const copy=draft('read',second.id);
+ assert.notEqual(copy.attachments[0].path,stored.attachments[0].path);
+ assert.deepEqual(copy.layout.refs,stored.layout.refs);assert.deepEqual(copy.layout.marks,stored.layout.marks);
+ assert.equal(draft('read',d.id).version,stored.version);
+});
+
+test('sticker paths are resolved from stored text, cancelled before file access and refused after a revision or unpin',async t=>{
+ const h=harness(t),raw=h.rawHandlers,eventFor=w=>({sender:w.webContents,senderFrame:w.webContents.mainFrame});
+ h.handlers.get('draft-open')();
+ const editor=eventFor(h.windows.at(-1)),draft=(op,...args)=>raw.get('draft-'+op)(editor,...args);
+ const first=draft('new'),body='C:\\My Files\\sample.txt',d=draft('save',first.id,first.version,{title:'Links',body});
+ draft('sticker-pin',d.id,d.version,true);
+ const sticker=eventFor(h.windows.at(-1)),action=raw.get('log-sticker-draft-path');
+ let count=0;
+ h.dialog.showMessageBox=async(_,options)=>{count++;assert.equal(options.cancelId,0);assert.equal(options.defaultId,0);assert.equal(options.detail,body);return {response:0};};
+ assert.throws(()=>action(editor,d.version,0,'copy'),/不受信任/);
+ await assert.rejects(action(sticker,d.version,'0','open'),/無效/);
+ await assert.rejects(action(sticker,d.version,0,'run'),/無效/);
+ await action(sticker,d.version,0,'open');
+ assert.equal(count,1);
+ await action(sticker,d.version,0,'copy');
+ assert.equal(h.getCopied(),body);
+ const next=draft('save',d.id,d.version,{title:'Links',body:body+'2'});
+ await assert.rejects(action(sticker,d.version,0,'open'),/草稿已變更/);
+ raw.get('log-sticker-close')(sticker);
+ assert.throws(()=>action(sticker,next.version,0,'copy'),/不受信任|取消釘選/);
+ assert.equal(count,1);
+});

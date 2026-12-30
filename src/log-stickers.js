@@ -155,13 +155,15 @@ class LogStickers {
   window.pinController=new FloatingPin(window,()=>({floatingOnTop:true}),{onError:this.onError});
   window.on('ready-to-show',()=>{
    if(this.windows.get(id)!==entry)return;
-   entry.ready=true;
-   this.show(entry);
+   entry.painted=true;
+   if(entry.detail.kind!=='draft'||entry.contentReady)this.contentReady(entry);
+   else entry.readyTimer=setTimeout(()=>this.contentReady(entry),3000);
   });
   // Only the named unpin action removes the saved pin. Native close may also come from Windows.
   window.on('close',()=>{entry.nativeClosing=true;this.persist();});
   window.on('closed',()=>{
    clearTimeout(entry.opacityTimer);
+   clearTimeout(entry.readyTimer);
    if(this.windows.get(id)!==entry)return;
    this.windows.delete(id);
    const layout=this.layouts.get(id);
@@ -174,6 +176,12 @@ class LogStickers {
  }
  owner(event){
   return [...this.windows.values()].find(({window})=>ownsPage(event,window,'log-sticker.html'))||null;
+ }
+ contentReady(entry){
+  entry.contentReady=true;
+  if(entry.ready||!entry.painted||this.windows.get(entry.id)!==entry)return;
+  clearTimeout(entry.readyTimer);
+  entry.ready=true;this.show(entry);
  }
  payload(entry){
   const {links,...detail}=entry.detail;

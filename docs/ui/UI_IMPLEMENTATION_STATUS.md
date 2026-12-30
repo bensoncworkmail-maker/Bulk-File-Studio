@@ -4,7 +4,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
 
-應用版本 v1.221.5
+應用版本 v1.222.0
 
 本表是頁面進度的唯一登記處。版本欄只記錄已導入的設計基準。規劃中的版本放在下一步。批次沿用差距報告，0 代表凍結。待遷移的項目仍有既有功能，未取得新版驗收證據。各列的版本和提交只在該頁改動時更新。
 
@@ -52,7 +52,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |floating-search.html|浮動搜尋|3|v1.215.3|待驗收|DS15、DS16、DS19、DS45、DS50、DS54、DS64、DS65|[FS01～FS20 驗收矩陣](SEARCH_2153.md)|實機驗收跨螢幕、Windows 高對比、輸入法及檔案操作。|
 |floating-tool-panel.html|獨立工具面板|3|v1.221.2|待驗收|DS12、DS19、DS65、DS14、DS16、DS20、DS28、DS45、DS50、DS54、DS55、DS56、DS64|[桌面便條及文字工具 v1.221.2](TEXT_DESKTOP_2212.md) · PR #201|UI36～UI45 滑鼠調整尺寸保留輸入焦點。 Electron 隔離驗收，實體螢幕陰影另行複核。|
 |floating.html|浮動工具列|3|v1.221.5|待驗收|DS07、DS24、DS30、DS08、DS10、DS45、DS50、DS54、DS55、DS56、DS64、DS65|[v1.221.5 穩定性與回退](STABILIZATION_2215.md) · PR #201|SV118～SV125 改善版移除點狀圖示，保留空白拖曳區與更多工具。 核對 Windows 實機。|
-|log-sticker.html|桌面便條|3|v1.221.5|待驗收|DS20、DS36、DS65、DS08、DS28、DS50、DS55、DS56、DS64、DS48、DS54|[v1.221.5 穩定性與回退](STABILIZATION_2215.md) · PR #201|SV111～SV117 來源與附件篩選移至標題選單，保留 Ctrl+F 與權限檢查。 核對 Windows 實機。|
+|log-sticker.html|桌面便條|3|v1.222.0|待驗收|DS19、DS20、DS24、DS30、DS31、DS36、DS48、DS54、DS55、DS56、DS60、DS65、DS08、DS28、DS50、DS64|[桌面便條圖文編輯 v1.222.0](STICKY_RICH_2220.md) · codex/sticky-rich-content-12220|核對改善版游標貼圖、復原與格式。保留三種介面，實機複核 IME、跨螢幕及內網位置。|
 |reminder-attention.html|到期強提醒|3|v1.216.0|待驗收|DS26、DS33、DS59、DS64|[日曆及看板驗收矩陣](PLANNING_2160.md)|核對 Windows 工作列閃爍、提示音、重播與原生焦點。|
 |snippet-capture.html|快速新增片段|3|v1.220.0|待驗收|DS31、DS35、DS56、DS08、DS19、DS51、DS52、DS59、DS64|[文字工具及範本管理 v1.220.0](TEXT_TOOLS_2200.md) · PR #201|Windows 以輸入法、瀏覽器及快捷鍵確認上限、取消和錯誤重試。|
 |snippet-picker.html|外部片段選取|3|v1.220.0|待驗收|DS15、DS37、DS64、DS08、DS16、DS19、DS20、DS26、DS27、DS38、DS43、DS50、DS56、DS65|[文字工具及範本管理 v1.220.0](TEXT_TOOLS_2200.md) · PR #201|Windows 切換目標、逾時、複製備援、鍵盤和多螢幕驗收。|

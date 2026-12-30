@@ -118,7 +118,7 @@ class DraftNotes{
   return parent?doc.records.filter(record=>record.sheetId===parent.targetSheetId&&M.live(doc,record))
    .map(({id,title})=>({id,title})).sort((a,b)=>a.title.localeCompare(b.title,'zh-Hant')):null;
  }
- async attach(id,version,paths,mode){
+ async attach(id,version,paths,mode,place){
   if(mode===undefined)mode=toolPreferences.value('draftDropMode',this.settings().draftDropMode);
   if(!['link','copy','move'].includes(mode))throw new Error('附件加入方式無效');
   if(!Array.isArray(paths)||!paths.length||paths.length>MAX_ATTACHMENTS)throw new Error('請拖放 1–48 個檔案或資料夾');
@@ -131,7 +131,11 @@ class DraftNotes{
     const existing=new Map(draft.attachments.map(item=>[fileKey(item.path),item]));
     for(const item of additions)if(!existing.has(fileKey(item.path)))existing.set(fileKey(item.path),item);
     if(existing.size>MAX_ATTACHMENTS)throw new Error('每份草稿最多 48 個附件');
-    return store.saveDraft(id,version,{attachments:[...existing.values()]});
+    const attachments=[...existing.values()];
+    const pictures=additions.filter(item=>item.type==='file'&&require('./document-preview').isPreviewImage(item.path))
+     .map(item=>attachments.findIndex(a=>fileKey(a.path)===fileKey(item.path)));
+    const layout=place&&pictures.length?place(draft,pictures):undefined;
+    return store.saveDraft(id,version,{attachments,layout});
    }
    const {inside,transfer}=require('./draft-file-transfer');
    const directories=additions.filter(item=>item.type==='folder').map(item=>item.path);
@@ -151,14 +155,15 @@ class DraftNotes{
    return {...result.saved,attachmentWarning:warning};
   });
  }
- paste(id,version,input){
+ paste(id,version,input,place){
   const bytes=pngBytes(input),store=this.store(),draft=store.draft(id);
   if(draft.version!==version)throw new Error('草稿已變更，請重新開啟');
   if(draft.attachments.length>=MAX_ATTACHMENTS||draft.attachments.filter(item=>item.image).length>=MAX_IMAGES){
    throw new Error('每份草稿最多 48 個附件，其中貼圖與畫布合計最多 '+MAX_IMAGES+' 張');
   }
+  const layout=place?.(draft,[draft.attachments.length]);
   const file=this.writeImage(draft,bytes);
-  try{return store.saveDraft(id,version,{attachments:[...draft.attachments,file]});}
+  try{return store.saveDraft(id,version,{attachments:[...draft.attachments,file],layout});}
   catch(error){fs.rmSync(file.path,{force:true});throw error;}
  }
  // File creation is exclusive. A new canvas revision must not change any file
