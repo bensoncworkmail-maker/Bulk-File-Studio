@@ -227,6 +227,28 @@ const draftText=(()=>{
   },{signal:events.signal})
   const stop=e=>{e.preventDefault();e.stopPropagation()}
   const active=()=>rowFor(getSelection().focusNode)
+  // At fractional DPI a press close to the current caret can move it with
+  // the mouse instead of extending the selection. Only recover a collapsed
+  // drag between two text rows. Leave all normal native ranges untouched.
+  let press
+  const clearPress=()=>{press=null}
+  const opts={signal:events.signal}
+  for(const type of ['blur','dragstart','pointercancel','keydown'])node.addEventListener(type,clearPress,opts)
+  window.addEventListener('blur',clearPress,opts)
+  on('pointerdown',e=>{
+   clearPress()
+   const row=rowFor(e.target)
+   if(!row||ime||e.button||e.pointerType!=='mouse'||cancelDrag44||e.shiftKey||e.ctrlKey||e.metaKey||e.altKey)return
+   const hit=document.caretPositionFromPoint?.(e.clientX,e.clientY)
+   if(hit&&row.contains(hit.offsetNode))press={row,hit,id:e.pointerId,version:doc.rev}
+  })
+  on('pointerup',e=>{
+   const a=press;clearPress()
+   if(!a||e.button||a.id!==e.pointerId||a.version!==doc.rev||ime||selectMode||document.activeElement!==host)return
+   const s=getSelection(),end=rowFor(e.target)
+   if(!s.isCollapsed||!end||a.row===end||end!==active()||!host.contains(a.hit.offsetNode))return
+   s.setBaseAndExtent(a.hit.offsetNode,a.hit.offset,s.focusNode,s.focusOffset)
+  })
   on('focus',()=>{active()?.onfocus?.()})
   on('keyup',()=>{if(!ime)active()?.onkeyup?.()})
   on('mouseup',e=>{if(e.target===node)active()?.onmouseup?.()})

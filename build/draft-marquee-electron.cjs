@@ -66,6 +66,12 @@ module.exports=async({panel,js,test,delay,capture})=>{
   await assertPicked('1,3,4','C+ held line end enables component selection');
   await seed();await drag(r[0],r[3],425);
   test(await js("!selectMode&&!getSelection().isCollapsed&&!!getSelection().toString()"),'C+ even a long press on glyphs selects text');
+  await seed();
+  await drag(r[3],r[0],0,async()=>{
+   // Reproduce Chromium moving the caret instead of extending the range.
+   await js("getSelection().collapse(qa('.rt43')[0].firstChild,2)");
+  });
+  test(await js("!selectMode&&getSelection().anchorNode===qa('.rt43')[3].firstChild&&getSelection().focusNode===qa('.rt43')[0].firstChild&&getSelection().toString().includes('SET SQLBLANKLINES ON')"),'C+ reverse cross-row drag recovers a collapsed native caret');
   await seed();await click(r[0],['control']);
   await assertPicked('0','C+ Ctrl-click starts a component selection');
   r=await layout();await click(r[3],['shift']);

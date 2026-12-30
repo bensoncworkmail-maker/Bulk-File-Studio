@@ -47,7 +47,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 |settings-tab-draft|設定 ／ 草稿筆記|2|v1.218.1|待驗收|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|重開確認未丟失草稿。|
 |settings-tab-system|設定 ／ 啟動與系統|2|v1.218.1|待驗收|DS55、DS60、DS65、DS14、DS18、DS21、DS49、DS131、DS142、DS151、DS153、DS158|[設定中心一致性及設定生效 v1.218.1](SETTINGS_2181.md) · PR #201|更換啟動頁後重開確認。|
 |settings-tab-data|設定 ／ 資料與備份|1|v1.221.5|待驗收|DS36、DS59、DS65、DS14、DS18、DS21、DS49、DS55、DS60、DS56、DS131、DS142、DS151、DS153、DS158、DS19、DS24、DS48|[v1.221.5 穩定性與回退](STABILIZATION_2215.md) · PR #201|SV01～SV15、SV126～SV140 升級快照、容量估算、略過項目與還原核對。 核對 Windows 實機。|
-|draft-notes.html|草稿筆記|3|v1.222.3|待驗收|DS14、DS20、DS24、DS40、DS43、DS48、DS60、DS101～150、DS438、DS449、DS19、DS55、DS56、DS65|[草稿空白處框選 v1.222.3](DRAFT_SELECTION_2223.md) · PR #202|方案 C+。留白框選元件與跨段選字共存，保留圖示及鍵盤入口。實體中文輸入法與強制色彩待複核。|
+|draft-notes.html|草稿筆記|3|v1.222.3|待驗收|DS14、DS20、DS24、DS40、DS43、DS48、DS60、DS101～150、DS438、DS449、DS19、DS55、DS56、DS65|[草稿空白處框選 v1.222.3](DRAFT_SELECTION_2223.md) · PR #202|方案 C+。留白框選元件與跨段選字共存，涵蓋縮放時跨段選字，保留圖示及鍵盤入口。實體中文輸入法與強制色彩待複核。|
 |floating-capture.html|浮動快捷表單|3|v1.221.2|待驗收|DS31、DS55、DS56、DS08、DS19、DS28、DS35、DS36、DS48、DS54、DS59、DS65|[桌面便條及文字工具 v1.221.2](TEXT_DESKTOP_2212.md) · PR #201|UI36～UI45 右下角尺寸調整及鍵盤焦點。 Electron 隔離驗收，實體螢幕陰影另行複核。|
 |floating-search.html|浮動搜尋|3|v1.215.3|待驗收|DS15、DS16、DS19、DS45、DS50、DS54、DS64、DS65|[FS01～FS20 驗收矩陣](SEARCH_2153.md)|實機驗收跨螢幕、Windows 高對比、輸入法及檔案操作。|
 |floating-tool-panel.html|獨立工具面板|3|v1.221.2|待驗收|DS12、DS19、DS65、DS14、DS16、DS20、DS28、DS45、DS50、DS54、DS55、DS56、DS64|[桌面便條及文字工具 v1.221.2](TEXT_DESKTOP_2212.md) · PR #201|UI36～UI45 滑鼠調整尺寸保留輸入焦點。 Electron 隔離驗收，實體螢幕陰影另行複核。|

@@ -24,7 +24,7 @@
 |DS14、DS19、DS24、DS449|工具列只有圖示、具備提示和可讀名稱，Tab 焦點可見。桌面深色及 460 px 淺色窄版可操作。保留高對比外框與勾選符號。|draft-1-blank-ready.png、draft-1-blank-narrow.png。強制色彩需在實機複核。|
 |DS20、DS43、DS48|正反向框選、段落不跳動、空行輸入、手動高度及外部捲動保持錨點、取消與選取數量。|draft-1-blank-drag.png、draft-1-blank-picked.png 及步驟紀錄|
 |DS55、DS56、DS65|三個選項、設定入口一致、舊設定與無效值回退。|[滑鼠及偏好測試](../../build/draft-marquee-electron.cjs)|
-|DS43、DS48、DS60|跨段選字、鍵盤延伸、剪貼簿、圖片及表格保護、復原及自動儲存。|[編輯回歸](../../build/draft-text-electron.cjs) 與 [原生儲存回歸](../../build/draft-electron.cjs)|
+|DS43、DS48、DS60|跨段選字、正反向拖曳、125% 縮放時游標移動造成選取範圍消失、鍵盤延伸、剪貼簿、圖片及表格保護、復原及自動儲存。|[編輯回歸](../../build/draft-text-electron.cjs) 與 [原生儲存回歸](../../build/draft-electron.cjs)|
 
 執行 `npm test`、`npm run check:app`、`npm run check:ui-docs` 及 `node build/run-draft-ci.js`。以 PR 最新提交的 Windows Electron 執行結果、隔離測試資料和截圖為準。沿用三種介面及安全檢查。本次沒有新的共用元件、資料庫變更或 DS 例外。
 

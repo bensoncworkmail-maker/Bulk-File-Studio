@@ -8,7 +8,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
-|2026-12-30|v1.222.3|draft-notes.html|DS14、DS19、DS20、DS24、DS43、DS48、DS55、DS56、DS60、DS65、DS449|方案 C+。預設從正文留白框選，行尾長按與選字分開，元件多選改為圖示，保留原有手勢選項。|[草稿空白處框選 v1.222.3](DRAFT_SELECTION_2223.md) · PR #202|
+|2026-12-30|v1.222.3|draft-notes.html|DS14、DS19、DS20、DS24、DS43、DS48、DS55、DS56、DS60、DS65、DS449|方案 C+。預設從正文留白框選，行尾長按與選字分開，修正部分縮放比例下跨段拖曳只移動游標，元件多選改為圖示，保留原有手勢選項。|[草稿空白處框選 v1.222.3](DRAFT_SELECTION_2223.md) · PR #202|
 |2026-12-30|v1.222.2|settings-tab-floating、settings-tab-stickers、draft-notes.html、floating.html、log-sticker.html|DS19、DS20、DS24、DS30、DS31、DS48、DS54、DS55、DS56、DS60、DS65|RF01～RF180。草稿跨段落選取與元件操作分開，改善版便條雙擊開啟連結，浮動工具列按內容調寬及顯示更多。|[桌面與草稿編輯 v1.222.2](EDITING_REFINEMENT_2222.md) · PR #202|
 |2026-12-30|v1.222.1|log-sticker.html、settings-tab-stickers|DS19、DS20、DS24、DS30、DS31、DS36、DS48、DS54、DS55、DS56、DS60、DS65|正文採用連結方案 C，無框編輯、鍵盤焦點、動態狀態和精簡閱讀偏好分開處理。|[桌面便條介面微調 v1.222.1](STICKY_REFINEMENT_2221.md) · PR #202|
 |2026-12-30|v1.222.0|log-sticker.html|DS19、DS20、DS24、DS30、DS31、DS36、DS48、DS54、DS55、DS56、DS60、DS65|改善版使用草稿圖文位置、標記與附件，原生視窗等候內容就緒。其他設計及唯讀來源維持原流程。|[桌面便條圖文編輯 v1.222.0](STICKY_RICH_2220.md) · codex/sticky-rich-content-12220|
