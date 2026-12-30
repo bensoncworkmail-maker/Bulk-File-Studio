@@ -253,10 +253,20 @@
     if(!target||!active||busy||document.querySelector('dialog[open]'))return;
     const list=visibleItems(),index=list.findIndex(r=>r.id===target.id&&r.path===target.path);
     if(index<0){callbacks.showToast('此收藏已變更，請重新選擇。');return;}
+    window.favoriteLayout?.revealResult();
     const ids=[target.id];
     selected=new Set(ids);pageIndex=Math.floor(index/window.settingsUI.get().pageSize);render();
     const row=[...$('favorite-list').children].find(r=>r.dataset.id===target.id);
-    row?.scrollIntoView({block:'nearest'});row?.querySelector('input')?.focus({preventScroll:true});
+    row?.querySelector('input')?.focus({preventScroll:true});
+    // Wait for the responsive heading before positioning below the sticky column names.
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(!active||!selected.has(target.id))return;
+      const current=[...$('favorite-list').children].find(r=>r.dataset.id===target.id);
+      if(!current)return;
+      const scroll=$('favorite-table-scroll'),header=$('favorite-columns').offsetHeight;
+      const top=current.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
+      scroll.scrollTop+=top-header-Math.max(0,(scroll.clientHeight-header-current.offsetHeight)/2);
+    }));
     if(target.op==='edit'||target.op==='relink'){
       edit(ids);
       $(target.op==='edit'?'favorite-edit-tags':'btn-fav-relink').focus();

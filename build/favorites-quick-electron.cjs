@@ -158,7 +158,10 @@ async function exercise(w) {
     );
   await main("settingsUI.openCategory('favorites')");
   await main("document.querySelector('.sc-tabs [aria-controls=favorite-panels-card]').click()");
-  await wait(() => main("!!document.querySelector('#favorite-panels-manage').getClientRects().length"), 'panel settings visible');
+  await wait(
+    () => main("!!document.querySelector('#favorite-panels-manage').getClientRects().length"),
+    'panel settings visible'
+  );
   await main("document.querySelector('#favorite-panels-manage').click()");
   await wait(() => manage('!!q("[data-profile]")'), 'favorite panel manager');
   check(await manage('q("[data-profile]").textContent.includes("Tags")'), 'manager sees native shortcut');
@@ -551,6 +554,13 @@ async function exercise(w) {
     saved.fileStickerPins.some((p) => p.kind === 'tag' && p.scope === 'favorites' && p.tag === 'eLearning'),
     'filtered pin stores the full tag'
   );
+  // Reproduce the small logical viewport on a 1024 x 768 display at 150% scale.
+  const oldSize = w.getContentSize();
+  w.setMinimumSize(400, 380);
+  w.setContentSize(674, 454);
+  const sidebarPreference =
+    '(()=>{const p=JSON.parse(localStorage.getItem("bfs.favorites.layout.208") || "{}");return JSON.stringify([p.mini,p.files?.fold])})()';
+  const originalSidebar = await main(sidebarPreference);
   const beforeRemove = store.read().items;
   await trigger();
   await search('model');
@@ -571,6 +581,28 @@ async function exercise(w) {
   await main('document.querySelector("#btn-fav-remove-cancel").click()');
   assert.deepEqual(store.read().items, beforeRemove);
   steps.push('removal cancellation keeps favorites');
+  await snap(w, 'handoff');
+  check(
+    await main(`(()=>{
+      const row=document.querySelector('#favorite-list [data-id="${beforeRemove.find((item) => item.path.endsWith('model')).id}"]');
+      const body=document.querySelector('#favorite-table-scroll');
+      return innerWidth<=800 && !document.querySelector('#favorites-page .favorites-sidebar').offsetWidth &&
+        row.getBoundingClientRect().bottom>document.querySelector('#favorite-columns').getBoundingClientRect().bottom+12 &&
+        row.getBoundingClientRect().top<body.getBoundingClientRect().top+body.clientHeight-12;
+    })()`),
+    'handoff exposes the selected row on a narrow main window'
+  );
+  check(
+    (await main(sidebarPreference)) === originalSidebar,
+    'temporary sidebar collapse preserves preferences'
+  );
+  w.setContentSize(...oldSize);
+  if (oldSize[0] > 800) {
+    await wait(
+      () => main('!!document.querySelector("#favorites-page .favorites-sidebar").offsetWidth'),
+      'restored sidebar'
+    );
+  }
   const { Menu } = require('electron'),
     build = Menu.buildFromTemplate;
   let native;
@@ -603,7 +635,7 @@ app.on('web-contents-created', (_, c) => {
   c.on('console-message', (e) => {
     if (e.level === 'error' && !e.message.includes('frame-ancestors')) {
       errors.push(e.message);
-      console.error('RENDER', e.message, e.lineNumber);
+      console.error('RENDER', c.getURL().split('/').at(-1), steps.at(-1), e.message, e.lineNumber);
     }
   });
   c.once('did-finish-load', async () => {

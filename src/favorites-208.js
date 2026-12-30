@@ -90,8 +90,13 @@
   cfg.pins??=[];cfg.used??=[];cfg.extra??=[];cfg.density??=1;cfg.hide??=[];
   const s={get,host,body,side,tags,list,bar,bulk,cfg,w,quick:0,items:[],results:[]};
   states.push(s);
-  function fold(active){cfg.fold=active;host.classList.toggle('f-fold',active);foldButton.replaceChildren(icon(active?'down':'up'));save();}
-  const foldButton=btn('收合或展開搜尋列','up',()=>{fold(!cfg.fold);redraw();},true);
+  function paintFold(active){
+   host.classList.toggle('f-fold',active);
+   foldButton.replaceChildren(icon(active?'down':'up'));
+  }
+  function fold(active){cfg.fold=active;paintFold(active);save();}
+  const foldButton=btn('收合或展開搜尋列','up',()=>{fold(!host.classList.contains('f-fold'));redraw();},true);
+  s.paintFold=paintFold;
   const refresh=w?()=>window.workspaceFavoritesUI.showWorkspace():fire('btn-fav-refresh');
   const primary=btn('新增收藏','plus',w?()=>picker('record'):fire('btn-fav-add-files'));
   const add=btn('其他新增方式','down',e=>{
@@ -186,7 +191,34 @@
   resize(s);
  }
  function change(input,value){input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));}
- function toggleSide(){prefs.mini=!prefs.mini;root.classList.toggle('f-mini',prefs.mini);save();}
+ // At narrow widths the tag sidebar is an overlay. A handoff should expose the selected row
+ // without replacing the user's saved sidebar preference on the main Favorites page.
+ const overlay=window.matchMedia?.('(max-width:800px)');
+ let temporaryCollapse=false;
+ function restoreSide(){
+  if(!temporaryCollapse)return;
+  temporaryCollapse=false;
+  root.classList.toggle('f-mini',!!prefs.mini);
+ }
+ const shortWindow=window.matchMedia?.('(max-height:550px)');
+ function restoreSearch(){
+  const files=states[0];
+  if(files.host.classList.contains('f-fold')&&!files.cfg.fold)files.paintFold(false);
+ }
+ function revealResult(){
+  if(overlay?.matches&&!prefs.mini){
+   temporaryCollapse=true;
+   root.classList.add('f-mini');
+  }
+  // Leave room below the sticky column header. Expanding the search row remains available.
+  if(shortWindow?.matches&&!states[0].cfg.fold)states[0].paintFold(true);
+ }
+ overlay?.addEventListener('change',restoreSide);
+ shortWindow?.addEventListener('change',restoreSearch);
+ function toggleSide(){
+  if(temporaryCollapse)return restoreSide();
+  prefs.mini=!prefs.mini;root.classList.toggle('f-mini',prefs.mini);save();
+ }
  function tab(w){
   selectedView=w;const head=states[+w].header;
   head.firstChild.after(title,tabs);
@@ -677,6 +709,7 @@
   });
  }
  function activate(){
+  restoreSide();restoreSearch();
   if(!selectedView)window.workspaceAPI.bookmarks({inheritTags:window.settingsUI.get().favoriteTableInheritTags}).then(items=>{
    if(!selectedView){
     const cfg=window.settingsUI.get();
@@ -706,7 +739,13 @@
  },true);
 
  // Measure intrinsic controls, even when refresh is tucked into More or tabs span a row.
+ // Wrapping changes the height of observed panels. Queue one pass outside the observer's delivery cycle.
+ let headingFrame=0;
  const layout=new ResizeObserver(()=>{
+  if(!headingFrame)headingFrame=requestAnimationFrame(fitHeading);
+ });
+ function fitHeading(){
+  headingFrame=0;
   const head=tabs.parentElement;
   if(!head.offsetWidth)return;
   const style=getComputedStyle(head),gap=parseFloat(style.columnGap);
@@ -718,7 +757,7 @@
   const mode=window.favoritesModel.headingMode(available,needed,width(head.querySelector('.f-refresh'))+gap);
   head.classList.toggle('f-condensed',mode!=='full');
   head.classList.toggle('f-wrap',mode==='wrap');
- });
+ }
  for(const s of states){
   layout.observe(s.header.parentElement);
   for(const child of s.header.children)if(child!==tabs)layout.observe(child);
@@ -726,7 +765,7 @@
  for(const child of tabs.children)layout.observe(child);
  const obs=new ResizeObserver(()=>{clearTimeout(obs.delay);obs.delay=setTimeout(shorten,100);});
  obs.observe($('favorite-table-scroll'));obs.observe(states[1].list);
- window.favoriteLayout=Object.freeze({icon,timestamp,panelState,tab,activate,filter,sync,row,rows,selection,workspace,workspaceDetails,confirmRemoval,used,customTag:()=>states[0].custom,
+ window.favoriteLayout=Object.freeze({icon,timestamp,panelState,tab,activate,revealResult,filter,sync,row,rows,selection,workspace,workspaceDetails,confirmRemoval,used,customTag:()=>states[0].custom,
   follow:id=>{if(focusId&&!locked)focusId=id;},
   reset:w=>{const s=states[+w];s.quick=0;s.custom=null;},
   expand:w=>states[+w].fold(false)
