@@ -1,0 +1,281 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const { EventEmitter } = require('node:events');
+const { FavoritesQuick, bounds, select } = require('../src/favorites-quick');
+const model = require('../src/favorites-quick-model');
+const { normalize } = require('../src/quick-actions-model');
+const { tagListMenu } = require('../src/floating-tag-menu');
+
+const favorite = (id, tags, path = 'C:\\work\\' + id) => ({ id, label: '', tags, path, type: 'folder' });
+const records = [
+  favorite('lib', ['eLearning', 'App']),
+  favorite('model', ['eLearning']),
+  favorite('lost', ['App']),
+  favorite('other', []),
+  favorite('private', ['Private']),
+];
+const base = {
+  id: randomUUID(),
+  label: 'Tags',
+  type: 'open-tag-menu',
+  shortcut: 'CommandOrControl+Alt+Shift+W',
+  tagKeys: ['App', 'eLearning'],
+  menuItems: { main: false, copy: false, batchOpen: true, batchLocations: false },
+};
+const monitor = {
+  getCursorScreenPoint: () => ({ x: -3, y: 1060 }),
+  getDisplayNearestPoint: () => ({ workArea: { x: -1920, y: 0, width: 1920, height: 1080 } }),
+};
+class Window extends EventEmitter {
+  constructor(opts) {
+    super();
+    this.options = opts;
+    this.webContents = Object.assign(new EventEmitter(), { send: () => {} });
+  }
+  loadURL(url) {
+    this.webContents.mainFrame = { url };
+    return Promise.resolve();
+  }
+  show() {
+    this.visible = true;
+    this.emit('show');
+  }
+  focus() {
+    this.focused = true;
+  }
+  isDestroyed() {
+    return !!this.destroyed;
+  }
+  destroy() {
+    this.destroyed = true;
+    this.emit('closed');
+  }
+  setBounds(rect) {
+    this.bounds = rect;
+  }
+  setAlwaysOnTop(on) {
+    this.top = on;
+  }
+}
+function setup(t, patch = {}, items = records) {
+  const [action] = normalize([{ ...base, favoriteView: 'panel', menuItems: {}, ...patch }], true);
+  const settings = { floatingQuickActions: [action], desktopStickers: { sources: { favorites: true } } };
+  const store = { items: structuredClone(items) },
+    calls = [],
+    checked = [];
+  const service = new FavoritesQuick({
+    screen: monitor,
+    BrowserWindow: Window,
+    secureWindow: (win) => (win.secure = true),
+    settings: () => settings,
+    configured: () => settings.floatingQuickActions[0],
+    favorites: {
+      read: () => structuredClone(store),
+      state: ({ id }) => {
+        checked.push(id);
+        return { status: id === 'lost' ? 'missing' : 'ready' };
+      },
+    },
+    visit: (tag) => calls.push(['visit', tag]),
+    copy: (text) => calls.push(['copy', text]),
+    pin: (tag) => calls.push(['pin', tag]),
+    openFavorite: (...args) => calls.push(args),
+    edit: (id) => calls.push(['edit', id]),
+    batch: async (ids, mode, win, check) => {
+      check();
+      calls.push([mode, ids]);
+      return { canceled: true };
+    },
+    fail: assert.fail,
+  });
+  service.open(action);
+  t.after(() => service.close());
+  const win = service.session.win;
+  const data = service.data();
+  const act = (op, values = {}) =>
+    service.perform({ op, token: data.token, key: 'elearning', query: '', ...values });
+  return { service, win, settings, store, act, action, data, calls, checked };
+}
+
+test('old native actions keep the four existing flags, implicit pin and shortcut', () => {
+  const [legacy] = normalize([base], true);
+  assert.equal(legacy.favoriteView, undefined);
+  assert.deepEqual(legacy.menuItems, base.menuItems);
+  assert.equal(legacy.shortcut, base.shortcut);
+  const native = (opts) =>
+    tagListMenu(
+      records.map((r) => ({ ...r, status: 'ready' })),
+      legacy.tagKeys,
+      '',
+      { pin: () => {} },
+      opts
+    ).template[0].submenu;
+  assert.ok(native(legacy.menuItems).some((x) => x.label?.includes('釘選')));
+  assert.ok(!native({ ...legacy.menuItems, pin: false }).some((x) => x.label?.includes('釘選')));
+  const [panel] = normalize(
+    [{ ...legacy, favoriteView: 'panel', enabled: false, menuItems: { ...base.menuItems, pin: false } }],
+    true
+  );
+  assert.deepEqual(normalize([panel], true), [panel]);
+  assert.equal(panel.enabled, false);
+  assert.throws(() => normalize([{ ...base, favoriteView: 'other' }], true), /開啟方式/);
+  assert.throws(() => normalize([{ ...base, menuItems: { pin: 1 } }], true), /設定無效/);
+  assert.throws(() => normalize([{ ...base, tagKeys: Array(101).fill('A') }], true));
+});
+
+test('all, untagged and stale tags remain distinct; grouped results use the configured order', () => {
+  const c = model.catalog(records);
+  const g = model.groups(c, { tagKeys: ['Other', 'ELEARning', '', 'App', 'app'] });
+  assert.deepEqual(
+    g.map((x) => x.key),
+    ['other', 'elearning', '', 'app']
+  );
+  assert.equal(g[0].missing, true);
+  assert.deepEqual(model.allowed({}, g[0], true), []);
+  assert.deepEqual(
+    model.results(g[1], ' LEARN ', true).map((x) => x.id),
+    ['model', 'lib']
+  );
+  assert.deepEqual(
+    model.matches(g[1], 'Work\\Mo').map((x) => x.id),
+    ['model']
+  );
+  assert.deepEqual(
+    select(records, { tag: '' }).map((x) => x.id),
+    ['other']
+  );
+  assert.equal(model.groups(c, { tag: null })[0].items.length, 5);
+  for (const group of [g[2], c.get(null)]) assert.ok(!model.allowed({}, group, true).includes('pin'));
+});
+
+test('position stays inside the current display including negative coordinates and scaled toolbar anchors', () => {
+  assert.deepEqual(bounds(monitor, null, null, false), { x: -756, y: 562, width: 756, height: 490 });
+  const owner = {
+    isDestroyed: () => false,
+    isVisible: () => true,
+    getContentBounds: () => ({ x: -1820, y: 130, width: 150, height: 100 }),
+    webContents: { getZoomFactor: () => 1.5 },
+  };
+  assert.deepEqual(bounds(monitor, owner, { x: 80, y: 4 }, true), { x: -1692, y: 144, width: 518, height: 490 });
+  const small = {
+    ...monitor,
+    getDisplayNearestPoint: () => ({ workArea: { x: 12, y: 44, width: 380, height: 255 } }),
+  };
+  assert.deepEqual(bounds(small, null, null, true), { x: 12, y: 44, width: 380, height: 255 });
+});
+
+test('one hidden, isolated window is shown only after both the renderer and the first paint are ready', async (t) => {
+  const { service, win, action, act, data, checked } = setup(t);
+  assert.deepEqual(checked, ['lib', 'model', 'lost']);
+  assert.equal(data.items.length, 3);
+  assert.ok(
+    win.secure &&
+      !win.options.show &&
+      win.options.webPreferences.sandbox &&
+      win.options.webPreferences.contextIsolation &&
+      !win.options.webPreferences.nodeIntegration
+  );
+  const sender = win.webContents;
+  assert.ok(service.owns({ sender, senderFrame: sender.mainFrame }));
+  assert.ok(!service.owns({ sender, senderFrame: { ...sender.mainFrame } }));
+  assert.ok(!service.owns({ sender: { mainFrame: sender.mainFrame }, senderFrame: sender.mainFrame }));
+  win.emit('ready-to-show');
+  assert.ok(!win.visible);
+  await act('ready');
+  assert.ok(win.visible && win.focused);
+  service.open(action, { anchor: { x: 2, y: 3 } });
+  assert.equal(service.session.win, win);
+  service.open(action, { keyboard: true });
+  assert.ok(win.isDestroyed());
+  service.open(action);
+  await assert.rejects(act('ready'), /變更/);
+  await service.perform({ op: 'ready', token: service.data().token });
+  const second = service.session.win;
+  assert.ok(!second.visible);
+  second.emit('ready-to-show');
+  assert.ok(second.visible);
+  second.emit('blur');
+  assert.equal(service.session, null);
+});
+
+test('renderer cannot open other groups, hidden or unavailable rows or supply a replacement path', async (t) => {
+  const { act, calls } = setup(t);
+  for (const args of [
+    { id: 'private', key: 'private' },
+    { id: 'model', key: 'app' },
+    { id: 'lost', key: 'app' },
+    { id: 'lib', query: 'model' },
+    { id: 'model', token: 'invalid' },
+    { id: 'lib', query: 'x'.repeat(257) },
+  ]) {
+    await assert.rejects(act('open', args));
+  }
+  assert.deepEqual(calls, []);
+  await act('show', { id: 'model', path: 'C:\\ignored' });
+  assert.deepEqual(calls, [['model', 'show', records[1].path]]);
+});
+
+test('per-button switches and the global source setting apply to main process operations', async (t) => {
+  const { act, settings, calls, service, win } = setup(t, { menuItems: base.menuItems });
+  for (const op of ['copy', 'batchLocations', 'main', 'unknown']) await assert.rejects(act(op), /未允許/);
+  settings.desktopStickers.sources.favorites = false;
+  service.settingsChanged();
+  await assert.rejects(act('pin'), /未允許/);
+  settings.desktopStickers.sources.favorites = true;
+  await act('pin', { query: 'model' });
+  assert.deepEqual(calls, [['pin', 'eLearning']]);
+  assert.ok(win.isDestroyed());
+});
+
+test('copy includes recorded unavailable paths, deduplicates Windows paths and honors the filter', async (t) => {
+  const { act, calls } = setup(t, {}, [...records, favorite('same', ['App'], 'c:\\work\\LIB')]);
+  await act('copy', { key: 'app' });
+  assert.deepEqual(calls[0][1].toLowerCase().split('\r\n'), ['c:\\work\\lib', 'c:\\work\\lost']);
+  await act('copy', { query: 'model' });
+  assert.deepEqual(calls[1], ['copy', records[1].path]);
+  await act('main', { query: 'model' });
+  assert.deepEqual(calls[2], ['visit', 'elearning']);
+});
+
+test('late edits and moved records invalidate open sessions, including a confirmation already in progress', async (t) => {
+  const { act, service, settings, store, win, calls, action } = setup(t);
+  service.batch = async (ids, kind, owner, check) => {
+    owner.emit('blur');
+    assert.ok(!owner.isDestroyed());
+    assert.throws(() => service.open(action), /正在進行/);
+    await assert.rejects(act('copy'));
+    store.items[0].tags = ['App'];
+    check();
+    assert.fail('must not open');
+  };
+  await assert.rejects(act('batchOpen'), /變更/);
+  await assert.rejects(act('copy'), /變更/);
+  store.items = structuredClone(records);
+  settings.floatingQuickActions = [{ ...action, favoriteView: 'native' }];
+  await assert.rejects(act('open', { id: 'model' }), /變更/);
+  service.settingsChanged();
+  assert.ok(win.isDestroyed());
+  assert.deepEqual(calls, []);
+});
+
+test('batch uses the visible, available subset; over 20 items can still share a single parent folder', async (t) => {
+  const many = Array.from({ length: 21 }, (_, i) => favorite('item-' + i, ['eLearning']));
+  const { act, calls, win } = setup(t, {}, [...records, ...many]);
+  await assert.rejects(act('batchOpen'), /20/);
+  await assert.rejects(act('batchOpen', { query: 'no result' }));
+  await act('batchLocations', { query: 'item-' });
+  assert.deepEqual(calls[0], ['locations', many.map((r) => r.id)]);
+  const result = await act('batchOpen', { key: 'app' });
+  assert.deepEqual(calls[1], ['open', ['lib']]);
+  assert.match(result.message, /取消/);
+  assert.ok(!win.isDestroyed());
+});
+
+test('a missing group cannot act, and settings always refers to the current button', async (t) => {
+  const { act, calls, action } = setup(t, { tagKeys: ['missing'] });
+  await assert.rejects(act('copy', { key: 'missing' }));
+  await act('settings', { id: 'another' });
+  assert.deepEqual(calls, [['edit', action.id]]);
+});

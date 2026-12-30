@@ -185,6 +185,8 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 ### DS15　搜尋
 
+[我的收藏獨立快速面板](FAVORITES_QUICK_PANEL.md) · 收藏快捷動作採方案 C，沿用方案 B。設定與面板共用搜尋、標籤及操作範圍的判定。保留原生選單與固定工具各自的生命週期。適用 DS07、DS12、DS14、DS15、DS16、DS19、DS20、DS21、DS24、DS30、DS31、DS34、DS36、DS45、DS49、DS53～DS57、DS59、DS60、DS63～DS65。
+
 [草稿空白處框選 v1.222.3](DRAFT_SELECTION_2223.md) · 草稿採方案 C+。依起點辨識選字與框選，行末保留單擊定位。元件多選圖示保留鍵盤與點選入口。適用 DS14、DS19、DS20、DS24、DS43、DS48、DS55、DS56、DS60、DS65、DS449。
 
 [桌面與草稿編輯 v1.222.2](EDITING_REFINEMENT_2222.md) · DS19、DS20、DS24、DS30、DS31、DS48、DS54、DS55、DS56、DS60、DS65。文字拖曳預設選字，物件框選須明確啟動。正文連結單擊定位。工具列按可用寬度顯示更多，保留完整鍵盤選單。

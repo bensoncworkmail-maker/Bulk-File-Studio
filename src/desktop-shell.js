@@ -64,7 +64,7 @@ class DesktopShell {
     if(recover)this.onShortcutStatus?.(accelerator,'conflict');
     continue;
    }
-   const binding={accelerator,chord,callback,unavailable:false};
+   const binding={actionId,accelerator,chord,callback,unavailable:false};
    if(recover)this.recoverableShortcuts.push(binding);
    try{
     if(this.globalShortcut.register(accelerator,callback))registered.set(chord,binding);

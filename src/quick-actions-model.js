@@ -25,7 +25,7 @@
   ]]
  ];
  const ICONS=new Set(ICON_GROUPS.flatMap(([,icons])=>icons.map(([icon])=>icon)));
- const MENU_ITEMS=Object.freeze({main:'在主視窗顯示此分類',copy:'複製此篩選結果全部路徑',batchOpen:'批次開啟檔案／資料夾',batchLocations:'批次開啟所在資料夾'});
+ const MENU_ITEMS=Object.freeze({main:'在主視窗顯示此分類',copy:'複製此篩選結果全部路徑',batchOpen:'批次開啟檔案／資料夾',batchLocations:'批次開啟所在資料夾',pin:'釘選此標籤為桌面便條'});
  const toolbox=typeof module!=='undefined'&&module.exports?require('./toolbox-model'):window.toolboxModel;
  const navigation=typeof module!=='undefined'&&module.exports?require('./navigation-model'):window.studioNavigationModel;
  const PAGES=Object.freeze({...navigation.PAGES,'file-compare':'檔案比較','text-compare':'文字比較',logs:'查看紀錄',[navigation.MORE]:'更多頁面',settings:'設定',info:'資訊與更新紀錄'});
@@ -51,7 +51,12 @@
   if(input.type==='open-tool'&&input.tool==='snippets')return entry({...input,type:'open-page',page:'snippets'});
   // Keep the saved key for compatibility. It controls toolbar visibility.
   const result={id:input.id,type:input.type,label:input.label.trim(),enabled:input.enabled!==false};
-  if(input.type==='open-tag-menu'&&input.menuItems!==undefined){if(!input.menuItems||typeof input.menuItems!=='object'||Array.isArray(input.menuItems)||Object.entries(input.menuItems).some(([key,value])=>!Object.hasOwn(MENU_ITEMS,key)||typeof value!=='boolean'))throw new Error('外部選單項目設定無效');result.menuItems=Object.fromEntries(Object.keys(MENU_ITEMS).map(key=>[key,input.menuItems[key]!==false]));}
+  // Unversioned buttons keep their native popup, including the historical pin default.
+  if(input.type==='open-tag-menu'&&input.favoriteView!==undefined){
+   if(!['native','panel'].includes(input.favoriteView))throw new Error('收藏開啟方式無效');
+   result.favoriteView=input.favoriteView;
+  }
+  if(input.type==='open-tag-menu'&&input.menuItems!==undefined){if(!input.menuItems||typeof input.menuItems!=='object'||Array.isArray(input.menuItems)||Object.entries(input.menuItems).some(([key,value])=>!Object.hasOwn(MENU_ITEMS,key)||typeof value!=='boolean'))throw new Error('外部選單項目設定無效');result.menuItems=Object.fromEntries(Object.keys(MENU_ITEMS).filter(key=>key!=='pin'||Object.hasOwn(input.menuItems,key)).map(key=>[key,input.menuItems[key]!==false]));}
   if(input.shortcut){const shortcuts=typeof module!=='undefined'&&module.exports?require('./global-shortcuts'):globalThis.globalShortcutModel;const key=shortcuts.normalize(input.shortcut);if(!key)throw new Error('快捷鍵格式無效');result.shortcut=key;}
   if(input.icon!==undefined){if(!ICONS.has(input.icon))throw new Error('請選擇內建圖示');result.icon=input.icon;}
   if(input.buttonDisplay!==undefined){if(!['text','icon','both'].includes(input.buttonDisplay))throw new Error('按鈕顯示方式無效');result.buttonDisplay=input.buttonDisplay;}

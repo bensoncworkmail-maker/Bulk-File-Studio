@@ -163,6 +163,7 @@
         if(window.settingsUI.openCategory('floating')!==false)requestAnimationFrame(()=>{
           const field=$(target.section==='actions'?'settings-floating-quick-enabled':'settings-floating-collapsed-width');
           window.settingsCenter?.reveal(field);field?.focus();
+          if(target.favoriteAction)window.quickActionsSettingsUI?.openFavorite(target.favoriteAction);
         });
         return;
       }

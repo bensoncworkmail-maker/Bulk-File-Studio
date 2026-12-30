@@ -5,6 +5,8 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 原始基準 · v1.207.5 · 2026-12-22 · bb5436645f
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
+[我的收藏獨立快速面板](FAVORITES_QUICK_PANEL.md) · 核對舊版選單、獨立快捷鍵、工具列入口、重新開啟、重複名稱、無效路徑、篩選和完整標籤，以及原生確認前後的資料一致性。
+
 [草稿空白處框選 v1.222.3](DRAFT_SELECTION_2223.md) · 核對連續選字、125% 縮放時靠近游標的正反向跨段拖曳、空白行輸入、行尾長按、元件框選、鍵盤操作、手動高度、捲動及設定回退。
 
 [桌面與草稿編輯 v1.222.2](EDITING_REFINEMENT_2222.md) · 核對 SQL 跨段選字、元件框選、拖曳不開啟、窄版選單、原生首幀及 24 張貼圖。

@@ -31,4 +31,4 @@ async function executeBatch(store,plan,openPath){
  }catch(error){failures.push(target.path+'：'+error.message);}}
  return {opened,failures,canceled:false};
 }
-module.exports={LIMIT,parentPath,locationCount,prepareBatch,executeBatch};
+module.exports={LIMIT,parentPath,pathKey,locationCount,prepareBatch,executeBatch};
