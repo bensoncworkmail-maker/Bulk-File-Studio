@@ -255,11 +255,24 @@ body:not([data-page44="draft"]) #newTop{display:none}
 #body.selecting>[data-unit]:hover{outline:1px solid var(--edge);outline-offset:1px}
 #body.selecting>[data-unit].sel43{outline:1px solid var(--accent44);outline-offset:1px;background:var(--sel44);cursor:grab}
 #body.selecting .sel43:after{background:var(--active);width:18px;height:18px;font-size:12px;border-radius:6px;top:5px;right:6px;pointer-events:none}
-#body.selecting .rtRow{padding-inline-end:32px!important}
+#body.selecting:not([data-text-spacing]) .rtRow{padding-inline-end:32px!important}
 #body.selecting .grid43.sel43 :is(th,td){background:transparent}
 #body.selecting .grid43.sel43 th{background:var(--tint)}
-#body.selecting .grid43 th:last-child{padding-right:32px}
-#body.selecting>[data-unit].spacer44{height:6px!important;overflow:hidden;min-height:0!important;visibility:hidden;pointer-events:none;margin:0!important;padding:0}
+#body.selecting:not([data-text-spacing]) .grid43 th:last-child{padding-right:32px}
+#body.selecting>[data-unit].spacer44{visibility:hidden;pointer-events:none}
+#body.selecting:not([data-text-spacing])>[data-unit].spacer44{height:6px!important;overflow:hidden;min-height:0!important;margin:0!important;padding:0}
+#meta .vtools [data-a=multi43]{width:34px;min-width:34px;min-height:29px;justify-content:center}
+#meta .vtools [data-a=multi43]:focus-visible{outline:2px solid var(--accent44);outline-offset:2px}
+#paper.pickReady44,#paper.pickReady44 .rt43,#body.picking44 *{cursor:crosshair}
+#body.picking44,#body.picking44 *{user-select:none}
+#body.picking44>[data-unit].sel43{position:relative;outline:1px solid var(--accent44);outline-offset:1px;background:var(--sel44)}
+#body[data-text-spacing]>.sel43:after{top:3px;right:auto;left:-15px;width:14px;height:14px;border-width:1px;font-size:11px;pointer-events:none}
+@container editor (min-width:560px){#body[data-text-spacing]>.sel43:after{left:-22px;width:16px;height:16px}}
+#body[data-text-spacing].manual>.sel43:after{left:auto;right:2px}
+@media(forced-colors:active){
+ #body:is(.picking44,.selecting)>[data-unit].sel43,.marquee43{outline:2px solid Highlight}
+ #body .sel43:after{color:HighlightText;background:Highlight;forced-color-adjust:none}
+}
 #mdTools.selectionBar{background:var(--sel44);padding:6px 8px}
 #mdTools.selectionBar button.btn{min-width:29px}
 #mdTools.selectionBar button.on{background:var(--pane);box-shadow:0 0 0 1px var(--edge)}

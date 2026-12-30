@@ -87,7 +87,10 @@ function bodyView(){
  a.className='visual43'+(selectMode?' selecting':'')+(p.manual?' manual':'');a.style.height=p.manual?p.height+'px':''
  a.innerHTML=parts43.map((z,i)=>blockHTML(z,i,z.mark?.block==='num'?++num:(num=0))).join('')
  applyVisualStyles(a,parts43)
- if(selectMode)paintPicks()
+ if(selectMode){
+  if(doc.rich)a.dataset.textSpacing=p.spacing43||'normal'
+  paintPicks()
+ }
  else{
  bindPhotos();bindTables()
  if(doc.rich)draftText.attach(a)
@@ -183,7 +186,7 @@ function rtButtons(keys){
 function mdTools(){
  let m=$('mdTools');if(!m)return
  prev_mdTools();m.classList.remove('rtTools','plainBar','isPinned')
- let vt=q('#meta .vtools');if(vt&&!q('[data-a="multi43"]',vt))vt.insertAdjacentHTML('afterbegin',B('multi43','SelectBox','<span class="showLarge">'+(selectMode?'結束':'元件多選')+'</span>','sm '+(selectMode?'on':''),'元件多選 · 框選完整段落、表格與圖片'))
+ let vt=q('#meta .vtools');if(vt&&!q('[data-a="multi43"]',vt))vt.insertAdjacentHTML('afterbegin',B('multi43','SelectBox','','sm','元件多選 · 框選完整段落、表格與圖片'))
  if(!q('[data-a="tool43"]',$('meta')))$('meta').insertAdjacentHTML('beforeend',B('tool43','SlidersHorizontal','','tiny muted','編輯工具列與新草稿'))
  if(selectMode){q('[data-a=multi43]',vt)?.remove();m.hidden=false;m.className='selectionBar';paintPicks();return}
  if(doc.code){

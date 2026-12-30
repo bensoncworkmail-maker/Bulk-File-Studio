@@ -14,6 +14,7 @@ function prev_settings(which='editor',keep=false){
  dialog('草稿設定','<div class="stack">'+tabs('prefsTab',{editor:'編輯',files:'附件與轉入',layout:'版面',behavior:'其他'},which)+content+'</div>',B('defaults','RotateCcw','預設值','sm')+'<span class="grow"></span>'+cancel()+primary('applyPrefs','套用','Check'),460,'SlidersHorizontal','drawer')
 }
 function captureSettings(){for(let x of qa('[id^="pref-"]')){let k=x.id.slice(5);if(x.type==='number'&&(!x.value||!x.checkValidity())){x.focus();toast('請輸入 '+x.min+' 至 '+x.max+' 之間的整數。','CircleAlert');return false}
+ if(k==='pick43'){setPickMode43(tmpPrefs,x.value);continue}
  tmpPrefs[k]=x.type==='checkbox'?x.checked:typeof defaults[k]==='number'?Number(x.value):x.value}
  return true}
 function prev_keys(){dialog('快捷鍵', '<div class="stack">'+meta([['新增草稿','Ctrl+N'],['立即儲存','Ctrl+S'],['另存與匯出','Ctrl+Shift+S'],['搜尋草稿','Ctrl+K'],['搜尋及取代正文','Ctrl+F'],['顯示或收合清單','Ctrl+B'],['附件面板','Alt+A'],['建立或編輯提醒','Alt+R'],['復原與重做','Ctrl+Z / Ctrl+Y'],['刪除清單中的草稿','Delete'],['開啟操作選單','Shift+F10'],['專注模式','F9'],['情境導覽','F1'],['圖片把手縮放','方向鍵 · Shift 加速'],['還原圖片','Enter 或按兩下把手'],['移動圖片引用','六點把手 · Alt + ↑ / ↓'],['並排圖片','六點把手 · Alt + ← / →'],['相對自由定位','Alt + 水平拖動圖片'],['移動畫布物件','方向鍵 · Shift 加速'],['複製畫布物件','Ctrl+D'],['格式化程式碼','Ctrl+Shift+F'],['OCR 框選','拖曳 · 方向鍵微調'],['分隔線調整','← / → · Home / End'],['還原分隔線','Enter 或按兩下'],['圖片切換與縮放','← / → · − / + · 0'],['返回或關閉','Esc']].map(([t,k])=>[t,'<kbd>'+k+'</kbd>']))+hint('瀏覽器可能優先攔截部分組合鍵。停用面板快捷鍵時，仍能使用畫面按鈕。')+'</div>',primary('close','完成'),480,'Keyboard')}

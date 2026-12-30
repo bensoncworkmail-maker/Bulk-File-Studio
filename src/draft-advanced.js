@@ -3,8 +3,15 @@
 // v4 · local draft and workspace surfaces
 const prior43=new Set(guides.map(x=>x.id)),modes43={rich:'格式化文字',plain:'純文字',markdown:'Markdown',code:'程式碼'},bars43={auto:'自動顯示',pin:'永遠顯示',float:'選取時浮動',off:'隱藏'},fmt43={smart:'智慧格式化',review:'每次預覽',direct:'直接格式化'}
 const textSpacing43={compact:'精簡',normal:'標準',loose:'寬鬆',custom:'沿用字型設定'}
-const textPrefs43=(v,id='')=>F('格式化文字間距',S(id+'spacing43',textSpacing43,v.spacing43),'選取「沿用字型設定」可使用自訂行距及段距。')+C(id+'margin43','從正文兩側拖曳啟用元件多選',v.margin43)
-Object.assign(defaults,{spacing43:'normal',margin43:false,new43:'rich',bar43:'auto',fmt43:'smart',image43:'select',quick43:30,pin43:true,win43:false})
+const pickModes43={blank:'空白處拖曳',edges:'僅從正文兩側拖曳',button:'使用元件多選按鈕'}
+const pickMode43=v=>v.blank43!==false?'blank':v.margin43?'edges':'button'
+function setPickMode43(v,mode){
+ v.blank43=mode==='blank'
+ // Retain the previous edge preference while automatic picking is enabled.
+ if(!v.blank43)v.margin43=mode==='edges'
+}
+const textPrefs43=(v,id='')=>F('格式化文字間距',S(id+'spacing43',textSpacing43,v.spacing43),'選取「沿用字型設定」可使用自訂行距及段距。')+F('元件框選',S(id+'pick43',pickModes43,pickMode43(v)),'可從正文兩側、段落間或下方拖曳。格式化文字的行尾空白需先按住約 0.35 秒。')
+Object.assign(defaults,{spacing43:'normal',blank43:true,margin43:false,new43:'rich',bar43:'auto',fmt43:'smart',image43:'select',quick43:30,pin43:true,win43:false})
 Object.assign(icons,{Underline:'<path d="M5 3v8a7 7 0 0 0 14 0V3M4 22h16"/>',Marker:'<path d="m9 13 7-10 5 4-8 10-4-4Zm-1 2-4 5h6l1-2M3 22h18"/>',SelectBox:'<path d="M8 3H4v4M4 10v4m0 3v4h4m3 0h3m3 0h4v-4m0-3v-4m0-3V3h-4m-3 0h-3"/><path d="m10 9 7 4-3 1-1 3Z"/>',Star:'<path d="m12 2 3 6.6 7 .8-5.1 5 1.2 7.2L12 18l-6.1 3.6 1.2-7.2L2 9.4l7-.8Z"/>',Stack:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 9v12"/>'})
 let surface='draft',lastSurface='draft',winState,lastCursor,editRange=null,toolRange=null,wsFiles=null,wsItem=0,wsTab='all',wsLayout='grid',wsSheet='travel',wsSort=false,wsDetails=true,wsQuery='',selectMode=false,picks=new Set,lead=-1,stash=[],artMany=new Set,activeImg='',recentChange=null,gridCell=null,tableDraft=null,tagScope='all',tagQuery='',tagPick=null,tagFocus=null
 const activeFiles=()=>(scene||window.draftAPI.gallery)&&wsFiles||doc?.files||[]
@@ -61,7 +68,7 @@ function v4Action(k,v,i,a,f){
  if(action45(k,v,i,a,f)||action44(k,v,i,a,f))return true
  switch(k){
  case 'tool43':toolOptions();break
- case 'apply43':Object.assign(p,{spacing43:val('spacing43'),margin43:checked('margin43'),new43:val('new43'),md:false,bar43:val('bar43'),image43:val('image43'),fmt43:val('fmt43'),pin43:checked('pinnav43'),readClose:checked('read43')});closeDialog();render(true);save();toast('已更新編輯偏好');break
+ case 'apply43':setPickMode43(p,val('pick43'));Object.assign(p,{spacing43:val('spacing43'),new43:val('new43'),md:false,bar43:val('bar43'),image43:val('image43'),fmt43:val('fmt43'),pin43:checked('pinnav43'),readClose:checked('read43')});closeDialog();render(true);save();toast('已更新編輯偏好');break
  case 'pinNav43':p.pin43=!p.pin43;topbar();save();toast(p.pin43?'已固定草稿筆記':'可從「更多」開啟草稿');break
  default:return editorAction(k,v,a,f)||tableAction(k,v,a)||selectAction(k,v,a)||extraAction(k,v,a)||workspaceAction(k,v,a,f)
  }
