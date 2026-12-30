@@ -142,3 +142,15 @@
 
 html.galleryOnly,html.galleryOnly body{background:transparent}
 .galleryOnly #app{visibility:hidden}
+
+/* Only the editable paper owns a text range. The component picker keeps its own grid. */
+#sheet #body[data-text-spacing]{outline:none;caret-color:currentColor}
+@media(forced-colors:active){#sheet #body[data-text-spacing]:focus-visible{outline:1px solid Highlight;outline-offset:3px}}
+#sheet #body[data-text-spacing=compact]{row-gap:0;line-height:1.45}
+#sheet #body[data-text-spacing=normal]{row-gap:5px;line-height:1.55}
+#sheet #body[data-text-spacing=loose]{row-gap:10px;line-height:1.75}
+#body[data-text-spacing] .rt43{min-height:1lh}
+#body[data-text-spacing] .bullet43{user-select:none}
+#body[data-text-spacing] .rtRow.pre{line-height:1.45}
+#body[data-text-spacing=normal] .rtRow.pre+.rtRow.pre{margin-top:-5px}
+#body[data-text-spacing=loose] .rtRow.pre+.rtRow.pre{margin-top:-10px}

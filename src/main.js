@@ -459,7 +459,7 @@ app.whenReady().then(() => {
     const main=mainIssue===null;
     const auxiliary=toolOverlay?.owner(event);
     const mini=ownsPage(event,floating,'floating.html');
-    const floatingAllowed=['diagnostics-report','floating-drop','floating-quick-action','desktop-settings-get','focus-mode-toggle','floating-hide','floating-drag-start','floating-drag-move','floating-drag-end','floating-header-menu','floating-reorder'];
+    const floatingAllowed=['diagnostics-report','floating-drop','floating-quick-action','desktop-settings-get','focus-mode-toggle','floating-hide','floating-drag-start','floating-drag-move','floating-drag-end','floating-header-menu','floating-reorder','floating-content-width'];
     return loggedInvocation(main?'main-renderer':mini?'floating':'untrusted',channel,()=>{
       if(!main&&!(mini&&floatingAllowed.includes(channel))&&!(auxiliary&&['floating-tool-data','floating-tool-action'].includes(channel))&&!(channel==='diagnostics-report'&&(capture?.owns(event)||recordAttention?.owns(event)||floatingSearch?.owns(event)))){
         packagedCheck?.rejected(mainIssue);
@@ -1188,6 +1188,8 @@ app.whenReady().then(() => {
     if(Object.hasOwn(patch,'globalSearchCriteria')||Object.hasOwn(patch,'searchDisplay'))floatingSearch?.invalidate();
     if(Object.hasOwn(patch,'toolDesign')&&!['legacy','v2211','improved'].includes(patch.toolDesign))throw Error('工具介面版本無效');
     if(Object.hasOwn(patch,'floatingToolLayout'))require('./floating-tool-layout').normalize(patch.floatingToolLayout,true);
+    if(Object.hasOwn(patch,'floatingCollapsedWidth')&&!Object.hasOwn(patch,'floatingWidthMode')&&previous.toolDesign==='improved')
+      patch={...patch,floatingWidthMode:'fixed'};
     const candidate=normalizeDesktop({...previous,...patch});
     const actionBindings=settings=>JSON.stringify(settings.floatingQuickActions.filter(item=>item.shortcut).map(item=>[item.id,item.shortcut]).sort());
     const bindingsChanged=globalShortcuts.KEYS.some(key=>previous[key]!==candidate[key])||actionBindings(previous)!==actionBindings(candidate);
@@ -1227,6 +1229,10 @@ app.whenReady().then(() => {
   handle('floating-show',()=>showFloating());
   const hideFloating=()=>{floatingSearch?.destroy();floating?.hide();};
   handle('floating-hide',hideFloating);
+  handle('floating-content-width',(event,width)=>{
+    if(!ownsPage(event,floating,'floating.html')||!floatingWindow)throw Error('不受信任的操作來源');
+    return floatingWindow.fitContent(width);
+  });
   handle('floating-drag-start',(_,mode='move')=>{closeFloatingMenu();if(!floatingWindow)throw new Error('浮動工具未顯示');return floatingWindow.startDrag(mode);});
   handle('floating-drag-move',(_,token,dx,dy)=>{if(!floatingWindow)throw new Error('浮動工具未顯示');return floatingWindow.moveDrag(token,dx,dy);});
   handle('floating-drag-end',(_,token)=>{const result=floatingWindow?.endDrag(token);if(result){send(win,'desktop-settings-changed',result);send(floating,'desktop-settings-changed',result);}return result;});
@@ -1273,13 +1279,19 @@ app.whenReady().then(() => {
         ...(row.id==='focus'?{type:'checkbox',checked:row.checked}:icon(row.icon))
       });
     }
+    const toggle=(label,key)=>({label,type:'checkbox',checked:!!settings[key],
+      click:floatingAction(()=>configureDesktop({[key]:!desktop.settings[key]}))});
     const openSettings=section=>floatingAction(()=>openInMainWindow('open-app-page',{settingsTab:'floating',section}));
     popupFloatingMenu([
       ...choices,...(choices.length?[{type:'separator'}]:[]),
       {...icon('all'),label:'全部工具…',click:floatingAction(()=>openInMainWindow('open-app-page',{floatingDirectory:all}))},
       {...icon('sliders'),label:'自訂快捷動作…',click:openSettings('actions')},
-      ...(improved?[{type:'separator'},{type:'checkbox',label:'靠近頂端時自動收合',checked:!!settings.floatingTopAutoHide,
-        click:floatingAction(()=>configureDesktop({floatingTopAutoHide:!desktop.settings.floatingTopAutoHide}))}]:[]),
+      ...(improved?[{type:'separator'},toggle('保持置頂','floatingOnTop'),toggle('靠近頂端時自動收合','floatingTopAutoHide'),
+        ...(visible.has('focus')&&anchor.context?[toggle('專注模式','focusMode')]:[]),
+        toggle('顯示專注模式按鈕','floatingShowFocusButton'),toggle('顯示快捷按鈕','floatingShowQuickActions'),
+        {label:'自動適應內容',type:'checkbox',checked:settings.floatingWidthMode==='auto',
+         click:floatingAction(()=>configureDesktop({floatingWidthMode:desktop.settings.floatingWidthMode==='auto'?'fixed':'auto'}))},
+        {type:'separator'},{label:'開啟主視窗',click:floatingAction(focusMain)}]:[]),
       {...icon('layout'),label:'顯示與寬度…',click:openSettings('width')},
       {...icon('settings'),label:'浮動工具設定…',click:openSettings()},
       {type:'separator'},{...icon('minus'),label:'隱藏工具列',click:floatingAction(hideFloating)}

@@ -112,10 +112,15 @@ document.addEventListener('contextmenu',e=>{
 },true)
 async function ctxAction(op){
  let {el,cm,txt,r,range,start,end}=context43;if(!el?.isConnected)return
- let text=txt?txt.value.slice(start,end):cm?cmActive?.state.sliceDoc(cmActive.state.selection.main.from,cmActive.state.selection.main.to):range?.toString()
+ if(r&&doc.rich){
+  if(op==='all')return draftText.all()
+  const d=draftText.describe(range)
+  if(d&&(d.start.i!==d.end.i||op==='paste'||op==='pastePlain')&&op!=='snippet')return draftText.context(op,d)
+ }
+ let text=txt?txt.value.slice(start,end):cm?cmActive?.state.sliceDoc(cmActive.state.selection.main.from,cmActive.state.selection.main.to):(r&&draftText.describe(range)?.text)??range?.toString()
  function restore(){
  if(cm){cmActive.focus();return}
- el.focus();if(txt)txt.setSelectionRange(start,end)
+ draftText.focus(el);if(txt)txt.setSelectionRange(start,end)
  else if(range){let sel=getSelection();sel.removeAllRanges();sel.addRange(range)}
  }
  restore()

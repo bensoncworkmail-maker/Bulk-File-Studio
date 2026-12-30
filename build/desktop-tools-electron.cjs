@@ -176,7 +176,7 @@ app.on('web-contents-created', (_, c) => {
       if (headless) await resize(bar, 230, 40);
       await wait('innerWidth>=229 && innerWidth<=232', bar);
       await wait("document.querySelectorAll('[data-action-id]').length===5", bar);
-      test(await js("getComputedStyle(document.querySelector('.mini-drag-space')).backgroundImage==='none' && document.querySelector('.mini-drag-space').offsetWidth>=9",bar),'SV118 toolbar keeps a clear drag area');
+      test(await js("document.querySelector('.mini-drag-space').offsetWidth===0&&document.elementFromPoint(22,3).id==='mini-header'&&document.elementFromPoint(3,20).dataset.resize==='left'",bar),'RF73–84 toolbar reclaims spacer and retains drag and resize targets');
       const firstId="document.querySelector('[data-action-id]').dataset.actionId";
       const priorActionId=await js(firstId,bar);
       const moveFirst=()=>js("document.querySelector('[data-action-id]').dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,key:'ArrowRight',altKey:true}))",bar);
@@ -203,6 +203,8 @@ app.on('web-contents-created', (_, c) => {
         for(let i=0;i<20&&!rows;i++)await delay(70);
         test(rows?.some(r=>r.label==='全部工具…'&&r.icon&&!r.icon.isEmpty()),'native menu with local icon');
         test(rows.filter(r=>r.type==='separator').length>=3,'menu separates related actions');
+        await require('./toolbar-refinement-electron.cjs')({js,test,bar,wait,resize,delay,snap,headless,actions,
+          clearMenu:()=>{rows=null;},menu:()=>rows});
       } finally {Menu.buildFromTemplate=build;}
       test(await js("!document.querySelector('#mini-menu').hidden&&document.querySelector('#mini-next').hidden&&document.querySelector('#mini-rail').scrollWidth<=document.querySelector('#mini-rail').clientWidth+1",bar),'fit keeps more and avoids clipping');
       await js("window.desktopAPI.configure({floatingToolbarOverflow:'scroll'})");

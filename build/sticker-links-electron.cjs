@@ -44,6 +44,32 @@ module.exports=async function({sticker,js,wait,test,snap,resize,delay,editNote,f
  await resize(sticker,165,180);
  test(await fits('#record',sticker)&&await fits('#draft-rich',sticker),'soft wrap full URL, query, drive and UNC with spaces at 165px');
  await run(paper+'.scrollTop=0');await snap('links-full',sticker);
+ // Exercise the real event path without ever opening a browser.
+ const {shell}=require('electron'),priorOpen=shell.openExternal,launches=[];
+ shell.openExternal=async url=>{launches.push(url);};
+ try{
+  sticker.focus();
+  const pos=await run("(()=>{let el=document.querySelector('[data-link=url]');let b=el.getClientRects()[0];return {x:Math.round(b.left+10),y:Math.round(b.top+b.height/2),pointer:getComputedStyle(el).cursor}})()");
+  test(pos.pointer==='pointer','RF61 link fragment pointer');
+  const hit=(n,modifiers=[])=>{
+   for(const type of ['mouseDown','mouseUp'])sticker.sendInputEvent({type,x:pos.x,y:pos.y,button:'left',clickCount:n,modifiers});
+  };
+  hit(1);await delay(80);
+  test(!launches.length&&await run("getSelection().isCollapsed&&document.querySelector('[data-link=url]').contains(getSelection().anchorNode)"),'RF49 single click places the caret');
+  hit(2);await delay(140);
+  test(launches.length===1&&launches[0]===urls[0],'RF50 double click opens the exact wrapped link once');
+  hit(1,['control']);hit(2,['control']);await delay(120);
+  test(launches.length===1,'RF62 suppress rapid duplicate launches');
+  await delay(550);
+  hit(1,['control']);await delay(120);
+  test(launches.length===2,'RF51 Ctrl-click retained');
+  await delay(560);
+  for(const [type,dx] of [['mouseDown',0],['mouseMove',36],['mouseUp',36]]){
+   sticker.sendInputEvent({type,x:pos.x+dx,y:pos.y,button:'left',clickCount:1,modifiers:['control']});
+  }
+  await delay(100);
+  test(launches.length===2,'RF63 Ctrl-drag across link fragments does not launch');
+ }finally{shell.openExternal=priorOpen;}
  await run(`(()=>{
   const link=document.querySelector('[data-link=url]');
   const r=document.createRange();r.selectNodeContents(link);const s=getSelection();

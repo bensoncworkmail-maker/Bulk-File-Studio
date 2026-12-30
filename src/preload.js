@@ -83,6 +83,7 @@ contextBridge.exposeInMainWorld('desktopAPI',Object.freeze({openPromptBuilder:()
  bulkPreview:(input,revision)=>invoke('notes-bulk-preview',input,revision),bulkCommit:token=>invoke('notes-bulk-commit',token),openDrafts:()=>invoke('draft-open'),quickActionOptions:()=>invoke('quick-action-options'),runQuickAction:(id,anchor)=>invoke('floating-quick-action',id,anchor),
  defaults:()=>invoke('desktop-settings-defaults'),
  runFloatingCommand:id=>invoke('floating-directory-run',id),
+ fitFloatingWidth:width=>invoke('floating-content-width',width),
  openFloatingHeaderMenu:anchor=>invoke('floating-header-menu',anchor),
  reorderFloating:(from,to)=>invoke('floating-reorder',from,to),
  patchToolLayout:(kind,patch)=>invoke('desktop-tool-layout-patch',kind,patch),

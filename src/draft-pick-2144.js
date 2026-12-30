@@ -31,7 +31,7 @@ function bulk43(k,a){
 }
 function pickDown44(e,t,u,edge){
  let mod=e.shiftKey||e.ctrlKey||e.metaKey
- if(!selectMode&&!edge)return
+ if(!selectMode&&(!edge||doc.rich&&!p.margin43))return
  if(t.closest('#mdTools,#menu,#dialog,#meta,#bar,#top,#status,#toast,#scenario,#left,#right,.line,button:not(#body button),input,select,textarea,#tasks'))return
  if(!t.closest('#paper'))return
  // A scrollbar drag is a viewport operation, never a blank click or a marquee.

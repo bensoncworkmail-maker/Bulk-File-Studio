@@ -1998,6 +1998,7 @@
                     <button id="btn-settings-floating" type="button" class="btn btn-primary">顯示浮動工具</button>
                     <button type="button" class="btn btn-ghost" data-open-shortcuts>設定快捷鍵</button>
                   </div>
+                  <label class="field"><span>工具列寬度模式（改善版）</span><select id="settings-floating-width-mode"><option value="auto">自動適應內容</option><option value="fixed">固定寬度</option></select></label>
                   <label class="field"><span>工具列寬度（80–800 px）</span><input id="settings-floating-collapsed-width" type="number" min="80" max="800" step="1"></label>
                   <label class="check-row"><input id="settings-floating-top-auto-hide" type="checkbox">拖到螢幕頂端後自動收合，移入頂端可展開</label>
                   <label class="check-row"><input id="settings-floating-show-focus-button" type="checkbox" checked>顯示專注模式按鈕</label>
@@ -2015,6 +2016,9 @@
                   <p class="rule-hint">在下方新增要顯示的快捷按鈕，例如全域搜尋、草稿筆記、桌面便條或新增主檔。每列的勾選只控制按鈕顯示，已設定的全域快捷鍵仍可使用。最多可設定 12 項。</p>
                   <label class="field"><span>文字與浮動工具介面</span><select id="settings-tool-design"><option value="legacy">舊版</option><option value="v2211">v1.221.1</option><option value="improved" selected>改善版</option></select></label>
                   <p class="rule-hint">同步切換桌面便條、提示詞、文字片段及浮動工具列的外觀。內容與快捷鍵不變。</p>
+                  <label class="field"><span>更多按鈕（改善版）</span><select id="settings-floating-more-mode"><option value="smart">智能顯示</option><option value="always">永遠顯示</option><option value="hidden">隱藏（右鍵開啟選單）</option></select></label>
+                  <label class="field"><span>按鈕間距（改善版）</span><select id="settings-floating-spacing"><option value="normal">標準</option><option value="compact">精簡</option></select></label>
+                  <p class="rule-hint">右鍵或 Shift + F10 可開啟完整選單。拖曳上、下空白處移動工具列，拖曳左右邊緣會改用固定寬度。</p>
                   <label class="field"><span>工具列寬度不足時</span><select id="settings-floating-overflow"><option value="fit">收進更多工具</option><option value="scroll">水平捲動（極窄時收進更多）</option></select></label>
                   <label class="field"><span>新增與匯入快捷動作的開啟位置</span><select id="settings-floating-quick-mode"><option value="popup">浮動工具旁的獨立彈出表單</option><option value="main">主視窗</option></select></label><label class="check-row"><input id="settings-capture-keep-values" type="checkbox"><span>快捷表單連續新增時，預設保留欄位與標籤（名稱與筆記清空）</span></label>
                   <label class="check-row"><input id="settings-floating-keep-quick" type="checkbox"><span>快捷動作轉到主視窗後，保留浮動工具（已置頂時一律保留）</span></label>
@@ -2088,6 +2092,7 @@
                     <button class="btn" type="button" data-corner="6">6 px</button><button class="btn" type="button" data-corner="8">8 px</button>
                   </div>
                   <label class="field"><span>標題列位置</span><select id="sticker-settings-position"><option value="auto">自動（依螢幕空間）</option><option value="top">上方</option><option value="bottom">下方</option></select></label>
+                  <label class="field"><span>正文連結開啟方式（改善版）</span><select id="sticker-settings-link-gesture"><option value="double">雙擊或 Ctrl + 點擊</option><option value="ctrl">Ctrl + 點擊</option></select></label>
                   <label class="field"><span>草稿底部資訊</span><select id="sticker-settings-status-mode"><option value="auto">動態（改善版接近上限才顯示字數）</option><option value="editing">編輯時顯示字數</option><option value="always">常駐</option></select></label>
                   <label class="check-row"><input id="sticker-settings-draft-count" type="checkbox">顯示草稿字數</label>
                   <label class="check-row"><input id="sticker-settings-grip" type="checkbox">顯示標題列左側握把</label>

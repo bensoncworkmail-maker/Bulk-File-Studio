@@ -185,6 +185,8 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 ### DS15　搜尋
 
+[桌面與草稿編輯 v1.222.2](EDITING_REFINEMENT_2222.md) · DS19、DS20、DS24、DS30、DS31、DS48、DS54、DS55、DS56、DS60、DS65。文字拖曳預設選字，物件框選須明確啟動。正文連結單擊定位。工具列按可用寬度顯示更多，保留完整鍵盤選單。
+
 [桌面便條介面微調 v1.222.1](STICKY_REFINEMENT_2221.md) · DS19、DS20、DS24、DS30、DS31、DS36、DS48、DS54、DS55、DS56、DS60、DS65。改善版正文預設採用連結方案 C，鍵盤仍有焦點提示。
 
 [桌面便條圖文編輯 v1.222.0](STICKY_RICH_2220.md) · DS19、DS20、DS24、DS30、DS31、DS36、DS48、DS54、DS55、DS56、DS60、DS65。沿用方案 B 與個人配色，選取時才顯示局部工具列。

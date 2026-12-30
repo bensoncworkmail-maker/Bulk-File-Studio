@@ -114,7 +114,7 @@ function v3Action(k,v,i,a,f){
  case 'stayEdit':closeGuard();break
  case 'reading':reading();break
  case 'resetRead':reading(true);modeGuard=true;break
- case 'applyRead':Object.assign(p,readingPrefs);closeDialog();render(true);save();toast('已套用閱讀偏好');break
+ case 'applyRead':if(readingPrefs.para!==p.para||readingPrefs.heightText!==p.heightText)p.spacing43='custom';Object.assign(p,readingPrefs);closeDialog();render(true);save();toast('已套用閱讀偏好');break
  case 'format':menu(a,'編輯格式',[['rich43',doc.rich?'Check':'NotebookPen','格式化文字'],['plain',!doc.rich&&!doc.md&&!doc.code?'Check':'Type','純文字'],['markdown',doc.md?'Check':'FileCode','Markdown'],['codeMode',doc.code?'Check':'CodeXml','程式碼'],doc.md&&['mdView','Eye',isMDPreview?'切換至編輯':'預覽 Markdown'],'-',['tool43','SlidersHorizontal','工具列與新草稿'],['reading','CaseSensitive','字型與閱讀版面'],['wrap',p.wrap?'Check':'WrapText','自動換行'],['mono',p.mono?'Check':'Code','等寬字體'],['spell',p.spell?'Check':'SpellCheck','拼字檢查'],['manual',p.manual?'Check':'Rows2','手動調整正文高度'],['focus','Focus','切換專注模式','F9']]);break
  case 'markdown':case 'plain':case 'codeMode':isMDPreview=false;edit(d=>{d.rich=false;d.md=k==='markdown';d.code=k==='codeMode'});break
  case 'spell':p.spell=!p.spell;qa('.text,.itemtext').forEach(t=>t.spellcheck=p.spell&&!doc.code);save();toast('拼字檢查已'+(p.spell?'啟用':'停用'));break

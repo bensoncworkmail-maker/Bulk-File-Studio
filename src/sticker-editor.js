@@ -97,7 +97,7 @@ window.createStickerEditor=function({api,$,current,args,name,changed,status,flus
     span.dataset.plain='true';span.title='右鍵恢復連結格式';
    }else{
     span.setAttribute('role','link');span.setAttribute('aria-keyshortcuts','Control+Enter');
-    span.title='Ctrl + 點擊或 Ctrl + Enter 開啟 · 右鍵更多操作\n'+l.text;
+    span.setAttribute('aria-description',linkHint());
    }
    append(span,pos,next);
    // WBR has zero text length. Selection, copy, IME and the saved offsets
@@ -395,7 +395,53 @@ window.createStickerEditor=function({api,$,current,args,name,changed,status,flus
   }
   return target;
  };
+ // Only the inline fragments belong to a link. No line-wide click targets.
+ const linkAt=e=>e.target.closest('[data-link]:not([data-plain])');
+ const linkHint=()=>current().linkGesture==='ctrl'?'Ctrl + 點擊或 Ctrl + Enter 開啟 · 右鍵更多操作':'單擊編輯 · 雙擊開啟 · 右鍵更多操作';
+ let press,previousHit,tipTimer,tip,lastLaunch;
+ function clearTip(){
+  clearTimeout(tipTimer);tip?.remove();tip=null;
+ }
+ root.addEventListener('pointerover',e=>{
+  const node=linkAt(e);
+  if(!node||node.contains(e.relatedTarget)||e.buttons)return;
+  clearTip();
+  tipTimer=setTimeout(()=>{
+   if(!node.isConnected||!node.matches(':hover')||!canEdit()||!doc.getSelection().isCollapsed)return;
+   tip=el('div');tip.className='draft-link-hint';tip.setAttribute('role','tooltip');
+   tip.textContent=linkHint();doc.body.append(tip);
+   const max=doc.documentElement.clientHeight-tip.offsetHeight-3;
+   tip.style.top=Math.max(3,e.clientY+20<=max?e.clientY+20:e.clientY-tip.offsetHeight-6)+'px';
+  },600);
+ });
+ root.addEventListener('pointerout',e=>{if(!linkAt(e)?.contains(e.relatedTarget))clearTip();});
+ scroll.addEventListener('scroll',clearTip);
+ doc.addEventListener('keydown',clearTip);
+ function resetPoint(){press=null;root.classList.remove('selecting-text');clearTip();}
+ const moved=e=>press&&press.id===e.pointerId&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>3;
+ doc.addEventListener('pointerup',e=>{
+  // Fast drags can reach the release point before a coalesced move is delivered.
+  if(moved(e))press.moved=true;
+  root.classList.remove('selecting-text');
+ });
+ doc.addEventListener('pointercancel',resetPoint);
+ doc.defaultView.addEventListener('blur',resetPoint);
+ doc.addEventListener('pointermove',e=>{
+  if(e.buttons&&moved(e)){
+   press.moved=true;root.classList.add('selecting-text');
+  }
+ });
+ function launch(node){
+  if(!canEdit()||press?.moved||!node)return;
+  const now=performance.now();
+  if(lastLaunch?.node===node&&now-lastLaunch.time<550)return;
+  lastLaunch={node,time:now};
+  toolbar.hidden=true;clearTip();linkAction(node,'open');
+ }
  root.addEventListener('pointerdown',e=>{
+  resetPoint();
+  const target=linkAt(e);
+  if(e.button===0)press={node:target,id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
   const f=e.target.closest('figure');
   toolbar.hidden=true;
   if(!f){lastKey='';deselect();return;}
@@ -436,7 +482,16 @@ window.createStickerEditor=function({api,$,current,args,name,changed,status,flus
  root.addEventListener('pointerup',e=>{if(!e.target.closest('figure')&&e.button===0)requestAnimationFrame(showSelection);});
  root.addEventListener('dblclick',e=>{
   const f=e.target.closest('figure');
-  if(f){e.preventDefault();void api.openLink(...openArgs(f)).catch(showError);}
+  if(f){e.preventDefault();void api.openLink(...openArgs(f)).catch(showError);return;}
+  const link=linkAt(e);
+  if(!link||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||current().linkGesture==='ctrl'||
+     press?.moved||previousHit!==link||press?.node!==link)return;
+  e.preventDefault();
+  const range=doc.caretRangeFromPoint?.(e.clientX,e.clientY);
+  if(range&&link.contains(range.startContainer)){
+   const s=doc.getSelection();s.removeAllRanges();s.addRange(range);
+  }
+  launch(link);
  });
  function openArgs(f){const [i,v,path]=args(+f.dataset.linkIndex);return [i,v,'enlarge',path];}
  root.addEventListener('change',e=>{
@@ -446,8 +501,9 @@ window.createStickerEditor=function({api,$,current,args,name,changed,status,flus
   }
  });
  root.addEventListener('click',e=>{
-  const link=e.target.closest('[data-link]');
-  if(link&&!link.dataset.plain&&(e.ctrlKey||e.metaKey)){e.preventDefault();linkAction(link,'open');}
+  const link=linkAt(e);
+  if(e.detail<=1)previousHit=press?.moved?null:link;
+  if(link&&!e.shiftKey&&!e.altKey&&(e.ctrlKey||e.metaKey)&&e.detail<=1){e.preventDefault();launch(link);}
  });
  async function imageMenu(i,x,y){
   selectPicture(i);
@@ -609,7 +665,8 @@ window.createStickerEditor=function({api,$,current,args,name,changed,status,flus
   update(draft,force=false){
    const enabled=current().design==='improved'&&!!draft.content;
    limit=draft.maxLength;
-   const rules=JSON.stringify(current().display?.styles);
+   root.classList.toggle('open-on-double',current().linkGesture!=='ctrl');
+   const rules=JSON.stringify([current().linkGesture,current().display?.styles]);
    if(force||enabled!==active||lastVersion!==draft.version)reset(draft);
    else if(active&&rulesKey!==rules){
     const keep=root.contains(doc.activeElement)&&selection();

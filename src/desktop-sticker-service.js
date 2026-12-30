@@ -20,12 +20,12 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
  const filePinByKey=(list,key)=>list.find(pin=>model.fileKey(pin.kind,pin.id)===key);
  const sourceEnabled=source=>{if(config().sources[source]!==true)throw Error('此來源的桌面便條已在設定停用');};
  const manager=new LogStickers({...windowOptions,linkRef,appearance:()=>{
-  const {radius,statusMode,headerPosition,showCount,background,headerBackground,opacity,showGrip,size,openClick,locationClick,showAttachmentHint,imageOpen,
+  const {radius,statusMode,headerPosition,showCount,background,headerBackground,opacity,showGrip,size,linkGesture,openClick,locationClick,showAttachmentHint,imageOpen,
    attachmentView,showAttachmentName,showAttachmentLocation,attachmentMenu}=config();
   const design=preferences().toolDesign||'improved';
   const corner=design==='legacy'?0:design==='v2211'?radius:config().improvedRadius??0;
   return {design,radius:corner,statusMode,headerPosition,showCount,background,foreground:model.colorText(background),headerBackground,headerForeground:model.colorText(headerBackground),
-   opacity,showGrip,size,openClick,locationClick,showAttachmentHint,imageOpen,attachmentView,showAttachmentName,showAttachmentLocation,
+   opacity,showGrip,size,linkGesture,openClick,locationClick,showAttachmentHint,imageOpen,attachmentView,showAttachmentName,showAttachmentLocation,
    attachmentMenuEnabled:Object.values(attachmentMenu).some(Boolean),imageOcrEnabled:Boolean(imageOcrItem&&process.platform==='win32')};
  },read,pinnedIds:()=>{
   const {logPins=[],fileStickerPins=[]}=tools().get();

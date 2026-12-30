@@ -35,11 +35,24 @@ class FloatingWindow {
     return width;
   }
   record() { this.desktop.record('floating', this.window); }
+  automatic() {
+    return this.desktop.settings.toolDesign==='improved'&&this.desktop.settings.floatingWidthMode==='auto';
+  }
+  // Renderer may report intrinsic width only. Never let it pick bounds or
+  // overwrite a user's manual size. The existing display clamp still applies.
+  fitContent(width) {
+    if(!Number.isInteger(width)||width<FLOATING_WIDTH.min||width>FLOATING_WIDTH.max)throw Error('工具列內容寬度無效');
+    if(!this.automatic()||this.window.isDestroyed())return false;
+    this.measuredWidth=width;
+    if(this.drag||this.retracted||this.liveBounds().width===width)return false;
+    this.place({...this.liveBounds(),width});
+    return true;
+  }
   ensureVisible() {
     if (this.drag) return;
     const bounds = this.liveBounds();
     this.retract(false);
-    this.place({ ...bounds, width: this.desktop.settings.floatingCollapsedWidth, height: HEIGHT });
+    this.place({ ...bounds, width: this.automatic()&&this.measuredWidth||this.desktop.settings.floatingCollapsedWidth, height: HEIGHT });
     this.record();
   }
   // Keep the native bounds intact. The 6 DIP strip is the only hit target
@@ -49,6 +62,7 @@ class FloatingWindow {
     if(!!this.retracted===value||this.window.isDestroyed())return;
     this.window.setShape(value?[{x:0,y:0,width:this.liveBounds().width,height:6}]:[]);
     this.retracted=value;
+    if(!value&&this.measuredWidth)this.fitContent(this.measuredWidth);
   }
   edgeTick(now=Date.now()){
     const w=this.window;
@@ -70,7 +84,10 @@ class FloatingWindow {
       clearInterval(this.edgeTimer);this.edgeTimer=null;this.retract(false);
     }
     const width = this.desktop.settings.floatingCollapsedWidth;
-    if (width !== this.appliedWidth) {
+    const automatic=this.automatic();
+    if(!automatic)this.measuredWidth=undefined;
+    if (width !== this.appliedWidth||automatic!==this.appliedAuto) {
+      this.appliedAuto=automatic;
       this.drag = null;
       this.ensureVisible();
       this.appliedWidth = width;
@@ -104,11 +121,14 @@ class FloatingWindow {
       if(Math.abs(bounds.y-top)<=12)this.place({...bounds,y:top});
     }
     if (mode !== 'move' && width !== undefined) {
-      const settings = this.desktop.update({ floatingCollapsedWidth: width });
+      const settings = this.desktop.update({ floatingCollapsedWidth: width,...(this.automatic()?{floatingWidthMode:'fixed'}:{}) });
+      this.appliedAuto=this.automatic();
+      this.measuredWidth=undefined;
       this.appliedWidth = settings.floatingCollapsedWidth;
       this.record();
       return { settings };
     }
+    if(this.measuredWidth)this.fitContent(this.measuredWidth);
     this.record();
   }
 }

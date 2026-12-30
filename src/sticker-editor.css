@@ -100,3 +100,9 @@ body[data-design=improved]>#draft-bar.problem{border-top:1px solid currentColor}
  body[data-design=improved] #record :is(#draft-rich,#draft-body,figure):focus{outline:2px solid Highlight;outline-offset:-2px}
  #draft-rich [data-link]:not([data-plain]){color:LinkText}
 }
+
+#draft-rich.open-on-double [data-link]:not([data-plain]){cursor:pointer}
+#draft-rich [data-link]:not([data-plain]):hover{color:color-mix(in srgb,#376ac8 60%,var(--ink))}
+#draft-rich.selecting-text,#draft-rich.selecting-text [data-link]:not([data-plain]){cursor:text}
+.draft-link-hint{position:fixed;z-index:8;left:6px;max-width:calc(100% - 12px);box-sizing:border-box;padding:4px 7px;font:12px/1.4 "Segoe UI",sans-serif;color:var(--sticker-background);background:var(--sticker-foreground);border-radius:4px;pointer-events:none}
+@media(forced-colors:active){#draft-rich [data-link]:not([data-plain]):hover{color:LinkText}.draft-link-hint{border:1px solid CanvasText}}

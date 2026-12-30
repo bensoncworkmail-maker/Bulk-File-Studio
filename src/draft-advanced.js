@@ -2,7 +2,9 @@
 
 // v4 · local draft and workspace surfaces
 const prior43=new Set(guides.map(x=>x.id)),modes43={rich:'格式化文字',plain:'純文字',markdown:'Markdown',code:'程式碼'},bars43={auto:'自動顯示',pin:'永遠顯示',float:'選取時浮動',off:'隱藏'},fmt43={smart:'智慧格式化',review:'每次預覽',direct:'直接格式化'}
-Object.assign(defaults,{new43:'rich',bar43:'auto',fmt43:'smart',image43:'select',quick43:30,pin43:true,win43:false})
+const textSpacing43={compact:'精簡',normal:'標準',loose:'寬鬆',custom:'沿用字型設定'}
+const textPrefs43=(v,id='')=>F('格式化文字間距',S(id+'spacing43',textSpacing43,v.spacing43),'選取「沿用字型設定」可使用自訂行距及段距。')+C(id+'margin43','從正文兩側拖曳啟用元件多選',v.margin43)
+Object.assign(defaults,{spacing43:'normal',margin43:false,new43:'rich',bar43:'auto',fmt43:'smart',image43:'select',quick43:30,pin43:true,win43:false})
 Object.assign(icons,{Underline:'<path d="M5 3v8a7 7 0 0 0 14 0V3M4 22h16"/>',Marker:'<path d="m9 13 7-10 5 4-8 10-4-4Zm-1 2-4 5h6l1-2M3 22h18"/>',SelectBox:'<path d="M8 3H4v4M4 10v4m0 3v4h4m3 0h3m3 0h4v-4m0-3v-4m0-3V3h-4m-3 0h-3"/><path d="m10 9 7 4-3 1-1 3Z"/>',Star:'<path d="m12 2 3 6.6 7 .8-5.1 5 1.2 7.2L12 18l-6.1 3.6 1.2-7.2L2 9.4l7-.8Z"/>',Stack:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 9v12"/>'})
 let surface='draft',lastSurface='draft',winState,lastCursor,editRange=null,toolRange=null,wsFiles=null,wsItem=0,wsTab='all',wsLayout='grid',wsSheet='travel',wsSort=false,wsDetails=true,wsQuery='',selectMode=false,picks=new Set,lead=-1,stash=[],artMany=new Set,activeImg='',recentChange=null,gridCell=null,tableDraft=null,tagScope='all',tagQuery='',tagPick=null,tagFocus=null
 const activeFiles=()=>(scene||window.draftAPI.gallery)&&wsFiles||doc?.files||[]
@@ -38,24 +40,28 @@ function base44_go(s){
 }
 function switchDraft(id,clean=false){resetLocal();return prev_switchDraft(id,clean)}
 function addDoc(d){let m=p.md?'markdown':p.new43;prev_addDoc(d||blank({rich:m==='rich',md:m==='markdown',code:m==='code'}));if(doc?.rich)locate(0)}
-function undo(dir){resetLocal();prev_undo(dir)}
+function undo(dir){
+ const restore=doc?.rich&&document.activeElement===$('body'),pos=cursor
+ resetLocal();prev_undo(dir)
+ if(restore&&doc?.rich)locate(Math.min(pos,doc.body.length))
+}
 function settings(which='editor',keep=false){
  prev_settings(which,keep)
  if(which==='editor'){
- let ph=$('pref-md')?.parentElement;if(ph){ph.outerHTML=F('新草稿預設格式',S('pref-new43',modes43,tmpPrefs.md?'markdown':tmpPrefs.new43))+F('編輯工具列',S('pref-bar43',bars43,tmpPrefs.bar43))+F('程式碼格式化',S('pref-fmt43',fmt43,tmpPrefs.fmt43))+F('正文圖片操作',S('pref-image43',{select:'單擊選取，雙擊預覽',open:'單擊預覽'},tmpPrefs.image43));tmpPrefs.md=false}
+ let ph=$('pref-md')?.parentElement;if(ph){ph.outerHTML=F('新草稿預設格式',S('pref-new43',modes43,tmpPrefs.md?'markdown':tmpPrefs.new43))+F('編輯工具列',S('pref-bar43',bars43,tmpPrefs.bar43))+F('程式碼格式化',S('pref-fmt43',fmt43,tmpPrefs.fmt43))+F('正文圖片操作',S('pref-image43',{select:'單擊選取，雙擊預覽',open:'單擊預覽'},tmpPrefs.image43))+textPrefs43(tmpPrefs,'pref-');tmpPrefs.md=false}
  }
  if(which==='files')q('#dc .stack').insertAdjacentHTML('beforeend',C('pref-readClose','點擊遮罩關閉唯讀預覽（跨模組）',tmpPrefs.readClose))
  if(which==='layout')q('#dc .stack').insertAdjacentHTML('beforeend',C('pref-pin43','固定草稿筆記於主程式導覽列',tmpPrefs.pin43))
 }
 function toolOptions(){
- dialog('編輯工具列與新草稿','<div class="stack">'+F('新草稿預設格式',S('new43',modes43,p.md?'markdown':p.new43),'只影響之後新增的草稿。')+F('編輯工具列',S('bar43',bars43,p.bar43),'選取時浮動適用於格式化文字及 Markdown。程式碼保留語言工具。')+F('正文圖片操作',S('image43',{select:'單擊選取，雙擊預覽',open:'單擊預覽'},p.image43))+F('程式碼格式化',S('fmt43',fmt43,p.fmt43))+C('read43','點擊遮罩關閉跨模組唯讀預覽',p.readClose)+C('pinnav43','固定草稿筆記於主程式導覽列',p.pin43)+'</div>',cancel()+primary('apply43','套用','Check'),470,'SlidersHorizontal')
+ dialog('編輯工具列與新草稿','<div class="stack">'+F('新草稿預設格式',S('new43',modes43,p.md?'markdown':p.new43),'只影響之後新增的草稿。')+F('編輯工具列',S('bar43',bars43,p.bar43),'選取時浮動適用於格式化文字及 Markdown。程式碼保留語言工具。')+F('正文圖片操作',S('image43',{select:'單擊選取，雙擊預覽',open:'單擊預覽'},p.image43))+textPrefs43(p)+F('程式碼格式化',S('fmt43',fmt43,p.fmt43))+C('read43','點擊遮罩關閉跨模組唯讀預覽',p.readClose)+C('pinnav43','固定草稿筆記於主程式導覽列',p.pin43)+'</div>',cancel()+primary('apply43','套用','Check'),470,'SlidersHorizontal')
 }
 function v4Action(k,v,i,a,f){
  if(!scene&&nativeAction43(k,v,a))return true
  if(action45(k,v,i,a,f)||action44(k,v,i,a,f))return true
  switch(k){
  case 'tool43':toolOptions();break
- case 'apply43':Object.assign(p,{new43:val('new43'),md:false,bar43:val('bar43'),image43:val('image43'),fmt43:val('fmt43'),pin43:checked('pinnav43'),readClose:checked('read43')});closeDialog();render(true);save();toast('已更新編輯偏好');break
+ case 'apply43':Object.assign(p,{spacing43:val('spacing43'),margin43:checked('margin43'),new43:val('new43'),md:false,bar43:val('bar43'),image43:val('image43'),fmt43:val('fmt43'),pin43:checked('pinnav43'),readClose:checked('read43')});closeDialog();render(true);save();toast('已更新編輯偏好');break
  case 'pinNav43':p.pin43=!p.pin43;topbar();save();toast(p.pin43?'已固定草稿筆記':'可從「更多」開啟草稿');break
  default:return editorAction(k,v,a,f)||tableAction(k,v,a)||selectAction(k,v,a)||extraAction(k,v,a)||workspaceAction(k,v,a,f)
  }

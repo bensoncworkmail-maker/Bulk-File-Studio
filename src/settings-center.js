@@ -728,7 +728,7 @@
         }
         row('置頂', value('floatingOnTop'));
         row('不透明度', value('floatingOpacity') + '%');
-        row('收合寬度', value('floatingCollapsedWidth') + ' px');
+        row('工具列寬度', value('toolDesign')==='improved'&&value('floatingWidthMode')==='auto'?'自動適應內容':value('floatingCollapsedWidth') + ' px');
         hint = '啟用的功能示意。獨立視窗可分別調整尺寸。';
       } else if (current === 'planning') {
         title = '月曆預覽';

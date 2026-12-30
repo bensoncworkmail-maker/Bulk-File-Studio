@@ -89,6 +89,7 @@
   $('sticker-settings-opacity').value=prefs.opacity;
   updateDesign();
   $('sticker-settings-position').value=prefs.headerPosition||'auto';
+  $('sticker-settings-link-gesture').value=prefs.linkGesture||'double';
   $('sticker-settings-status-mode').value=prefs.statusMode||'auto';
   $('sticker-settings-startup').value=prefs.startupVisibility;
   $('sticker-settings-image-open').value=prefs.imageOpen;
@@ -150,7 +151,7 @@
     const preferences={...draft,background:$('sticker-settings-color').value,
      headerBackground:$('sticker-settings-header-color').value,opacity:Number($('sticker-settings-opacity').value),
      ...(design()==='legacy'?{}:{[design()==='v2211'?'radius':'improvedRadius']:Number($('sticker-settings-radius').value)}),headerPosition:$('sticker-settings-position').value,
-     statusMode:$('sticker-settings-status-mode').value,startupVisibility:$('sticker-settings-startup').value,
+     linkGesture:$('sticker-settings-link-gesture').value,statusMode:$('sticker-settings-status-mode').value,startupVisibility:$('sticker-settings-startup').value,
      imageOpen:$('sticker-settings-image-open').value,
      openClick:$('sticker-settings-open-click').value,locationClick:$('sticker-settings-location-click').value,
      showStickerType:$('sticker-settings-show-type').value==='type-and-name',
