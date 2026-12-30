@@ -8,6 +8,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-30|v1.222.3|settings-tab-favorites|DS18、DS21、DS54、DS65|「快速面板」追加在「收藏清單」後，保持前三個分頁及原有記憶位置。設定中心回歸涵蓋 18 個分類及 55 個分頁。|[快速面板設定](FAVORITES_QUICK_PANEL.md) · PR #202|
 |2026-12-30|v1.222.3|favorites|DS14、DS24、DS25、DS36、DS59、DS60、DS111、DS301～DS303|從快速面板進入主視窗時，核對收藏 ID 及路徑再定位、編輯或移除。沿用既有確認流程，移除預設保留來源檔案。|[收藏單項操作](FAVORITES_QUICK_PANEL.md) · PR #202|
 |2026-12-30|v1.222.3|settings-tab-favorites、settings-tab-floating、floating.html|DS07、DS12、DS14～DS16、DS19～DS21、DS24、DS25、DS30、DS31、DS34、DS36、DS40、DS45、DS49、DS53～DS57、DS59、DS60、DS63～DS65、DS111、DS163、DS301～DS303|收藏方案 C+。獨立管理、標籤拖曳與鍵盤調序、尺寸記憶、Click／Hover、分區右鍵及方向鍵。保留原生選單與舊動作 ID。跨程式焦點、系統熱鍵及 Windows 便攜版待驗。|[快速面板操作及驗收矩陣](FAVORITES_QUICK_PANEL.md) · PR #202|
 |2026-12-30|v1.222.3|settings-tab-floating、floating.html|DS07、DS12、DS14、DS15、DS16、DS19、DS20、DS21、DS24、DS30、DS31、DS34、DS36、DS45、DS49、DS53～DS57、DS59、DS60、DS63～DS65|方案 C。收藏快捷動作可選獨立面板，支援工具列按鈕與快捷鍵分開使用、即時預覽、搜尋及按標籤操作。既有動作仍用原生選單，Windows 跨程式焦點待實測。|[我的收藏獨立快速面板](FAVORITES_QUICK_PANEL.md) · PR #202|

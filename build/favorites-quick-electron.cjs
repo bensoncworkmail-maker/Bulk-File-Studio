@@ -157,6 +157,8 @@ async function exercise(w) {
         '})()'
     );
   await main("settingsUI.openCategory('favorites')");
+  await main("document.querySelector('.sc-tabs [aria-controls=favorite-panels-card]').click()");
+  await wait(() => main("!!document.querySelector('#favorite-panels-manage').getClientRects().length"), 'panel settings visible');
   await main("document.querySelector('#favorite-panels-manage').click()");
   await wait(() => manage('!!q("[data-profile]")'), 'favorite panel manager');
   check(await manage('q("[data-profile]").textContent.includes("Tags")'), 'manager sees native shortcut');

@@ -333,6 +333,12 @@ app.on('web-contents-created', (_, c) => {
             sub.click();await step();
             const card=document.getElementById(sub.getAttribute('aria-controls')), panels=document.getElementById('settings-panels');
             names.push(sub.id);
+            if(t.id==='settings-tab-favorites'){
+             const expected=['Everything 追蹤顯示','收藏類型與工作區','收藏清單','快速面板'];
+             const i=Number(sub.id.split('-').at(-1));
+             if(card.querySelector('h2')?.textContent.trim()!==expected[i])problems.push(sub.id+' changed saved position');
+             if(i===3&&!card.querySelector('#favorite-panels-manage')?.getClientRects().length)problems.push('missing panel manager');
+            }
             if(!card.getClientRects().length||getComputedStyle(card).display==='none')problems.push(sub.id+' hidden');
             if(panels.scrollWidth>panels.clientWidth+2)problems.push(sub.id+' overflow '+panels.scrollWidth+' > '+panels.clientWidth);
             if(!document.getElementById('backup-import'))problems.push('detached button');
@@ -341,7 +347,8 @@ app.on('web-contents-created', (_, c) => {
           return {problems,names};
         })()`);
         console.log('VISITED', report.names.length, report.problems);
-        test(report.names.length === 54, '54 sections / 18 categories');
+        test(report.names.length === 55, '55 sections / 18 categories');
+        test(report.names.includes('sc-tab-favorites-3'), 'panel settings follow the three existing favorites sections');
         test(!report.problems.length, 'all cards visible without horizontal overflow');
       };
       await visitAll();
