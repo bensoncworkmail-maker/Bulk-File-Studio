@@ -2,7 +2,9 @@
 // The panel, its read-only preview and the main process share the same scope rules.
 (() => {
   const F =
-    typeof module !== 'undefined' && module.exports ? require('./favorites-model') : globalThis.favoritesModel;
+    typeof module !== 'undefined' && module.exports
+      ? require('./favorites-model')
+      : globalThis.favoritesModel;
   const lower = (s) => s.toLocaleLowerCase();
   const keys = (action) => action.tagKeys || [action.tag ?? null];
   const keyOf = (tag) => (tag === null ? null : lower(tag));
@@ -41,6 +43,17 @@
       (k) => action.menuItems?.[k] !== false && (k !== 'pin' || (group.key && pinEnabled))
     );
   }
+  function rowActions(action, row, pinEnabled) {
+    const result = row.status === 'ready' ? ['open', 'show'] : [];
+    if (action.singleCopy ?? action.menuItems?.copy !== false)
+      result.push('copyName', 'copyPath', 'copyParent');
+    if (action.menuItems?.main !== false) {
+      result.push('mainRow', 'edit', 'remove');
+      if (row.status !== 'ready') result.push('relink');
+    }
+    if (pinEnabled && row.status === 'ready' && action.menuItems?.pin !== false) result.push('pinItem');
+    return result;
+  }
   function counts(rows) {
     const ready = rows.filter((r) => r.status === 'ready');
     return {
@@ -49,7 +62,7 @@
       batchLocations: new Set(ready.map((r) => r.parentKey)).size,
     };
   }
-  const api = Object.freeze({ catalog, groups, matches, results, allowed, counts, keys, keyOf });
+  const api = Object.freeze({ catalog, groups, matches, results, allowed, rowActions, counts, keys, keyOf });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalThis.favoritesQuickModel = api;
 })();

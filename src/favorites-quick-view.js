@@ -26,6 +26,27 @@
     eye: 'M2 12Q12-3 22 12 12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
     reset: 'M3 4v6h6m-6 0a9 9 0 1 1 1.8 8',
     check: 'm4 12 5 5L20 6',
+
+    pen: 'M4 16 15 5l4 4L8 20l-5 1ZM15 5l2-2a2.8 2.8 0 0 1 4 4l-2 2',
+    handle: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01',
+    down: 'm6 9 6 6 6-6',
+    back: 'M20 12H4m7-7-7 7 7 7',
+    plus: 'M5 12h14M12 5v14',
+    click: 'M6 6l6 15 2.5-6.5L21 12 6 6ZM3 3l1 1m5-3v2M1 9h2',
+    hover: 'M7 6l4 14 3-6 6-3L7 6Zm7-2 2-2m1 5 4-1M5 13l-2 3',
+    sliders:
+      'M3 6h2m5 0h11M3 12h11m5 0h2M3 18h4m5 0h9M10 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM18 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM11 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
+    file: 'M5 3h9l5 5v13H5ZM14 3v6h5M9 13h6m-6 4h6',
+    trash: 'M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3m-5 5v6m4-6v6',
+    up: 'M12 20V4M5 11l7-7 7 7',
+    lower: 'M12 4v16m-7-7 7 7 7-7',
+    play: 'M6 4v16l13-8L6 4Z',
+    refresh: 'M4 10a8 8 0 0 1 14-3l2 2m0-6v6h-6M4 21v-6h6m-6 0 2 2a8 8 0 0 0 14-3',
+    size: 'M3 4h18v16H3Zm7 0v16m4-8h4m-2-2 2 2-2 2',
+    shade: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 3v18M16 5v14',
+    restore: 'M5 7V3m0 4h4M5 7a9 9 0 1 1-1 8M12 8v5l4 2',
+    grid: 'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z',
+    grip: 'M20 11l-9 9m9-4-4 4',
   };
   const M = window.favoritesQuickModel,
     F = window.favoritesModel;
@@ -59,7 +80,9 @@
     const img = el('img', type === 'favorite' ? 'medal' : 'glyph');
     img.alt = '';
     img.src =
-      'favorites-quick-' + (type === 'favorite' ? 'favorite' : type === 'folder' ? 'folder' : 'document') + '.svg';
+      'favorites-quick-' +
+      (type === 'favorite' ? 'favorite' : type === 'folder' ? 'folder' : 'document') +
+      '.svg';
     return img;
   }
   function button(label, cls, click, ...children) {
@@ -92,7 +115,7 @@
     root.dataset.theme = prefs.theme;
     root.style.fontSize = (Number(prefs.fontSize) || 13) + 'px';
   }
-  function mount(root, { preview = false, perform }) {
+  function mount(root, { preview = false, perform, change }) {
     let state,
       groups,
       current,
@@ -108,7 +131,6 @@
       shown;
     let hoverTimer,
       busy = false,
-      menu,
       more,
       activeGroup,
       select,
@@ -134,13 +156,315 @@
       status.classList.toggle('error', error);
       status.textContent = value;
     };
-    function hideMenu(restore = false) {
-      if (!menu) return;
-      menu.remove();
-      menu = null;
-      more?.setAttribute('aria-expanded', 'false');
-      if (restore) focus(more);
+    const P = window.favoritesPanelPreferences,
+      C = window.favoritePanelControls,
+      menu = C.menus(root);
+    let prefs,
+      divider,
+      modeButton,
+      topPin,
+      stopOrder,
+      revision = 0;
+    const cmd = (label, icon, run, opts = {}) => ({ label, icon, run, ...opts });
+    const hideMenu = (restore) => menu.close(restore);
+    const request = (op, extra = {}) => perform({ token: state.token, op, ...extra }, groups[current]);
+    const fail = (e) =>
+      message(String(e.message || e).replace(/^Error invoking remote method .*?: Error: /, ''), true);
+    function popup(origin, label, items, pt) {
+      if (busy) return;
+      stopHover();
+      menu.open(origin, label, items, pt);
     }
+    function menuButton(title, cls, open, ...children) {
+      const b = button(title, cls, () => open(b), ...children);
+      b.setAttribute('aria-haspopup', 'menu');
+      return b;
+    }
+    function updateHeader() {
+      root.dataset.density = prefs.density;
+      if (!modeButton) return;
+      const click = prefs.interaction === 'click';
+      modeButton.replaceChildren(
+        icon(click ? 'click' : 'hover', 's'),
+        el('span', '', click ? '單擊選取' : '停留預覽'),
+        icon('down', 's')
+      );
+      modeButton.title = click ? '單擊選取 · Click' : '停留 200 毫秒後預覽，點擊固定或解除 · Hover';
+      modeButton.setAttribute('aria-label', '標籤切換方式，' + modeButton.title);
+      topPin.toggleAttribute('hidden', !prefs.onTop);
+    }
+    function fit() {
+      if (!contents || native()) return;
+      root.classList.toggle(
+        'stacked',
+        root.clientWidth < (preview ? 378 : 502) || matchMedia('(max-width:590px)').matches
+      );
+      root.classList.toggle('smallwin', root.clientWidth < 680);
+      divider?.fit();
+    }
+    const observer = new ResizeObserver(fit);
+    observer.observe(root);
+    function adjust(patch, refocus) {
+      if (busy) return;
+      stopHover();
+      const before = { ...prefs },
+        chosen = rows?.[index]?.id,
+        top = list?.scrollTop ?? 0;
+      Object.assign(prefs, patch);
+      descending = prefs.descending;
+      compact = prefs.compact;
+      updateHeader();
+      if (patch.interaction) {
+        locked = false;
+        preferred = current;
+      }
+      if (Object.hasOwn(patch, 'side')) divider?.fit();
+      else if (list) {
+        draw();
+        index = rows.findIndex((r) => r.id === chosen);
+        selectRow(index);
+        list.scrollTop = top;
+        if (chosen) list.querySelector('.kbd')?.scrollIntoView({ block: 'nearest' });
+        if (refocus) focus(root.querySelector(refocus));
+      }
+      if (preview) {
+        change({ patch });
+        return;
+      }
+      if (!prefs.remember && Object.hasOwn(patch, 'side')) return;
+      const seq = ++revision;
+      request('preferences', { patch }).catch((e) => {
+        if (seq === revision) {
+          prefs = before;
+          descending = prefs.descending;
+          compact = prefs.compact;
+          updateHeader();
+          if (list) draw();
+          fit();
+        }
+        fail(e);
+      });
+    }
+    async function order(from, to) {
+      if (busy || from === to || !groups[to]) return;
+      stopHover();
+      const keys = P.move(
+        groups.map((g) => g.key),
+        from,
+        to
+      );
+      const selected = groups[current].key,
+        home = groups[preferred].key,
+        scroll = list.scrollTop;
+      busy = true;
+      try {
+        if (preview) change({ keys });
+        else await request('reorder', { keys });
+        state.action = { ...state.action, tagKeys: keys };
+        groups = P.move(groups, from, to);
+        current = keys.indexOf(selected);
+        preferred = keys.indexOf(home);
+        draw();
+        list.scrollTop = scroll;
+        focus(buttons[to]);
+        buttons[to].scrollIntoView({ block: 'nearest' });
+        announce.textContent = groups[to].name + '，第 ' + (to + 1) + ' 個標籤';
+      } catch (e) {
+        fail(e);
+      } finally {
+        busy = false;
+      }
+    }
+    function options() {
+      return [
+        ['click', '單擊選取 · Click', 'click'],
+        ['hover', '停留預覽 · Hover', 'hover'],
+      ].map(([value, title, i]) =>
+        cmd(title, i, () => adjust({ interaction: value }, '.interaction'), {
+          checked: prefs.interaction === value,
+          radio: true,
+        })
+      );
+    }
+    function displayOptions() {
+      return [
+        ...[
+          ['relaxed', '舒適'],
+          ['normal', '標準'],
+          ['dense', '精簡'],
+        ].map(([value, title]) =>
+          cmd(title, 'list', () => adjust({ density: value }, '.density'), {
+            checked: prefs.density === value,
+            radio: true,
+          })
+        ),
+        null,
+        cmd('顯示所在位置', 'folderLine', () => adjust({ compact: !compact }, '.density'), {
+          checked: !compact,
+        }),
+        cmd('名稱降冪', 'sort', () => adjust({ descending: !descending }, '.sort-button'), {
+          checked: descending,
+        }),
+      ];
+    }
+    function settings(tab) {
+      if (preview) {
+        change({ tab });
+        return;
+      }
+      request('settings', { tab }).catch(fail);
+    }
+    function chooser(b) {
+      const choose = (id) => {
+        if (id !== state.action.id) request('switch', { id }).catch(fail);
+      };
+      popup(b, '切換快速面板', [
+        ...(state.profiles || []).map((a) =>
+          cmd(a.label, a.favoriteView === 'panel' ? 'panes' : 'menu', () => choose(a.id), {
+            radio: true,
+            checked: a.id === state.action.id,
+          })
+        ),
+        null,
+        cmd('管理快速面板', 'gear', () => request('manage').catch(fail)),
+      ]);
+    }
+    async function refresh() {
+      if (busy) return;
+      stopHover();
+      const prev = groups[current]?.key,
+        old = rows?.[index]?.id,
+        wasRow = !!active()?.closest('[data-row]');
+      if (preview) {
+        draw();
+        focus(input);
+        return;
+      }
+      busy = true;
+      try {
+        const data = await request('refresh');
+        update({ ...data, catalog: M.catalog(data.items), action: { ...data.action, query } });
+        if (!list) return;
+        const at = groups.findIndex((g) => !g.missing && g.key === prev);
+        if (at >= 0) {
+          current = preferred = at;
+          draw();
+        }
+        const found = rows.findIndex((r) => r.id === old && r.status === 'ready');
+        if (found >= 0) selectRow(found, wasRow);
+        else focus(input);
+        announce.textContent = '已重新整理收藏清單';
+      } catch (e) {
+        fail(e);
+      } finally {
+        busy = false;
+      }
+    }
+    function contextList(origin, pt) {
+      popup(
+        origin,
+        '快速面板',
+        [
+          cmd('重新整理', 'refresh', refresh, { key: 'F5' }),
+          cmd('名稱降冪', 'sort', () => adjust({ descending: !descending }, '.sort-button'), {
+            checked: descending,
+          }),
+          cmd('檢視選項', 'sliders', null, { sub: displayOptions() }),
+          cmd('標籤切換方式', 'click', null, { sub: options() }),
+          null,
+          cmd('還原側欄寬度', 'size', () => adjust({ side: P.defaults.side }), {
+            disabled: groups.length < 2,
+          }),
+          cmd('面板置頂', 'pin', () => adjust({ onTop: !prefs.onTop }), { checked: prefs.onTop }),
+          cmd('面板設定', 'gear', () => settings('layout')),
+        ],
+        pt
+      );
+    }
+    function contextRow(i, origin, pt) {
+      const r = rows[i];
+      if (!r) return;
+      selectRow(i);
+      focus(origin);
+      const allowed = M.rowActions(state.action, r, state.pinEnabled);
+      const items = [],
+        add = (op, label, icon, opts = {}) => {
+          if (allowed.includes(op) || ['open', 'show'].includes(op))
+            items.push(cmd(label, icon, () => run(op, r), { ...opts, disabled: !allowed.includes(op) }));
+        };
+      add('open', '開啟', 'upRight', { key: 'Enter' });
+      add('show', '開啟所在位置', 'folderLine', { key: 'Ctrl+Enter' });
+      items.push(null);
+      add('copyName', '複製名稱', 'file');
+      add('copyPath', '複製完整路徑', 'copy', { key: 'Ctrl+C' });
+      add('copyParent', '複製所在資料夾路徑', 'folderLine');
+      items.push(null);
+      add('mainRow', '在主視窗顯示此項目', 'panes');
+      add('edit', '編輯標籤…', 'tag');
+      add('relink', '重新連結…', 'refresh');
+      add('pinItem', '釘選此收藏為桌面便條', 'pin');
+      items.push(null);
+      add('remove', '從收藏移除…', 'trash', { danger: true });
+      popup(origin, r.label || F.basename(r.path), items, pt);
+    }
+    function contextTag(origin, pt, footerOnly = false) {
+      const g = groups[current],
+        items = [];
+      for (const k of ['main', 'copy', 'batchOpen', 'batchLocations', 'pin']) {
+        if (!ops.includes(k) || (footerOnly && k === 'batchOpen')) continue;
+        const control = controls(k);
+        if (k === 'batchOpen' || k === 'pin') items.push(null);
+        items.push(
+          cmd(control.textContent, icons[k], () => run(k), {
+            disabled: control.disabled,
+            hint: control.title,
+          })
+        );
+      }
+      if (!footerOnly) {
+        const pos = current;
+        if (groups.length > 1)
+          items.push(
+            null,
+            cmd('上移標籤', 'up', () => order(pos, pos - 1), { disabled: pos === 0, key: 'Alt+↑' }),
+            cmd('下移標籤', 'lower', () => order(pos, pos + 1), {
+              disabled: pos === groups.length - 1,
+              key: 'Alt+↓',
+            })
+          );
+        items.push(
+          null,
+          cmd('編輯收藏範圍…', 'tag', () => settings('scope'))
+        );
+      }
+      popup(origin, g.name + ' · ' + rows.length + ' 項', items, pt);
+    }
+    function contextAt(e, keyboard = false) {
+      if (
+        native() ||
+        !list ||
+        busy ||
+        e.target.closest('input,select,textarea,[contenteditable],.favorite-context-menu')
+      )
+        return;
+      e.preventDefault();
+      e.stopPropagation();
+      stopHover();
+      const pt = keyboard ? null : { x: e.clientX, y: e.clientY },
+        t = e.target.closest('.tbtn'),
+        r = e.target.closest('[data-row]');
+      if (t) {
+        if (t.disabled) return;
+        const i = buttons.indexOf(t);
+        if (i !== current) choose(i, 'context');
+        focus(activeGroup);
+        contextTag(activeGroup, pt);
+      } else if (r)
+        contextRow(+r.dataset.row, keyboard ? e.target : r.querySelector('.file-link:enabled,.row-menu'), pt);
+      else if (e.target.closest('.results .colhead')) contextTag(root.querySelector('.tag-menu'), pt);
+      else contextList(e.target.closest('button,.split') || input, pt);
+    }
+
     async function run(op, row) {
       if (busy) return;
       stopHover();
@@ -181,24 +505,13 @@
       if (!count && count !== undefined) b.title = '沒有可用項目';
       return b;
     }
-    function toggleMenu() {
-      if (menu) {
-        hideMenu(true);
-        return;
-      }
-      stopHover();
-      menu = el('div', 'popup', ...ops.filter((k) => k !== 'batchOpen').map(controls));
-      menu.setAttribute('aria-label', '更多操作');
-      panel.append(menu);
-      more.setAttribute('aria-expanded', 'true');
-      focus(menu.querySelector('button:enabled') || more);
-    }
     function drawFooter() {
       footer.replaceChildren();
       footer.hidden = !ops.length;
       if (footer.hidden) return;
       const hints = el('div', 'hints');
       for (const [key, label] of [
+        ['← →', '切換欄位'],
         ['↑ ↓', '選擇'],
         ['Enter', '開啟'],
         ['Esc', '關閉'],
@@ -209,7 +522,7 @@
       footer.append(hints);
       if (ops.includes('batchOpen')) footer.append(controls('batchOpen'));
       if (ops.some((k) => k !== 'batchOpen')) {
-        more = button('更多操作', 'icon', toggleMenu, icon('more'));
+        more = menuButton('更多操作', 'icon', (b) => contextTag(b, null, true), icon('more'));
         more.setAttribute('aria-expanded', 'false');
         footer.append(more);
       }
@@ -223,7 +536,7 @@
       if (!row) return;
       row.classList.add('kbd');
       if (move) {
-        if (active() !== input) focus(row.querySelector('.file-link') || row);
+        focus(row.querySelector('.file-link:enabled,.row-menu') || row);
         row.scrollIntoView({ block: 'nearest' });
         announce.textContent = rows[i].path + '，第 ' + (i + 1) + ' 項';
       }
@@ -243,7 +556,12 @@
         item = button('開啟 ' + row.path, 'fmini', () => run('open', row), glyph(row.type), title);
         item.disabled = disabled;
       } else {
-        const nameButton = button('開啟 ' + row.path, 'file-link', () => run('open', row), marked(name, query));
+        const nameButton = button(
+          '開啟 ' + row.path,
+          'file-link',
+          () => run('open', row),
+          marked(name, query)
+        );
         nameButton.disabled = disabled;
         const text = el('div', 'itemtext', nameButton);
         if (!compact || duplicate) {
@@ -261,12 +579,13 @@
           'frow',
           glyph(row.type),
           text,
-          disabled ? el('span', 'warning', '無法使用') : icon('upRight', 'arrow')
+          disabled ? el('span', 'warning', '無法使用') : null,
+          menuButton('更多項目操作 · ' + name, 'icon row-menu', (b) => contextRow(i, b), icon('more'))
         );
         item.classList.toggle('unavailable', disabled);
         item.classList.toggle('duplicate', compact && duplicate);
         item.onclick = (e) => {
-          if (!disabled && !e.target.closest('button')) run('open', row);
+          if (!disabled && !e.target.closest('button') && !getSelection().toString()) run('open', row);
         };
       }
       item.title = row.path + (row.reason ? ' · ' + row.reason : '');
@@ -311,15 +630,22 @@
     function choose(i, source) {
       stopHover();
       if (busy || !groups[i] || groups[i].missing) return;
-      if (source === 'hover' && (locked || menu || current === i)) return;
+      if (
+        source === 'hover' &&
+        (locked || menu.visible() || current === i || (!native() && prefs.interaction !== 'hover'))
+      )
+        return;
       if (source !== 'hover') {
-        locked = !native() && (source === 'click' && current === i ? !locked : true);
+        locked =
+          !native() &&
+          prefs.interaction === 'hover' &&
+          (source === 'click' && current === i ? !locked : true);
         preferred = i;
       }
       current = i;
       index = -1;
       draw();
-      if (source === 'keyboard' || source === 'click') {
+      if (source === 'keyboard' || source === 'click' || (source === 'hover' && active() === document.body)) {
         focus(activeGroup);
         activeGroup?.scrollIntoView({ block: 'nearest' });
       }
@@ -334,9 +660,13 @@
         const count = g.missing ? '失效' : String(counts[i]);
         const b = button(g.name + ' ' + count, native() ? '' : 'tbtn', () => choose(i, 'click'));
         if (native())
-          b.append(el('span', 'trunc', g.name + ' · ' + count + (g.missing ? '' : ' 項')), icon('next', 'spacer'));
+          b.append(
+            el('span', 'trunc', g.name + ' · ' + count + (g.missing ? '' : ' 項')),
+            icon('next', 'spacer')
+          );
         else {
-          b.append(dot(i), marked(g.name, query));
+          b.append(dot(i), icon('handle', 'drag-handle'), marked(g.name, query));
+          b.setAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
           if (locked && current === i) b.append(icon('pin', 'lock'));
           b.append(el('span', 'digit', count));
         }
@@ -349,7 +679,9 @@
               ? '選擇分類'
               : locked && i === current
                 ? '再次點擊解除固定'
-                : '滑過預覽，點擊固定');
+                : prefs.interaction === 'click'
+                  ? '單擊切換，拖曳或 Alt + ↑ ↓ 調整順序'
+                  : '滑過預覽，點擊固定，拖曳調整順序');
         b.disabled = !!g.missing;
         b.classList.toggle('active', current === i);
         b.setAttribute('aria-pressed', String(current === i));
@@ -357,7 +689,8 @@
           if (
             e.pointerType !== 'mouse' ||
             e.buttons ||
-            menu ||
+            menu.visible() ||
+            (!native() && prefs.interaction !== 'hover') ||
             locked ||
             i === current ||
             b.disabled ||
@@ -374,9 +707,13 @@
         buttons.push(b);
         tags.append(b);
       }
+      if (!native()) stopOrder = C.order(tags, buttons, order);
       return tags;
     }
     function draw(reselect = false) {
+      divider?.cancel();
+      divider = null;
+      stopOrder?.();
       hideMenu();
       stopHover();
       message();
@@ -415,15 +752,23 @@
         clear.hidden = !query;
         clear.nextElementSibling.hidden = !!query;
         contents.classList.toggle('one', !multi);
-        if (tags)
+        if (tags) {
+          divider = C.divider(
+            contents,
+            () => prefs.side,
+            (n) => adjust({ side: n }),
+            preview
+          );
           contents.append(
             el(
               'aside',
               'tagnav',
               el('div', 'colhead', '收藏標籤', el('span', 'digit', String(groups.length))),
-              tags
+              tags,
+              divider.node
             )
           );
+        }
         const header = el('div', 'colhead');
         if (multi) {
           select = el('select', 'mobtag');
@@ -446,35 +791,27 @@
         const sort = button(
           descending ? '目前名稱降冪，改為升冪' : '目前名稱升冪，改為降冪',
           'icon sort-button',
-          () => {
-            const chosen = rows[index]?.id;
-            descending = !descending;
-            draw();
-            index = rows.findIndex((r) => r.id === chosen);
-            selectRow(index);
-            focus(root.querySelector('.sort-button'));
-          },
+          () => adjust({ descending: !descending }, '.sort-button'),
           icon(descending ? 'reverse' : 'sort')
         );
-        const density = button(
-          compact ? '顯示所在位置' : '切換單行清單，隱藏所在位置',
-          'icon density',
-          () => {
-            const top = list.scrollTop;
-            compact = !compact;
-            draw();
-            list.scrollTop = top;
-            focus(root.querySelector('.density'));
-          },
-          icon(compact ? 'detail' : 'list')
-        );
         sort.setAttribute('aria-pressed', String(descending));
-        density.setAttribute('aria-pressed', String(compact));
-        header.append(title, el('span', 'meta', rows.length + ' 項'), el('div', 'controls', sort, density));
+        const density = menuButton(
+          '檢視選項',
+          'icon density',
+          (b) => popup(b, '檢視選項', displayOptions()),
+          icon('sliders')
+        );
+        const tagMenu = menuButton('目前標籤操作', 'icon tag-menu', (b) => contextTag(b), icon('more'));
+        header.append(
+          title,
+          el('span', 'meta', rows.length + ' 項'),
+          el('div', 'controls', sort, density, tagMenu)
+        );
         list = el('div', 'rows' + (compact ? ' compact' : ''));
         list.setAttribute('aria-label', '收藏項目');
         contents.append(el('div', 'results', header, list));
         drawFooter();
+        fit();
       }
       if (tags) {
         tags.scrollTop = prev;
@@ -510,48 +847,72 @@
       focus(input);
     }
     function keydown(e) {
-      if (e.isComposing || e.keyCode === 229 || e.metaKey || e.ctrlKey || e.altKey) return;
-      const key = e.key;
+      if (e.isComposing || e.keyCode === 229 || menu.visible()) return;
+      const key = e.key,
+        typing = e.target === input,
+        tag = buttons?.indexOf(e.target) ?? -1,
+        inRow = e.target.closest('[data-row]'),
+        ctrl = e.ctrlKey || e.metaKey;
+      stopHover();
+      if (!native() && (key === 'ContextMenu' || (key === 'F10' && e.shiftKey))) return contextAt(e, true);
       if (key === 'Escape') {
-        if (menu) hideMenu(true);
-        else if (input && query) resetSearch();
+        if (input && query) resetSearch();
         else if (!preview) run('close');
         else return;
-        e.preventDefault();
-        e.stopPropagation();
-        return;
-      }
-      if (busy || !list || e.target.matches('select')) return;
-      if (menu) {
-        if (['ArrowUp', 'ArrowDown'].includes(key)) {
-          e.preventDefault();
-          const enabled = [...menu.querySelectorAll('button:enabled')];
-          focus(
-            enabled[(enabled.indexOf(active()) + enabled.length + (key === 'ArrowUp' ? -1 : 1)) % enabled.length]
-          );
-        }
-        return;
-      }
-      const typing = e.target === input,
-        tag = buttons.indexOf(e.target),
-        inRow = e.target.closest('[data-row]');
-      if (key === '/' && !typing && input) {
+      } else if (busy || !list || e.altKey || e.shiftKey) return;
+      else if (ctrl && key.toLowerCase() === 'f' && input) {
         focus(input);
         input.select();
-      } else if (tag >= 0 && ['ArrowUp', 'ArrowDown'].includes(key)) {
-        const enabled = buttons.filter((b) => !b.disabled);
-        choose(
-          buttons.indexOf(
-            enabled[(enabled.indexOf(e.target) + enabled.length + (key === 'ArrowUp' ? -1 : 1)) % enabled.length]
-          ),
-          'keyboard'
-        );
-      } else if (key === 'ArrowRight' && tag >= 0) move(1, -1);
-      else if (key === 'ArrowLeft' && inRow)
-        focus(activeGroup?.getClientRects().length ? activeGroup : select || input);
-      else if ((typing || inRow) && ['ArrowUp', 'ArrowDown'].includes(key)) move(key === 'ArrowUp' ? -1 : 1);
+      } else if (ctrl && key === 'Enter' && (typing || inRow)) {
+        if (!e.repeat) {
+          const at = inRow ? +inRow.dataset.row : index;
+          if (at >= 0) run('show', rows[at]);
+          else move(1, -1);
+        }
+      } else if (ctrl && inRow && key.toLowerCase() === 'c' && !native() && !getSelection().toString()) {
+        const r = rows[+inRow.dataset.row];
+        if (!M.rowActions(state.action, r, state.pinEnabled).includes('copyPath')) return;
+        run('copyPath', r);
+      } else if (ctrl) return;
+      else if (key === '/' && !typing && input) {
+        focus(input);
+        input.select();
+      } else if (key === 'F5' && !native()) refresh();
+      else if ((e.target === select || tag >= 0) && key === 'ArrowRight') {
+        if (tag >= 0 && tag !== current) choose(tag, 'keyboard');
+        move(1, -1);
+      } else if (e.target.matches('select')) return;
+      else if (tag >= 0 && ['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(key)) {
+        const enabled = buttons.filter((b) => !b.disabled),
+          n = enabled.length;
+        const pos = ['Home', 'PageUp'].includes(key)
+          ? 0
+          : ['End', 'PageDown'].includes(key)
+            ? n - 1
+            : (enabled.indexOf(e.target) + n + (key === 'ArrowUp' ? -1 : 1)) % n;
+        choose(buttons.indexOf(enabled[pos]), 'keyboard');
+      } else if (key === 'ArrowLeft' && inRow) {
+        const dst = activeGroup?.getClientRects().length ? activeGroup : select || input;
+        focus(dst);
+        dst?.scrollIntoView({ block: 'nearest' });
+      } else if ((typing || inRow) && ['ArrowUp', 'ArrowDown'].includes(key))
+        move(key === 'ArrowUp' ? -1 : 1, typing ? -1 : index);
       else if (inRow && ['Home', 'End'].includes(key)) move(key === 'Home' ? 1 : -1, -1);
-      else if (key === 'Enter' && typing) {
+      else if (inRow && ['PageUp', 'PageDown'].includes(key)) {
+        const available = rows.flatMap((r, i) => (r.status === 'ready' ? [i] : []));
+        const step = Math.max(1, Math.floor(list.clientHeight / Math.max(1, inRow.offsetHeight)));
+        if (available.length)
+          selectRow(
+            available[
+              Math.max(
+                0,
+                Math.min(available.length - 1, available.indexOf(index) + (key === 'PageDown' ? step : -step))
+              )
+            ],
+            true
+          );
+      } else if (key === 'Enter' && typing) {
+        if (e.repeat) return e.preventDefault();
         if (index >= 0) run('open', rows[index]);
         else move(1, -1);
       } else return;
@@ -559,23 +920,30 @@
       e.stopPropagation();
     }
     root.onkeydown = keydown;
-    root.onpointerdown = (e) => {
-      stopHover();
-      if (menu && !menu.contains(e.target) && !more.contains(e.target)) hideMenu();
-    };
-    root.addEventListener('focusin', (e) => {
-      if (menu && !menu.contains(e.target) && !more.contains(e.target)) hideMenu();
-    });
+    root.onpointerdown = stopHover;
+    root.oncontextmenu = (e) => contextAt(e);
+
     function update(next) {
       stopHover();
       state = next;
+      revision++;
+      divider?.cancel();
+      divider = null;
+      stopOrder?.();
+      prefs = { ...P.defaults, ...state.action.favoritePanel };
+      root.dataset.density = prefs.density;
+      modeButton = topPin = null;
+      buttons = [];
+      select = null;
       hideMenu();
       message();
       input = list = null;
       groups = M.groups(state.catalog, state.action);
       preferred = groups.findIndex((g) => !g.missing);
       query = state.action.query || '';
-      descending = compact = locked = false;
+      descending = prefs.descending;
+      compact = prefs.compact;
+      locked = false;
       index = -1;
       root.classList.toggle('narrow', groups.length === 1);
       const missing = preferred < 0;
@@ -602,11 +970,23 @@
       const heading = el(
         'div',
         'panel-top',
-        el('div', 'head-title flex', glyph('favorite'), el('h2', '', '我的收藏'), el('span', 'profile-name', name))
+        el(
+          'div',
+          'head-title flex',
+          glyph('favorite'),
+          el('h2', '', '我的收藏'),
+          preview
+            ? el('span', 'profile-name', name)
+            : menuButton('切換快速面板', 'choose-panel', chooser, name, icon('down', 's'))
+        )
       );
+      modeButton = menuButton('標籤切換方式', 'interaction', (b) => popup(b, '標籤切換方式', options()));
+      topPin = icon('pin', 's top-pin');
+      heading.append(topPin, modeButton);
+      updateHeader();
       if (!preview)
         heading.append(
-          button('編輯快捷動作設定', 'icon', () => run('settings'), icon('gear')),
+          button('編輯快捷動作設定', 'icon', () => settings('basic'), icon('gear')),
           el('span', 'vline'),
           button('關閉快速面板', 'icon', () => run('close'), icon('x'))
         );
@@ -642,7 +1022,7 @@
             'empty',
             icon('tag'),
             '快捷動作的標籤已不存在。',
-            button('修改收藏範圍', 'btn', () => run('settings'), '修改收藏範圍')
+            button('修改收藏範圍', 'btn', () => settings('scope'), '修改收藏範圍')
           )
         );
         focus(panel.querySelector('button'));
@@ -656,6 +1036,14 @@
     }
     return {
       update,
+      destroy() {
+        observer.disconnect();
+        hideMenu();
+        stopHover();
+        stopOrder?.();
+        divider?.cancel();
+      },
+
       theme(prefs) {
         Object.assign(state, prefs);
         if (list && !native()) {

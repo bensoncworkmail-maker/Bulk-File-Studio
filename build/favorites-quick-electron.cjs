@@ -119,7 +119,9 @@ async function exercise(w) {
   const read = () => main('desktopAPI.get().then(s=>s.floatingQuickActions[0])');
   const panel = () => find('favorites-quick');
   const ui = (exp) =>
-    panel().webContents.executeJavaScript('(()=>{const q=s=>document.querySelector(s);return ' + exp + '})()');
+    panel().webContents.executeJavaScript(
+      '(()=>{const q=s=>document.querySelector(s);return ' + exp + '})()'
+    );
   const opened = () => wait(async () => panel()?.isVisible() && (await ui('!!q(".q")')), 'panel');
   const closed = () => wait(() => !panel(), 'panel dismissed');
   const ready = () => wait(() => edit('!!q("#sample .panel,#sample .native-wrap")'), 'editor');
@@ -134,7 +136,8 @@ async function exercise(w) {
         ';f.dispatchEvent(new Event("input",{bubbles:true}));return q(".batch")?.textContent})()'
     );
   const keyboard = async (keyCode) => {
-    for (const type of ['keyDown', 'keyUp']) if (panel()) panel().webContents.sendInputEvent({ type, keyCode });
+    for (const type of ['keyDown', 'keyUp'])
+      if (panel()) panel().webContents.sendInputEvent({ type, keyCode });
     await delay(100);
   };
   const trigger = async () => {
@@ -142,17 +145,44 @@ async function exercise(w) {
     await callbacks.get(key)();
     await opened();
   };
-  await wait(() => main("Boolean(window.settingsUI&&document.querySelector('.quick-action-row'))"), 'settings');
+  await wait(
+    () => main("Boolean(window.settingsUI&&document.querySelector('.quick-action-row'))"),
+    'settings'
+  );
   await main("desktopAPI.configure({theme:'light',floatingShowQuickActions:true})");
+  const manage = (expr) =>
+    main(
+      '(()=>{const r=document.querySelector("#favorites-quick-manager>div")?.shadowRoot,q=s=>r?.querySelector(s);return ' +
+        expr +
+        '})()'
+    );
+  await main("settingsUI.openCategory('favorites')");
+  await main("document.querySelector('#favorite-panels-manage').click()");
+  await wait(() => manage('!!q("[data-profile]")'), 'favorite panel manager');
+  check(await manage('q("[data-profile]").textContent.includes("Tags")'), 'manager sees native shortcut');
+  await snap(w, 'manager');
+  await manage('q("[data-op=visible]").click()');
+  await wait(async () => !(await read()).enabled, 'hide toolbar entry from manager');
+  check(callbacks.has(key), 'independent shortcut after manager hides button');
+  await wait(() => manage('!q("#manage").inert'), 'manager ready');
+  await manage('q("[data-op=visible]").click()');
+  await wait(async () => (await read()).enabled, 'restore toolbar entry from manager');
+  await manage('q("#managerDone").click()');
   await main("settingsUI.openCategory('floating')");
   await main("document.querySelector('.quick-action-row button').click()");
   await ready();
-  check(await edit('q("[data-mode=native]").getAttribute("aria-pressed")==="true"'), 'legacy action is native');
+  check(
+    await edit('q("[data-mode=native]").getAttribute("aria-pressed")==="true"'),
+    'legacy action is native'
+  );
   check(
     await edit('q("#chipBox").children.length===5 && q("#record").value.includes("W")'),
     'legacy tags and accelerator retained'
   );
-  check(await edit('q("#keyHelp").textContent.includes("已註冊")'), 'registration status belongs to the action');
+  check(
+    await edit('q("#keyHelp").textContent.includes("已註冊")'),
+    'registration status belongs to the action'
+  );
   await edit('q("#record").focus()');
   await wait(() => !callbacks.has(key), 'suspend shortcuts while recording');
   await edit('q("#record").blur()');
@@ -160,8 +190,17 @@ async function exercise(w) {
   steps.push('shortcut recording suspends and restores registration');
   await edit('q("[data-mode=panel]").click()');
   await snap(w, 'basic');
+  await edit('q("[data-page=layout]").click()');
+  await edit('q("[data-select=hover]").click()');
+  check(await edit('q("#sample .interaction").textContent.includes("停留")'), 'live layout preview');
+  await snap(w, 'layout');
+  await edit('q("[data-select=click]").click()');
   await edit('q("[data-page=scope]").click()');
   await snap(w, 'scope');
+  await edit('q("#chipBox [aria-label^=下移]").click()');
+  check(await edit('q("#chipBox .chip").title==="eLearning"'), 'scope order in editor');
+  await edit('q("#chipBox .chip:nth-child(2) [aria-label^=上移]").click()');
+  check((await read()).tagKeys[0] === 'bps', 'preview reorder is isolated');
   await edit('q("#findTag").value="elearn"');
   await edit('q("#findTag").dispatchEvent(new Event("input"))');
   check(await edit('q("#tagOptions").children.length===1'), 'tag filtering');
@@ -183,6 +222,87 @@ async function exercise(w) {
   check(!find('floating')?.isVisible(), 'toolbar remains hidden');
   await snap(panel(), 'panel');
   check(await ui('document.activeElement===q(".q")'), 'initial search focus');
+  const drag = async (selector, dx, dy) => {
+    const { x, y } = await ui(
+      '(()=>{const r=q(' +
+        JSON.stringify(selector) +
+        ').getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()'
+    );
+    const wc = panel().webContents;
+    wc.sendInputEvent({ type: 'mouseMove', x, y });
+    wc.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 });
+    await delay(50);
+    wc.sendInputEvent({
+      type: 'mouseMove',
+      x: x + dx,
+      y: y + dy,
+      button: 'left',
+      modifiers: ['leftButtonDown'],
+    });
+    await delay(70);
+    wc.sendInputEvent({ type: 'mouseUp', x: x + dx, y: y + dy, button: 'left', clickCount: 1 });
+    await delay(130);
+  };
+  await drag('.split', 40, 0);
+  await wait(async () => (await read()).favoritePanel.side > 250, 'resize sidebar');
+  const remembered = (await read()).favoritePanel.side;
+  await drag('.tbtn', 0, 62);
+  await wait(async () => (await read()).tagKeys[1] === 'bps', 'drag reorder');
+  check(await ui('q(".results h3").textContent==="BPS"'), 'drag keeps selected group');
+  await keyboard('Escape');
+  await closed();
+  await trigger();
+  check(
+    await ui(
+      'q(".results h3").textContent==="eLearning" && +q(".split").getAttribute("aria-valuenow")===' +
+        remembered
+    ),
+    'reopen keeps order and width'
+  );
+  const tagKey = async (i) => ui('document.querySelectorAll(".tbtn")[' + i + '].focus()');
+  await tagKey(1);
+  await ui(
+    'document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowUp",altKey:true,bubbles:true}))'
+  );
+  await wait(async () => (await read()).tagKeys[0] === 'bps', 'Alt+Up reorder');
+  await ui(
+    'q(".tbtn").dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true,clientX:120,clientY:248}))'
+  );
+  check(await ui('!!q(".popup [aria-label=下移標籤]")'), 'tag contextual move');
+  await snap(panel(), 'menu');
+  await click('.popup [aria-label=下移標籤]');
+  await wait(async () => (await read()).tagKeys[1] === 'bps', 'context menu reorder');
+  await ui(
+    'document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"F10",shiftKey:true,bubbles:true}))'
+  );
+  await click('.popup [aria-label=上移標籤]');
+  await wait(async () => (await read()).tagKeys[0] === 'bps', 'Shift+F10 reorder');
+  await ui('q(".tbtn").click()');
+  await keyboard('Right');
+  await ui(
+    'document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"F10",shiftKey:true,bubbles:true}))'
+  );
+  await click('.popup [aria-label=複製完整路徑]');
+  check(copied.includes('BPS') && !copied.includes('\r\n'), 'context copy one row');
+  await keyboard('F5');
+  await wait(() => ui('!!q(".results h3")&&document.body.innerText.includes("已重新整理")'), 'refresh');
+  await ui(
+    'q(".rows").dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true,clientX:620,clientY:410}))'
+  );
+  await ui('q(".popup [aria-label=檢視選項]").focus()');
+  await keyboard('Right');
+  check(await ui('!!q(".popup [aria-label=精簡]")'), 'right arrow opens display options');
+  await keyboard('Left');
+  check(
+    await ui('document.activeElement.getAttribute("aria-label")==="檢視選項"'),
+    'left arrow restores the menu item'
+  );
+  await keyboard('Escape');
+  await ui('q(".tbtn").focus()');
+  await keyboard('Down');
+  check(await ui('q(".results h3").textContent==="eLearning"'), 'down arrow selects next tag');
+  await keyboard('Up');
+  check(await ui('q(".results h3").textContent==="BPS"'), 'up arrow selects previous tag');
   const hover = async (index) => {
     await ui(
       'document.querySelectorAll(".tbtn")[' +
@@ -191,6 +311,10 @@ async function exercise(w) {
     );
     await delay(250);
   };
+  await hover(1);
+  check(await ui('q(".results h3").textContent==="BPS"'), 'Click is the default and ignores hover');
+  await click('.interaction');
+  await click('.popup [aria-label*="Hover"]');
   await hover(1);
   check(await ui('q(".results h3").textContent==="eLearning"'), 'hover previews the next tag');
   await ui('document.querySelectorAll(".tbtn")[1].click()');
@@ -206,6 +330,7 @@ async function exercise(w) {
   await ui('document.querySelectorAll(".tbtn")[4].click()');
   await ui('q(".sort-button").click()');
   await ui('q(".density").click()');
+  await click('.popup [aria-label="顯示所在位置"]');
   check(
     await ui('document.querySelectorAll(".path-btn").length===2'),
     'duplicate folders keep their parent in one-line mode'
@@ -213,6 +338,7 @@ async function exercise(w) {
   await ui('document.querySelectorAll(".tbtn")[1].click()');
   check((await search('model')).includes('1'), 'search in allowed tags');
   await click('.batch');
+  await wait(() => boxes.length > 0, 'batch confirmation');
   check(
     boxes.at(-1)?.detail.endsWith('model') && boxes.at(-1)?.defaultId === 1 && !opens.length && panel(),
     'cancel batch without side effects'
@@ -249,6 +375,9 @@ async function exercise(w) {
   await closed();
   check(opens.length === 1 && opens[0].endsWith('model'), 'open selected result');
   await trigger();
+  check(await ui('!q(".path-btn")'), 'one-line preference persists across openings');
+  await click('.density');
+  await click('.popup [aria-label="顯示所在位置"]');
   await click('.path-btn');
   await closed();
   check(reveals.length === 1, 'location and file actions are separate');
@@ -271,6 +400,18 @@ async function exercise(w) {
     await main('desktopAPI.configure(' + JSON.stringify({ theme, toolDesign }) + ')');
     await trigger();
     check((await ui('document.documentElement.dataset.theme')) === theme, theme + ' / ' + toolDesign);
+    if (theme !== 'light') {
+      const { width, height, customSize } = (await read()).favoritePanel;
+      const [w, h] = panel().getContentSize();
+      check(
+        customSize &&
+          Math.abs(width - 460) < 3 &&
+          Math.abs(height - 450) < 3 &&
+          Math.abs(w - width) < 3 &&
+          Math.abs(h - height) < 3,
+        'window size persists ' + theme
+      );
+    }
     panel().setContentSize(460, 450);
     await snap(panel(), theme + '-narrow');
     check(
@@ -304,7 +445,9 @@ async function exercise(w) {
   await closed();
   await main('desktopAPI.hideFloating()');
   const current = await read();
-  await main('desktopAPI.configure({floatingQuickActions:[{...' + JSON.stringify(current) + ',enabled:false}]})');
+  await main(
+    'desktopAPI.configure({floatingQuickActions:[{...' + JSON.stringify(current) + ',enabled:false}]})'
+  );
   await trigger();
   check(!find('floating')?.isVisible(), 'shortcut works even with its own button hidden');
   await keyboard('Escape');
@@ -357,6 +500,44 @@ async function exercise(w) {
     ),
     'copy-tag-paths still editable'
   );
+  await main("document.querySelector('#floating-panels-manage').click()");
+  await wait(() => manage('!!q("[data-op=more]")'), 'manager from toolbar');
+  await manage('q("[data-op=more]").click()');
+  await manage('q(".popup [aria-label^=複製面板]").click()');
+  await ready();
+  check(
+    await edit(
+      'q("#actName").value.startsWith("Tags 副本") && !window.shortcutControls.get(q("#record")) && q("#chipBox").children.length===5'
+    ),
+    'clone omits shortcut and keeps the ordered scope'
+  );
+  await edit('q("#actName").value="Tags"');
+  await edit('q("#actName").dispatchEvent(new Event("input"))');
+  check(await edit('q("#saveOnly").disabled'), 'duplicate panel name is blocked');
+  await edit('q("#reset").click()');
+  await edit('q("#cancel").click()');
+  await wait(() => main('!document.querySelector("#favorites-quick-editor")'), 'return to manager');
+  await manage('q("[data-op=more]").click()');
+  await manage('q(".popup [aria-label=下移]").click()');
+  await wait(async () => (await read()).id === added.id, 'move second panel up');
+  await wait(() => manage('!q("#manage").inert'), 'manager after move');
+  await manage('q("[data-op=more]").click()');
+  await manage('q(".popup [aria-label=下移]").click()');
+  await wait(async () => (await read()).id === id, 'restore profile order');
+  await wait(() => manage('!q("#manage").inert'), 'manager after restore');
+  await manage('q("[data-op=try]").click()');
+  await opened();
+  await click('.choose-panel');
+  const firstWindow = panel();
+  await click('.popup [role=menuitemradio]:not([aria-checked=true])');
+  await wait(() => panel() && panel() !== firstWindow, 'profile change');
+  await opened();
+  check(
+    await ui('!q(".tagnav") && q(".choose-panel").textContent.includes("我的收藏")'),
+    'chooser opens a new scope'
+  );
+  await keyboard('Escape');
+  await closed();
   // Use the real store and pin service, while the window is confined to the temporary profile.
   await trigger();
   await search('model');
@@ -368,6 +549,26 @@ async function exercise(w) {
     saved.fileStickerPins.some((p) => p.kind === 'tag' && p.scope === 'favorites' && p.tag === 'eLearning'),
     'filtered pin stores the full tag'
   );
+  const beforeRemove = store.read().items;
+  await trigger();
+  await search('model');
+  await keyboard('Down');
+  await ui(
+    'document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"F10",shiftKey:true,bubbles:true}))'
+  );
+  await click('.popup [aria-label^="從收藏移除"]');
+  await closed();
+  await wait(
+    () => main('document.querySelector("#favorite-remove-dialog").open'),
+    'confirm removal in main window'
+  );
+  check(
+    await main('!document.querySelector("#favorite-trash-files").checked'),
+    'remove never preselects recycling'
+  );
+  await main('document.querySelector("#btn-fav-remove-cancel").click()');
+  assert.deepEqual(store.read().items, beforeRemove);
+  steps.push('removal cancellation keeps favorites');
   const { Menu } = require('electron'),
     build = Menu.buildFromTemplate;
   let native;
@@ -409,7 +610,10 @@ app.on('web-contents-created', (_, c) => {
     try {
       await exercise(BrowserWindow.fromWebContents(c));
       const report = { scale, steps, errors };
-      fs.writeFileSync(path.join(dest, 'favorites-quick-' + scale + '.json'), JSON.stringify(report, null, 2));
+      fs.writeFileSync(
+        path.join(dest, 'favorites-quick-' + scale + '.json'),
+        JSON.stringify(report, null, 2)
+      );
       console.log('FAVORITES_OK', JSON.stringify(report));
       app.exit(0);
     } catch (e) {
@@ -422,7 +626,7 @@ app.on('web-contents-created', (_, c) => {
               'document.querySelector("#favorites-quick-editor>div")?.shadowRoot?.querySelector("#invalid")?.textContent'
             )
           );
-          await snap(w, 'error-' + w.id);
+          if (w.isVisible()) await snap(w, 'error-' + w.id);
         } catch {}
       app.exit(1);
     }

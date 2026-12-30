@@ -81,7 +81,7 @@ contextBridge.exposeInMainWorld('favoritesAPI', Object.freeze({
 contextBridge.exposeInMainWorld('desktopAPI',Object.freeze({openPromptBuilder:()=>invoke('prompt-builder-open'),retryShortcuts:()=>invoke('shortcuts-retry'),toolData:(kind,filters)=>invoke('floating-tool-data',kind,filters),toolAction:(kind,action,value)=>invoke('floating-tool-action',kind,action,value),onMainTool:callback=>ipcRenderer.on('floating-main-tool-open',(_,kind)=>callback(kind)),captureShortcuts:enabled=>invoke('shortcuts-recording',enabled),
  dropFiles:paths=>invoke('floating-drop',paths),
  bulkPreview:(input,revision)=>invoke('notes-bulk-preview',input,revision),bulkCommit:token=>invoke('notes-bulk-commit',token),openDrafts:()=>invoke('draft-open'),quickActionOptions:()=>invoke('quick-action-options'),
- favoritesQuickPreview:()=>invoke('favorites-quick-preview'),saveFavoriteAction:(input,previous)=>invoke('favorites-quick-save',input,previous),
+ favoritesQuickTags:()=>invoke('favorites-quick-tags'),favoritesQuickPreview:()=>invoke('favorites-quick-preview'),manageFavoriteAction:request=>invoke('favorites-quick-manage',request),saveFavoriteAction:(input,previous)=>invoke('favorites-quick-save',input,previous),
  runQuickAction:(id,anchor)=>invoke('floating-quick-action',id,anchor),
  defaults:()=>invoke('desktop-settings-defaults'),
  runFloatingCommand:id=>invoke('floating-directory-run',id),

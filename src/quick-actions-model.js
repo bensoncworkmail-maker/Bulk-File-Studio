@@ -52,6 +52,16 @@
   // Keep the saved key for compatibility. It controls toolbar visibility.
   const result={id:input.id,type:input.type,label:input.label.trim(),enabled:input.enabled!==false};
   // Unversioned buttons keep their native popup, including the historical pin default.
+  if(input.type==='open-tag-menu'){
+   if(input.favoritePanel!==undefined){
+    const prefs=typeof module!=='undefined'&&module.exports?require('./favorites-panel-preferences'):globalThis.favoritesPanelPreferences;
+    result.favoritePanel=prefs.normalize(input.favoritePanel);
+   }
+   if(input.singleCopy!==undefined){
+    if(typeof input.singleCopy!=='boolean')throw Error('收藏複製設定無效');
+    result.singleCopy=input.singleCopy;
+   }
+  }
   if(input.type==='open-tag-menu'&&input.favoriteView!==undefined){
    if(!['native','panel'].includes(input.favoriteView))throw new Error('收藏開啟方式無效');
    result.favoriteView=input.favoriteView;

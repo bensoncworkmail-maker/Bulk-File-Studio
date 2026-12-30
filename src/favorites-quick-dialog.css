@@ -1,5 +1,5 @@
 /* Only the host is in the main document. The form and its preview are isolated. */
-dialog#favorites-quick-editor {
+dialog:is(#favorites-quick-editor,#favorites-quick-manager) {
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--line);
@@ -13,5 +13,5 @@ dialog#favorites-quick-editor {
   overscroll-behavior: contain;
   box-shadow: 0 22px 74px #0a16394d;
 }
-dialog#favorites-quick-editor[open] { display: block; }
-dialog#favorites-quick-editor::backdrop { background: #0a17375c; }
+dialog:is(#favorites-quick-editor,#favorites-quick-manager)[open] { display: block; }
+dialog:is(#favorites-quick-editor,#favorites-quick-manager)::backdrop { background: #0a17375c; }

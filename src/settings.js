@@ -159,6 +159,14 @@
   function init(options) {
     callbacks=options;navigationSettings=window.navigationSettings?.mount($('settings-navigation'),{get:()=>settings,update:patch=>update(patch)});window.studioLayoutEditor?.main();window.desktopAPI.onOpenPage?.(target=>{
       if(Array.isArray(target?.floatingDirectory))return showToolDirectory(target.floatingDirectory);
+      if(target?.settingsTab==='favorites'&&target.favoriteManager){
+        if(window.settingsUI.openCategory('favorites')!==false)requestAnimationFrame(()=>{
+          window.settingsCenter?.reveal($('favorite-panels-manage'));
+          if(target.favoriteAction)window.quickActionsSettingsUI.openFavorite(target.favoriteAction,target.favoriteTab);
+          else window.favoritePanelsManager.open();
+        });
+        return;
+      }
       if(target?.settingsTab==='floating'&&target.section){
         if(window.settingsUI.openCategory('floating')!==false)requestAnimationFrame(()=>{
           const field=$(target.section==='actions'?'settings-floating-quick-enabled':'settings-floating-collapsed-width');

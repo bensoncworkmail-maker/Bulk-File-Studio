@@ -720,8 +720,9 @@ app.whenReady().then(() => {
   handle('studio-search-target-opened',(_,requestId)=>floatingSearch?.targetOpened(requestId)??false);
   for(const [channel,method] of [['floating-search-get','data'],['floating-search-state-save','saveState'],['floating-search-run','search'],['floating-search-action','action'],['floating-search-close','close']])ipcMain.handle(channel,(event,...args)=>loggedInvocation('floating-search',channel,()=>{if(!floatingSearch?.owns(event))throw new Error('不受信任的搜尋面板來源');return floatingSearch[method](...args);}));
   for(const [channel,method] of [['floating-capture-get','data'],['floating-capture-preview','preview'],['floating-capture-commit','commit'],['floating-capture-save','save'],['floating-capture-choose','choose'],['floating-capture-clear','clearAttachments'],['floating-capture-attach','addAttachments'],['floating-capture-close','close']])ipcMain.handle(channel,(event,...args)=>loggedInvocation('capture',channel,()=>{if(!capture?.owns(event))throw new Error('不受信任的浮動表單來源');return capture[method](...args);}));
-  const visitFavorites=tag=>{focusMain();favoriteActivation=true;queuedFilter={tag};notifyFavorites({activate:true});};
+  const visitFavorites=(tag,target)=>{focusMain();favoriteActivation=true;queuedFilter={tag,target};notifyFavorites({activate:true});};
   // Read-only preview never consumes the main page's pending filters or imports.
+  handle('favorites-quick-tags',()=>[...new Map(favorites.read().items.flatMap(r=>r.tags.map(name=>[name.toLocaleLowerCase(),name])))]);
   handle('favorites-quick-preview',()=>({
     ...favoriteQuick.presentation(desktop.settings),items:favoriteQuick.snapshot(favorites,favorites.read().items),
     registered:[...(desktopShell.registeredShortcuts?.values()||[])]
@@ -1130,9 +1131,19 @@ app.whenReady().then(() => {
   favoritesQuick=new favoriteQuick.FavoritesQuick({
     BrowserWindow,screen,secureWindow,favorites,settings:()=>desktop.settings,configured:configuredQuick,
     openFavorite,batch:confirmBatch,copy:text=>clipboard.writeText(text),visit:visitFavorites,
-    pin:tag=>stickerService.pinTag('favorites',tag),
-    edit:id=>openInMainWindow('open-app-page',{settingsTab:'floating',section:'actions',favoriteAction:id}),
-    fail:error=>{diagnostics.record('floating','favorites-panel',error);send(win,'desktop-settings-changed',{error:'無法載入收藏面板，請從浮動工具設定切回原生選單。'});}
+    pin:tag=>stickerService.pinTag('favorites',tag),pinItem:id=>stickerService.pinFavorite(id),
+    launch:id=>runQuickAction(null,id),
+    edit:(id,tab)=>openInMainWindow('open-app-page',{settingsTab:'favorites',favoriteManager:true,favoriteAction:id,favoriteTab:tab}),
+    canWrite:()=>!fs.existsSync(path.join(app.getPath('userData'),'profile-transaction.json')),
+    // A panel preference cannot change registrations, activation, visibility or membership.
+    saveAction:(next,previous)=>{
+      const actions=[...desktop.settings.floatingQuickActions],at=actions.findIndex(a=>a.id===previous.id);
+      if(at<0||!require('node:util').isDeepStrictEqual(actions[at],previous))throw Error('收藏設定已變更，請重新開啟。');
+      actions[at]=next;
+      const settings=desktop.update({floatingQuickActions:actions});
+      send(win,'desktop-settings-changed',{settings});send(floating,'desktop-settings-changed',{settings});
+    },
+    fail:error=>{diagnostics.record('floating','favorites-panel',error);send(win,'desktop-settings-changed',{error:'收藏面板操作未完成。請在「收藏與標籤」檢查面板設定。'});}
   });
   everythingTracking=new(require('./everything-tracking').EverythingTracking)({favorites,bridge:everything});
   nativeFileIcons=new(require('./windows-file-icons').WindowsFileIcons)({getFileIcon:(filepath,options)=>app.getFileIcon(filepath,options),readShortcutLink:filepath=>nativeShell.readShortcutLink(filepath)});
@@ -1253,11 +1264,17 @@ app.whenReady().then(() => {
   function saveToolLayout(kind,patch){const layout=require('./floating-tool-layout').normalize({...desktop.settings.floatingToolLayout,[kind]:{...desktop.settings.floatingToolLayout[kind],...patch}},true),settings=desktop.update({floatingToolLayout:layout});send(win,'desktop-settings-changed',{settings});send(floating,'desktop-settings-changed',{settings});return settings;}
   handle('desktop-settings-set',(_,patch)=>configureDesktop(patch));
   // Apply just the edited action to the latest list. Do not overwrite concurrent edits or reorders.
+  handle('favorites-quick-manage',(_,request)=>{
+    const next=favoriteQuick.changePanel(desktop.settings.floatingQuickActions,request);
+    return configureDesktop({floatingQuickActions:next});
+  });
   handle('favorites-quick-save',(_,input,previous)=>{
     const [clean]=quickActions.normalize([input],true);
     if(clean.type!=='open-tag-menu'||(!clean.enabled&&!clean.shortcut))throw Error('請設定快捷鍵或顯示工具列按鈕。');
     const current=desktop.settings.floatingQuickActions,index=current.findIndex(item=>item.id===clean.id);
     if(!require('node:util').isDeepStrictEqual(index<0?null:current[index],previous))throw Error('快捷動作已變更，請重新開啟設定。');
+    const name=clean.label.toLocaleLowerCase();
+    if(name!==previous?.label?.toLocaleLowerCase()&&current.some(a=>a.type==='open-tag-menu'&&a.id!==clean.id&&a.label.toLocaleLowerCase()===name))throw Error('已有同名收藏面板，請換一個名稱。');
     const next=[...current];next[index<0?next.length:index]=clean;
     return configureDesktop({floatingQuickActions:next});
   });

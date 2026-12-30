@@ -135,6 +135,12 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
   changedPins();
  }
 
+ function pinFavorite(value){
+  sourceEnabled('favorites');
+  const id=M.id(value);
+  favorites.get(id);
+  return pinFile({kind:'favorite',id});
+ }
  function pinFile(pin){
   const valid=model.filePins([pin])[0];
   tools().setFileStickerPin(valid,true);
@@ -565,11 +571,7 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
    changeRecord(document(),id,true);
    return counts();
   }
-  if(source==='favorites'){
-   const id=M.id(input?.id);
-   favorites.get(id);
-   return pinFile({kind:'favorite',id});
-  }
+  if(source==='favorites')return pinFavorite(input?.id);
   const service=tracking(),{id,token,index}=input||{},indices=[index];
   const selection=service.entries(id,token,indices);
   return network.withIntranetPaths(selection.paths,()=>{
@@ -612,7 +614,7 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
   return task(entry,...args);
  }));
 
- return {manager,changeRecord,changeDraft,draftPins,draftChanged,trackingRefreshed,control,counts,pinTag};
+ return {manager,changeRecord,changeDraft,draftPins,draftChanged,trackingRefreshed,control,counts,pinTag,pinFavorite};
 }
 
 module.exports={register};

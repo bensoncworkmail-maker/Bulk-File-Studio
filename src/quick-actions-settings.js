@@ -48,7 +48,7 @@
   $('quick-action-editor').addEventListener('input',()=>actionPending(true));
   // The generic editor still owns type changes. Tag actions have a dedicated editor and live preview.
   const favoriteEditor=window.favoritesQuickSettings;
-  openFavorite=async(id,fromGeneric=false)=>{
+  openFavorite=async(id,fromGeneric=false,tab='basic')=>{
    if(saving||!favoriteEditor)return;
    try{
     const settings=await window.desktopAPI.get();
@@ -59,8 +59,15 @@
      enabled:previous?.enabled!==false,icon:$('quick-action-icon').value==='▤'&&!previous?'★':$('quick-action-icon').value,
      buttonDisplay:$('quick-action-button-display').value
     }:undefined;
-    await favoriteEditor.open({previous,seed,
-     otherType:()=>{if(!fromGeneric)edit(previous,true);typeSelect.focus();},
+    await favoriteEditor.open({previous,seed,tab,
+     otherType:()=>{
+      if(!fromGeneric){
+       if(window.settingsUI?.openCategory('floating')===false)return;
+       edit(previous,true);
+       window.settingsCenter?.reveal(typeSelect);
+      }
+      typeSelect.focus();
+     },
      complete:(result,error)=>{
       if(error){showFailure('試用收藏快捷動作',error);return;}
       if(fromGeneric||(id&&editing===id)){actionPending(false);$('quick-action-editor').open=false;editing=null;}
@@ -70,6 +77,7 @@
     });
    }catch(error){showFailure('無法編輯收藏快捷動作',error);}
   };
+  window.favoritePanelsManager?.init({showFailure});
   $('quick-favorites-add').addEventListener('click',()=>openFavorite(null));
   function edit(action,generic=false){
    if(!generic&&favoriteEditor&&action?.type==='open-tag-menu')return openFavorite(action.id);
@@ -103,7 +111,7 @@
     if(!row.hidden)count++;
    }
    const enabled=actions.filter(item=>item.enabled);
-   $('desktop-action-count').textContent=(key?'符合 '+count+' / '+actions.length+' 項':'共 '+actions.length+' 項')+' · 已啟用 '+enabled.length+' 項';
+   $('desktop-action-count').textContent=(key?'符合 '+count+' / '+actions.length+' 項':'共 '+actions.length+' 項')+' · 工具列顯示 '+enabled.length+' 項';
    const strip=$('quick-layout-demo');
    strip.replaceChildren();
    if(!showButtons||!enabled.length){
@@ -164,5 +172,5 @@
   window.everythingAPI?.onTrackingChanged(()=>{if(!$('quick-action-editor').open)void refresh();});
   window.desktopAPI.onChanged(payload=>{if(payload.settings){showButtons=payload.settings.floatingShowQuickActions!==false;actions=payload.settings.floatingQuickActions||[];dropTarget=payload.settings.floatingDropActionId||'';dropMode=payload.settings.floatingDropMode||'favorites';render();}});render();refresh();
  }
- window.quickActionsSettingsUI=Object.freeze({init,openFavorite:id=>openFavorite?.(id)});
+ window.quickActionsSettingsUI=Object.freeze({init,openFavorite:(id,tab)=>openFavorite?.(id,false,tab)});
 })();
