@@ -48,8 +48,23 @@ module.exports=async({panel,js,test,delay,capture})=>{
  test(await js('doc.body')==='SET X\n  Y OFF','RF33 multiline replacement preserves spaces');
  await press('a',true);test((await clip('copy'))[0]==='SET X\n  Y OFF','RF34 text select all');
  await press('Escape');test(await js("getSelection().isCollapsed"),'RF35 escape collapses text');
+ await seed('abc\nxyz');await select(1,1);
+ const toggleBold=async()=>{
+  for(const type of ['keyDown','keyUp'])w.sendInputEvent({type,keyCode:'B',modifiers:['control']});
+  await delay(80);
+ };
+ await toggleBold();await toggleBold();
+ test(await js("!q('.rt43 b')&&doc.body==='abc\\nxyz'"),'RF25 repeated Ctrl+B removes partial bold from both paragraphs');
+ await js("richCommand('italic');richCommand('fore','#6742c6');richCommand('fore','#1f62ba');richCommand('italic')");
+ test(await js("!q('.rt43 i')&&qa('.rt43 span').length===2&&qa('.rt43 span').every(e=>e.style.color==='rgb(31, 98, 186)')"),'RF121–132 changing colour retains only the new value and clears nested italic');
  await seed('abc\n| A | B |\n| --- | --- |\n| 1 | 2 |\nxyz');await select(1,2);await press('Delete');
  test(await js("!!q('.grid43')&&doc.body==='a\\n| A | B |\\n| --- | --- |\\n| 1 | 2 |\\nz'"),'RF37 selected text never deletes a table');
+ await seed('abc\n---\nxyz');await select(1,2);await press('Delete');
+ test(await js("doc.body==='a\\n---\\nz'&&!!q('.rule43')"),'RF46 preserve separator when deleting text');
+ await js("doc.files.push({name:'RF.png',id:'rfphoto',src:'rfphoto',kind:'image',size:80,mode:'paste',pasted:true})");
+ await seed('abc{{img:rfphoto}}xyz');await select(1,2);
+ test((await clip('cut'))[0]==='bc\nxy'&&await js("doc.body==='a{{img:rfphoto}}z'&&!!q('#body figure')&&!!att('rfphoto')"),'RF45 cutting text keeps the image in place and leaves out its private marker');
+ await js("doc.files.pop()");
  await seed();await js("setSelect(true,[0,1]);paintPicks()");
  test(await js("picks.size===2&&!$('body').isContentEditable&&qa('.sel43').length===2"),'RF38 component selection remains independent');
  await js('setSelect(false)');
@@ -58,6 +73,9 @@ module.exports=async({panel,js,test,delay,capture})=>{
  await seed();await select();
  await run("const input=(k,v)=>$('body').dispatchEvent(new CompositionEvent(k,{bubbles:true,data:v}));input('compositionstart','');input('compositionend','修改')");
  test(await js('doc.body')==='SET 修改 OFF','RF40 IME cross paragraph transaction');
+ await seed();await select();
+ w.sendInputEvent({type:'char',keyCode:'X'});await delay(80);
+ test(await js("doc.body==='SET X OFF'"),'RF33 typing replaces only the selected text');
  await seed('');await js("locate(0);document.execCommand('insertText',false,'第一行')");
  test(await js("doc.body==='第一行'"),'RF41 fresh blank draft accepts native typing');
  await press('Enter');await js("document.execCommand('insertText',false,'第二行')");

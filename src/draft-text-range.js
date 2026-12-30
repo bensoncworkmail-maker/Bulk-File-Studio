@@ -123,6 +123,33 @@ const draftText=(()=>{
  }
  const properties={size43:'fontSize',weight43:'fontWeight',face43:'fontFamily',fore:'color',mark:'backgroundColor'}
  const tags={bold:'b',italic:'i',underline:'u',strikeThrough:'s'}
+ const selectors={b:'b,strong',i:'i,em',u:'u',s:'s,strike'}
+ function fullyMarked(el,selector){
+  // Range.deleteContents may leave empty text nodes beside the selected runs.
+  const walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT)
+  for(let t=walk.nextNode();t;t=walk.nextNode())
+   if(t.length&&!t.parentElement.closest(selector))return false
+  return true
+ }
+ function applyStyle(mid,k,v,tag,remove){
+  if(k==='removeFormat'){mid.textContent=mid.textContent;return}
+  const prop=properties[k]
+  for(const child of mid.querySelectorAll(tag?selectors[tag]:'[style]')){
+   // Retain unrelated formatting while toggling a nested tag or replacing a colour.
+   if(prop)child.style[prop]=''
+   if(child.style.cssText||child.title){
+    if(!tag)continue
+    const span=document.createElement('span')
+    span.style.cssText=child.style.cssText
+    if(child.title)span.title=child.title
+    span.append(...child.childNodes);child.replaceWith(span)
+   }else if(tag||child.tagName==='SPAN')child.replaceWith(...child.childNodes)
+  }
+  if(remove)return
+  const wrap=document.createElement(tag||'span')
+  if(prop)wrap.style[prop]=k==='size43'?v+'px':k==='face43'?fontCSS[v]:v
+  wrap.append(...mid.childNodes);mid.append(wrap)
+ }
  function format(k,v,r){
   if(!r||r.collapsed||!host||!host.contains(r.startContainer))return false
   const d=describe(r)
@@ -135,7 +162,7 @@ const draftText=(()=>{
   let part=0
   const segments=block?[]:d.rows.filter(({a,b})=>a<b).map(({i,a,b})=>slice(i,a,b))
   const tag=tags[k]
-  const remove=tag&&segments.every(el=>[...el.childNodes].every(n=>n.nodeName.toLowerCase()===tag))
+  const remove=tag&&segments.every(el=>fullyMarked(el,selectors[tag]))
   for(const {i,z,a,b} of d.rows){
    if(block){
     if(i===d.end.i&&b===0)continue
@@ -148,13 +175,7 @@ const draftText=(()=>{
     list[i]={...z,mark:m}
    }else if(a<b){
     const mid=segments[part++]
-    if(k==='removeFormat')mid.textContent=mid.textContent
-    else if(remove){for(const child of [...mid.children])child.replaceWith(...child.childNodes)}
-    else{
-     const wrap=document.createElement(tag||'span')
-     if(!tag)wrap.style[properties[k]]=k==='size43'?v+'px':k==='face43'?fontCSS[v]:v
-     wrap.append(...Array.from(mid.childNodes));mid.append(wrap)
-    }
+    applyStyle(mid,k,v,tag,remove)
     list[i]=compose(z,slice(i,0,a),mid,slice(i,b,z.s.length))
     if(k==='removeFormat'&&a===0&&b===z.s.length)list[i].mark={}
    }

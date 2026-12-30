@@ -34,7 +34,7 @@
 ## 可重現驗收
 
 1. 執行 `npm test`、`npm run check:app` 及 `node build/check-ui-docs.js`。在 Windows 執行 `node build/run-preview-ci.js` 及 `node build/run-draft-ci.js`。以同一個提交的 Windows Electron 成品核對結果。
-2. 在格式化草稿從「SET DEFINE OFF」中的 D 起選到「SET AUTOCOMMIT OFF」的最後一個 T。中間含縮排及空白行。核對只反白所選字元，複製沒有多餘段落，剪下後剩「SET  OFF」，復原一次恢復全文。對照 `draft-*-range.png` 及草稿步驟紀錄。
+2. 在格式化草稿從「SET DEFINE OFF」中的 D 起選到「SET AUTOCOMMIT OFF」的最後一個 T。中間含縮排及空白行。核對只反白所選字元，複製沒有多餘段落，剪下後剩「SET  OFF」，復原一次恢復全文。跨段按兩次 Ctrl + B 應回到原樣，連續換色只套用最後一種顏色，清除斜體不影響顏色。剪下跨圖片的文字時保留圖片及附件，剪貼簿不得包含圖片識別碼。對照 `draft-*-range.png` 及草稿步驟紀錄。
 3. 在窄便條拖過網址，單擊不同位置，雙擊同一片段。核對只開啟一次。測試會攔截外部開啟，核對目標和次數，不開瀏覽器。確認完整連結、狀態高度與 `desktop-tools-*-links-full.png`、`*-note-layout.json` 一致。
 4. 在改善版設「紀錄、日曆、追蹤、便條」四項，選自動寬度及智慧顯示。核對 `*-toolbar-smart.png`、右鍵、Shift + F10、切換常駐、精簡、零動作及手動調窄的結果。
 5. 比對每個比例的 `*-native-*.json`、`*-paste24.json`、`*-sticker-frames.json`。幀取樣覆蓋首次顯示期間的內容及幾何狀態。遠端環境未回報的系統陰影、實體中文輸入法候選窗、跨螢幕拖曳和實際外部程式啟動仍需實機複核。
