@@ -1,6 +1,6 @@
 # v1.222.5 · 方案 B 第一階段驗收
 
-2026-12-31 HKT · [開發分支](https://github.com/bensoncworkmail-maker/Bulk-File-Studio/tree/codex/plan-b-phase1-12225) · 基準 [v1.222.4](https://github.com/bensoncworkmail-maker/Bulk-File-Studio/commit/bb21e734497fbffa588c3237fee778dde1942f1f)
+2026-12-31 HKT · [Draft PR #203](https://github.com/bensoncworkmail-maker/Bulk-File-Studio/pull/203) · 基準 [v1.222.4](https://github.com/bensoncworkmail-maker/Bulk-File-Studio/commit/bb21e734497fbffa588c3237fee778dde1942f1f)
 
 維持 DS 方案 B、三種介面、原生選單、既有檔案驗證及偏好格式。工作區僅調整主程序的複製結果傳遞，視覺基準凍結。測試負責人為 Codex。測試使用合成資料及隔離設定檔。
 
@@ -14,6 +14,15 @@
 |FIX06 · DS15、DS55、DS60、DS65|比較全部或目前分類，區分已比較欄位與差異筆數。專用表單、視窗記憶和未套用內容不計入。|[設定測試](../../tests/settings-workbench.test.js) 核對遮罩、搜尋、定位與無寫入。|
 |FIX07 · DS36、DS58～60|工具箱 OCR 只修復編輯保護。新版布局、條件與衝突及整理預覽維持後續規劃。|本階段未遷移，維持待遷移狀態。|
 |FIX08 · DS45|功能盤點跟隨新手指南的實際章節數。|[功能合約](../../tests/app-contracts.test.js) 比對產生器和已提交文件。|
+
+## 隔離測試紀錄
+
+以 [f292774](https://github.com/bensoncworkmail-maker/Bulk-File-Studio/commit/f2927746104c432a2b126e29160bebecaac025e1) 的應用程式檢查。瀏覽器測試載入現有頁面、元件和樣式，以合成輸入取代外部服務。
+
+- Linux Electron 45.1.0 的草稿測試通過 242 項檢查，含 1366 與 460 像素各 550 個示例。比對視窗維持雙欄，只標記真正新增的行。原生 Windows 辨識在 Linux 不可用，此環境測到的是內建英文辨識。
+- Chromium 分別以舊版 1200 × 800、v1.221.1 850 × 650 及改善版 460 × 570 核對工具箱 OCR。模擬辨識回覆後手動改字，取消重新辨識、按 Esc 拒絕放棄、再次確認、儲存，校正內容與標題符合預期。三次對話框都沒有水平溢出。
+- Chromium 追蹤頁使用 1,206 筆反序資料。Ctrl+A 全選後，Ctrl+C 未發出超限操作。按目前排序分批 500、500、206 項，各批第一列在畫面中、焦點留在結果表。模擬剪貼簿拒絕保留當批選取，可以還原 1,206 項。
+- 浮動工具列的既有測試改為等候標籤路徑寫入後才讀取複製筆數，同時驗證非同步拒絕與重試。ZIP 目標獨有檔案亦有[剪貼簿重試測試](../../tests/zip-update-ui.test.js)。
 
 ## 驗收範圍與回退
 
