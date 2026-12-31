@@ -35,6 +35,7 @@ module.exports=async({panel,js,test,delay,capture})=>{
  try{
   w.focus();
   test(await js("defaults.blank43===true&&pickMode43(p)==='blank'"),'C+ blank selection is the default');
+  test(await run("const b=q('#meta [data-a=multi43]');return b.title.includes('0.35 秒')&&b.title.includes('Esc')&&b.title===b.getAttribute('aria-label')"),'ST06 blank tooltip and accessible name');
   await seed();
   let r=await layout();
   const side={x:r[0].left-9,y:r[0].y},tail={x:r[1].right-36,y:r[1].y};
@@ -89,12 +90,14 @@ module.exports=async({panel,js,test,delay,capture})=>{
   await seed();
   await run("toolOptions();$('pick43').value='edges';act('apply43')");
   test(await js("p.margin43&&!p.blank43"),'C+ previous edge-only behaviour can be restored');
+  test(await run("const b=q('#meta [data-a=multi43]');return b.title.includes('左右兩側')&&b.title.includes('Esc')&&b.title===b.getAttribute('aria-label')"),'ST06 edges tooltip and accessible name');
   await drag(below,r[3]);await assertPicked('text','C+ edge-only excludes bottom whitespace');
   await drag(side,r[1]);await assertPicked('0,1','C+ edge-only still works from the left');
   await seed();
   test(await run("settings('editor');$('pref-pick43').value='button';const ok=captureSettings()&&pickMode43(tmpPrefs)==='button';closeDialog();return ok"),'C+ editor settings share the same choices');
   await run("toolOptions();$('pick43').value='button';act('apply43')");
   await drag(side,r[1]);await assertPicked('text','C+ manual setting leaves margins alone');
+  test(await run("const b=q('#meta [data-a=multi43]');return b.title.includes('先按此按鈕')&&b.title.includes('Esc')&&b.title===b.getAttribute('aria-label')"),'ST06 button tooltip and accessible name');
   test(await run("const el=q('#meta [data-a=multi43]');el.focus();return el===document.activeElement"),'C+ keyboard focus reaches the icon');
   for(const type of ['keyDown','keyUp'])w.sendInputEvent({type,keyCode:'Space'});
   await delay(85);

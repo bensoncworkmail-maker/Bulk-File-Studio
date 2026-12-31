@@ -104,7 +104,9 @@ const draftText=(()=>{
   if(!valid(d))return
   const {start:a,end:b}=d,first=parts43[a.i],last=parts43[b.i]
   const raw=text.replace(/\r\n?/g,'\n')
-  if(raw.length>p.limit)return toast('操作會超過字數上限，已保留原稿。','Info')
+  // Cheap lower bound before building DOM nodes. applyParts checks the final
+  // document with lim(), including retained paragraphs and image references.
+  if(p.limit&&raw.length>Math.max(p.limit,doc.body.length))return toast('操作會超過字數上限，已保留原稿。','Info')
   const lines=raw.split('\n'),kept=parts43.slice(a.i+1,b.i).filter(z=>!editable(z))
   const head=slice(a.i,0,a.n),tail=slice(b.i,b.n,last.s.length)
   const added=lines.map((s,k)=>{
@@ -124,30 +126,51 @@ const draftText=(()=>{
  const properties={size43:'fontSize',weight43:'fontWeight',face43:'fontFamily',fore:'color',mark:'backgroundColor'}
  const tags={bold:'b',italic:'i',underline:'u',strikeThrough:'s'}
  const selectors={b:'b,strong',i:'i,em',u:'u',s:'s,strike'}
- function fullyMarked(el,selector){
+ const decorations={u:'underline',s:'line-through'}
+ function marked(node,root,tag){
+  for(let el=node.parentElement;el&&el!==root;el=el.parentElement){
+   const css=el.style
+   if(tag==='b'&&css.fontWeight)return /^(bold|bolder)$/.test(css.fontWeight)||Number(css.fontWeight)>=600
+   if(tag==='i'&&css.fontStyle)return /^(italic|oblique)/.test(css.fontStyle)
+   if(decorations[tag]&&css.textDecorationLine.split(' ').includes(decorations[tag]))return true
+   if(el.matches(selectors[tag]))return true
+  }
+  return false
+ }
+ function fullyMarked(el,tag){
   // Range.deleteContents may leave empty text nodes beside the selected runs.
   const walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT)
   for(let t=walk.nextNode();t;t=walk.nextNode())
-   if(t.length&&!t.parentElement.closest(selector))return false
+   if(t.length&&!marked(t,el,tag))return false
   return true
  }
  function applyStyle(mid,k,v,tag,remove){
   if(k==='removeFormat'){mid.textContent=mid.textContent;return}
-  const prop=properties[k]
-  for(const child of mid.querySelectorAll(tag?selectors[tag]:'[style]')){
-   // Retain unrelated formatting while toggling a nested tag or replacing a colour.
+  const prop=properties[k]||({b:'fontWeight',i:'fontStyle'})[tag]
+  for(const child of mid.querySelectorAll(tag?selectors[tag]+',[style]':'[style]')){
+   // Strip only the property being toggled. A pasted span can contain
+   // underline and strike together, colours, and a link title.
+   const unwrap=tag&&child.matches(selectors[tag])
    if(prop)child.style[prop]=''
+   if(decorations[tag]){
+    const lines=child.style.textDecorationLine.split(' ')
+    if(lines.includes(decorations[tag])){
+     const rest=lines.filter(line=>line!==decorations[tag]).join(' ')
+     child.style.textDecorationLine=rest||'none'
+     if(!rest)child.style.textDecoration=''
+    }
+   }
    if(child.style.cssText||child.title){
-    if(!tag)continue
+    if(!unwrap)continue
     const span=document.createElement('span')
     span.style.cssText=child.style.cssText
     if(child.title)span.title=child.title
     span.append(...child.childNodes);child.replaceWith(span)
-   }else if(tag||child.tagName==='SPAN')child.replaceWith(...child.childNodes)
+   }else if(unwrap||child.tagName==='SPAN')child.replaceWith(...child.childNodes)
   }
   if(remove)return
   const wrap=document.createElement(tag||'span')
-  if(prop)wrap.style[prop]=k==='size43'?v+'px':k==='face43'?fontCSS[v]:v
+  if(prop&&!tag)wrap.style[prop]=k==='size43'?v+'px':k==='face43'?fontCSS[v]:v
   wrap.append(...mid.childNodes);mid.append(wrap)
  }
  function format(k,v,r){
@@ -162,7 +185,7 @@ const draftText=(()=>{
   let part=0
   const segments=block?[]:d.rows.filter(({a,b})=>a<b).map(({i,a,b})=>slice(i,a,b))
   const tag=tags[k]
-  const remove=tag&&segments.every(el=>fullyMarked(el,selectors[tag]))
+  const remove=tag&&segments.every(el=>fullyMarked(el,tag))
   for(const {i,z,a,b} of d.rows){
    if(block){
     if(i===d.end.i&&b===0)continue

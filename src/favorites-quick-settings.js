@@ -459,9 +459,11 @@
         const desc =
           key === 'pin' && !data.pinEnabled
             ? '全域便條設定已停用此來源。此偏好會保留，操作暫時隱藏。'
-            : key === 'batchOpen' && edit.favoriteView === 'native'
-              ? '原生選單只開啟篩選後可用的項目。'
-              : descriptions[key];
+            : key === 'pin' && edit.favoriteView === 'native'
+              ? '只釘選完整標籤，搜尋條件不會縮小範圍。取消勾選可隱藏此操作。'
+              : key === 'batchOpen' && edit.favoriteView === 'native'
+                ? '原生選單只開啟篩選後可用的項目。'
+                : descriptions[key];
         entries.push(
           el(
             'label',

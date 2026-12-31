@@ -87,5 +87,45 @@ module.exports=async({panel,js,test,delay,capture})=>{
  await seed(Array.from({length:88},(_,i)=>'第 '+i+' 行，長文字。').join('\n'));
  await press('a',true);await js("$('paper').scrollTop=400");await delay(60);
  test(await js("!selectMode&&!getSelection().isCollapsed&&$('paper').scrollTop>100")&&(await clip('copy'))[0]===await js('doc.body'),'RF109–120 long selection survives scrolling');
+ // ST03. Use the real rich host and edit history, also when the current
+ // draft is longer than a newly lowered preference.
+ const configured=await js('p.limit');
+ const paste=async text=>run("const d=new DataTransfer();d.setData('text/plain',"+JSON.stringify(text)+");$('body').dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}))");
+ await js('p.limit=0');
+ await seed('AB\nCD');await js('locate(1)');await press('Enter');
+ test(await js('doc.body')==='A\nB\nCD','ST03 unlimited Enter');
+ await seed('AB\nCD');await select(1,1);await paste('X\r\nY');
+ test(await js('doc.body')==='AX\nYD','ST03 unlimited multiline paste');
+ await seed('AB\nCD');await select(1,1);
+ w.sendInputEvent({type:'char',keyCode:'Q'});await delay(100);
+ test(await js('doc.body')==='AQD','ST03 unlimited typing replaces only B through C');
+ await js('undo(false)');test(await js('doc.body')==='AB\nCD','ST03 undo replacement');
+ await js('undo(true)');test(await js('doc.body')==='AQD','ST03 redo replacement');
+ await js('p.limit=5');await seed('AB\nCD');await select(1,1);await paste('XYZ');
+ test(await js('doc.body')==='AXYZD','ST03 final length exactly at limit');
+ await seed('AB\nCD');await select(1,1);await paste('WXYZ');
+ test(await js('doc.body')==='AB\nCD','ST03 final length over limit rejected without truncation');
+ await js('p.limit=2');await seed('AB\nCD');await select(0,2);await paste('XYZ');
+ test(await js('doc.body')==='XYZ','ST03 shortened legacy draft may still exceed new limit');
+ await js('p.limit='+configured);
+ // ST04. Round trip the same validated span representation used by the
+ // sticker, including titles and an independent nested colour.
+ const attrs={fontWeight:'700',fontStyle:'italic',textDecorationLine:'underline line-through'};
+ const ranges=()=>run("const a=qa('#body .rt43'),s=getSelection(),text=el=>document.createTreeWalker(el,NodeFilter.SHOW_TEXT).nextNode();$('body').focus();s.setBaseAndExtent(text(a[0]),1,text(a[1]),1);rememberRange();");
+ for(const [command,property,needle] of [['bold','fontWeight','700'],['italic','fontStyle','italic'],['underline','textDecorationLine','underline'],['strikeThrough','textDecorationLine','line-through']]){
+  await seed('AB\nCD');
+  await run("doc.marks=restoreStyles(['AB','CD'].map((s,i)=>({s,from:i*3,spans:[{tag:'span',style:"+JSON.stringify(attrs)+",title:'keep',children:[{tag:'span',style:{color:'#446699'},children:[s]}]}]})));render(true);");
+  await ranges();
+  await js("richCommand('"+command+"')");
+  const pieces=await run("return qa('.rt43').map(el=>Array.from(el.querySelectorAll('span[title]'),n=>[n.textContent,n.style."+property+",n.style.textDecorationLine,n.querySelector('span')?.style.color]))");
+  const selected=[pieces[0][1],pieces[1][0]],outside=[pieces[0][0],pieces[1][1]];
+  test(selected.map(n=>n[0]).join('')==='BC'&&selected.every(n=>!n[1].includes(needle)&&n[3])&&outside.every(n=>n[1].includes(needle)),'ST04 remove inline '+command+' on partial paragraphs without losing colour or title');
+  if(property==='textDecorationLine')test(selected.every(n=>n[2]===(needle==='underline'?'line-through':'underline')),'ST04 keep independent decoration '+command);
+  await js("richCommand('"+command+"')");
+  const tag={bold:'b',italic:'i',underline:'u',strikeThrough:'s'}[command];
+  test(await js("qa('.rt43 "+tag+"').map(x=>x.textContent).join('')")==='BC','ST04 reapply '+command+' across paragraphs');
+  await js("undo(false);undo(false)");
+  test(await js("doc.body==='AB\\nCD'&&qa('.rt43 span[title]').length===2"),'ST04 undo '+command+' preserves nested runs');
+ }
  await run("const [old,spacing,margin,h,pos]="+saved+";p.spacing43=spacing;p.margin43=margin;Object.assign(doc,old);Object.assign(historyOf(),h);cursor=pos;clearTimeout(saveTimer);render(true);");
 };

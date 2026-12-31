@@ -186,7 +186,14 @@ function rtButtons(keys){
 function mdTools(){
  let m=$('mdTools');if(!m)return
  prev_mdTools();m.classList.remove('rtTools','plainBar','isPinned')
- let vt=q('#meta .vtools');if(vt&&!q('[data-a="multi43"]',vt))vt.insertAdjacentHTML('afterbegin',B('multi43','SelectBox','','sm','元件多選 · 框選完整段落、表格與圖片'))
+ const hint='元件多選 · '+({
+  blank:'從空白處拖曳框選，行尾留白長按約 0.35 秒再拖曳',
+  edges:'從正文左右兩側拖曳框選',
+  button:'先按此按鈕，再拖曳框選'
+ })[pickMode43(p)]+'。從文字起拖可選字，Esc 取消框選。'
+ const vt=q('#meta .vtools'),multi=vt&&q('[data-a="multi43"]',vt)
+ if(multi){multi.title=hint;multi.setAttribute('aria-label',hint)}
+ else if(vt)vt.insertAdjacentHTML('afterbegin',B('multi43','SelectBox','','sm',hint))
  if(!q('[data-a="tool43"]',$('meta')))$('meta').insertAdjacentHTML('beforeend',B('tool43','SlidersHorizontal','','tiny muted','編輯工具列與新草稿'))
  if(selectMode){q('[data-a=multi43]',vt)?.remove();m.hidden=false;m.className='selectionBar';paintPicks();return}
  if(doc.code){

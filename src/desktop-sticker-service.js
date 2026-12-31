@@ -11,6 +11,7 @@ const {inspectPath,sameIdentity}=require('./favorites-store');
 const {assertOpenableLocation,inspectLocation,openRecordLink}=require('./notes-location-links');
 const {workspaceBookmarks}=require('./workspace-bookmark-model');
 const {LogStickers}=require('./log-stickers');
+const {StickerCloseGuard}=require('./sticker-close-guard');
 const {FloatingMenu}=require('./floating-menu');
 const {readSelectedPreview,isPreviewImage}=require('./document-preview');
 
@@ -31,6 +32,8 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
   const {logPins=[],fileStickerPins=[]}=tools().get();
   return new Set([...logPins,...fileStickerPins.filter(pin=>pin.kind!=='workset').map(pin=>model.fileKey(pin.kind,pin.id))]);
  }});
+
+ const closeGuard=new StickerCloseGuard(manager);
 
  function linkRef(link){
   if(!['file','url'].includes(link.kind))return crypto.createHash('sha256').update(JSON.stringify(link)).digest('hex');
@@ -149,20 +152,18 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
  }
 
  function draftPins(){return (tools().get().fileStickerPins||[]).filter(pin=>pin.kind==='draft').map(pin=>pin.id);}
+ function requestUnpin(key){
+  const entry=manager.windows.get(key);
+  if(entry?.detail.kind!=='draft')return remove(key);
+  if(closeGuard.pending||entry.window.isDestroyed()||entry.window.webContents.isLoadingMainFrame?.())
+   throw Error('便條尚未就緒，請稍後重試。');
+  if(!entry.window.isVisible())manager.reveal(key);
+  entry.window.webContents.send('log-sticker-request-unpin');
+ }
  function changeDraft(id,version,pinned){
   if(typeof pinned!=='boolean')throw Error('釘選狀態無效');
   if(notes().draft(id).version!==version)throw Error('草稿已變更，請重新開啟');
-  if(!pinned){
-   const key=model.fileKey('draft',id),owner=manager.windows.get(key)?.window;
-   // The sticky editor may own an IME session or a conflicting unsaved revision.
-   // Let its existing close path finish saving before removing the pin.
-   if(owner&&!owner.isDestroyed()&&!owner.webContents.isLoadingMainFrame?.()){
-    if(!owner.isVisible())manager.reveal(key);
-    owner.webContents.send('log-sticker-request-unpin');
-    return;
-   }
-   return remove(key);
-  }
+  if(!pinned)return requestUnpin(model.fileKey('draft',id));
   sourceEnabled('draft');
   return pinFile(filePinByKey(tools().get().fileStickerPins||[],model.fileKey('draft',id))||{kind:'draft',id});
  }
@@ -179,7 +180,14 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
   if(action==='show')manager.showAll();
   else if(action==='hide')manager.setHidden(true);
   else if(action==='expand'||action==='collapse'){manager.restore();manager.setAllCollapsed(action==='collapse');}
-  else if(action==='clear'){tools().clearStickerPins();manager.clear();}
+  else if(action==='clear'){
+   const pins=[...manager.pinnedIds()].sort();
+   return closeGuard.run(()=>invokeOwned('clear',()=>{
+    const live=[...manager.pinnedIds()].sort();
+    if(live.length!==pins.length||live.some((key,i)=>key!==pins[i]))throw Error('釘選清單已變更，請重新確認。');
+    tools().clearStickerPins();manager.clear();return changedPins();
+   }));
+  }
   else throw Error('便條操作無效');
   return changedPins();
  }
@@ -394,7 +402,7 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
    }},
    {label:'暫時隱藏這張便條',action:'hide',task:()=>window.close()},
    {type:'separator'},
-   {label:'取消釘選這張便條',action:'close',task:()=>remove(id)}
+   {label:'取消釘選這張便條',action:'close',task:()=>requestUnpin(id)}
   ]);
  }
  function showAttachmentMenu(entry,index,version,location,anchor){
@@ -603,7 +611,11 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
   ['draft-paste',(entry,version,bytes,point)=>addDraftAttachment(entry,version,bytes,pasteDraft,point)],
   ['toggle',(entry,point)=>manager.toggle(entry,point)],
   ['drag',(entry,...args)=>manager.drag(entry,...args)],
-  ['close',entry=>remove(entry.id)],
+  ['close-ready',(entry,token,ready)=>closeGuard.reply(entry,token,ready)],
+  ['close',entry=>{
+   if(closeGuard.pending)throw Error('正在確認便條儲存狀態，請稍候。');
+   return remove(entry.id);
+  }],
   ['visit',openTitle],
   ['open-item',entry=>openLocation(entry)],
   ['locate',entry=>openLocation(entry,'show')],
@@ -614,7 +626,7 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
   return task(entry,...args);
  }));
 
- return {manager,changeRecord,changeDraft,draftPins,draftChanged,trackingRefreshed,control,counts,pinTag,pinFavorite};
+ return {manager,closeGuard,changeRecord,changeDraft,draftPins,draftChanged,trackingRefreshed,control,counts,pinTag,pinFavorite};
 }
 
 module.exports={register};

@@ -7,6 +7,7 @@ const out = path.resolve('dist/preview-evidence');
 fs.mkdirSync(out, { recursive: true });
 for (const scale of process.env.BFS_HIGH_SCALE==='1'||process.platform==='win32'?[1,1.25,1.5]:[1,1.25]) {
   runCheck('desktop-tools', 'bfs-electron-check-', scale);
+  runCheck('stabilization', 'bfs-electron-check-', scale);
   runCheck('favorites-quick', 'bfs-favorites-check-', scale);
 }
 function runCheck(name, prefix, scale) {
@@ -19,7 +20,7 @@ function runCheck(name, prefix, scale) {
     '--user-data-dir=' + dir,
     path.join(__dirname, name + '-electron.cjs'),
     dir,
-    ...(name==='desktop-tools'?[dest]:[]),
+    ...(name==='favorites-quick'?[]:[dest]),
   ];
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;

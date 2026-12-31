@@ -26,6 +26,9 @@ contextBridge.exposeInMainWorld('logSticker',Object.freeze({
  onLinkCommand:callback=>ipcRenderer.on('log-sticker-link-command',(_,version,kind,index,command)=>callback(version,kind,index,command)),
  onImageCommand:callback=>ipcRenderer.on('log-sticker-image-command',(_,index,version,action)=>callback(index,version,action)),
  onFind:callback=>ipcRenderer.on('log-sticker-find',()=>callback()),
+ onPrepareClose:callback=>ipcRenderer.on('log-sticker-prepare-close',(_,token)=>callback(token)),
+ onReleaseClose:callback=>ipcRenderer.on('log-sticker-release-close',(_,token)=>callback(token)),
+ closeReady:(token,ready)=>ipcRenderer.invoke('log-sticker-close-ready',token,ready),
  onUnpin:callback=>ipcRenderer.on('log-sticker-request-unpin',()=>callback()),
  onChanged:callback=>ipcRenderer.on('log-sticker-changed',(_,data)=>callback(data)),
  onError:callback=>ipcRenderer.on('log-sticker-error',(_,message)=>callback(message))

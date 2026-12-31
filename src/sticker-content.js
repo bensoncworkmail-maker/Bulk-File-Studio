@@ -118,28 +118,42 @@
   });
   return [...rows.slice(0,a.row),...insert,...rows.slice(b.row+1)];
  }
- function format(row,start,end,style){
-  if(start===end)return row;
-  const part=segment(row,start,end),s=row.s.slice(start,end);
-  // Flatten only the selected runs. A second Ctrl+B toggles the property
-  // instead of nesting an unbounded stack of identical spans.
+ function runsFor(row,start,end){
   const runs=[];
   function collect(items,paint={},title=''){
    for(const item of items){
-    if(typeof item==='string'){runs.push({text:item,paint,title});continue;}
+    if(typeof item==='string'){if(item)runs.push({text:item,paint,title});continue;}
     const implied={b:{fontWeight:'700'},strong:{fontWeight:'700'},i:{fontStyle:'italic'},em:{fontStyle:'italic'},
      u:{textDecorationLine:'underline'},s:{textDecorationLine:'line-through'},strike:{textDecorationLine:'line-through'},
      code:{fontFamily:'monospace'},mark:{backgroundColor:'#ffff00'}}[item.tag];
-    collect(item.children,{...paint,...implied,...item.style},item.title||title);
+    const next={...paint,...implied,...item.style};
+    // CSS text decorations propagate from ancestors even on nested runs.
+    const lines=new Set();
+    for(const value of [paint.textDecorationLine,item.style?.textDecorationLine??item.style?.textDecoration??implied?.textDecorationLine]){
+     for(const line of (value||'').split(' '))if(['underline','line-through','overline'].includes(line))lines.add(line);
+    }
+    if(lines.size)next.textDecorationLine=[...lines].join(' ');
+    collect(item.children,next,item.title||title);
    }
   }
-  collect(part);
-  const keys=Object.keys(style||{}),key=keys[0];
-  const toggle=['fontWeight','fontStyle','textDecorationLine'].includes(key)&&runs.every(r=>
-   key==='textDecorationLine'?(r.paint[key]||'').split(' ').includes(style[key]):r.paint[key]===style[key]);
+  collect(segment(row,start,end));
+  return runs;
+ }
+ function isMarked(runs,style){
+  if(style?.fontWeight)return runs.every(({paint:p})=>['bold','bolder'].includes(p.fontWeight)||Number(p.fontWeight)>=600);
+  if(style?.fontStyle)return runs.every(({paint:p})=>/^(italic|oblique)/.test(p.fontStyle));
+  if(style?.textDecorationLine)return runs.every(({paint:p})=>(p.textDecorationLine||'').split(' ').includes(style.textDecorationLine));
+  return false;
+ }
+ function format(row,start,end,style,toggle){
+  if(start===end)return row;
+  const runs=runsFor(row,start,end),s=row.s.slice(start,end);
+  const key=Object.keys(style||{})[0];
+  toggle??=isMarked(runs,style);
   const styled=style?runs.map(({text,paint,title})=>{
    const next={...paint,...style};
    if(key==='textDecorationLine'){
+    delete next.textDecoration;
     const values=new Set((paint[key]||'').split(' ').filter(Boolean));
     if(toggle)values.delete(style[key]);else values.add(style[key]);
     if(values.size)next[key]=[...values].join(' ');else delete next[key];
@@ -147,6 +161,13 @@
    return Object.keys(next).length||title?{tag:'span',title,style:next,children:[text]}:text;
   }):[s];
   return rowOf(row.mark,[...segment(row,0,start),...styled,...segment(row,end,row.s.length)],row.after);
+ }
+ function formatRange(rows,a,b,style){
+  const selected=rows.slice(a.row,b.row+1).map((row,i)=>({
+   row,start:i===0?a.at:0,end:i===b.row-a.row?b.at:row.s.length
+  }));
+  const toggle=selected.every(({row,start,end})=>isMarked(runsFor(row,start,end),style));
+  return rows.slice(0,a.row).concat(selected.map(({row,start,end})=>format(row,start,end,style,toggle)),rows.slice(b.row+1));
  }
  function insert(draft,point,indices){
   const view=project(draft);
@@ -191,7 +212,7 @@
   const tail=last.length>16?'…'+last.slice(-10):last;
   return {title:alias||(name&&name!==host?name+' · '+host:host),detail:alias?host:tail};
  }
- const api=Object.freeze({project,unpack,pack,replace,format,insert,paths,segment,inlineLinks,shortName});
+ const api=Object.freeze({project,unpack,pack,replace,format,formatRange,insert,paths,segment,inlineLinks,shortName});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else window.stickerContent=api;
 })();

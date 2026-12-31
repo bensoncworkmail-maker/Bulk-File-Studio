@@ -123,7 +123,7 @@ window.createStickerEditor=function({api,$,current,args,name,changed,status,flus
   pump();
  },{root:scroll,rootMargin:'100px'});
  function pump(){
-  while(pending<2&&queue.length){
+  while(!locked&&pending<2&&queue.length){
    const figure=queue.shift();
    if(!figure.isConnected)continue;
    pending++;
@@ -272,7 +272,7 @@ window.createStickerEditor=function({api,$,current,args,name,changed,status,flus
  function format(style){
   const {a,b}=getRange();
   if(same(a,b)){status('請先選取要套用格式的文字。');return;}
-  const next=rows.map((r,i)=>i<a.row||i>b.row?r:model.format(r,i===a.row?a.at:0,i===b.row?b.at:r.s.length,style));
+  const next=model.formatRange(rows,a,b,style);
   commit(next,a,b,{style:true});
  }
  function selectPicture(i){
@@ -689,7 +689,11 @@ window.createStickerEditor=function({api,$,current,args,name,changed,status,flus
    const a=locate(node,0),b=locate(node,node.childNodes.length);
    node.scrollIntoView({block:'nearest'});restore(a,b);
   },
-  lock(value){locked=value;root.contentEditable=String(!value);},
+  lock(value){
+   locked=value;root.contentEditable=String(!value);
+   for(const box of root.querySelectorAll('input[type=checkbox]'))box.disabled=value;
+   if(!value)pump();
+  },
   insert(index){
    if(!canEdit())return;
    const a=getRange().a;
@@ -709,7 +713,7 @@ window.createStickerEditor=function({api,$,current,args,name,changed,status,flus
    if(at&&count>0)remember(old);
    rows=next;selected=-1;lastVersion=draft.version;rich=draft.content.rich;
    draw();
-   if(at)restore(point(at.row+count,count===0?at.at:0));
+   if(at){const nextPoint=point(at.row+count,count===0?at.at:0);restore(nextPoint);return nextPoint;}
   }
  };
 };

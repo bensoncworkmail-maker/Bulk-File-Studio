@@ -4,7 +4,7 @@
  const api=window.logSticker,$=id=>document.getElementById(id),header=$('sticker-header'),heading=$('heading');
  let updated=false,changing=false,drag=null,lastTap=null,lastPointerToggle=-Infinity,finishedDrag=Promise.resolve();
  let current,editSession=null,writing=null,saveTimer,composing=false,conflict=false,closing=false,allowClose=false,attaching=false;
- let imageSignature,imageObserver;
+ let imageSignature,imageObserver,preparedToken;
  const draftBody=$('draft-body'),recoverDraft=$('recover-draft');
  const normalizeLines=value=>value.replace(/\r\n?/g,'\n');
  const rich=window.createStickerEditor?.({api,$,current:()=>current,args:imageArgs,name:displayName,status:draftStatus,
@@ -598,36 +598,56 @@
   saveTimer=setTimeout(()=>void flushDraft(),350);
  }
  const draftCanAttach=()=>!linkDialog.open&&current?.draft&&!current.collapsed&&!attaching&&!closing&&!composing&&!conflict;
- async function addDraftAttachment(task,point){
+ // Retain File objects at paste time. Read one PNG at a time and use the
+ // revision and insertion point returned by the previous successful write.
+ let pasteQueue;
+ function lockDraft(value){
+  draftBody.readOnly=value;rich?.lock(value);
+ }
+ async function addDraftAttachment(task,point,images){
   if(!draftCanAttach())return;
-  const old=rich?.beforeAttachment();
-  attaching=true;draftBody.readOnly=true;rich?.lock(true);
+  pasteQueue=images;
+  attaching=true;lockDraft(true);
   try{
    if(!await flushDraft())return;
    draftStatus('正在加入附件…');
-   const result=await task(editSession.version,point);
-   if(result.draft.version>=current.draft.version){
+   do{
+    const old=rich?.beforeAttachment();
+    const result=await task(editSession.version,point);
+    if(result.draft.version<current.draft.version)throw Error('草稿已變更，請重新確認附件。');
     current=result;editSession=result.draft;
     if(point)reading=false;
-    rich?.lock(false);
-    rich?.attached(old,point,result.draft);
+    if(!images||images.length===1)rich?.lock(false);
+    point=rich?.attached(old,point,result.draft);
     render(result);
-   }
-   draftStatus('附件已儲存');
-  }catch(failure){draftStatus(failure.message);}
-  finally{
-   attaching=false;draftBody.readOnly=false;rich?.lock(false);
+    images?.shift();
+   }while(images?.length);
+   draftStatus(images?.overflow?'已達 24 張貼圖排隊上限，多出的圖片未加入。':'附件已儲存');
+  }catch(failure){
+   if(/草稿已變更/.test(failure.message)&&draftDirty())conflict=true;
+   draftStatus(failure.message+(images?.length>1?' 後續貼圖已停止。':''),conflict?'載入最新正文':'');
+  }finally{
+   pasteQueue=undefined;attaching=false;lockDraft(false);
    if(current?.draft&&!draftDirty()&&current.draft.version>editSession.version)render(current);
   }
  }
  window.addEventListener?.('paste',event=>{
-  if(!draftCanAttach())return;
+  if(!current?.draft||current.collapsed||linkDialog.open)return;
   const images=[...(event.clipboardData?.items||[])].filter(item=>item.kind==='file'&&item.type.startsWith('image/'));
   if(!images.length)return;
   event.preventDefault();
   const image=images.find(item=>item.type==='image/png')?.getAsFile();
   if(!image||image.size>5*1024*1024){draftStatus('請貼上 5 MB 以下的 PNG 圖片。');return;}
-  void addDraftAttachment(async (version,point)=>api.pasteDraft(version,new Uint8Array(await image.arrayBuffer()),point),rich?.anchor(event));
+  if(pasteQueue){
+   if(pasteQueue.length>=24)pasteQueue.overflow=true;
+   else pasteQueue.push(image);
+   return;
+  }
+  if(!draftCanAttach()){
+   draftStatus('便條忙碌或有衝突，圖片未加入。請稍後再貼上。',conflict?'載入最新正文':'');return;
+  }
+  const queue=[image];
+  void addDraftAttachment(async (version,point)=>api.pasteDraft(version,new Uint8Array(await queue[0].arrayBuffer()),point),rich?.anchor(event),queue);
  });
  window.addEventListener?.('dragover',event=>{
   if(!event.dataTransfer.types.includes('Files'))return;
@@ -659,7 +679,7 @@
   }
  });
  $('copy-draft').addEventListener('click',async()=>{
-  if(!conflict||composing||writing||recoverDraft.disabled)return;
+  if(closing||!conflict||composing||writing||recoverDraft.disabled)return;
   const button=$('copy-draft'),text=draftBody.value;
   button.disabled=recoverDraft.disabled=draftBody.readOnly=true;rich?.lock(true);
   try{
@@ -673,6 +693,7 @@
   finally{button.disabled=recoverDraft.disabled=draftBody.readOnly=false;rich?.lock(false);}
  });
  recoverDraft.addEventListener('click',async()=>{
+  if(closing||recoverDraft.disabled)return;
   if(!conflict){await flushDraft();return;}
   if(!window.confirm('載入最新正文並放棄此便條未儲存的修改？'))return;
   recoverDraft.disabled=true;
@@ -683,18 +704,45 @@
   }catch(failure){draftStatus(failure.message,'載入最新正文');}
   finally{recoverDraft.disabled=false;}
  });
- async function finishClose(action){
-  if(closing||attaching||composing)return;
+ function startClose(){
+  if(closing)return false;
+  if(composing||attaching||recoverDraft.disabled||linkDialog.open||conflict){
+   draftStatus(conflict?'請先處理版本衝突，修改已保留。':'請先完成輸入或附件操作，再關閉便條。',conflict?'載入最新正文':'');
+   return false;
+  }
   closing=true;
+  if(current?.draft)lockDraft(true);
+  return true;
+ }
+ function releaseClose(){
+  preparedToken=undefined;closing=false;allowClose=false;
+  if(current?.draft)lockDraft(false);
+ }
+ async function savedForClose(){
+  return await flushDraft()&&!composing&&!attaching&&!conflict&&!draftDirty();
+ }
+ async function finishClose(action){
+  if(!startClose())return;
   try{
-   if(!await flushDraft()){
-    if(!window.confirm('關閉便條並放棄未儲存的正文？'))return;
-    if(editSession)adoptDraft(editSession,true);
-   }
+   if(!await savedForClose())return;
    allowClose=true;await action();
   }catch(failure){report(failure);}
-  finally{allowClose=false;closing=false;}
+  finally{releaseClose();}
  }
+ api.onPrepareClose?.(async token=>{
+  let ready=false;
+  try{
+   if(startClose()){
+    preparedToken=token;
+    ready=await savedForClose()&&preparedToken===token;
+   }
+   if(!await api.closeReady(token,ready)&&preparedToken===token)releaseClose();
+  }catch(failure){
+   if(preparedToken===token)releaseClose();
+   report(failure);
+  }
+ });
+ api.onReleaseClose?.(token=>{if(preparedToken===token)releaseClose();});
 
  async function toggle(point){
   if(changing)return;
@@ -774,17 +822,12 @@
  }
  for(const type of ['pointerup','pointercancel','lostpointercapture'])header.addEventListener(type,finishDrag);
  header.addEventListener('pointerleave',event=>{if(!drag?.moved){lastTap=null;finishDrag(event);}});
- api.onUnpin?.(()=>{
-  if(attaching||composing||conflict){
-   draftStatus(conflict?'請先處理版本衝突再取消釘選。':'請先完成輸入或加入附件，再取消釘選。',conflict?'載入最新正文':'');
-   return;
-  }
-  void finishClose(()=>api.close());
- });
- $('close').addEventListener('click',()=>finishClose(()=>api.close()));
+ const unpin=()=>finishClose(()=>api.close());
+ api.onUnpin?.(unpin);
+ $('close').addEventListener('click',unpin);
  window.addEventListener?.('blur',()=>{lastTap=null;void flushDraft();});
  window.addEventListener?.('beforeunload',event=>{
-  if(allowClose||(!draftDirty()&&!writing&&!attaching&&!composing))return;
+  if(allowClose||(!closing&&!conflict&&!draftDirty()&&!writing&&!attaching&&!composing))return;
   event.returnValue=false;
   void finishClose(()=>window.close());
  });

@@ -13,6 +13,27 @@ module.exports=async({js,test,bar,wait,resize,delay,snap,headless,actions,clearM
  const initial=await get("innerWidth");
  test(initial<228&&initial>=110&&await get("document.querySelector('#mini-rail').scrollWidth<=document.querySelector('#mini-rail').clientWidth+1"),'RF85 smart auto fits the four actions');
  await snap('toolbar-smart',bar);
+ const activeAction="!!document.activeElement.dataset.actionId&&!document.activeElement.hidden";
+ const focusControl=async id=>{
+  require('electron').BrowserWindow.fromWebContents(bar).focus();
+  bar.focus();
+  await wait('document.hasFocus()',bar);
+  await get("document.getElementById('"+id+"').focus()");
+  test(await get("document.activeElement.id")==id,'ST05 focus '+id);
+ };
+ await set({floatingShowFocusButton:true});
+ await focusControl('mini-focus');
+ await set({floatingShowFocusButton:false});
+ test(await get(activeAction),'ST05 hiding Focus moves to a visible action');
+ await set({floatingWidthMode:'fixed',floatingCollapsedWidth:96});
+ if(headless)await resize(bar,96,40);
+ await wait('!'+hidden,bar);
+ await focusControl('mini-menu');
+ await set({floatingWidthMode:'auto'});
+ await wait(hidden+'&&'+buttons+'===4',bar);
+ test(await get(activeAction),'ST05 hiding More in automatic width keeps keyboard navigation');
+ await get("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}))");
+ test(await get("document.activeElement.dataset.actionId")===shortcuts[1].id,'ST05 arrow navigation survives a width change');
  clearMenu();
  await get("document.querySelector('[data-action-id]').dispatchEvent(new KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true,cancelable:true}))");
  for(let i=0;i<30&&!menu();i++)await delay(40);

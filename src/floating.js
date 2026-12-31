@@ -72,9 +72,34 @@
     api.fitFloatingWidth(width).catch(e=>{lastRequest=undefined;report(e);});
   }
   const shown = () => [...rail.querySelectorAll('button:not([hidden])')];
-  function measure() {
+  // Capture before render hides Focus or rebuilds the actions. Chromium can
+  // move focus to body synchronously when an element is hidden or removed.
+  let deferredFocus;
+  function rememberFocus(){
+    const target=document.activeElement;
+    const buttons=[focus,...actions.children,menu,previous,nextStep];
+    if(buttons.includes(target))return {target,id:target.dataset.actionId,index:buttons.indexOf(target)};
+    return deferredFocus;
+  }
+  function repairFocus(saved){
+    if(!saved)return;
+    const visible=shown();
+    const {target,id,index}=saved;
+    const same=id?visible.find(b=>b.dataset.actionId===id):target;
+    const keep=same&&!same.hidden&&!same.disabled;
+    const next=keep?same:target===menu?visible[0]:
+      [focus,...actions.children].slice(index).find(b=>visible.includes(b))||(!menu.hidden&&menu)||visible.at(-1);
+    deferredFocus=undefined;
+    if(!next||document.activeElement===next)return;
+    if(!document.hasFocus()){deferredFocus=saved;return;}
+    next.focus({preventScroll:true});
+  }
+  window.addEventListener('focus',()=>{
+    if(document.activeElement===document.body)repairFocus(deferredFocus);
+    deferredFocus=undefined;
+  });
+  function measure(saved=rememberFocus()) {
     const scroll=overflowMode==='scroll'&&header.clientWidth>=160;
-    const focused=document.activeElement;
     previous.hidden=nextStep.hidden=true;
     actions.hidden=!actions.children.length;
     const buttons=[focus,...actions.children].filter(b=>b.dataset.available!=='false');
@@ -91,13 +116,9 @@
     menu.hidden=!permanent;
     if(automatic)requestWidth(full+16+(permanent?32:0)+2);
     if(!permanent&&more==='smart'&&!scroll&&full>rail.clientWidth)menu.hidden=false;
-    const repairFocus=()=>{
-      if(focused===menu&&menu.hidden||buttons.includes(focused)&&focused.hidden)
-        (menu.hidden?shown()[0]:menu)?.focus({preventScroll:true});
-    };
     if(scroll){
       previous.hidden=nextStep.hidden=rail.scrollWidth<=rail.clientWidth;
-      edges();repairFocus();
+      edges();repairFocus(saved);
       return;
     }
     rail.scrollLeft=0;
@@ -115,7 +136,7 @@
     }
     actions.hidden=![...actions.children].some(b=>!b.hidden);
     if(!shown().length)menu.hidden=false;
-    repairFocus();
+    repairFocus(saved);
   }
   const observer = new ResizeObserver(()=>{first=0;measure();});
   observer.observe(header);
@@ -153,6 +174,7 @@
   })));
 
   function render(next) {
+    const saved=rememberFocus();
     document.documentElement.dataset.theme = next.theme;
     document.documentElement.dataset.design = next.toolDesign || 'improved';
     opacity = (next.floatingOpacity ?? 100) / 100;
@@ -177,10 +199,9 @@
     actions.hidden = !itemsToRender.length;
     const active = item => item.type==='open-floating-tool' && next.floatingToolLayout?.[item.tool]?.visible===true;
     const signature = JSON.stringify([next.toolDesign,itemsToRender,itemsToRender.map(active)]);
-    if (signature === quickSignature) return measure();
+    if (signature === quickSignature) return measure(saved);
     first=0;
     quickSignature = signature;
-    const focusedId = document.activeElement?.dataset.actionId;
     clearDrag();
     const priorScroll = rail.scrollLeft;
     actions.replaceChildren();
@@ -219,19 +240,15 @@
       });
       actions.append(button);
     }
-    measure();
     rail.scrollLeft = priorScroll;
-    if (focusedId) {
-      const prior = Array.from(actions.children).find(b => b.dataset.actionId === focusedId);
-      (prior&&!prior.hidden?prior:menu.hidden?shown()[0]:menu)?.focus();
-    }
+    measure(saved);
   }
 
   focus.addEventListener('click', () => void run(() => api.toggleFocusMode()));
   window.floatingHeader.init({ header, api, onError: report,contextAnchor:point=>improved()?{
     ...(point||anchor(header)),context:true,visible:shown().map(b=>b===focus?'focus':b.dataset.actionId)
   }:point });
-  document.fonts.ready.then(measure);
+  document.fonts.ready.then(()=>measure());
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') void run(() => api.hideFloating());
   });
