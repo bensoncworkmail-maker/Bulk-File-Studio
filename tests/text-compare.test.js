@@ -270,9 +270,10 @@ function fixture(t) {
   showSaveDialog:async(_,options)=>{dialogs.push(options);return savePath?{filePath:savePath}:{canceled:true};},
   showMessageBox:async(_,options)=>{dialogs.push(options);return confirmation();}};
  const profile=path.join(root,'profile');
- const service=textCompare.register({handle,dialog,clipboard:{readText:async()=>clipboardText,writeText:value=>{clipboardText=value;}},parent:()=>null,root:profile});
+ const clipboard={readText:async()=>clipboardText,writeText:value=>{clipboardText=value;}};
+ const service=textCompare.register({handle,dialog,clipboard,parent:()=>null,root:profile});
  return {root,profile,invoke,handle,dialog,dialogs,service,pick:value=>{picked=value;},copy:value=>{clipboardText=value;},
-  clipboard:()=>clipboardText,saveAs:value=>{savePath=value;},confirm:callback=>{confirmation=callback;}};
+  clipboardApi:clipboard,clipboard:()=>clipboardText,saveAs:value=>{savePath=value;},confirm:callback=>{confirmation=callback;}};
 }
 
 test('standalone merge copies the reviewed snapshot, saves new UTF-8 files and preserves a source encoding with backup',async t=>{
@@ -288,6 +289,10 @@ test('standalone merge copies the reviewed snapshot, saves new UTF-8 files and p
  assert.deepEqual((await inspect([{text:'first'},{text:'second'}])).differences,[0]);
  const output=(action,request={choices:['both']})=>h.invoke('text-compare-review-output',start.token,action,request);
  await assert.rejects(output('copy',{choices:[null]}),/所有差異/);
+ const write=h.clipboardApi.writeText;
+ h.clipboardApi.writeText=async()=>{throw Error('clipboard busy');};
+ await assert.rejects(output('copy'),/clipboard busy/);
+ h.clipboardApi.writeText=write;
  assert.deepEqual(await output('copy'),{copied:true});
  assert.equal(h.clipboard(),'common\r\nleft\r\nright');
  h.saveAs(merged);

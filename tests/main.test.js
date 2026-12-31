@@ -2937,3 +2937,13 @@ test('sticker snapshot mode still permits full link copy but blocks all launches
   if(old===undefined)delete process.env.BFS_SNAPSHOT_ONLY;else process.env.BFS_SNAPSHOT_ONLY=old;
  }
 });
+
+test('search, workspace and Everything IPC return asynchronous clipboard failures',async t=>{
+ const h=harness(t),sheet=h.handlers.get('notes-template')().document.sheets[0];
+ const row=h.handlers.get('notes-record-save')(null,{sheetId:sheet.id,title:'Receipt',notes:'item',tags:[],values:{},favoriteIds:[],keepUnlinked:[]}).document.records[0];
+ const query=h.handlers.get('everything-tracking-save')(null,{name:'Invoices',text:'invoice',type:'file',mode:'syntax',tags:[],enabled:true});
+ h.clipboard.writeText=async()=>{throw Error('clipboard busy');};
+ for(const [channel,value] of [['studio-search-copy','path'],['notes-copy',{kind:'table',ids:[row.id],sheetId:sheet.id}],['everything-copy-query',query.id],['everything-copy-expression',query]]){
+  await assert.rejects(h.handlers.get(channel)(null,value),/clipboard busy/,channel);
+ }
+});

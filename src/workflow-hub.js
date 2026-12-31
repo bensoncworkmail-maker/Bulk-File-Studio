@@ -25,7 +25,13 @@
  function watch(root){root.setAttribute('data-workflow-editor','true');return root;}
  function sourceTools(parent=body,config={}){
   const root=config.optional?disclosure('附加檔案（選填）'+(selection?' · 已選 '+selection.rows.length+' 項':''),parent,Boolean(selection)):section(config.image?'1. 選擇圖片':'選擇來源',parent);
-  const chosen=async source=>{if(!discardChanges())return {canceled:true};const value=await api.select(source);if(!value.canceled){selection=value;ocrResult=null;render();}};
+  const chosen=async source=>{
+   if(formDirty&&!window.confirm('放棄尚未儲存的修改？'))return {canceled:true};
+   const previous=ocrResult,value=await api.select(source);
+   if(value.canceled)return value;
+   if(previous!==ocrResult)return {warning:'選擇來源期間內容已變更，已保留原圖及校正內容。'};
+   formDirty=false;selection=value;ocrResult=null;render();
+  };
   button(config.image?'選擇一張圖片':'選擇檔案',()=>chosen({kind:config.image?'image':'files'}),root,{primary:true});if(!config.image)button('選擇資料夾',()=>chosen({kind:'folders'}),root);
   const selectedSource=window.everythingTrackingUI?.selection?.(),favoriteSource=window.favoritesUI?.selection?.();if(selectedSource?.indices?.length||favoriteSource?.ids?.length){const existing=disclosure('使用已選取的項目',root);if(selectedSource?.indices?.length)button('使用追蹤所選',()=>chosen(selectedSource),existing);if(favoriteSource?.ids?.length)button('使用收藏所選',()=>chosen(favoriteSource),existing);}
   if(selection){detail('已選 '+selection.rows.length+' 個來源。來源憑證有效 10 分鐘。',root);const list=el('div',undefined,'workflow-source-list');for(const [index,row]of selection.rows.slice(0,config.limit??selection.rows.length).entries()){const line=el('div',undefined,'workflow-row'),name=row.path.split(/[\/]/).at(-1)||row.path;line.append(el('span',name));button('預覽',()=>api.previewFile(selection.token,index),line);const location=el('small',row.path);line.append(location);list.append(line);}root.append(list);if(config.limit&&selection.rows.length>config.limit)detail('清單顯示前 '+config.limit+' 項，比對時會處理完整來源。',root);button('清除來源',()=>{if(!discardChanges())return;selection=null;ocrResult=null;render();},root,{direct:true});}else detail(config.image?'支援 PNG、JPG、BMP、GIF、WebP。':'可選取檔案、資料夾或現有的收藏與追蹤選取。',root);return root;
@@ -300,8 +306,41 @@
   }
  }
  function ocr(){
-  sourceTools(body,{image:true});const root=section('2. 辨識文字'),advanced=disclosure('辨識語言（通常不必設定）',root),language=input('語言代碼（留空使用系統語言）','','text',advanced);detail('例如 zh-Hant。需要已安裝的 Windows OCR 語言元件。',advanced);const recognize=button('辨識圖片',async()=>{ocrResult=await api.ocr(selection.token,language.value);render();return {notice:'辨識完成，請對照原圖校正文字。'};},root,{primary:true});const validImage=selection?.rows.length===1&&/\.(?:png|jpe?g|bmp|gif|webp)$/i.test(selection.rows[0].path);recognize.disabled=!validImage||state.platform!=='win32';if(!validImage)detail('先在上方選擇一張 PNG、JPG、BMP、GIF 或 WebP 圖片，才能開始辨識。',root);if(state.platform!=='win32')detail('此功能需要 Windows 10／11。其他工具仍可正常使用。',root);
-  if(ocrResult){const result=watch(section('3. 核對後儲存'));detail('已使用 '+ocrResult.language+' 辨識。金額、日期及名稱請逐項核對。',result);const title=input('草稿標題',ocrResult.title||'圖片文字','text',result),text=input('校正辨識結果',ocrResult.corrected??ocrResult.text,'textarea',result);title.addEventListener('input',()=>ocrResult.title=title.value);text.addEventListener('input',()=>ocrResult.corrected=text.value);button('複製辨識文字',()=>api.ocrCopy(text.value),result);button('校正完成，存成草稿',async()=>{await api.ocrDraft({title:title.value,body:text.value,selectionToken:selection.token,source:'離線 OCR'});return {notice:'已儲存到草稿筆記，可稍後建立工作區紀錄。'};},result,{reload:true,primary:true});button('開啟草稿筆記',()=>go(()=>{if(modal?.open)modal.close();return window.workspaceAPI.openDrafts();}),result,{direct:true});}
+  sourceTools(body,{image:true});
+  const root=section('2. 辨識文字'),advanced=disclosure('辨識語言（通常不必設定）',root);
+  const language=input('語言代碼（留空使用系統語言）',ocrResult?.requestedLanguage??'','text',advanced);
+  detail('例如 zh-Hant。需要已安裝的 Windows OCR 語言元件。',advanced);
+  const recognize=button('辨識圖片',async()=>{
+   const previous=ocrResult,requestedLanguage=language.value;
+   if(formDirty&&previous?.corrected!==undefined&&!window.confirm('重新辨識成功後會取代尚未儲存的校正文字，草稿標題會保留。繼續辨識？'))return {canceled:true};
+   const next=await api.ocr(selection.token,requestedLanguage);
+   // The editor stays usable while Windows OCR is running. Never replace later edits.
+   if(previous!==ocrResult)return {warning:'辨識期間內容已變更，已保留您的校正文字及標題。'};
+   ocrResult={...next,requestedLanguage,title:previous?.title};
+   formDirty=formDirty&&previous?.title!==undefined;
+   render();
+   return {notice:'辨識完成，請對照原圖校正文字。'};
+  },root,{primary:true});
+  const validImage=selection?.rows.length===1&&/\.(?:png|jpe?g|bmp|gif|webp)$/i.test(selection.rows[0].path);
+  recognize.disabled=!validImage||state.platform!=='win32';
+  if(!validImage)detail('先在上方選擇一張 PNG、JPG、BMP、GIF 或 WebP 圖片，才能開始辨識。',root);
+  if(state.platform!=='win32')detail('此功能需要 Windows 10／11。其他工具仍可正常使用。',root);
+  if(!ocrResult)return;
+  const result=watch(section('3. 核對後儲存'));
+  detail('已使用 '+ocrResult.language+' 辨識。金額、日期及名稱請逐項核對。',result);
+  const title=input('草稿標題',ocrResult.title??'圖片文字','text',result);
+  const text=input('校正辨識結果',ocrResult.corrected??ocrResult.text,'textarea',result);
+  title.addEventListener('input',()=>{ocrResult={...ocrResult,title:title.value};formDirty=true;});
+  text.addEventListener('input',()=>{ocrResult={...ocrResult,corrected:text.value};formDirty=true;});
+  button('複製辨識文字',()=>api.ocrCopy(text.value),result);
+  button('校正完成，存成草稿',async()=>{
+   const saving=ocrResult;
+   await api.ocrDraft({title:title.value,body:text.value,selectionToken:selection.token,source:'離線 OCR'});
+   if(saving!==ocrResult)return {warning:'已存成草稿，儲存期間的新修改仍留在此處，尚未儲存。'};
+   formDirty=false;
+   return {notice:'已儲存到草稿筆記，可稍後建立工作區紀錄。'};
+  },result,{primary:true});
+  button('開啟草稿筆記',()=>go(()=>{if(modal?.open)modal.close();return window.workspaceAPI.openDrafts();}),result,{direct:true});
  }
  function renderGuide(){const guide=window.workflowGuideModel?.sections[tab];if(!guide)return;const help=el('details',undefined,'workflow-guide');help.append(el('summary',tab==='snippets'&&snippetOptions.modal&&document.documentElement?.dataset.toolDesign==='improved'?'使用說明與範例':'用途、使用情境與操作例子'));for(const [label,key]of [['用途','purpose'],['適用情境','when'],['例子','example']]){const row=el('p');row.append(el('strong',label+'：'),el('span',guide[key]));help.append(row);}const steps=el('ol');for(const step of guide.steps)steps.append(el('li',step));help.append(steps,el('p','結果：'+guide.result),el('p',guide.note,'workflow-guide-note'));body.append(help);}
  function clearFooter(){

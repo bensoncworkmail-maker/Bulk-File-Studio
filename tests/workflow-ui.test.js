@@ -117,3 +117,64 @@ test('parameter preview rejects whitespace and discards a late result after edit
  assert.equal(h.hub.querySelector('textarea').value,'');
  assert.equal(h.hub.querySelectorAll('button').find(row=>row.textContent==='複製內容').disabled,true);
 });
+
+async function receipt(){
+ const h=fixture();
+ h.set({platform:'win32'});
+ h.api.select=async()=>({token:'image',rows:[{path:'/tmp/receipt.png',type:'file'}]});
+ h.api.ocr=async()=>({language:'zh-Hant',text:'應付 10O 元'});
+ await h.window.workflowHub.open('ocr');
+ await h.click('選擇一張圖片');
+ await h.click('辨識圖片');
+ h.edit=async(label,value)=>{const field=h.control(label);field.value=value;await field.dispatch('input');};
+ await h.edit('草稿標題','收據 A');
+ await h.edit('校正辨識結果','應付 100 元');
+ return h;
+}
+test('OCR protects unsaved corrections on cancel, failure, source picker cancel and explicit replacement',async()=>{
+ const h=await receipt();
+ const values=()=>['草稿標題','校正辨識結果'].map(k=>h.control(k).value);
+ const expected=['收據 A','應付 100 元'];
+ let calls=0,consent=false;
+ h.window.confirm=()=>consent;
+ h.api.ocr=async()=>{calls++;throw Error('缺少語言元件');};
+ await h.click('辨識圖片');
+ assert.equal(calls,0);assert.deepEqual(values(),expected);
+ consent=true;
+ await h.click('辨識圖片');
+ assert.equal(calls,1);assert.deepEqual(values(),expected);
+ h.api.select=async()=>({canceled:true});
+ await h.click('選擇一張圖片');
+ consent=false;
+ assert.equal(h.window.workflowHub.canLeave(),false);
+ assert.deepEqual(values(),expected);
+ h.api.ocr=async()=>({text:'新結果',language:'zh-Hant'});
+ consent=true;
+ await h.click('辨識圖片');
+ assert.deepEqual(values(),['收據 A','新結果']);
+ consent=false;
+ assert.equal(h.window.workflowHub.canLeave(),false);
+ await h.click('校正完成，存成草稿');
+ assert.equal(h.window.workflowHub.canLeave(),true);
+ assert.equal(h.calls.at(-1)[1].title,'收據 A');
+ assert.equal(h.calls.at(-1)[1].body,'新結果');
+});
+test('OCR ignores late results and keeps edits typed during a pending save dirty',async()=>{
+ const h=await receipt();
+ const result=Promise.withResolvers(),saving=Promise.withResolvers();
+ h.api.ocr=()=>result.promise;
+ const recognizing=h.click('辨識圖片');
+ await h.edit('校正辨識結果','最後修改');
+ result.resolve({text:'舊請求',language:'zh-Hant'});
+ await recognizing;
+ assert.equal(h.control('校正辨識結果').value,'最後修改');
+ h.api.ocrDraft=()=>saving.promise;
+ const submit=h.click('校正完成，存成草稿');
+ await h.edit('草稿標題','');
+ saving.resolve({id:'saved'});
+ await submit;
+ h.window.confirm=()=>false;
+ assert.equal(h.window.workflowHub.canLeave(),false);
+ assert.equal(h.control('草稿標題').value,'');
+ assert.equal(h.control('校正辨識結果').value,'最後修改');
+});

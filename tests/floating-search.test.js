@@ -33,3 +33,13 @@ test('FS11/13 floating copy accepts only a matching result, granted field or ret
  await assert.rejects(invoke('preview',0));
  assert.equal(h.actions.length,3);
 });
+
+test('failed copies of fields and paths reject instead of reporting success',async t=>{
+ const h=setup(t),ctl=h.controller;
+ ctl.open();
+ ctl.run=()=>({sections:[{kind:'records',items:[{kind:'record',fields:[{copy:true,value:'100'}]}]},{kind:'paths',items:[{kind:'path',path:'C:\\a.txt'}]}]});
+ const {token}=ctl.search('lookup');
+ ctl.copy=async()=>{throw Error('clipboard busy');};
+ await assert.rejects(ctl.action(token,'records',0,{copy:'fields',index:0}),/clipboard busy/);
+ await assert.rejects(ctl.action(token,'paths',0,'copy'),/clipboard busy/);
+});

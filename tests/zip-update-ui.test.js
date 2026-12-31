@@ -432,3 +432,26 @@ test('batch folder browsing multi-selects ZIPs across locations without replacin
  b('quick-target').value='0';await b('quick-target').dispatch('change');await flush();assert.equal(b('quick-target').value,'');
  assert.equal(h.calls.filter(([action])=>action==='batch-source-add').length,2);
 });
+
+test('target-only copy waits for the clipboard and a failed attempt can be retried',async()=>{
+ const h=fixture();
+ h.window.zipUpdateUI.open();await flush();await h.compare();h.finish();await flush();
+ const api=h.window.zipUpdateAPI,command=api.command;
+ api.command=async(action,value)=>action==='target-only'
+  ?{page:0,last:0,complete:true,total:1,rows:[{relative:'folder/only.txt',size:3}]}
+  :command(action,value);
+ h.window.zipGlyph=()=>{};
+ let written;
+ const write=Promise.withResolvers();
+ h.window.navigator={clipboard:{writeText:path=>{written=path;return write.promise;}}};
+ await h.click('target-only-refresh');
+ const copy=h.$('target-only-rows').querySelectorAll('button').find(button=>button.textContent==='複製');
+ const pending=copy.onclick();
+ assert.doesNotMatch(h.$('status').textContent,/已複製/);
+ write.reject(Error('clipboard busy'));await pending;
+ assert.match(h.$('status').textContent,/無法寫入剪貼簿/);
+ h.window.navigator.clipboard.writeText=async()=>{};
+ await copy.onclick();
+ assert.match(written,/folder\\only\.txt$/);
+ assert.match(h.$('status').textContent,/已複製/);
+});

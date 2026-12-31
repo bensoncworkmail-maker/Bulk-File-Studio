@@ -150,7 +150,16 @@
    const action=locate=>runTask(()=>api.command('extra-file',{token:targetOnlyToken,relative:item.relative,locate}));
    file.title=item.relative;file.onclick=()=>action(false);window.zipGlyph(file,item.relative);cell.append(file);
    const locate=node('button','定位','btn btn-ghost'),copy=node('button','複製','btn btn-ghost');
-   locate.onclick=()=>action(true);copy.onclick=()=>navigator.clipboard.writeText(data.selected.target.replace(/[\\/]+$/,'')+(data.selected.target.includes('\\')?'\\':'/')+item.relative.replaceAll('/',data.selected.target.includes('\\')?'\\':'/'));
+   locate.onclick=()=>action(true);
+   copy.onclick=async()=>{
+    const target=data.selected.target,separator=target.includes('\\')?'\\':'/';
+    try{
+     await window.navigator.clipboard.writeText(target.replace(/[\\/]+$/,'')+separator+item.relative.replaceAll('/',separator));
+     if(!busy&&root.contains(copy))status('已複製目標檔案路徑。');
+    }catch{
+     if(!busy&&root.contains(copy))status('無法寫入剪貼簿，請重試。',true);
+    }
+   };
    tools.append(locate,copy);tr.append(cell,node('td',size(item.size)),tools);return tr;}));
   const only=root.querySelector('.zj-only span');
   if(only)only.textContent='目標獨有'+(targetOnly?.complete?'（'+targetOnly.total+'）':'');

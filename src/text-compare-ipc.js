@@ -356,7 +356,7 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
    if(bytes.length>maxBytes)throw Error('合併結果超過 8 MiB 上限。');
    decode(bytes);
    if(recheck)await recheck();
-   if(action==='copy'){clipboard.writeText(text);return {copied:true};}
+   if(action==='copy'){await clipboard.writeText(text);return {copied:true};}
    return await fileOperation(async()=>{
     if(before){
      const filename=outputPath(before.filename,root);

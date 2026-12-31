@@ -342,6 +342,7 @@ test('comparison is scoped, masks dynamic values and routes to the original sett
   assert.match(results.textContent,/目前 450.*預設 100000/);
   assert.doesNotMatch(results.textContent,/private-name/);
   assert.equal(h.$('settings-differences-count').textContent,'3');
+  assert.match(results.textContent,/已比較 [0-9]+ 個直接設定欄位.*專用表單.*視窗記憶.*未計入/);
   scope.value='current';
   await scope.dispatch('change');
   assert.equal(h.$('settings-differences-count').textContent,'1');

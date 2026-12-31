@@ -346,7 +346,7 @@ class FavoritesQuick {
         } else if (['copyName', 'copyPath', 'copyParent'].includes(op)) {
           const value =
             op === 'copyPath' ? row.path : op === 'copyParent' ? row.parent : row.label || basename(row.path);
-          this.copy(value);
+          await this.copy(value);
           return { message: op === 'copyName' ? '已複製名稱。' : '已複製路徑。' };
         } else this.visit(key, { op, id: row.id, path: row.path });
       } else if (op === 'main') this.visit(key);
@@ -354,7 +354,7 @@ class FavoritesQuick {
       else if (op === 'copy') {
         const paths = [...new Map(rows.map((r) => [r.pathKey, r.path])).values()];
         if (!paths.length) throw stale();
-        this.copy(paths.join('\r\n'));
+        await this.copy(paths.join('\r\n'));
         return { message: '已複製 ' + paths.length + ' 個路徑。' };
       } else {
         const count = M.counts(rows)[op];

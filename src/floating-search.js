@@ -29,7 +29,7 @@ class FloatingSearch{
    const field=item[key]?.[action.index];
    const text=key==='files'?field?.path:field?.copy===true?field.value:null;
    if(typeof text!=='string'||!text||text.length>4096)throw new Error('欄位不可複製或已移除');
-   this.copy(text);return {message:key==='files'?'已複製路徑。':'已複製欄位。'};
+   await this.copy(text);return {message:key==='files'?'已複製路徑。':'已複製欄位。'};
   }
   if(action==='visit'&&['record','sheet','favorite','tag'].includes(item.kind)){
    const requestId=this.settings().floatingSearchCloseOnVisit===true?crypto.randomUUID():null;
@@ -38,7 +38,7 @@ class FloatingSearch{
    if(requestId)this.visitRequest={id:requestId,current};
    return {message:'已要求主視窗開啟；若有未儲存內容，請先完成或取消編輯。'};
   }
-  if(action==='copy'&&['path','favorite'].includes(item.kind)){this.copy(item.path);return {message:'已複製路徑。'};}
+  if(action==='copy'&&['path','favorite'].includes(item.kind)){await this.copy(item.path);return {message:'已複製路徑。'};}
   if(!['open','show'].includes(action)||!['favorite','path'].includes(item.kind))throw new Error('此結果不支援這個操作');const id=item.kind==='favorite'?item.id:item.favoriteId;if(!id)throw new Error('文字位置須先連結收藏，才能開啟或定位');
   const favorite=this.favorites.get(id,true);if(favorite.path!==item.path)throw new Error('收藏位置已變更，請重新搜尋');await this.fileAction(action,favorite);return {message:action==='open'?'已開啟。':'已定位。'};
  }

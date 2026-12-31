@@ -8,7 +8,7 @@ async function openRecordWebsite({document,recordId,fieldId,shell,clipboard,acti
  const value=record.values[fieldId];
  const url=selected===undefined?web.normalize(value):web.links(value,{whole:field.type==='url'}).find(link=>link.text===selected)?.url;
  if(!url)throw new Error('網址已變更，請重新整理紀錄');
- if(action==='copy'){clipboard.writeText(url);return {copied:true};}
+ if(action==='copy'){await clipboard.writeText(url);return {copied:true};}
  await shell.openExternal(url);return {opened:true};
 }
 module.exports={openRecordWebsite};
