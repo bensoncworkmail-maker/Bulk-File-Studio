@@ -8,6 +8,13 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-31|v1.222.5|tool/ocr|DS31、DS36、DS55、DS56、DS58、DS59、DS60|重新辨識前確認取代校正文字，保留標題和處理中輸入。版面仍待遷移。|[v1.222.5 驗收](STABILIZATION_2225.md)|
+|2026-12-31|v1.222.5|tracking|DS14、DS43、DS45、DS46、DS59、DS60、DS64、DS65|超過 500 項可按排序分批選取並還原。每批獨立操作，沿用原有授權。|[v1.222.5 驗收](STABILIZATION_2225.md)|
+|2026-12-31|v1.222.5|draft-notes.html|DS19、DS20、DS59、DS64、DS79|草稿與便條衝突對齊異動行。達比對上限並排全文，保留三種處理方式。|[v1.222.5 驗收](STABILIZATION_2225.md)|
+|2026-12-31|v1.222.5|favorites|DS14、DS58、DS59、DS60|獨立面板等候單筆及整批複製完成。失敗可重試。|[v1.222.5 驗收](STABILIZATION_2225.md)|
+|2026-12-31|v1.222.5|search、floating-search.html、floating.html、floating-tool-panel.html、text-compare、zip-update-mode-compare|DS58、DS59、DS60|搜尋、浮動工具、文字比較及 ZIP 目標路徑等候剪貼簿完成。沿用既有提示及權限。|[v1.222.5 驗收](STABILIZATION_2225.md)|
+|2026-12-31|v1.222.5|settings-tab-home、settings-tab-appearance、settings-tab-workspace、settings-tab-text-compare、settings-tab-favorites、settings-tab-notes、settings-tab-planning、settings-tab-sharing、settings-tab-reminders、settings-tab-search、settings-tab-floating、settings-tab-stickers、settings-tab-snippets、settings-tab-shortcuts、settings-tab-prompt-builder、settings-tab-draft、settings-tab-system、settings-tab-data|DS15、DS55、DS60、DS65|各分類共用的差異查詢呈現實際比較欄位數和排除範圍，不列出敏感文字。|[v1.222.5 驗收](STABILIZATION_2225.md)|
+|2026-12-31|v1.222.5|info|DS20、DS45、DS65|更新沿革及指南，盤點章節數取自同一來源。|[v1.222.5 驗收](STABILIZATION_2225.md)|
 |2026-12-31|v1.222.4|log-sticker.html、draft-notes.html|DS14、DS19、DS20、DS55、DS56、DS60、DS65|剛釘選就取消時先等該便條編輯器就緒，再核對版本及儲存結果。重新釘選、逾時或視窗變更都停止舊要求。|[穩定性驗收](STABILIZATION_2224.md) · PR #202|
 |2026-12-31|v1.222.4|favorites|DS14、DS19、DS20、DS31、DS55、DS56、DS60、DS65|從剪貼簿匯入時，主視窗再確認快捷動作、標籤及操作模式。保留原有確認畫面、授權與 2 MB 上限。|[穩定性驗收](STABILIZATION_2224.md) · PR #202|
 |2026-12-31|v1.222.4|log-sticker.html、floating-capture.html、text-compare、prompt-builder、snippets、snippet-capture.html|DS14、DS19、DS20、DS31、DS55、DS56、DS60、DS65|修復右鍵複製圖片與非同步剪貼簿操作。匯入目標異動時停止舊請求，保留範本、提示詞與文字比較上限。|[穩定性驗收](STABILIZATION_2224.md) · PR #202|

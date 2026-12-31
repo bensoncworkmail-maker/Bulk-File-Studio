@@ -23,3 +23,9 @@ test('UNC open checks the path and share root and uses native shell without requ
  vm.runInNewContext(source,{module,exports:module.exports,process:{platform:'win32'},require:name=>name==='node:fs'?{lstatSync:value=>{seen.push(value);return {isSymbolicLink:()=>false,isFile:()=>value.endsWith('.pdf'),isDirectory:()=>!value.endsWith('.pdf'),dev:1n,ino:2n,birthtimeNs:3n};}}:name==='node:path'?path:name==='./offline-policy'?{assertLocalPath:()=>{throw new Error('UNC must use the scoped share policy');}}:name==='./intranet-path'?{withIntranetPaths:(paths,action)=>require('../src/intranet-path').withIntranetPaths(paths,action,async()=>[{address:'10.0.0.4'}])}:null});
  const target='\\\\FileServer\\Share\\Clients\\合約.pdf';await module.exports.openRecordLink({document:{sheets:[{id:'s'}],records:[{id:'r',sheetId:'s',fileLinks:[{favoriteId:null,path:target,type:'file'}]}]},favorites:{read:()=>({items:[]})},recordId:'r',index:0,action:'open',shell:{openPath:async value=>{opened.push(value);return '';}},clipboard:{}});assert.deepEqual(opened,[target]);assert.ok(seen.includes('\\\\FileServer\\Share\\'));
 });
+
+test('a location copy reports a rejected clipboard write without opening the file',async t=>{
+ const h=context(t);
+ await assert.rejects(openRecordLink({...h,action:'copy',clipboard:{writeText:async()=>{throw Error('clipboard busy');}}}),/clipboard busy/);
+ assert.deepEqual(h.opened,[]);
+});

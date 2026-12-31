@@ -116,6 +116,8 @@ async function run(win){
  test(await js("state.rem[0].body.length===4000&&doc.body.length>4000"),'independent reminder snapshot');
  await js("edit(d=>d.body='我的文字');clearTimeout(saveTimer);(async()=>{await api.save(doc.id,versionOf(doc),{title:doc.title,body:'便條同步'});await compareRemote(doc)})()");
  test(await js("doc.body==='我的文字'&&conflict.body==='便條同步'"),'DN05 dirty editor protected');
+ test(await js("document.querySelectorAll('#dc .pair > .stack > .diff').length===2"),'v1.222.5 conflict columns are siblings');
+ test(await js(String.raw`(()=>{const d=conflictColumns('甲\n乙\n丙','新增\n甲\n乙\n丙');return !d.left.includes('different')&&(d.right.match(/class="different"/g)||[]).length===1&&d.right.includes('新增')})()`),'v1.222.5 insertion leaves matching lines unmarked');
  await js("resolveNative('bothVersion')");
  test(await js("docText(doc)==='便條同步'&&doc.files.length===1&&docs().some(d=>d.body==='我的文字')&&!conflict"),'both revisions retained');
  await js("switchDraft("+JSON.stringify(first)+");flush()");

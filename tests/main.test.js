@@ -615,8 +615,16 @@ test('floating global search uses an outside owned panel, guards tokens and pres
 
 test('main search omits retired workspace group actions even if the caller requests them',t=>{const h=harness(t);h.handlers.get('notes-template')();const result=h.handlers.get('studio-search')(null,'客戶',{sources:['structure'],includeAreas:true});assert.ok(result.sections.some(section=>section.items.length));assert.ok(result.sections.flatMap(section=>section.items).every(item=>item.kind!=='area'));});
 
-test('new floating quick actions open catalog-backed menus, copy paths and route search/reminders without editing data',t=>{
- const h=harness(t),crypto=require('node:crypto'),file=path.join(h.dir,'contract.txt');fs.writeFileSync(file,'intact');const added=h.handlers.get('favorites-add')(null,[file]),favorite=h.handlers.get('favorites-list')().items[0];h.handlers.get('favorites-add-tags')(null,[favorite.id],['Legal']);const types=['open-tag-menu','copy-tag-paths','open-search','open-reminders'],actions=types.map(type=>({id:crypto.randomUUID(),type,label:type,tag:'Legal',query:''}));h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:actions});h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};h.windows[0].hide();assert.equal(h.rawHandlers.get('floating-quick-action')(event,actions[0].id).menu,true);assert.ok(h.popup().template.some(item=>item.toolTip===file));assert.equal(h.windows[0].visible,false);assert.equal(h.rawHandlers.get('floating-quick-action')(event,actions[1].id).copied,1);assert.equal(h.getCopied(),file);h.rawHandlers.get('floating-quick-action')(event,actions[2].id);assert.ok(h.windows.at(-1).url.endsWith('/floating-search.html'));assert.equal(h.windows[0].visible,false);h.rawHandlers.get('floating-quick-action')(event,actions[3].id);assert.ok(h.messages.some(([channel])=>channel==='record-reminders-open'));assert.equal(fs.readFileSync(file,'utf8'),'intact');h.handlers.get('favorites-manage-tag')(null,'Legal',null,1);assert.throws(()=>h.rawHandlers.get('floating-quick-action')(event,actions[0].id),/不存在/);
+test('new floating quick actions open catalog-backed menus, copy paths and route search/reminders without editing data',async t=>{
+ const h=harness(t),crypto=require('node:crypto'),file=path.join(h.dir,'contract.txt');fs.writeFileSync(file,'intact');const added=h.handlers.get('favorites-add')(null,[file]),favorite=h.handlers.get('favorites-list')().items[0];h.handlers.get('favorites-add-tags')(null,[favorite.id],['Legal']);const types=['open-tag-menu','copy-tag-paths','open-search','open-reminders'],actions=types.map(type=>({id:crypto.randomUUID(),type,label:type,tag:'Legal',query:''}));h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:actions});h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};h.windows[0].hide();assert.equal(h.rawHandlers.get('floating-quick-action')(event,actions[0].id).menu,true);assert.ok(h.popup().template.some(item=>item.toolTip===file));assert.equal(h.windows[0].visible,false);
+ const copyPaths=()=>h.rawHandlers.get('floating-quick-action')(event,actions[1].id);
+ const write=h.clipboard.writeText;
+ h.clipboard.writeText=async()=>{throw Error('clipboard busy');};
+ await assert.rejects(copyPaths(),/clipboard busy/);
+ h.clipboard.writeText=write;
+ assert.equal((await copyPaths()).copied,1);
+ assert.equal(h.getCopied(),file);
+ h.rawHandlers.get('floating-quick-action')(event,actions[2].id);assert.ok(h.windows.at(-1).url.endsWith('/floating-search.html'));assert.equal(h.windows[0].visible,false);h.rawHandlers.get('floating-quick-action')(event,actions[3].id);assert.ok(h.messages.some(([channel])=>channel==='record-reminders-open'));assert.equal(fs.readFileSync(file,'utf8'),'intact');h.handlers.get('favorites-manage-tag')(null,'Legal',null,1);assert.throws(()=>h.rawHandlers.get('floating-quick-action')(event,actions[0].id),/不存在/);
 });
 test('shared search criteria apply on the main and floating search and revoke old result actions on change',t=>{
  const h=harness(t),state=h.handlers.get('notes-template')(),[root,contacts]=state.document.sheets;const a=h.handlers.get('notes-record-save')(null,{sheetId:root.id,title:'ScopeMatch',values:{},notes:'',tags:[],favoriteIds:[],keepUnlinked:[]}).result.id;h.handlers.get('notes-record-save')(null,{sheetId:contacts.id,title:'Person',values:{[contacts.fields[0].id]:[a]},notes:'',tags:[],favoriteIds:[],keepUnlinked:[]});h.handlers.get('desktop-settings-set')(null,{globalSearchCriteria:{tableMode:'selected',sheetIds:[contacts.id],sources:['records']}});let r=h.handlers.get('studio-search')(null,'ScopeMatch',{includeRelated:true});assert.equal(r.sections.length,1);assert.ok(r.sections[0].items.every(item=>item.title==='Person'));h.handlers.get('floating-show')();const mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};configureQuickAction(h,'open-search',{query:'ScopeMatch'})(event);const panel=h.windows[2],pe={sender:panel.webContents,senderFrame:panel.webContents.mainFrame};r=h.rawHandlers.get('floating-search-run')(pe,'ScopeMatch',{});assert.ok(r.sections[0].items.every(item=>item.title==='Person'));h.handlers.get('desktop-settings-set')(null,{globalSearchCriteria:{sources:[]}});assert.equal(h.handlers.get('studio-search')(null,'ScopeMatch',{}).total,0);assert.throws(()=>h.handlers.get('desktop-settings-set')(null,{globalSearchCriteria:{modifiedFrom:'2026-11-03',modifiedTo:'2026-11-01'}}),/起日/);
@@ -2935,5 +2943,15 @@ test('sticker snapshot mode still permits full link copy but blocks all launches
   await invoke('path','copy');assert.equal(h.getCopied(),location);
  }finally{
   if(old===undefined)delete process.env.BFS_SNAPSHOT_ONLY;else process.env.BFS_SNAPSHOT_ONLY=old;
+ }
+});
+
+test('search, workspace and Everything IPC return asynchronous clipboard failures',async t=>{
+ const h=harness(t),sheet=h.handlers.get('notes-template')().document.sheets[0];
+ const row=h.handlers.get('notes-record-save')(null,{sheetId:sheet.id,title:'Receipt',notes:'item',tags:[],values:{},favoriteIds:[],keepUnlinked:[]}).document.records[0];
+ const query=h.handlers.get('everything-tracking-save')(null,{name:'Invoices',text:'invoice',type:'file',mode:'syntax',tags:[],enabled:true});
+ h.clipboard.writeText=async()=>{throw Error('clipboard busy');};
+ for(const [channel,value] of [['studio-search-copy','path'],['notes-copy',{kind:'table',ids:[row.id],sheetId:sheet.id}],['everything-copy-query',query.id],['everything-copy-expression',query]]){
+  await assert.rejects(h.handlers.get(channel)(null,value),/clipboard busy/,channel);
  }
 });

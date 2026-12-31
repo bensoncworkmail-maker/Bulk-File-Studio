@@ -10,6 +10,7 @@ test('website fields validate HTTP(S), survive package and Excel round trips, an
 test('website actions resolve saved record and field IDs, copy without opening and reject removed or invalid values',async()=>{
  const {doc,field,record}=website(),opened=[],copied=[],options={document:doc,recordId:record.id,fieldId:field.id,shell:{openExternal:async value=>opened.push(value)},clipboard:{writeText:value=>copied.push(value)}};
  await openRecordWebsite(options);await openRecordWebsite({...options,action:'copy'});assert.deepEqual(opened,[record.values[field.id]]);assert.deepEqual(copied,opened);
+ await assert.rejects(openRecordWebsite({...options,action:'copy',clipboard:{writeText:async()=>{throw Error('clipboard busy');}}}),/clipboard busy/);
  await assert.rejects(openRecordWebsite({...options,fieldId:crypto.randomUUID()}),/不可用|移除/);doc.records[0].deletedAt=new Date().toISOString();await assert.rejects(openRecordWebsite(options),/不可用/);doc.records[0].deletedAt=null;doc.records[0].values[field.id]='javascript:alert(1)';await assert.rejects(openRecordWebsite(options));assert.equal(opened.length,1);
 });
 test('mapped drive translation is case-insensitive, keeps suffixes and respects complete directory boundaries',()=>{

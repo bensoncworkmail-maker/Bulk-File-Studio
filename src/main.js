@@ -686,7 +686,7 @@ app.whenReady().then(() => {
   handle('studio-home',()=>{const warnings=[];let document={areas:[],sheets:[],records:[]},tools={views:[],pins:[]};try{document=notesStore().get().document;}catch(error){warnings.push('工作區讀取失敗：'+error.message);}try{tools=toolsStore().get();}catch(error){warnings.push('釘選／檢視讀取失敗：'+error.message);}let tracking={queries:[],engine:{}};try{const value=everythingTracking.list();tracking={engine:value.engine,queries:value.queries.map(({id,name,enabled,snapshot})=>({id,name,enabled,count:snapshot?.rows.length||0,checkedAt:snapshot?.checkedAt||null,error:snapshot?.error||''}))};}catch(error){warnings.push('追蹤搜尋讀取失敗：'+error.message);}return {...require('./home-model').snapshot({document,tools,favorites:favorites.read().items}),tracking,warnings};});
   handle('studio-search-floating',(event,query)=>openQuickSearch(event,query));
   handle('studio-search',(_,query,options,transient)=>searchLocalData(query,options,transient));
-  handle('studio-search-copy',(_,value)=>{clipboard.writeText(require('./notes-model').text(value,4096,'位置文字',true));});
+  handle('studio-search-copy',(_,value)=>clipboard.writeText(require('./notes-model').text(value,4096,'位置文字',true)));
   handle('notes-tools-get',()=>toolsStore().get());
   handle('notes-bookmarks',(_,options)=>require('./notes-tools-store').workspaceBookmarks(notesStore().get().document,toolsStore().get(),{inheritTags:options?.inheritTags!==false}));
   handle('notes-bookmark-set',(_,kind,id,enabled)=>{toolsStore().setBookmark(notesStore().get().document,kind,id,enabled);return toolsChanged();});
@@ -879,7 +879,7 @@ app.whenReady().then(() => {
       const resolve=target=>{const latest=configuredQuick(id);if(latest.type!=='everything-tracking'||JSON.stringify(latest)!==JSON.stringify(action))throw Error('快捷設定已變更，請重新開啟選單');if(latest.trackingId&&target!==latest.trackingId)throw Error('追蹤目標已變更');return target?everythingTracking.query(target):null;};
       const perform=async(kind,target)=>{
         const query=resolve(target);
-        if(kind==='copy'){if(!query)throw Error('請先指定追蹤搜尋');clipboard.writeText(require('./everything-query').searchExpression(query));return {copied:1,queryCopied:true};}
+        if(kind==='copy'){if(!query)throw Error('請先指定追蹤搜尋');await clipboard.writeText(require('./everything-query').searchExpression(query));return {copied:1,queryCopied:true};}
         if(kind==='refresh'){if(!query)throw Error('請先指定追蹤搜尋');const value=await everythingTracking.refresh(query.id),snapshot=value.queries.find(row=>row.id===query.id)?.snapshot;trackingChanged();if(JSON.stringify(resolve(query.id))!==JSON.stringify(query)||!snapshot)throw Error('追蹤條件已變更，請重新更新');if(snapshot.error)throw Error(snapshot.error);return {refreshed:snapshot?.rows.length||0};}
         focusMain();const targetWindow=win,payload={everything:query?.id||null};if(targetWindow.webContents.isLoadingMainFrame?.())targetWindow.webContents.once('did-finish-load',()=>send(targetWindow,'open-app-page',payload));else send(targetWindow,'open-app-page',payload);keepFloatingAfterQuick();return {opened:true};
       };
@@ -897,7 +897,11 @@ app.whenReady().then(() => {
       }
       return {...showTagMenu(action.tagKeys||action.tag,action.query,{menuItems:action.menuItems,anchor:owner?anchor:null}),menu:true};
     }
-    if(action.type==='copy-tag-paths'){const selected=(action.tagKeys?tagListMenu:tagMenu)(favorites.list(),action.tagKeys||action.tag,action.query,{});clipboard.writeText(favorites.recordedPaths(selected.ids).join('\r\n'));return {copied:selected.count};}
+    if(action.type==='copy-tag-paths'){
+      const selected=(action.tagKeys?tagListMenu:tagMenu)(favorites.list(),action.tagKeys||action.tag,action.query,{});
+      const paths=favorites.recordedPaths(selected.ids);
+      return Promise.resolve(clipboard.writeText(paths.join('\r\n'))).then(()=>({copied:paths.length}));
+    }
     if(action.type==='paste-snippet')return productivity.pasteSnippet(action.snippetId);
     if(action.type==='open-drafts')return openDrafts();
     if(action.type==='open-prompt-builder')return openPromptBuilder();
@@ -977,7 +981,7 @@ app.whenReady().then(() => {
   handle('notes-area-save',(_,input)=>notesChanged(notesStore().saveArea(input)));
   handle('notes-area-remove',(_,id,revision)=>notesChanged(notesStore().removeArea(id,revision)));
   handle('notes-record-duplicate',(_,id,version)=>notesChanged(notesStore().duplicateRecord(id,version)));
-  handle('notes-copy',(_,input)=>{const value=require('./notes-model').clipboardText(notesStore().get().document,input);if(Buffer.byteLength(value)>2*1024*1024)throw new Error('複製內容超過 2 MB，請改用資料包匯出');clipboard.writeText(value);});
+  handle('notes-copy',(_,input)=>{const value=require('./notes-model').clipboardText(notesStore().get().document,input);if(Buffer.byteLength(value)>2*1024*1024)throw new Error('複製內容超過 2 MB，請改用資料包匯出');return clipboard.writeText(value);});
   handle('notes-sheet-preview',(_,input)=>notesStore().sheetPreview(input));
   handle('notes-sheet-commit',(_,token,confirmRemoval)=>notesChanged(notesStore().sheetCommit(token,confirmRemoval)));
   handle('notes-sheet-save',(_,input)=>notesChanged(notesStore().saveSheet(input)));
@@ -1119,7 +1123,7 @@ app.whenReady().then(() => {
   handle('everything-choose',async(_,dropped)=>{if(process.platform!=='win32')throw new Error('Everything 整合僅適用於 Windows');const filepath=await openFileInput(dialog,win,{title:'選取官方 ES 命令列工具 es.exe（不是 Everything.exe）',filters:[{name:'ES 命令列工具',extensions:['exe']}],properties:['openFile']},dropped);if(!filepath)return {canceled:true};const value=everything.choose(filepath);everythingTracking.invalidate();trackingChanged();return value;});
   handle('everything-file-type-save',(_,input)=>{const value=everythingTracking.saveFileType(input);trackingChanged();return value;});
   handle('everything-file-type-remove',(_,name)=>{const value=everythingTracking.removeFileType(name);trackingChanged();return value;});
-  handle('everything-copy-query',(_,id)=>{clipboard.writeText(require('./everything-query').searchExpression(everythingTracking.query(id)));return {copied:1};});
+  handle('everything-copy-query',async(_,id)=>{await clipboard.writeText(require('./everything-query').searchExpression(everythingTracking.query(id)));return {copied:1};});
   handle('workflow-operation-cancel',()=>{if(!relocationJob)return {canceled:false};relocationJob.cancel();return {requested:true};});
   handle('everything-tracking-list',()=>everythingTracking.list());
   handle('everything-choose-folders',async(_,defaultPath)=>{
@@ -1133,7 +1137,7 @@ app.whenReady().then(() => {
     const {rows,truncated,skipped}=await everything.search(input,{publish:false,offset:0,pageSize:50});
     return {rows,truncated,skipped};
   });
-  handle('everything-copy-expression',(_,input)=>{clipboard.writeText(require('./everything-query').searchExpression(input));return {copied:1};});
+  handle('everything-copy-expression',async(_,input)=>{await clipboard.writeText(require('./everything-query').searchExpression(input));return {copied:1};});
   handle('everything-tracking-manage-tag',(_,input)=>{const result=everythingTracking.manageTag(input);trackingChanged();return result;});
   handle('everything-tracking-save',(_,input)=>{const value=everythingTracking.save(input);trackingChanged();return value;});
   handle('everything-tracking-remove',(_,id)=>{everythingTracking.remove(id);trackingChanged();return everythingTracking.list();});
@@ -1767,7 +1771,7 @@ app.whenReady().then(() => {
       const d=model.logDetail(doc,record,desktop.settings.searchDisplay);
       const field=[...d.fields,...d.preview].find(f=>f.id===pinned&&f.copy);
       if(!field)throw new Error('欄位不可複製或已移除');
-      clipboard.writeText(field.value);return;
+      return clipboard.writeText(field.value);
     }
     if(action==='edit'){
       if(!(toolsStore().get().logPins||[]).includes(id))throw new Error('紀錄已取消釘選');

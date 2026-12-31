@@ -72,11 +72,36 @@ function startConflict(v){
  if(!doc)return
  conflict={id:doc.id,body:remoteBody(v??(doc.body.replace(refsFor(doc),'')+'\n便條補充：明早出門前確認集合時間。'))};render(true);showConflict()
 }
+function conflictColumns(left,right){
+ // Bound the synchronous comparison and DOM size. Both versions remain available on fallback.
+ const plain=()=>({left:E(left),right:E(right),note:'內容較長或差異過多，並排顯示全文，未標示差異。'})
+ if(left.length+right.length>500000)return plain()
+ const a=left.split('\n'),b=right.split('\n')
+ if(a.length+b.length>10000)return plain()
+ const parts=Ink.diffArrays(a,b,{timeout:80,maxEditLength:1000})
+ if(!parts)return plain()
+ const cols=[[],[]]
+ function align(){
+  const shorter=cols[0].length<cols[1].length?cols[0]:cols[1]
+  while(cols[0].length!==cols[1].length)shorter.push('<div aria-hidden="true">　</div>')
+ }
+ for(const part of parts){
+  const changed=part.added||part.removed
+  if(!changed)align()
+  for(const value of part.value){
+   const line='<div'+(changed?' class="different"':'')+'>'+(E(value)||'　')+'</div>'
+   if(!part.added)cols[0].push(line)
+   if(!part.removed)cols[1].push(line)
+  }
+ }
+ align()
+ return {left:cols[0].join(''),right:cols[1].join(''),note:'標示內容為新增、刪除或修改的行。'}
+}
 function showConflict(){
  if(!conflict)return
- let a=doc.body.replace(refsFor(doc),'〔圖片〕').split('\n'),b=conflict.body.replace(refsFor(doc),'〔圖片〕').split('\n')
- let col=(name,rows,other)=>'<div class="stack tight"><strong>'+name+'</strong><div class="diff">'+rows.map((r,i)=>'<div class="'+(r===other[i]?'':'different')+'">'+(E(r)||'　')+'</div>').join('')+'</div>'
- dialog('草稿與便條有不同版本','<div class="stack">'+hint('兩邊都有修改，自動同步已暫停。選擇保留兩份可分開繼續編輯。','warn')+'<div class="pair">'+col('目前草稿',a,b)+col('桌面便條',b,a)+'</div><small>標示內容為不同的行。保留兩份時，現有內容存成副本，原草稿套用便條版本。</small></div>',B('localVersion','FileText','保留目前草稿')+B('remoteVersion','StickyNote','載入便條版本','outline')+primary('bothVersion','保留兩份','CopyPlus'),750,'GitCompare')
+ const diff=conflictColumns(doc.body.replace(refsFor(doc),'〔圖片〕'),conflict.body.replace(refsFor(doc),'〔圖片〕'))
+ const col=(name,content)=>'<div class="stack tight"><strong>'+name+'</strong><div class="diff">'+content+'</div></div>'
+ dialog('草稿與便條有不同版本','<div class="stack">'+hint('兩邊都有修改，自動同步已暫停。選擇保留兩份可分開繼續編輯。','warn')+'<div class="pair">'+col('目前草稿',diff.left)+col('桌面便條',diff.right)+'</div><small>'+diff.note+'保留兩份時，現有內容存成副本，原草稿套用便條版本。</small></div>',B('localVersion','FileText','保留目前草稿')+B('remoteVersion','StickyNote','載入便條版本','outline')+primary('bothVersion','保留兩份','CopyPlus'),750,'GitCompare')
 }
 function resolveConflict(choice){if(!conflict)return
  if(!scene)return resolveNative(choice)

@@ -61,7 +61,7 @@ async function openRecordLink({document,favorites,recordId,index,action,shell,cl
  const record=document.records.find(item=>item.id===recordId&&!item.deletedAt&&document.sheets.some(sheet=>sheet.id===item.sheetId&&!sheet.deletedAt));
  if(!record||!Number.isInteger(index)||index<0||index>=record.fileLinks.length||!['open','show','copy'].includes(action))throw new Error('檔案連結操作無效');
  const link=record.fileLinks[index],catalog=favorites.read().items,current=catalog.find(item=>item.id===link.favoriteId),filepath=current?.path||link.path;
- if(action==='copy'){clipboard.writeText(filepath);return;}
+ if(action==='copy'){await clipboard.writeText(filepath);return;}
  // Validate the selected host before inspecting a linked network favorite.
  const actual=await withIntranetPaths([locationPath(filepath)],()=>{if(current)favorites.get(current.id,true);return inspectLocation(filepath);});if(actual.type!==link.type)throw new Error('連結位置類型已變更，請重新連結');
  if(action==='show'){shell.showItemInFolder(actual.path);return;}

@@ -15,6 +15,8 @@ StyleModule.mount = (root, modules) => {
  if (state.rules.size !== before) state.sheet.replaceSync([...state.rules.values()].join('\n'))
 }
 export const notices = DRAFT_THIRD_PARTY
+// Use the same offline comparison library as the text comparison engine.
+export {diffArrays} from 'diff'
 import {Decoration,EditorView,keymap,lineNumbers,highlightActiveLine,highlightActiveLineGutter,drawSelection,highlightSpecialChars,highlightWhitespace} from '@codemirror/view'
 import {EditorState} from '@codemirror/state'
 import {StreamLanguage,bracketMatching,indentOnInput,syntaxHighlighting,HighlightStyle,foldGutter,foldKeymap,foldAll,unfoldAll,indentUnit,codeFolding,foldService} from '@codemirror/language'

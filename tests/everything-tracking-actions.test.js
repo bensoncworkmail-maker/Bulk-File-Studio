@@ -134,3 +134,18 @@ test('shared refresh and real favorites/action identity checks work together and
  ino=4n;await assert.rejects(h.run('copy',[0]),/已替換/);assert.equal(h.copy(),'report.pdf');
  snapshot=(await h.tracking.refresh(h.query.id)).queries[0].snapshot;assert.equal(snapshot.rows[0].identity.ino,'4');const refused=await h.run('favorite',[0]);assert.equal(refused.added,0);assert.match(refused.issues[0],/已收藏.*替換/);assert.equal(h.tracking.favorites.read().items[0].identity.ino,'3');
 });
+
+test('copy actions wait for the actual clipboard write and propagate failures',async()=>{
+ const row={path:'C:\\data\\a.txt',name:'a.txt'},tracking={selection:()=>({paths:[row.path],rows:[row],tags:[]})};
+ for(const action of ['copy','copy-names','copy-folders','copy-table']){
+  const write=Promise.withResolvers();
+  let settled=false;
+  const run=()=>trackingAction({tracking,action,input:{columns:['name']},clipboard:{writeText:()=>write.promise}});
+  const result=run().finally(()=>{settled=true;});
+  await new Promise(setImmediate);
+  assert.equal(settled,false,action);
+  write.resolve();
+  assert.deepEqual(await result,{copied:1});
+  await assert.rejects(trackingAction({tracking,action,input:{columns:['name']},clipboard:{writeText:async()=>{throw Error('clipboard busy');}}}),/clipboard busy/);
+ }
+});

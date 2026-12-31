@@ -161,14 +161,13 @@
         const info = document.createElement('strong');
         info.textContent = (local ? group.label : '全部設定') + ' · ' + total;
         root.append(info);
-        if (compare) {
-          const note = document.createElement('small');
-          note.textContent = partial
-            ? '桌面偏好尚未載入，目前只比較主視窗設定。'
-            : '比較可直接調整的欄位，不含專用表單、視窗記憶或待套用內容。';
-          root.append(note);
-        }
       } else description.textContent = total;
+      if (compare) {
+        const note = document.createElement('small');
+        note.textContent = (partial ? '桌面偏好尚未載入，目前只比較主視窗設定。' : '') +
+          '已比較 ' + values.size + ' 個直接設定欄位。快捷動作等專用表單、視窗記憶及待套用內容未計入。';
+        root.append(note);
+      }
       for (const item of results) {
         const button = document.createElement('button'),
           name = document.createElement('strong'),

@@ -2,6 +2,8 @@
 (() => {
  const $=id=>document.getElementById(id),api=window.everythingAPI,view=window.everythingTrackingView,columns=window.everythingResultColumns,views=window.everythingViewSettings;
  const tableSelection=window.tableSelection;
+ const batchLimit=500;
+ let batch=null;
  let updatingView=false,iconState,pendingLoad=false,tagEditing=null,recycling=0;
  const resultFilters=new Map();
  const resultFilter=()=>resultFilters.get(currentId)||'';
@@ -66,6 +68,7 @@
  function updateView(patch,controlsOnly=false){updatingView=true;try{window.settingsUI?.update?.(patch);}finally{updatingView=false;}controlsOnly?renderControls():render();}
  function changeSort(key,direction){if(!currentId||blocked())return;layout?.resetPage();const states=window.settingsUI?.get().everythingSortStates||{},remembered=rememberedSort(),active=sorting();if(direction===undefined&&active.key===key&&remembered.key!==key)direction=active.direction==='asc'?'desc':'asc';updateView({everythingSortStates:{...states,[currentId]:views.select(remembered,key,direction)}});}
  function restoreSelection(){
+  batch=null;
   const paths=new Set((window.settingsUI?.get().everythingSelections?.[currentId]||[]).map(views.pathKey));
   selected=new Set(ordered().filter(({item})=>paths.has(views.pathKey(item.path))).map(({index})=>index));
   anchor=null;
@@ -92,7 +95,8 @@
   }
   paintSelection();
  }
- function paintSelection(){
+ function paintSelection(keepBatch=false){
+  if(!keepBatch)batch=null;
   for(const row of $('everything-tracking-body').querySelectorAll('tr[data-index]')){
    const checked=selected.has(Number(row.getAttribute('data-index')));row.classList.toggle('selected',checked);row.setAttribute('aria-selected',String(checked));row.querySelector('input').checked=checked;
   }
@@ -150,8 +154,9 @@
   const expanded=window.settingsUI?.get().everythingToolsExpanded!==false,toggle=$('everything-tracking-toggle-tools'),tools=$('everything-tracking-tools');
   if(!expanded&&tools.contains(document.activeElement))toggle.focus();tools.hidden=!expanded;toggle.setAttribute('aria-expanded',String(expanded));toggle.textContent=expanded?'▾ 收合操作工具':'▸ 展開操作工具';
   const summary=$('everything-tracking-update-summary');summary.hidden=expanded;summary.textContent=!query?'尚無追蹤搜尋':!query.enabled?'追蹤已暫停':!ready()?'Everything 未就緒':!data.refreshSeconds?'定時更新已關閉':selected.size?'定時更新暫停（已選取結果）':'定時更新：'+({60:'每分鐘',300:'每 5 分鐘',900:'每 15 分鐘'}[data.refreshSeconds]||data.refreshSeconds+' 秒');
-  layout?.sync({data,query,selected,ready:ready(),locked,busy,loading,tag,rows,expanded,sort:sorting()});
-  $('everything-tracking-selected').textContent='已選 '+selected.size+' 項';
+  const batches=batchOptions(rows);
+  layout?.sync({data,query,selected,batches,ready:ready(),locked,busy,loading,tag,rows,expanded,sort:sorting()});
+  $('everything-tracking-selected').textContent='已選 '+selected.size+' 項'+(selected.size>batchLimit?' · 每批最多 '+batchLimit+' 項':'');
  }
  function render(){
   if(!callbacks)return;if(renaming?.mode==='inline'){renderControls();return;}
@@ -276,6 +281,7 @@
    {label:'複製完整路徑 · Ctrl+C',run:()=>action('copy')},{label:'複製檔名 · Ctrl+Shift+C',run:()=>action('copy-names')},{label:'複製所在資料夾',run:()=>action('copy-folders')},{label:'複製所選表格（可貼到試算表）',run:()=>action('copy-table')},
    {label:'重新命名… · F2',disabled:!one,run:renameItem},{label:'批次改名…',run:()=>action('rename')},{label:'批次搬移… · Ctrl+Shift+M',run:()=>action('move')},{label:'保留為一般收藏',run:()=>action('favorite')},{label:'移至資源回收筒… · Delete',run:()=>action('trash')},
    {label:'全選結果 · Ctrl+A',run:()=>selectResults('all')},{label:'取消選取 · Esc',run:()=>selectResults('none')},{label:'複製搜尋條件',run:copyQuery},{label:'編輯搜尋／標籤',run:()=>editor(current())}];
+  items.push(...batchOptions(ordered()));
   if(layout){
    items.push({label:'反向選取 · Ctrl+Shift+A',run:()=>selectResults('invert')});
    for(const item of items){
@@ -305,6 +311,33 @@
   for(const {index} of entries)if(checked)selected.add(index);else selected.delete(index);
   anchor=null;paintSelection();
  }
+ // A batch only changes the selection. Every file operation still needs a new user action.
+ function batchOptions(rows){
+  if(!batch&&selected.size<=batchLimit)return [];
+  const query=current(),token=query?.snapshot?.token;
+  if(!token)return [];
+  if(batch&&(batch.token!==token||batch.id!==query.id))batch=null;
+  const original=batch?.indices??rows.filter(row=>selected.has(row.index)).map(row=>row.index);
+  if(original.length<=batchLimit)return [];
+  const offset=batch?.offset??-batchLimit,options=[],before=selected,previous=batch;
+  function choose(start){
+   if(blocked()||before!==selected||previous!==batch||currentId!==query.id||current()?.snapshot?.token!==token)return;
+   const scope=ordered().filter(row=>previous?previous.all.has(row.index):selected.has(row.index));
+   if(scope.length!==original.length||scope.some((row,i)=>row.index!==original[i])){
+    batch=null;renderControls();callbacks.showToast('結果或排序已變更，請重新選取。');return;
+   }
+   batch=start<0?null:{id:query.id,token,indices:original,all:previous?.all??new Set(original),offset:start};
+   selected=new Set(start<0?original:original.slice(start,start+batchLimit));
+   anchor=null;paintSelection(true);
+   if(batch)layout?.reveal(original[start],ordered());
+   $('everything-tracking-results').focus();
+  }
+  const next=offset+batchLimit;
+  if(next<original.length)options.push({label:'選取第 '+(next/batchLimit+1)+' 批（'+Math.min(batchLimit,original.length-next)+' 項）',run:()=>choose(next)});
+  if(offset>0)options.push({label:'選取上一批',run:()=>choose(offset-batchLimit)});
+  if(batch)options.push({label:'還原原本選取（'+original.length+' 項）',run:()=>choose(-1)});
+  return options;
+ }
  function selectResults(kind){
   if(blocked())return;
   selected=new Set(ordered().map(({index})=>index).filter(i=>kind==='all'||kind==='invert'&&!selected.has(i)));
@@ -313,7 +346,7 @@
  }
  async function action(kind,indices=[...selected]){
   const query=current();if(!query?.snapshot||blocked()||!indices.length)return;
-  if(indices.length>500){callbacks.showToast('已選 '+indices.length+' 項。單次操作最多 500 項，請分批處理。');return;}
+  if(indices.length>batchLimit){callbacks.showToast('已選 '+indices.length+' 項。單次操作最多 '+batchLimit+' 項，請先用「選取第 1 批」分批處理。');return;}
   if(kind==='copy-table'){const wanted=new Set(indices);indices=ordered().filter(entry=>wanted.has(entry.index)).map(entry=>entry.index);}
   busy=true;if(kind==='trash')recycling=indices.length;render();
   try{const result=await api.trackingAction(query.id,query.snapshot.token,indices,kind,kind==='copy-table'?{columns:shownColumns(),sizeUnit:sizeUnit()}:undefined);

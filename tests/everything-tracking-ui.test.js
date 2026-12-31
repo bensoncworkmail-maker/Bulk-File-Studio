@@ -562,3 +562,44 @@ test('editor previews without saving, copies the complete expression and discard
  await h.$('everything-rule-copy').dispatch('click');await flush();assert.equal(copied.text,'dm:today');
  await h.$('everything-rule-cancel').dispatch('click');assert.equal(h.service.list().queries[0].text,before);
 });
+
+test('batch selection keeps the sorted snapshot, never runs a command and invalidates stale choices',async t=>{
+ const h=fixture(t);await flush();
+ const ui=h.window.everythingTrackingUI,menu=[];
+ h.window.favoritesUI={showMenu:(_,items)=>menu.push(items)};
+ const rows=Array.from({length:503},(_,i)=>({type:'file',name:(503-i)+'.txt',path:'/temp/'+(503-i)+'.txt'}));
+ let token='first';
+ h.api.trackingList=async()=>{
+  const data=h.service.list();
+  data.queries[0].snapshot={token,rows,skipped:0,truncated:false};
+  return data;
+ };
+ const items=async()=>{
+  await h.$('everything-tracking-selected-menu').dispatch('click',{preventDefault(){}});
+  return menu.at(-1);
+ };
+ const choice=async re=>(await items()).find(item=>re.test(item.label)).run;
+ h.changed();await flush();
+ await h.$('everything-tracking-select-all').dispatch('click');
+ assert.equal(ui.selection().indices.length,503);
+ await h.$('everything-tracking-copy').dispatch('click');
+ assert.match(h.toasts.at(-1),/500.*第 1 批/);
+ (await choice(/選取第 1 批/))();
+ assert.equal(ui.selection().indices.length,500);
+ assert.equal(ui.selection().indices[0],502);
+ (await choice(/選取第 2 批/))();
+ assert.deepEqual([...ui.selection().indices],[2,1,0]);
+ (await choice(/選取上一批/))();
+ (await choice(/還原原本選取/))();
+ assert.equal(ui.selection().indices.length,503);
+ const stale=await choice(/選取第 1 批/);
+ token='second';h.changed();await flush();
+ // Existing preferences restore at most 500 paths. A stale menu may never change that selection.
+ const restored=[...ui.selection().indices];
+ assert.equal(restored.length,500);
+ await h.$('everything-tracking-select-none').dispatch('click');
+ stale();
+ assert.equal(ui.selection().token,'second');
+ assert.deepEqual([...ui.selection().indices],[]);
+ assert.deepEqual(h.actions,[]);
+});

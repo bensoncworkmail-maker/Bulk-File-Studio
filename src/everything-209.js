@@ -143,7 +143,7 @@ function validateTree(n){
   }
   function context(e,items){
    const groups=[['複製',/^複製(?!搜尋|完整路徑)/],['傳送至',/^(釘選|帶入)/],
-    ['批次操作',/^批次/],['選取',/^(全選|反向|取消)/],['追蹤搜尋',/^(編輯搜尋|複製搜尋)/]];
+    ['批次操作',/^批次/],['選取',/^(全選|反向|取消|選取第|選取上一批|還原原本選取)/],['追蹤搜尋',/^(編輯搜尋|複製搜尋)/]];
    menu(e,window.favoritesUI.groupActions(items,groups));
   }
   function types(){
@@ -217,6 +217,10 @@ function validateTree(n){
    all.type='checkbox';all.checked=checked>0&&checked===visible.length;all.indeterminate=checked>0&&!all.checked;all.disabled=locked||!rows.length;
    all.onchange=()=>c.selectPage(visible,all.checked);
    strip.replaceChildren(el('label','',all,n?'已選 '+n+' 項':'選取本頁'));
+   if(state.batches?.length){
+    const first=state.batches[0],choose=label(first.label,first.run,'link');
+    choose.disabled=locked;strip.append(choose);
+   }
    if(all.checked&&n<rows.length)strip.append(label('全選符合的 '+rows.length+' 項',()=>c.selectResults('all'),'link'));
    const suffix=kinds.get(query?.id)||[];
    for(const v of suffix)strip.append(label(v,()=>setKind(suffix.filter(k=>k!==v)),'link','x'));

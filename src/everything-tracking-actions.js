@@ -33,13 +33,13 @@ async function trackingAction({tracking,id,token,indices,action,input,favorites,
   const cell=value=>{const text=String(value).replace(/[\t\r\n\u0000-\u001f]/g,' ');return /^\s*[=+@-]/.test(text)?"'"+text:text;};
   const text=[keys.map(key=>columns.COLUMNS[key].label),...rows.map(row=>keys.map(key=>columns.display(row,key,{sizeUnit:input?.sizeUnit})))].map(row=>row.map(cell).join('\t')).join('\r\n');
   if(Buffer.byteLength(text,'utf8')>2*1024*1024)throw Error('複製內容過大，請減少選取項目或欄位');
-  clipboard.writeText(text);return {copied:rows.length};
+  await clipboard.writeText(text);return {copied:rows.length};
  }
  if(action==='favorite'){const result=favorites.addPaths(paths,tags);notifyFavorites();return result;}
  if(['copy','copy-names','copy-folders'].includes(action)){
   const values=action==='copy-names'?paths.map(value=>pathAPI(value).basename(value)):action==='copy-folders'?paths.map(parentPath):paths;
   const seen=new Set(),unique=action==='copy-folders'?values.filter(value=>{const key=pathAPI(value)===path.win32?path.win32.normalize(value).toLowerCase():path.normalize(value);if(seen.has(key))return false;seen.add(key);return true;}):values;
-  clipboard.writeText(unique.join('\n'));return {copied:unique.length};
+  await clipboard.writeText(unique.join('\n'));return {copied:unique.length};
  }
  if(action==='rename'){
   for(const value of paths)if(require('./favorites-store').inspectPath(value).type!=='file')throw Error('批次改名只接受檔案；請取消選取資料夾，或改用批次搬移');

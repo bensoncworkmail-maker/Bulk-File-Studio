@@ -5,6 +5,8 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 原始基準 · v1.207.5 · 2026-12-22 · bb5436645f
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
+[v1.222.5 驗收](STABILIZATION_2225.md) · 重試 OCR 與剪貼簿失敗、不同位置插入一行、超過 500 項手動分批、設定差異計數。原生 OCR 語言與實機 DPI 需另驗。
+
 [v1.222.4 Stabilization](STABILIZATION_2224.md) · 核對右鍵、單張與整批取消、主視窗關閉及退出後的資料庫和釘選。另測跨段格式與字數邊界、框選提示、鍵盤焦點、24 張密集貼圖及第 25 張拒絕。
 
 [設定盤點與分類](SETTINGS_AUDIT.md) · 確認設定鍵、選項、範圍、差異比較、中文輸入與重設範圍。以隔離資料核對三種顯示介面、原有版面記憶、個人範本、動作和排程。

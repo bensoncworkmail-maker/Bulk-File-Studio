@@ -402,3 +402,16 @@ test('C+ direct pin is gated by the source and removal hands off only the select
   assert.deepEqual(calls, [['elearning', { op: 'remove', id: 'model', path: records[1].path }]]);
   assert.deepEqual(store.items, records);
 });
+
+test('failed panel copies retain the open session and allow a retry', async (t) => {
+  const {service, act} = setup(t);
+  const session = service.session;
+  service.copy = async () => { throw Error('clipboard busy'); };
+  for (const op of ['copyName', 'copyPath', 'copyParent', 'copy']) {
+    await assert.rejects(act(op, {id:'model'}), /clipboard busy/);
+    assert.equal(service.session, session);
+    assert.equal(session.busy, false);
+  }
+  service.copy = async () => {};
+  assert.match((await act('copyPath', {id:'model'})).message, /已複製/);
+});
