@@ -1260,6 +1260,9 @@
         </div>
         <div class="settings-layout">
           <aside class="settings-categories">
+            <button type="button" id="settings-differences" class="sc-plain" aria-controls="settings-query-results" aria-pressed="false" title="比較可直接調整的欄位與出廠預設值，不含專用表單、工具內的偏好及視窗記憶" hidden>
+              與預設值不同 <span id="settings-differences-count"></span>
+            </button>
             <nav class="settings-tabs" role="tablist" aria-label="設定分類" aria-orientation="vertical">
               <button id="settings-tab-home" class="btn btn-ghost" role="tab" aria-controls="settings-panel-home" aria-selected="false" tabindex="-1">
                 <span class="settings-category-icon" aria-hidden="true">⌂</span>
@@ -1449,6 +1452,8 @@
                       <option value="dark">☾ 深色</option><option value="graphite">石墨交易風格</option>
                     </select>
                   </label>
+                  <label class="field"><span>文字與浮動工具介面</span><select id="settings-tool-design"><option value="legacy">舊版</option><option value="v2211">v1.221.1</option><option value="improved" selected>改善版</option></select></label>
+                  <p class="rule-hint">同步切換桌面便條、提示詞、文字片段及浮動工具列的外觀。內容與快捷鍵不變。</p>
                   <label class="field">
                     <span>字體大小</span>
                     <select id="font-size-select">
@@ -1686,14 +1691,6 @@
                     <span>精簡工作區（摘要、目前紀錄與工具列）</span>
                   </label>
                   <label class="field">
-                    <span>卡片大小</span>
-                    <select id="settings-notes-card-size">
-                      <option value="small">小</option>
-                      <option value="medium">中</option>
-                      <option value="large">大</option>
-                    </select>
-                  </label>
-                  <label class="field">
                     <span>主表側欄寬度 <output id="settings-notes-panel-width-value">220 px</output></span>
                     <input id="settings-notes-panel-width" type="range" min="160" max="480" value="220">
                   </label>
@@ -1702,11 +1699,6 @@
                     <span>紀錄總覽寬度（也可拖曳總覽左緣） <output id="settings-notes-detail-width-value">400 px</output></span>
                     <input id="settings-notes-detail-width" type="range" min="280" max="680" value="400">
                   </label>
-                  <label class="check-row"><input id="settings-notes-favorite-tag-links" type="checkbox"><span>顯示工作區的收藏標籤連結</span></label>
-                  <label class="check-row"><input id="settings-notes-file-link-buttons" type="checkbox"><span>在紀錄總覽顯示檔案「開啟」與「定位」按鈕</span></label>
-                  <label class="check-row"><input id="settings-notes-detail-copy" type="checkbox"><span>顯示紀錄總覽的剪貼簿操作（欄位、筆記、總覽、CSV、網址與路徑）</span></label>
-                  <label class="check-row"><input id="settings-notes-title-copy" type="checkbox"><span>另外顯示標題旁的複製圖示</span></label>
-                  <label class="field"><span>紀錄總覽筆記預覽行數（0 為完整顯示）</span><input id="settings-notes-preview-lines" type="number" min="0" max="20" step="1"></label>
                   <label class="field">
                     <span>最小列高 <output id="settings-notes-row-height-value">36 px</output></span>
                     <input id="settings-notes-row-height" type="range" min="28" max="64" value="36">
@@ -1727,6 +1719,14 @@
                 </section>
                 <section class="settings-card">
                   <h2>卡片顯示內容</h2><p class="rule-hint">這裡設定全域預設值。個別表格指定的排列與寬度優先，可在該表格的卡片設定改回全域預設。</p><label class="field"><span>主表與明細卡片寬度</span><select id="settings-notes-card-width-mode"><option value="auto">自動排列（依筆數與可用寬度）</option><option value="fixed">固定寬度</option><option value="title">隨標題調整（有上限）</option><option value="uniform">整齊等寬</option></select></label><label class="field"><span>主表與明細卡片寬度（自動排列不套用，240–720 px）</span><input id="settings-notes-card-max-width" type="number" min="240" max="720" value="420"></label>
+                  <label class="field">
+                    <span>卡片大小</span>
+                    <select id="settings-notes-card-size">
+                      <option value="small">小</option>
+                      <option value="medium">中</option>
+                      <option value="large">大</option>
+                    </select>
+                  </label>
                   <label class="field">
                     <span>卡片高度（px；0 為自動）</span>
                     <input id="settings-notes-card-height" type="number" min="0" max="600" step="1" value="0">
@@ -1846,6 +1846,11 @@
                 </section>
                 <section class="settings-card">
                   <h2>顯示項目</h2>
+                  <label class="check-row"><input id="settings-notes-favorite-tag-links" type="checkbox"><span>顯示工作區的收藏標籤連結</span></label>
+                  <label class="check-row"><input id="settings-notes-file-link-buttons" type="checkbox"><span>在紀錄總覽顯示檔案「開啟」與「定位」按鈕</span></label>
+                  <label class="check-row"><input id="settings-notes-detail-copy" type="checkbox"><span>顯示紀錄總覽的剪貼簿操作（欄位、筆記、總覽、CSV、網址與路徑）</span></label>
+                  <label class="check-row"><input id="settings-notes-title-copy" type="checkbox"><span>另外顯示標題旁的複製圖示</span></label>
+                  <label class="field"><span>紀錄總覽筆記預覽行數（0 為完整顯示）</span><input id="settings-notes-preview-lines" type="number" min="0" max="20" step="1"></label>
                   <label class="check-row">
                     <input id="settings-notes-quick" type="checkbox" checked>
                     <span>顯示「複製與匯出」選單</span>
@@ -2005,8 +2010,14 @@
                     <button id="btn-settings-floating" type="button" class="btn btn-primary">顯示浮動工具</button>
                     <button type="button" class="btn btn-ghost" data-open-shortcuts>設定快捷鍵</button>
                   </div>
+                  <label class="field"><span>文字與浮動工具介面</span><select id="floating-design" data-design-select><option value="legacy">舊版</option><option value="v2211">v1.221.1</option><option value="improved" selected>改善版</option></select></label>
+                  <p class="rule-hint">與「外觀與版面」共用，三種介面可隨時切換。</p>
                   <label class="field"><span>工具列寬度模式（改善版）</span><select id="settings-floating-width-mode"><option value="auto">自動適應內容</option><option value="fixed">固定寬度</option></select></label>
                   <label class="field"><span>工具列寬度（80–800 px）</span><input id="settings-floating-collapsed-width" type="number" min="80" max="800" step="1"></label>
+                  <label class="field"><span>更多按鈕（改善版）</span><select id="settings-floating-more-mode"><option value="smart">智能顯示</option><option value="always">永遠顯示</option><option value="hidden">隱藏（右鍵開啟選單）</option></select></label>
+                  <label class="field"><span>按鈕間距（改善版）</span><select id="settings-floating-spacing"><option value="normal">標準</option><option value="compact">精簡</option></select></label>
+                  <p class="rule-hint">右鍵或 Shift + F10 可開啟完整選單。拖曳上、下空白處移動工具列，拖曳左右邊緣會改用固定寬度。</p>
+                  <label class="field"><span>工具列寬度不足時</span><select id="settings-floating-overflow"><option value="fit">收進更多工具</option><option value="scroll">水平捲動（極窄時收進更多）</option></select></label>
                   <label class="check-row"><input id="settings-floating-top-auto-hide" type="checkbox">拖到螢幕頂端後自動收合，移入頂端可展開</label>
                   <label class="check-row"><input id="settings-floating-show-focus-button" type="checkbox" checked>顯示專注模式按鈕</label>
                   <p class="rule-hint">拖曳空白處移動，拖曳左右邊緣調整寬度。可用滑鼠滾輪瀏覽快捷按鈕，或用右鍵選單調整浮動工具，按 Esc 隱藏。</p>
@@ -2021,12 +2032,6 @@
                 </section>
                 <section class="settings-card"><h2>浮動快捷動作</h2><label class="check-row"><input id="settings-floating-quick-enabled" type="checkbox"><span>顯示自訂快捷按鈕</span></label>
                   <p class="rule-hint">在下方新增要顯示的快捷按鈕，例如全域搜尋、草稿筆記、桌面便條或新增主檔。每列的勾選只控制按鈕顯示，已設定的全域快捷鍵仍可使用。最多可設定 12 項。</p>
-                  <label class="field"><span>文字與浮動工具介面</span><select id="settings-tool-design"><option value="legacy">舊版</option><option value="v2211">v1.221.1</option><option value="improved" selected>改善版</option></select></label>
-                  <p class="rule-hint">同步切換桌面便條、提示詞、文字片段及浮動工具列的外觀。內容與快捷鍵不變。</p>
-                  <label class="field"><span>更多按鈕（改善版）</span><select id="settings-floating-more-mode"><option value="smart">智能顯示</option><option value="always">永遠顯示</option><option value="hidden">隱藏（右鍵開啟選單）</option></select></label>
-                  <label class="field"><span>按鈕間距（改善版）</span><select id="settings-floating-spacing"><option value="normal">標準</option><option value="compact">精簡</option></select></label>
-                  <p class="rule-hint">右鍵或 Shift + F10 可開啟完整選單。拖曳上、下空白處移動工具列，拖曳左右邊緣會改用固定寬度。</p>
-                  <label class="field"><span>工具列寬度不足時</span><select id="settings-floating-overflow"><option value="fit">收進更多工具</option><option value="scroll">水平捲動（極窄時收進更多）</option></select></label>
                   <label class="field"><span>新增與匯入快捷動作的開啟位置</span><select id="settings-floating-quick-mode"><option value="popup">浮動工具旁的獨立彈出表單</option><option value="main">主視窗</option></select></label><label class="check-row"><input id="settings-capture-keep-values" type="checkbox"><span>快捷表單連續新增時，預設保留欄位與標籤（名稱與筆記清空）</span></label>
                   <label class="check-row"><input id="settings-floating-keep-quick" type="checkbox"><span>快捷動作轉到主視窗後，保留浮動工具（已置頂時一律保留）</span></label>
                   <p class="rule-hint">「開啟指定表格」仍使用主視窗；獨立表單不會叫出主視窗，離開焦點也保留未完成輸入。</p>
@@ -3224,9 +3229,13 @@
           <button id="home-custom-save" class="btn btn-primary" data-hm-icon="check">套用</button></footer>
       </div>
     </dialog>
-    <dialog id="settings-reset-dialog" class="modal" aria-labelledby="settings-reset-title">
+    <dialog id="settings-reset-dialog" class="modal" aria-labelledby="settings-reset-title" aria-describedby="settings-reset-description">
       <h2 id="settings-reset-title">還原偏好設定？</h2>
       <p id="settings-reset-description">還原應用程式與浮動工具偏好；保留收藏、工作區資料、範本、視窗位置及系統整合。收藏快捷鍵使用獨立的還原按鈕。</p>
+      <fieldset id="settings-reset-optional" hidden>
+        <legend>預設保留，勾選才會還原</legend>
+        <div id="settings-reset-options"></div>
+      </fieldset>
       <div class="modal-buttons">
         <button id="btn-settings-reset-cancel" class="btn btn-secondary" autofocus>取消</button>
         <button id="btn-settings-reset-confirm" class="btn btn-primary">還原設定</button>

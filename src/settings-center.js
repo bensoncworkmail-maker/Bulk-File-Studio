@@ -95,14 +95,7 @@
     box.querySelector('button:enabled')?.focus();
     window.addEventListener('resize', closer);
   }
-  const sections = [
-    ['一般', 'appearance', 'home', 'system'],
-    ['工作區與檔案', 'notes', 'favorites', 'search', 'workspace', 'text-compare'],
-    ['快捷操作', 'shortcuts', 'floating', 'stickers'],
-    ['日曆與提醒', 'planning', 'reminders'],
-    ['文字工具', 'snippets', 'draft', 'prompt-builder'],
-    ['資料管理', 'sharing', 'data'],
-  ];
+  const { sections, labels } = window.studioSettingsCatalog;
   const icons = {
     data: 'db',
     sharing: 'share',
@@ -123,29 +116,19 @@
     floating: 'float',
     stickers: 'book',
   };
-  const labels = {
-    appearance: ['介面樣式', '導覽列與更多', '視窗版面', '外觀與閱讀'],
-    notes: ['文件預覽', '鍵盤操作', '工作區版面', '卡片顯示', '搜尋', '紀錄操作', '顯示項目'],
-    search: ['浮動搜尋', '條件與日期', '表格快捷', '面板預設', '搜尋來源', '關聯與比對'],
-    workspace: ['ZIP 工具', '改名校驗', '工作區與清單', '重新命名'],
-    floating: ['工具列', '視窗行為', '快捷動作', '拖放', '獨立視窗'],
-    planning: ['日曆／看板', '紀錄瀏覽'],
-    stickers: ['管理便條', '外觀與釘選來源'],
-    'prompt-builder': ['全域快捷鍵', '快捷面板尺寸'],
-  };
   const related = {
     home: ['appearance', 'system'],
     appearance: ['home', 'floating'],
-    workspace: ['favorites', 'data'],
+    workspace: ['text-compare', 'favorites', 'data'],
     notes: ['search', 'sharing', 'planning'],
-    search: ['notes', 'floating'],
-    system: ['floating', 'shortcuts'],
+    search: ['notes', 'floating', ['system', 'settings-everything-enabled'], ['favorites', 'settings-everything-size-unit']],
+    system: ['floating', 'shortcuts', ['favorites', 'settings-everything-size-unit']],
     sharing: ['data', 'notes'],
-    favorites: ['search', 'system'],
+    favorites: [['floating', 'settings-floating-quick-enabled'], 'shortcuts', ['system', 'settings-everything-enabled']],
     planning: ['reminders', 'notes'],
     reminders: ['planning', 'system'],
     snippets: ['shortcuts', 'floating'],
-    floating: ['shortcuts', 'search'],
+    floating: [['favorites', 'favorite-panels-manage', '收藏快速面板'], 'shortcuts', 'search'],
     stickers: ['floating', 'draft'],
     shortcuts: ['floating', 'prompt-builder', 'snippets'],
     draft: ['stickers', 'shortcuts'],
@@ -813,8 +796,16 @@
       // Rebuild hidden links too, so expanding after a category change shows the right destinations.
       if (hasSummary) {
         links.replaceChildren(el('h3', '', '相關設定'));
-        for (const id of related[current] || ['appearance', 'shortcuts'])
-          links.append(btn(meta(id).label, icons[id], () => goto(id), 'sc-plain'));
+        for (const link of related[current] || ['appearance', 'shortcuts']) {
+          const [id, target, label] = Array.isArray(link) ? link : [link];
+          const card = target && $(target)?.closest('.settings-card');
+          const index = card ? cards.get(id).indexOf(card) : 0;
+          const name = label || card?.querySelector('h2')?.textContent || meta(id).label;
+          links.append(btn(name, icons[id], () => {
+            goto(id, index);
+            if (!isBusy()) tabs.children[index]?.focus();
+          }, 'sc-plain'));
+        }
       }
       schedule();
       if (backup) window.settingsBackups?.activate();
@@ -822,8 +813,9 @@
       if (card === sharing && !page.classList.contains('hidden')) fetchShare();
     }
     function sync(id) {
-      clear.hidden = !input.value;
-      hint.hidden = !!input.value;
+      const comparing = $('settings-differences').getAttribute('aria-pressed') === 'true';
+      clear.hidden = !input.value && !comparing;
+      hint.hidden = !clear.hidden;
       scopeBtn.classList.toggle('local', scope.value === 'current');
       scopeBtn.title = '搜尋範圍 · ' + scope.selectedOptions[0].textContent;
       groupName.textContent = meta(id).label;
@@ -906,10 +898,10 @@
           e.stopPropagation();
           focusSearch();
         }
-        if (e.key === 'Escape' && (input.value || page.classList.contains('sc-show'))) {
+        if (e.key === 'Escape' && (!clear.hidden || page.classList.contains('sc-show'))) {
           e.preventDefault();
           e.stopPropagation();
-          if (input.value) {
+          if (!clear.hidden) {
             clear.click();
           } else {
             drawer(false);
@@ -920,7 +912,7 @@
       true
     );
     bar.addEventListener('keydown', (e) => {
-      if (results.hidden) return;
+      if (results.hidden || e.isComposing || e.keyCode === 229) return;
       const all = [...results.querySelectorAll('button')],
         i = all.indexOf(document.activeElement);
       if (!all.length) return;
@@ -937,12 +929,18 @@
     document.addEventListener(
       'pointerdown',
       (e) => {
-        if (!results.hidden && !bar.contains(e.target) && !e.target.closest('.sc-menu')) results.hidden = true;
+        if (!results.hidden && !bar.contains(e.target) && !e.target.closest('.sc-menu, #settings-differences')) {
+          if ($('settings-differences').getAttribute('aria-pressed') === 'true') {
+            $('settings-differences').setAttribute('aria-pressed', 'false');
+            input.dispatchEvent(new Event('input'));
+          }
+          results.hidden = true;
+        }
       },
       true
     );
     input.addEventListener('focus', () => {
-      if (input.value.trim()) results.hidden = false;
+      if (!clear.hidden) results.hidden = false;
     });
     return { sync, reveal };
   }
@@ -953,6 +951,7 @@
     icon,
     menu,
     pending,
+    hasPending: (scope) => [...unapplied].some(id => scope === 'all' || $(id)?.closest('.settings-tab-panel')?.id === 'settings-panel-' + scope),
     resetLayout: (scope) => resetLayout(scope),
     reveal: (target) => reveal(target),
     share: (v) => share(v),

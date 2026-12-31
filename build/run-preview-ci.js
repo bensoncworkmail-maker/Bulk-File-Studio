@@ -20,6 +20,7 @@ for(const scale of [1,1.5,2]){
 
 // Keep the auxiliary-window evidence separate from the main-window desktop-* series.
 if(process.platform==='win32'){
+ require('./run-settings-ci');
  require('./run-desktop-tools-ci');
  process.env.BFS_HIGH_SCALE='1';
  process.env.BFS_CHECK_FIRST_OPEN='1';

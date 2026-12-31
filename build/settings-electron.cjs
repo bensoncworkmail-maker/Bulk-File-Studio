@@ -79,6 +79,50 @@ app.on('web-contents-created', (_, c) => {
         "document.querySelector('#settings-page.sc:not(.hidden)') && document.querySelector('#sb-time').textContent!=='正在讀取…'"
       );
       await snap('empty');
+      // The index must follow the same controls after regrouping, even with every card mounted.
+      const inventory = await js(`(async()=>{
+        const $=id=>document.getElementById(id), catalog=window.studioSettingsCatalog;
+        const q=$('settings-query'), out=$('settings-query-results'), wrong=[], hidden=[], missing=[];
+        const ui=window.settingsUI.get(), desktop=await window.desktopAPI.get();
+        for(const [key,id] of Object.entries({...catalog.controls,...catalog.nativeControls})){
+          const input=$(id), expected=catalog.controls[key]?ui[key]:desktop[key];
+          const value=input.type==='checkbox'?input.checked:input.value;
+          const formatted=window.globalShortcutModel.KEYS.includes(key)?window.globalShortcutModel.display(expected):expected;
+          if(String(value)!==String(formatted))wrong.push(key);
+          if(input.closest('label')?.hidden){hidden.push(key); continue;}
+          q.value=key;q.dispatchEvent(new Event('input'));
+          if(out.querySelector('button')?.getAttribute('aria-controls')!==id)missing.push(key);
+        }
+        $('settings-query-clear').click();
+        return {wrong,hidden,missing,sections:[...document.querySelectorAll('.settings-tabs .sc-section')].map(b=>b.textContent)};
+      })()`);
+      assert.deepEqual(inventory.wrong,[]);
+      assert.deepEqual(inventory.missing,[]);
+      assert.deepEqual(inventory.hidden,['notesSidebarMode','notesSidebarCompact','notesSidebarShowDetails','notesSidebarSections']);
+      assert.deepEqual(inventory.sections,require('../src/settings-catalog').sections.map(([title])=>title));
+      test(true,'all bound values match both stores and all visible keys can be found');
+      await click('#settings-differences');
+      await wait("document.querySelector('#settings-query-results button[aria-controls=theme-select]')");
+      await snap('differences');
+      test(await js(`(()=>{
+        const q=document.getElementById('settings-query'), results=document.getElementById('settings-query-results');
+        q.value='外觀主題';q.dispatchEvent(new Event('input'));
+        q.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true}));
+        return !results.hidden && results.querySelectorAll('button').length===1 && results.innerText.includes('預設') &&
+          results.innerText.includes('淺色') && results.innerText.includes('深色');
+      })()`),'read-only comparison and IME guard');
+      await js("document.getElementById('settings-query').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))");
+      await wait("document.activeElement.id==='theme-select' && document.getElementById('settings-differences').getAttribute('aria-pressed')==='false'");
+      test(await js("window.settingsUI.get().theme==='light'"),'comparison navigates without changing the setting');
+      test(await js(`(()=>{
+        const q=document.getElementById('settings-query');
+        q.value='收藏 側欄 順序';q.dispatchEvent(new Event('input'));
+        document.querySelector('#settings-query-results button').click();
+        return document.activeElement.id==='favorite-panels-manage' && !document.querySelector('dialog[open]');
+      })()`),'tag order resolves to the manager without opening an editor');
+      await js("window.settingsUI.openCategory('data')");
+      await wait("document.querySelector('#sc-create').getClientRects().length");
+
       await click('#sc-create');
       await click('#backup-create');
       await wait("document.querySelector('#backup-list .sb-row')");
@@ -148,9 +192,23 @@ app.on('web-contents-created', (_, c) => {
       await click('#btn-settings-reset-cancel');
       await click('#btn-settings-reset');
       await snap('reset');
+      test(await js("document.querySelectorAll('#settings-reset-options input').length===5 && !document.querySelector('#settings-reset-options :checked')"),'personal collections and backup schedule are opt-in');
       await click('#btn-settings-reset-cancel');
       await click('#settings-tab-appearance');
       await snap('appearance');
+      await click('#sc-tab-appearance-3');
+      for (const design of ['legacy','v2211','improved']) {
+        await js(`(()=>{
+          const field=document.getElementById('settings-tool-design');
+          field.value='${design}';field.dispatchEvent(new Event('change',{bubbles:true}));
+        })()`);
+        await wait(`document.documentElement.dataset.toolDesign==='${design}' && ['sticker-design','floating-design'].every(id=>document.getElementById(id).value==='${design}')`);
+      }
+      test(true,'tool design mirrors the same value in appearance, toolbar and stickers');
+      await click('#settings-tab-floating');
+      await click('.sc-links button[aria-label="收藏快速面板"]');
+      test(await js("document.getElementById('sc-tab-favorites-3')?.getAttribute('aria-selected')==='true'"),'related action opens panel management subtab');
+      await click('#settings-tab-appearance');
       const navMetrics = await js(`(()=>{
         const nav=document.querySelector('.settings-tabs'), side=nav.closest('.settings-categories');
         return {gap:side.getBoundingClientRect().right-nav.getBoundingClientRect().right,ids:[...nav.querySelectorAll('[role=tab]')].map(b=>b.id.slice(13))};

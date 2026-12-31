@@ -15,8 +15,10 @@
  const base=s=>s?.split(/[\\/]/).filter(Boolean).pop()||'';
  function mount(ctx){
   const {root,api,status,runTask,getMode,getPlan,getData,batch,creator}=ctx;
-  const storage='bfs.zip.workspace.1',pref={width:248,hidden:false,closed:[],jobs:[],recent:[],density:1,flat:false,sort:0};
-  try{Object.assign(pref,JSON.parse(localStorage.getItem(storage)||'{}'));}catch{}
+  const storage='bfs.zip.workspace.1';
+  const savedLayout=window.studioSettingsModel.readLayout(storage,
+   ['closed','jobs','recent','groups','packHistory','historyColumns'],['options','filters','drafts']);
+  const pref={width:248,hidden:false,closed:[],jobs:[],recent:[],density:1,flat:false,sort:0,...savedLayout};
   const rules=window.zipPreferences,snapshots=rules.snapshots(),reading=new Map();
   pref.options={...rules.defaults,...pref.options};pref.filters??={};
   if(!pref.options.rememberLayout){pref.flat=false;pref.density=1;}

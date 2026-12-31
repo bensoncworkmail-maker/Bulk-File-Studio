@@ -11,7 +11,11 @@
         if (Number.isFinite(raw.width)) value.width = clamp(raw.width);
         value.hideRail = raw.hideRail === true;
         for (const [, first, ...ids] of sections) {
-          if (Array.isArray(raw.folded) && raw.folded.includes(first)) value.folded.push(first);
+          // Before the split, 'notes' also controlled the file and comparison group.
+          if (Array.isArray(raw.folded)) {
+            const inherited = first === 'workspace' && raw.grouping !== 2 && raw.folded.includes('notes');
+            if (raw.folded.includes(first) || inherited) value.folded.push(first);
+          }
           for (const id of [first, ...ids]) {
             const index = raw.positions?.[id];
             if (Number.isSafeInteger(index) && index >= 0) value.positions[id] = index;
@@ -26,7 +30,7 @@
     let prefs = read({ getItem: (k) => localStorage.getItem(k) }, sections);
     const save = () => {
       try {
-        localStorage.setItem(KEY, JSON.stringify(prefs));
+        localStorage.setItem(KEY, JSON.stringify({...prefs, grouping: 2}));
       } catch {
         document.getElementById('settings-save-status').textContent = '無法儲存設定中心版面，僅本次生效';
       }

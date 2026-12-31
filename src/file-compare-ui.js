@@ -731,8 +731,7 @@
  const act=(text,key,fn,only=false)=>icon(button(text,fn),key,only);
  const field=(hint,type='search')=>{const el=node('input');el.type=type;el.placeholder=hint;el.setAttribute('aria-label',hint);return el;};
  const configKey='bfs.compare.layout.213';
- let layoutState={};
- try{layoutState=JSON.parse(localStorage.getItem(configKey))||{};}catch{}
+ const layoutState=window.studioSettingsModel.readLayout(configKey);
  const remember=patch=>{Object.assign(layoutState,patch);try{localStorage.setItem(configKey,JSON.stringify(layoutState));}catch{status('無法儲存版面偏好',true);}};
  const workspace=box('workspace'),sidebar=node('aside'),top=root.querySelector('header'),foot=root.querySelector('footer'),scroll=$('scroll'),source=$('sources');
  const result=$('rows').closest('section'),presets=root.querySelector('.file-compare-presets'),rules=root.querySelector('.file-compare-options');

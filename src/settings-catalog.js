@@ -1,7 +1,28 @@
 'use strict';
 // Stable preference keys and control bindings; defaults stay with their owning stores.
 (() => {
+// Keep category IDs and subtab indices stable for saved layouts and deep links.
+  const sections = [
+    ['一般', 'appearance', 'home', 'system'],
+    ['工作區與搜尋', 'notes', 'favorites', 'search'],
+    ['檔案與比較', 'workspace', 'text-compare'],
+    ['快捷鍵與桌面', 'shortcuts', 'floating', 'stickers'],
+    ['日曆與提醒', 'planning', 'reminders'],
+    ['文字工具', 'snippets', 'draft', 'prompt-builder'],
+    ['資料管理', 'sharing', 'data'],
+  ];
+  const labels = {
+    appearance: ['介面樣式', '導覽列與更多', '視窗版面', '外觀與閱讀'],
+    notes: ['文件預覽', '鍵盤操作', '工作區版面', '卡片顯示', '搜尋', '紀錄操作', '顯示項目'],
+    search: ['浮動搜尋', '條件與日期', '表格快捷', '面板預設', '搜尋來源', '關聯與比對'],
+    workspace: ['ZIP 工具', '改名校驗', '工作區與清單', '重新命名'],
+    floating: ['工具列', '視窗行為', '快捷動作', '拖放', '獨立視窗'],
+    planning: ['日曆／看板', '紀錄瀏覽'],
+    stickers: ['管理便條', '外觀與釘選來源'],
+    'prompt-builder': ['全域快捷鍵', '快捷面板尺寸'],
+  };
 const config={
+  sections, labels,
   "groups": [
     {
       "id": "home",
@@ -18,14 +39,14 @@ const config={
     {
       "id": "workspace",
       "label": "檔案工具",
-      "description": "改名工作台、命名預設、ZIP 更新與解壓",
+      "description": "ZIP 更新、解壓、檔案清單與重新命名",
       "keywords": "rename file workspace"
     },
-    {"id":"text-compare","label":"文字比較","description":"結果字級、自動換行、來源與結果尺寸","keywords":"text compare diff 文字差異 比對 字體 版面"},
+    {"id":"text-compare","label":"文字比較","description":"文字差異、換行、來源與結果尺寸","keywords":"text compare diff 文字差異 比對 字體 版面"},
     {
       "id": "favorites",
       "label": "收藏與標籤",
-      "description": "收藏清單、資訊欄位與快捷鍵",
+      "description": "收藏清單、標籤、獨立快速面板與 Everything 追蹤",
       "keywords": "favorites tags columns"
     },
     {
@@ -50,20 +71,20 @@ const config={
       "keywords": "floating mini window"
     },
     {"id":"stickers","label":"桌面便條","description":"背景色、標題欄位、釘選來源與批次管理","keywords":"sticker sticky notes pin desktop 便條 釘選 桌面"},
-    {"id":"snippets","label":"常用文字片段","description":"片段排序與自動常用清單","keywords":"snippet text frequently used 文字片段 排序 常用"},
+    {"id":"snippets","label":"常用文字片段","description":"片段排序、常用清單與外部選單","keywords":"snippet text frequently used 文字片段 排序 常用"},
     {"id":"shortcuts","label":"快捷鍵","description":"全部快捷鍵、使用情境與重複檢查","keywords":"shortcut hotkey keyboard 全域 收藏 草稿 快捷鍵 重複"},
     {"id":"prompt-builder","label":"提示詞產生器","description":"快捷面板、視窗尺寸與全域快捷鍵","keywords":"prompt builder window size 快捷鍵"},
     {"id":"draft","label":"草稿筆記","description":"自動儲存、編輯尺寸、獨立提醒與附件預覽","keywords":"draft notes 草稿 筆記 字數 提醒 預覽"},
     {
       "id": "system",
       "label": "啟動與系統",
-      "description": "啟動頁、系統匣、快捷鍵與本機整合",
+      "description": "開機啟動、系統匣、Windows 右鍵與 Everything 本機搜尋",
       "keywords": "startup tray shortcuts windows"
     },
     {
       "id": "data",
       "label": "資料與備份",
-      "description": "資料位置、設定匯出與還原",
+      "description": "備份排程、錯誤診斷、資料位置、匯出與重設",
       "keywords": "data backup reset export"
     }
   ],
@@ -204,7 +225,7 @@ const config={
     "floatingStartup": "settings-floating-startup",
     "floatingShortcut": "settings-floating-shortcut"
   },
-  "groupsByKey": {"compareWorkspace":"text-compare","desktopStickers":"stickers","workspaceFavoriteSorts":"favorites","zipBatchTrackingId":"workspace","zipBatchSelections":"workspace","zipBatchSourceSort":"workspace","zipStartMode":"workspace","zipDefaultExtractMode":"workspace","zipRememberExtractMode":"workspace","zipAskRecycle":"workspace","zipUpdateView":"appearance","textCompareView":"text-compare",
+  "groupsByKey": {"settingsTab":"appearance","compareWorkspace":"workspace","desktopStickers":"stickers","workspaceFavoriteSorts":"favorites","zipBatchTrackingId":"workspace","zipBatchSelections":"workspace","zipBatchSourceSort":"workspace","zipStartMode":"workspace","zipDefaultExtractMode":"workspace","zipRememberExtractMode":"workspace","zipAskRecycle":"workspace","zipUpdateView":"workspace","textCompareView":"text-compare",
     "snippetSort":"snippets","snippetFrequent":"snippets","snippetFrequentLimit":"snippets","snippetFrequentMinUses":"snippets",
     "navigation":"appearance","draftDropMode":"draft","calendarScope":"planning","snippetPicker":"snippets","favoriteShortcuts":"shortcuts","snippetsShortcut":"shortcuts","snippetNewShortcut":"shortcuts","calendarShortcut":"shortcuts","draftReminders":"draft","draftLocalShortcuts":"draft","draftBodyLimit":"draft","draftPreviewMode":"draft","draftAfterTransfer":"draft","draftImageHeight":"draft","focusMode":"shortcuts","focusShortcut":"shortcuts","focusShortcutIds":"shortcuts","draftListWidth":"draft","draftBodyHeight":"draft","workspacePreviewMode":"notes","toolSplitWidths":"appearance","calendarShowCount":"planning","calendarWeekStart":"planning","calendarDayHeight":"planning","calendarEventLimit":"planning","calendarFontSize":"planning","calendarShowAgenda":"planning","backupIntervalHours":"data","draftRememberWindow":"draft","draftWindowWidth":"draft","draftWindowHeight":"draft","draftShortcut":"shortcuts","promptBuilderShortcut":"prompt-builder","promptBuilderRememberWindow":"prompt-builder","promptBuilderWindowWidth":"prompt-builder","promptBuilderWindowHeight":"prompt-builder","planningDayShowMaster":"planning","logView":"planning","toolWindowSizes":"appearance","dialogSizes":"appearance","notesCardWidthMode":"notes","notesCardMaxWidth":"notes","searchShortcut":"shortcuts","floatingSearchRememberConditions":"search","floatingSearchLastState":"search","floatingSearchTablePresets":"search",
     "searchDisplay":"search","globalSearchCriteria":"search","floatingSearchDatePresets":"search","floatingSearchCloseOnVisit":"search","floatingSearchFiltersExpanded":"search",
@@ -219,7 +240,7 @@ const config={
     "notesImportMode":"sharing","notesSharedImportMode":"sharing",
     "diagnosticsEnabled":"data","diagnosticsIncludeStack":"data","diagnosticsIncludePaths":"data","diagnosticsRetentionDays":"data",
     "renameVerification": "workspace",
-    "toolDesign": "floating",
+    "toolDesign": "appearance",
     "floatingTopAutoHide": "floating",
     "floatingWidthMode": "floating",
     "floatingMoreMode": "floating",
@@ -299,7 +320,7 @@ const config={
     "tagPanelWidth": "favorites",
     "showTips": "appearance",
     "favoriteView": "favorites",
-    "favoriteStartKind":"favorites","favoriteRememberLastTab":"favorites","everythingColumns":"favorites","everythingSizeUnit":"favorites","everythingRenameMode":"favorites","everythingSelectedTag":"favorites","everythingLastQuery":"favorites","everythingFileIcons":"favorites","everythingShowCopy":"favorites","everythingSelections":"workspace","everythingSortStates":"favorites","everythingToolsExpanded":"favorites","favoriteLastKind":"favorites","everythingStartQuery":"favorites","everythingSidebarWidth":"favorites","everythingColumnWidths":"favorites",
+    "favoriteStartKind":"favorites","favoriteRememberLastTab":"favorites","everythingColumns":"favorites","everythingSizeUnit":"favorites","everythingRenameMode":"favorites","everythingSelectedTag":"favorites","everythingLastQuery":"favorites","everythingFileIcons":"favorites","everythingShowCopy":"favorites","everythingSelections":"favorites","everythingSortStates":"favorites","everythingToolsExpanded":"favorites","favoriteLastKind":"favorites","everythingStartQuery":"favorites","everythingSidebarWidth":"favorites","everythingColumnWidths":"favorites",
     "favoriteIncludeLogPins":"favorites",
     "favoriteTableDefaultFollow":"favorites","favoriteShowTableRecords":"favorites","favoriteShowFollowedTables":"favorites","favoriteTableInheritTags":"favorites",
     "favoriteOpenMode": "favorites",
@@ -391,7 +412,62 @@ const config={
     "tagDirection"
   ]
 };
-function resetPatch(store,group,defaults){const ids=store==='native'?config.nativeControls:config.controls,keys=new Set(Object.keys(ids));for(const key of Object.keys(config.groupsByKey))if(Object.hasOwn(defaults,key))keys.add(key);return Object.fromEntries([...keys].filter(key=>Object.hasOwn(defaults,key)&&(group==='all'||config.groupsByKey[key]===group)).map(key=>[key,JSON.parse(JSON.stringify(defaults[key]))]));}
-function find(entries,query){const tokens=String(query||'').trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);if(!tokens.length)return [];return entries.filter(item=>tokens.every(token=>[item.label,item.section,item.groupLabel,item.keywords,item.id].join(' ').toLocaleLowerCase().includes(token)));}
-const api={...config,resetPatch,find};if(typeof module!=='undefined'&&module.exports)module.exports=api;else globalThis.studioSettingsCatalog=Object.freeze(api);
+// Reusable collections and schedules need an explicit opt-in, even for a full reset.
+// A favorite panel, its ordered tags and its hotkey all live inside floatingQuickActions.
+const protectedSettings = [
+  { key: 'floatingQuickActions', label: '快捷動作與收藏快速面板（包括標籤順序及快捷鍵）' },
+  { key: 'floatingSearchDatePresets', label: '浮動搜尋的日期快捷' },
+  { key: 'floatingSearchTablePresets', label: '浮動搜尋的表格快捷' },
+  { key: 'compareWorkspace', label: '檔案比較的路徑配對範本' },
+  { key: 'backupIntervalHours', label: '定時備份排程（還原後停用）' },
+];
+function resetPatch(store, group, defaults) {
+  const belongs = (key) => Object.hasOwn(config.groupsByKey, key) &&
+    (group === 'all' || config.groupsByKey[key] === group);
+  return Object.fromEntries(Object.entries(defaults).filter(([key]) => belongs(key))
+    .map(([key, value]) => [key, JSON.parse(JSON.stringify(value))]));
+}
+function resetPlan(scope, rendererDefaults, nativeDefaults, current, include = []) {
+  const renderer = resetPatch('renderer', scope, rendererDefaults);
+  const native = resetPatch('native', scope, nativeDefaults);
+  delete native.favoriteShortcuts; // Dedicated shortcut editor only.
+  for (const { key } of protectedSettings) {
+    if (include.includes(key)) continue;
+    if (key === 'compareWorkspace' && renderer.compareWorkspace) {
+      renderer.compareWorkspace.profiles = current.compareWorkspace.profiles;
+    } else {
+      delete native[key];
+    }
+  }
+  return { renderer, native };
+}
+
+// Scope aliases to one destination. Do not index paths, tag names or input values.
+const aliases = {
+  'favorite-panels-manage': '我的收藏獨立快速面板 標籤 側欄 寬度 順序 右鍵 外部選單 tags favorites quick panel hover click',
+  'settings-floating-quick-enabled': '浮動工具列 快捷動作 toolbar quick actions',
+  'settings-draftBodyLimit': '草稿筆記 字數限制 長度上限 character limit',
+  'settings-tool-design': '三種介面 舊版 v1.221.1 改善版 工具外觀 interface',
+  'settings-backupIntervalHours': '自動備份 排程 週期 schedule',
+  'settings-zip-start-mode': '壓縮 解壓縮 zip',
+  'settings-login-startup': '開機啟動 自動啟動 登入後執行 startup',
+};
+function find(entries, query) {
+  const lower = value => String(value || '').normalize('NFKC').toLowerCase();
+  const term = lower(query).trim();
+  if (!term) return [];
+  const tokens = term.split(/\s+/);
+  const matches = [];
+  for (const item of entries) {
+    const label = lower(item.label), key = lower(item.key);
+    const direct = lower([item.label, item.key, item.id, aliases[item.id]].join(' '));
+    const context = lower([item.section, item.title, item.groupLabel, item.category, item.keywords].join(' '));
+    if (!tokens.every(token => direct.includes(token) || context.includes(token))) continue;
+    const score = key === term || label === term ? 0 : label.includes(term) ? 1 :
+      tokens.every(token => direct.includes(token)) ? 2 : 3;
+    matches.push({ item, score });
+  }
+  return matches.sort((a,b) => a.score - b.score).map(result => result.item);
+}
+const api={...config,protectedSettings,resetPatch,resetPlan,find};if(typeof module!=='undefined'&&module.exports)module.exports=api;else globalThis.studioSettingsCatalog=Object.freeze(api);
 })();

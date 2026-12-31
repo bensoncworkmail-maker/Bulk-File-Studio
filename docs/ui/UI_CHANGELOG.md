@@ -8,6 +8,8 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-31|v1.222.3|settings-tab-home、settings-tab-appearance、settings-tab-workspace、settings-tab-text-compare、settings-tab-favorites、settings-tab-notes、settings-tab-planning、settings-tab-sharing、settings-tab-reminders、settings-tab-search、settings-tab-floating、settings-tab-stickers、settings-tab-snippets、settings-tab-shortcuts、settings-tab-prompt-builder、settings-tab-draft、settings-tab-system、settings-tab-data|DS14、DS18、DS19、DS21、DS24、DS36、DS49、DS54～DS57、DS59、DS60、DS65、DS131、DS142、DS151、DS153、DS158|依七組工作分類定位 18 個分類和 55 個分頁。可比較現值與預設值，保留舊路由及資料。還原時五項個人設定須另行勾選。|[設定中心盤點與驗收](SETTINGS_AUDIT.md) · PR #202|
+|2026-12-31|v1.222.3|favorites、tracking、file-compare、text-compare、zip-update-mode-compare、zip-update-mode-normal、zip-update-mode-create、snippets|DS60、DS65|強化各工具版面設定的型別檢查，保留可讀欄位及操作流程。|[隔離重啟及型別測試](SETTINGS_AUDIT.md) · PR #202|
 |2026-12-30|v1.222.3|favorites|DS12、DS14、DS19、DS21、DS34、DS45、DS65|重現 150% 縮放回到主視窗時的標題換行錯誤。改在下一幀調整標題，窄窗定位項目時暫收遮擋清單的側欄及搜尋列，保留顯示偏好。|[674 × 454 定位與取消測試](FAVORITES_QUICK_PANEL.md) · PR #202|
 |2026-12-30|v1.222.3|settings-tab-favorites|DS18、DS21、DS54、DS65|「快速面板」追加在「收藏清單」後，保持前三個分頁及原有記憶位置。設定中心回歸涵蓋 18 個分類及 55 個分頁。|[快速面板設定](FAVORITES_QUICK_PANEL.md) · PR #202|
 |2026-12-30|v1.222.3|favorites|DS14、DS24、DS25、DS36、DS59、DS60、DS111、DS301～DS303|從快速面板進入主視窗時，核對收藏 ID 及路徑再定位、編輯或移除。沿用既有確認流程，移除預設保留來源檔案。|[收藏單項操作](FAVORITES_QUICK_PANEL.md) · PR #202|
