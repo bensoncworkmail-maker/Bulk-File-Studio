@@ -63,6 +63,15 @@ const until=async(check,label)=>{
  for(let i=0;i<240;i++){if(await check())return;await delay(45);}
  throw Error('Timeout: '+label);
 };
+// A close IPC can destroy its own render frame before executeJavaScript
+// returns. Close the actual host and wait for the panel's lifecycle instead.
+async function closePanel(panel,label){
+ await until(()=>js(panel,'!initializing&&!nativeBusy'),'settled draft panel');
+ const hosts=BrowserWindow.getAllWindows().filter(w=>w.webContents===panel||w.contentView.children.some(v=>v.webContents===panel));
+ assert.equal(hosts.length,1);
+ hosts[0].close();
+ await until(()=>panel.isDestroyed()&&hosts[0].isDestroyed(),label);
+}
 async function sticker(title){
  let found;
  await until(async()=>{
@@ -162,8 +171,7 @@ async function run(main){
  await blockClear('ST01–02 conflict in one of two editors preserves the entire batch');
  await js(panel,`window.draftAPI.pinSticker('${b.id}',${read(b.id).version},false)`);
  test(preserved()&&await js(second,conflict),'ST01 draft-panel unpin keeps conflict controls');
- await js(panel,'window.draftAPI.close()');
- await until(()=>panel.isDestroyed(),'close other writer');
+ await closePanel(panel,'close other writer');
  app.quit();
  await until(()=>warnings===1,'veto quit');
  test(preserved()&&read(b.id).body==='remote text','ST02 conflicting quit is cancelled');
@@ -184,8 +192,7 @@ async function run(main){
  const again=pages('draft-notes')[0];
  await until(()=>js(again,"typeof doc!=='undefined' && !!doc?.id"),'panel ready again');
  for(const id of [a.id,b.id])await js(again,`window.draftAPI.pinSticker('${id}',${read(id).version},true)`);
- await js(again,'window.draftAPI.close()');
- await until(()=>again.isDestroyed(),'finish repin');
+ await closePanel(again,'finish repin');
  first=await sticker('A');second=await sticker('B');
  const paste=async n=>js(first,`(async()=>{
   const el=document.querySelector('#draft-rich');el.focus();
