@@ -8,6 +8,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-31|v1.222.4|log-sticker.html、draft-notes.html|DS14、DS19、DS20、DS55、DS56、DS60、DS65|剛釘選就取消時先等該便條編輯器就緒，再核對版本及儲存結果。重新釘選、逾時或視窗變更都停止舊要求。|[穩定性驗收](STABILIZATION_2224.md) · PR #202|
 |2026-12-31|v1.222.4|favorites|DS14、DS19、DS20、DS31、DS55、DS56、DS60、DS65|從剪貼簿匯入時，主視窗再確認快捷動作、標籤及操作模式。保留原有確認畫面、授權與 2 MB 上限。|[穩定性驗收](STABILIZATION_2224.md) · PR #202|
 |2026-12-31|v1.222.4|log-sticker.html、floating-capture.html、text-compare、prompt-builder、snippets、snippet-capture.html|DS14、DS19、DS20、DS31、DS55、DS56、DS60、DS65|修復右鍵複製圖片與非同步剪貼簿操作。匯入目標異動時停止舊請求，保留範本、提示詞與文字比較上限。|[穩定性驗收](STABILIZATION_2224.md) · PR #202|
 |2026-12-31|v1.222.4|log-sticker.html、draft-notes.html、floating.html、settings-tab-favorites、settings-tab-floating|DS14、DS19、DS20、DS24、DS30、DS31、DS48、DS54～DS56、DS60、DS65、DS449|ST01～ST07 保護正文與批次取消，修正不限字數、跨段格式、貼圖佇列、焦點及框選提示。說明原生收藏選單的整組釘選。|[穩定性驗收](STABILIZATION_2224.md) · PR #202|

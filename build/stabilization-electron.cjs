@@ -191,6 +191,12 @@ async function run(main){
  await until(()=>pages('draft-notes').length,'reopen draft panel');
  const again=pages('draft-notes')[0];
  await until(()=>js(again,"typeof doc!=='undefined' && !!doc?.id"),'panel ready again');
+ await js(again,`(async()=>{
+  await window.draftAPI.pinSticker('${a.id}',${read(a.id).version},true);
+  await window.draftAPI.pinSticker('${a.id}',${read(a.id).version},false);
+ })()`);
+ await until(()=>ids().length===0,'unpin during first load');
+ test(read(a.id).body==='batch text','ST01 pin then immediately unpin through the loading editor');
  for(const id of [a.id,b.id])await js(again,`window.draftAPI.pinSticker('${id}',${read(id).version},true)`);
  await closePanel(again,'finish repin');
  first=await sticker('A');second=await sticker('B');

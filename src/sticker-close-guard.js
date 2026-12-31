@@ -8,6 +8,31 @@ class StickerCloseGuard {
   this.timeout=timeout;
   this.serial=0;
  }
+ // The paint fallback can show a window before the editor has subscribed
+ // to unpin. Only an owned renderer's explicit ready IPC may release a request.
+ editorReady(entry){
+  entry.editorReady=true;
+  entry.awaitingUnpin?.();
+ }
+ cancelUnpin(entry){
+  entry?.awaitingUnpin?.(Error('便條狀態已變更，請重新確認。'));
+ }
+ waitForEditor(entry){
+  if(entry.editorReady)return Promise.resolve();
+  if(entry.awaitingUnpin)return Promise.reject(Error('正在等待便條就緒，請稍候。'));
+  return new Promise((resolve,reject)=>{
+   const closed=()=>this.cancelUnpin(entry);
+   const timer=setTimeout(()=>finish(Error('便條未回應，已保留釘選。請稍後重試。')),this.timeout);
+   const finish=error=>{
+    clearTimeout(timer);
+    entry.window.off?.('closed',closed);
+    delete entry.awaitingUnpin;
+    if(error)reject(error);else resolve();
+   };
+   entry.awaitingUnpin=finish;
+   entry.window.once('closed',closed);
+  });
+ }
  editors(){
   return [...this.manager.windows.values()].filter(entry=>entry.detail.kind==='draft');
  }

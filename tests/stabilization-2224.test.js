@@ -16,6 +16,23 @@ function fixture(timeout=500){
  const releases=()=>messages.filter(m=>m[1]==='log-sticker-release-close').map(m=>m[0]);
  return {guard,manager,messages,releases,entry,a,b,other};
 }
+test('ST01 a paint timeout, unrelated renderer or late ready never releases an obsolete unpin',async()=>{
+ const {EventEmitter}=require('node:events');
+ const {guard,a,b}=fixture(30);
+ a.window=new EventEmitter();
+ a.contentReady=true;
+ const pending=guard.waitForEditor(a);
+ guard.editorReady(b);
+ await assert.rejects(guard.waitForEditor(a),/正在等待/);
+ await assert.rejects(pending,/保留釘選/);
+ assert.equal(a.window.listenerCount('closed'),0);
+ assert.equal(a.awaitingUnpin,undefined);
+ const closing=guard.waitForEditor(a);
+ a.window.emit('closed');
+ await assert.rejects(closing,/狀態已變更/);
+ guard.editorReady(a);
+ assert.equal(a.awaitingUnpin,undefined);
+});
 test('ST01–02 a group requires all editor owners and the same token, never a duplicate, stale or non-editor reply',async()=>{
  const {guard,releases,messages,a,b,other}=fixture();
  let commits=0;

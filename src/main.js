@@ -640,7 +640,7 @@ app.whenReady().then(() => {
     }
    },
    read:id=>notesStore().draft(id),new:()=>notesStore().createDraft(),
-   'sticker-pin':(id,version,pinned)=>{stickerService.changeDraft(id,version,pinned);return stickerService.draftPins();},
+   'sticker-pin':async(id,version,pinned)=>{await stickerService.changeDraft(id,version,pinned);return stickerService.draftPins();},
    save:(...args)=>drafts.save(...args),configure:patch=>drafts.configure(patch),export:(...args)=>drafts.export(...args),preview:(...args)=>drafts.preview(...args),remind:(...args)=>drafts.remind(...args),
    attach:(...args)=>fileOperation(()=>drafts.attach(...args)),paste:(...args)=>drafts.paste(...args),image:(...args)=>drafts.image(...args),
    remove:(...args)=>drafts.removeAttachment(...args),delete:(...args)=>notesStore().deleteDraft(...args),
@@ -1873,7 +1873,7 @@ app.whenReady().then(() => {
    if(kind==='drafts'){
     if(action==='sticker'){
      if(!value||typeof value.id!=='string'||!Number.isInteger(value.version)||typeof value.pinned!=='boolean')throw Error('無效的草稿便條操作');
-     stickerService.changeDraft(value.id,value.version,value.pinned);
+     await stickerService.changeDraft(value.id,value.version,value.pinned);
      return {pinned:value.pinned};
     }
     if(action==='new'){const draft=notesStore().createDraft();openDrafts();sendDraftSelection(draft.id);return {opened:true};}

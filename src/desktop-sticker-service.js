@@ -152,19 +152,25 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
  }
 
  function draftPins(){return (tools().get().fileStickerPins||[]).filter(pin=>pin.kind==='draft').map(pin=>pin.id);}
- function requestUnpin(key){
+ async function requestUnpin(key,version){
   const entry=manager.windows.get(key);
   if(entry?.detail.kind!=='draft')return remove(key);
-  if(closeGuard.pending||entry.window.isDestroyed()||entry.window.webContents.isLoadingMainFrame?.())
-   throw Error('便條尚未就緒，請稍後重試。');
+  if(closeGuard.pending||entry.window.isDestroyed())throw Error('便條尚未就緒，請稍後重試。');
+  if(!entry.editorReady)await closeGuard.waitForEditor(entry);
+  if(closeGuard.pending||manager.windows.get(key)!==entry||entry.window.isDestroyed()||entry.window.webContents.isLoadingMainFrame?.())
+   throw Error('便條狀態已變更，請重新確認。');
+  if(version!==undefined&&notes().draft(editableDraft(entry)).version!==version)
+   throw Error('草稿已變更，請重新開啟');
   if(!entry.window.isVisible())manager.reveal(key);
   entry.window.webContents.send('log-sticker-request-unpin');
  }
  function changeDraft(id,version,pinned){
   if(typeof pinned!=='boolean')throw Error('釘選狀態無效');
   if(notes().draft(id).version!==version)throw Error('草稿已變更，請重新開啟');
-  if(!pinned)return requestUnpin(model.fileKey('draft',id));
+  const key=model.fileKey('draft',id);
+  if(!pinned)return requestUnpin(key,version);
   sourceEnabled('draft');
+  closeGuard.cancelUnpin(manager.windows.get(key));
   return pinFile(filePinByKey(tools().get().fileStickerPins||[],model.fileKey('draft',id))||{kind:'draft',id});
  }
  function draftChanged(id,deleted){
@@ -604,7 +610,7 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
   ['draft-link',draftLink],
   ['draft-display',setDisplay],
   ['draft-path',draftPath],
-  ['ready',entry=>manager.contentReady(entry)],
+  ['ready',entry=>{manager.contentReady(entry);closeGuard.editorReady(entry);}],
   ['draft-save',saveDraftBody],
   ['draft-copy',(entry,version,body,detail)=>{
    const store=notes(),source=store.draft(editableDraft(entry));

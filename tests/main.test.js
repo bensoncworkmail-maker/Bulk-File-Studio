@@ -2043,10 +2043,10 @@ test('draft stickers follow edits, reopen the editor, verify attachments and unp
  const draft=(action,...args)=>raw.get('draft-'+action)(eventFor(owner),...args);
  const created=draft('new'),saved=draft('save',created.id,created.version,{title:'我的草稿',body:'內容'});
  assert.throws(()=>handlers.get('draft-sticker-pin')(null,saved.id,saved.version,true),/不受信任/);
- assert.throws(()=>draft('sticker-pin',saved.id,created.version,true),/草稿已變更/);
+ await assert.rejects(draft('sticker-pin',saved.id,created.version,true),/草稿已變更/);
  const file=path.join(h.dir,'draft-image.png'),image=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR9sAAAAASUVORK5CYII=','base64');fs.writeFileSync(file,image);
  const linked=await draft('attach',saved.id,saved.version,[file]);
- assert.deepEqual(draft('sticker-pin',linked.id,linked.version,true),[linked.id]);
+ assert.deepEqual(await draft('sticker-pin',linked.id,linked.version,true),[linked.id]);
  const window=h.windows.at(-1),event=eventFor(window),get=()=>raw.get('log-sticker-get')(event);
  assert.equal(get().title,'我的草稿');
  const [link]=get().links;
@@ -2307,6 +2307,27 @@ test('only the current draft sticker can edit its source body and stale versions
  const favoriteEvent=eventFor(h.windows.at(-1));
  assert.throws(()=>read(favoriteEvent),/只有草稿/);
  assert.throws(()=>save(favoriteEvent,result.version,'禁止編輯'),/只有草稿/);
+});
+
+test('an immediate draft unpin waits for its own renderer and rejects repins or newer saved versions',async t=>{
+ const h=harness(t),raw=h.rawHandlers;
+ const eventFor=w=>({sender:w.webContents,senderFrame:w.webContents.mainFrame});
+ h.handlers.get('draft-open')();
+ const owner=eventFor(h.windows.at(-1)),draft=raw.get('draft-new')(owner);
+ const pin=on=>raw.get('draft-sticker-pin')(owner,draft.id,draft.version,on);
+ await pin(true);
+ const sticker=eventFor(h.windows.at(-1));
+ const queued=pin(false);
+ assert.throws(()=>raw.get('log-sticker-ready')(owner),/不受信任/);
+ await pin(true);
+ await assert.rejects(queued,/狀態已變更/);
+ const stale=pin(false);
+ raw.get('draft-save')(owner,draft.id,draft.version,{title:'newer',body:'keep'});
+ raw.get('log-sticker-ready')(sticker);
+ await assert.rejects(stale,/草稿已變更/);
+ assert.ok(!h.messages.some(([channel])=>channel==='log-sticker-request-unpin'));
+ assert.equal(raw.get('draft-read')(owner,draft.id).body,'keep');
+ assert.ok(h.handlers.get('floating-tool-data')(null,'drafts').rows.find(d=>d.id===draft.id).sticker);
 });
 
 test('compact draft stickers link files and folders and paste PNG into the original draft',async t=>{
@@ -2787,7 +2808,10 @@ test('UX47–UX53, UX87–UX90 draft version, conflict copy, pin ownership and s
  const saved=list().find(row=>row.id!==original.id);
  assert.equal(saved.summary,'保留修改');
  assert.equal(saved.sticker,false);
- await pin(next.version,false);
+ const unpin=pin(next.version,false);
+ assert.ok(!h.messages.some(([channel])=>channel==='log-sticker-request-unpin'));
+ raw.get('log-sticker-ready')(sticker);
+ await unpin;
  assert.ok(h.messages.some(([channel])=>channel==='log-sticker-request-unpin'));
  assert.equal(list().find(row=>row.id===original.id).sticker,true);
  raw.get('log-sticker-close')(sticker);
