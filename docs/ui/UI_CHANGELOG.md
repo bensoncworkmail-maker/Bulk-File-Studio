@@ -8,6 +8,7 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 
 |日期|版本|畫面 ID|規範|決策與限制|證據|
 |---|---|---|---|---|---|
+|2026-12-31|v1.222.4|log-sticker.html、favorites、floating-capture.html、text-compare、prompt-builder、snippets、snippet-capture.html|DS14、DS19、DS20、DS31、DS55、DS56、DS60、DS65|修復右鍵複製圖片與非同步剪貼簿操作。匯入目標異動時停止舊請求，保留範本、提示詞與文字比較上限。|[穩定性驗收](STABILIZATION_2224.md) · PR #202|
 |2026-12-31|v1.222.4|log-sticker.html、draft-notes.html、floating.html、settings-tab-favorites、settings-tab-floating|DS14、DS19、DS20、DS24、DS30、DS31、DS48、DS54～DS56、DS60、DS65、DS449|ST01～ST07 保護正文與批次取消，修正不限字數、跨段格式、貼圖佇列、焦點及框選提示。說明原生收藏選單的整組釘選。|[穩定性驗收](STABILIZATION_2224.md) · PR #202|
 |2026-12-31|v1.222.3|settings-tab-home、settings-tab-appearance、settings-tab-workspace、settings-tab-text-compare、settings-tab-favorites、settings-tab-notes、settings-tab-planning、settings-tab-sharing、settings-tab-reminders、settings-tab-search、settings-tab-floating、settings-tab-stickers、settings-tab-snippets、settings-tab-shortcuts、settings-tab-prompt-builder、settings-tab-draft、settings-tab-system、settings-tab-data|DS14、DS18、DS19、DS21、DS24、DS36、DS49、DS54～DS57、DS59、DS60、DS65、DS131、DS142、DS151、DS153、DS158|依七組工作分類定位 18 個分類和 55 個分頁。可比較現值與預設值，保留舊路由及資料。還原時五項個人設定須另行勾選。|[設定中心盤點與驗收](SETTINGS_AUDIT.md) · PR #202|
 |2026-12-31|v1.222.3|favorites、tracking、file-compare、text-compare、zip-update-mode-compare、zip-update-mode-normal、zip-update-mode-create、snippets|DS60、DS65|強化各工具版面設定的型別檢查，保留可讀欄位及操作流程。|[隔離重啟及型別測試](SETTINGS_AUDIT.md) · PR #202|

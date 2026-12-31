@@ -84,9 +84,11 @@ const edit=(c,body)=>js(c,`(()=>{
 })()`);
 const compose=(c,on)=>js(c,"document.querySelector('#draft-rich').dispatchEvent(new CompositionEvent('composition"+(on?'start':'end')+"',{data:'',bubbles:true}))");
 // Intercept only the blocking popup. Exercise the actual menu callback and owner.
-let unpin,warnings=0;
+let unpin,copyImage,warnings=0;
 const {FloatingMenu}=require('../src/floating-menu'),popup=FloatingMenu.prototype.popup;
 FloatingMenu.prototype.popup=function(items,...args){
+ const copy=items.find(i=>i.label==='複製圖片');
+ if(copy){copyImage=copy.click;return;}
  const item=items.find(i=>i.label==='取消釘選這張便條');
  if(!item)return popup.call(this,items,...args);
  unpin=item.click;
@@ -202,21 +204,25 @@ async function run(main){
  test(imageDraft.attachments.length===24&&imageDraft.layout.refs.length===24&&imageDraft.layout.refs.every((ref,i)=>ref.index===i),'ST07 one burst of 24 PNGs retains order and references');
  await paste(1);await until(()=>js(first,unlocked),'reject 25th');
  test(read(a.id).version===imageDraft.version&&await js(first,"document.querySelector('#draft-status').textContent.includes('24 張')"),'ST07 rejecting PNG 25 leaves the revision unchanged');
- // The native clipboard is reserved for disposable Windows hosted runners.
- // Never read or overwrite a developer's clipboard when running locally.
- if(process.platform==='win32'&&process.env.GITHUB_ACTIONS==='true'&&process.env.RUNNER_ENVIRONMENT==='github-hosted'&&scale===1){
-  const {clipboard,nativeImage}=require('electron');
-  const png=nativeImage.createFromDataURL(await js(second,`(()=>{
-   const c=document.createElement('canvas');c.width=40;c.height=20;
-   const g=c.getContext('2d');g.fillStyle='#5265B9';g.fillRect(0,0,40,20);
-   return c.toDataURL('image/png');
-  })()`));
-  assert.ok(!png.isEmpty());
-  BrowserWindow.fromWebContents(second).focus();
-  second.focus();
-  await js(second,"document.querySelector('#draft-rich').focus()");
-  try{
-   clipboard.writeImage(png);
+ // Exercise the real context menu. Only a disposable Windows runner may
+ // touch the OS clipboard. Everywhere else, inspect the emitted PNG in memory.
+ const {clipboard}=require('electron');
+ const nativeClipboard=process.platform==='win32'&&process.env.GITHUB_ACTIONS==='true'&&process.env.RUNNER_ENVIRONMENT==='github-hosted'&&scale===1;
+ await js(first,`document.querySelector('#draft-rich figure').dispatchEvent(new MouseEvent('contextmenu',{button:2,bubbles:true,cancelable:true,clientX:5,clientY:5}))`);
+ await until(()=>copyImage,'inline image context menu');
+ const write=clipboard.write;
+ let copied;
+ try{
+  if(!nativeClipboard)clipboard.write=async items=>{copied=items;};
+  else clipboard.clear();
+  await copyImage();
+  const items=nativeClipboard?await clipboard.read():copied;
+  const png=await items?.find(item=>item.types.includes('image/png'))?.getType('image/png');
+  test(png?.type==='image/png'&&Buffer.from(await png.arrayBuffer()).toString('hex',0,8)==='89504e470d0a1a0a','ST07 sticker right-click copy provides PNG');
+  if(nativeClipboard){
+   BrowserWindow.fromWebContents(second).focus();
+   second.focus();
+   await js(second,"document.querySelector('#draft-rich').focus()");
    for(let n=1;n<=24;n++){
     second.paste();
     await until(()=>js(second,unlocked+"&&document.querySelectorAll('#draft-rich figure').length==="+n),'Windows clipboard '+n);
@@ -225,7 +231,10 @@ async function run(main){
    second.paste();
    await until(()=>js(second,unlocked+"&&document.querySelector('#draft-status').textContent.includes('24 張')"),'Windows clipboard limit');
    test(saved.attachments.length===24&&read(b.id).version===saved.version,'ST07 Windows clipboard 24 PNGs and rejected 25th');
-  }finally{clipboard.clear();}
+  }
+ }finally{
+  if(nativeClipboard)clipboard.clear();
+  else clipboard.write=write;
  }
  await edit(second,'quit text');
  complete=true;

@@ -270,7 +270,7 @@ function fixture(t) {
   showSaveDialog:async(_,options)=>{dialogs.push(options);return savePath?{filePath:savePath}:{canceled:true};},
   showMessageBox:async(_,options)=>{dialogs.push(options);return confirmation();}};
  const profile=path.join(root,'profile');
- const service=textCompare.register({handle,dialog,clipboard:{readText:()=>clipboardText,writeText:value=>{clipboardText=value;}},parent:()=>null,root:profile});
+ const service=textCompare.register({handle,dialog,clipboard:{readText:async()=>clipboardText,writeText:value=>{clipboardText=value;}},parent:()=>null,root:profile});
  return {root,profile,invoke,handle,dialog,dialogs,service,pick:value=>{picked=value;},copy:value=>{clipboardText=value;},
   clipboard:()=>clipboardText,saveAs:value=>{savePath=value;},confirm:callback=>{confirmation=callback;}};
 }
@@ -677,7 +677,7 @@ test('left clipboard and clear actions preserve right-side input and handle miss
  assert.equal($('text-right').value,'右側原文');
  assert.equal($('file-left').hidden,false);
  copy('檔'.repeat(Math.ceil(textCompare.maxBytes/3)));
- assert.throws(()=>invoke('text-compare-read-clipboard'),/8 MiB/);
+ await assert.rejects(invoke('text-compare-read-clipboard'),/8 MiB/);
 });
 
 

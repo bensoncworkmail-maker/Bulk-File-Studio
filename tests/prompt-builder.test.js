@@ -114,7 +114,7 @@ test('the native panel is reused and only the two trusted frames can share build
  const prompt=require('../src/prompt-builder').register({handle:bind,ipcMain:{handle:bind},BrowserWindow:Window,
   screen:{getAllDisplays:()=>[{workArea:{x:0,y:0,width:1250,height:900}}]},secureWindow:()=>{},settings:()=>desktopState.settings,
   desktop:desktopState,mainWindow:()=>main,showPage:target=>{route=target;},filename:path.join(root,'prompt-builder.json'),
-  clipboard:{writeText:text=>copied=text,readText:()=>copied},log:(_,__,task)=>task(),onError:error=>{throw error;},
+  clipboard:{writeText:async text=>copied=text,readText:async()=>copied},log:(_,__,task)=>task(),onError:error=>{throw error;},
   dialog:{showSaveDialog:async()=>({filePath:selected}),showOpenDialog:async()=>({filePaths:[selected]})}
  });
  bindings.get('prompt-builder-open')();
@@ -149,8 +149,8 @@ test('the native panel is reused and only the two trusted frames can share build
  ]);
  assert.throws(()=>bindings.get('prompt-builder-copy')({...frame,senderFrame:{url:'file:///index.html'}},'wrong frame'),/不受信任/);
  assert.equal(copied,'');
- invoke('copy','測試內容');
- assert.equal(invoke('read-clipboard'),'測試內容');
+ await invoke('copy','測試內容');
+ assert.equal(await invoke('read-clipboard'),'測試內容');
  await assert.rejects(invoke('export','exe','bad'),/格式無效/);
  await invoke('export','md','## 交付內容');
  const markdown=selected;

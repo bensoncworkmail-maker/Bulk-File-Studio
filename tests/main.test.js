@@ -502,20 +502,46 @@ test('floating quick capture validates stored targets, queues forms without savi
  assert.throws(()=>h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{...action,type:'command'}]}),/無效/);
  h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{...action,sheetId:require('node:crypto').randomUUID(),masterId:undefined}]});assert.throws(()=>h.rawHandlers.get('floating-quick-action')(event,action.id),/表格已移除/);
 });
-test('tagged clipboard shortcut queues a review without importing files and respects clipboard opt-in and size bounds',t=>{
- const h=harness(t);h.handlers.get('desktop-settings-set')(null,{floatingQuickMode:'main'});const file=path.join(h.dir,'original.txt');fs.writeFileSync(file,'original');let reads=0;h.clipboard.readText=()=>{reads++;return file;};
- const action={id:require('node:crypto').randomUUID(),type:'import-paths',label:'匯入合約',enabled:true,tags:['合約'],useClipboard:true};h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});h.handlers.get('floating-quick-action')(null,action.id);assert.throws(()=>h.handlers.get('floating-quick-action')(null,action.id),/仍待開啟/);
+test('tagged clipboard shortcut queues a review without importing files and respects clipboard opt-in and size bounds',async t=>{
+ const h=harness(t);h.handlers.get('desktop-settings-set')(null,{floatingQuickMode:'main'});const file=path.join(h.dir,'original.txt');fs.writeFileSync(file,'original');let reads=0;h.clipboard.readText=async()=>{reads++;return file;};
+ const action={id:require('node:crypto').randomUUID(),type:'import-paths',label:'匯入合約',enabled:true,tags:['合約'],useClipboard:true};h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});await h.handlers.get('floating-quick-action')(null,action.id);assert.throws(()=>h.handlers.get('floating-quick-action')(null,action.id),/仍待開啟/);
  const result=h.handlers.get('favorites-list')();assert.equal(result.items.length,0);assert.deepEqual(Array.from(result.importRequest.tags),['合約']);assert.equal(result.importRequest.text,file);assert.equal(fs.readFileSync(file,'utf8'),'original');assert.equal(reads,1);assert.equal(h.handlers.get('favorites-list')().importRequest,null);
  h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{...action,useClipboard:false}]});h.handlers.get('floating-quick-action')(null,action.id);assert.equal(h.handlers.get('favorites-list')().importRequest.text,'');assert.equal(reads,1);
- h.clipboard.readText=()=> 'x'.repeat(2*1024*1024+1);h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});assert.throws(()=>h.handlers.get('floating-quick-action')(null,action.id),/2 MB/);assert.equal(h.handlers.get('favorites-list')().items.length,0);
+ h.clipboard.readText=async()=> 'x'.repeat(2*1024*1024+1);h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});await assert.rejects(h.handlers.get('floating-quick-action')(null,action.id),/2 MB/);assert.equal(h.handlers.get('favorites-list')().items.length,0);
 });
 
-test('quick popup imports remain beside pinned floating tools, keep main hidden and allow only their own IPC',t=>{
- const h=harness(t),file=path.join(h.dir,'contract.txt');fs.writeFileSync(file,'content');const action={id:require('node:crypto').randomUUID(),type:'import-paths',label:'合約',tags:['合約'],useClipboard:true,enabled:true};h.clipboard.readText=()=>file;h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});h.handlers.get('floating-show')();const main=h.windows[0],mini=h.windows[1];main.hide();const event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};assert.equal(h.rawHandlers.get('floating-quick-action')(event,action.id).popup,true);const popup=h.windows[2],popupEvent={sender:popup.webContents,senderFrame:popup.webContents.mainFrame};assert.equal(main.visible,false);assert.equal(mini.visible,true);assert.equal(popup.options.parent,mini);assert.equal(popup.options.alwaysOnTop,true);assert.equal(h.rawHandlers.get('floating-capture-get')(popupEvent).text,file);
+test('a delayed clipboard read cannot redirect paths after a shortcut or its destination changes',async t=>{
+ const h=harness(t),update=h.handlers.get('desktop-settings-set');
+ const action={id:require('node:crypto').randomUUID(),type:'import-paths',label:'匯入',enabled:true,tags:['原始'],useClipboard:true};
+ for(const next of [{...action,tags:['已調整']},{...action,useClipboard:false},null]){
+  update(null,{floatingQuickMode:'main',floatingQuickActions:[action]});
+  let resolve;
+  h.clipboard.readText=()=>new Promise(done=>{resolve=done;});
+  const request=h.handlers.get('floating-quick-action')(null,action.id);
+  update(null,next?{floatingQuickActions:[next]}:{floatingQuickMode:'popup'});
+  resolve('private path');
+  await assert.rejects(request,/快捷動作已變更/);
+  assert.ok(!h.handlers.get('favorites-list')().importRequest);
+ }
+});
+
+test('async quick capture preserves the snippet limit and reports clipboard failures',async t=>{
+ const h=harness(t),read=h.handlers.get('workflow-clipboard');
+ h.clipboard.readText=async()=> '字'.repeat(100001);
+ assert.equal(await read(null,true),null);
+ assert.equal((await read(null,false)).length,100000);
+ h.clipboard.readText=async()=>{throw Error('clipboard busy');};
+ await assert.rejects(read(null,true),/clipboard busy/);
+ h.clipboard.writeText=async()=>{throw Error('clipboard locked');};
+ await assert.rejects(h.handlers.get('workflow-ocr-copy')(null,'copy me'),/clipboard locked/);
+});
+
+test('quick popup imports remain beside pinned floating tools, keep main hidden and allow only their own IPC',async t=>{
+ const h=harness(t),file=path.join(h.dir,'contract.txt');fs.writeFileSync(file,'content');const action={id:require('node:crypto').randomUUID(),type:'import-paths',label:'合約',tags:['合約'],useClipboard:true,enabled:true};h.clipboard.readText=async()=>file;h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});h.handlers.get('floating-show')();const main=h.windows[0],mini=h.windows[1];main.hide();const event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};assert.equal((await h.rawHandlers.get('floating-quick-action')(event,action.id)).popup,true);const popup=h.windows[2],popupEvent={sender:popup.webContents,senderFrame:popup.webContents.mainFrame};assert.equal(main.visible,false);assert.equal(mini.visible,true);assert.equal(popup.options.parent,mini);assert.equal(popup.options.alwaysOnTop,true);assert.equal(h.rawHandlers.get('floating-capture-get')(popupEvent).text,file);
  for(const source of [event,{sender:mini.webContents,senderFrame:popup.webContents.mainFrame},{sender:{},senderFrame:popup.webContents.mainFrame}])assert.throws(()=>h.rawHandlers.get('floating-capture-get')(source),/不受信任/);
  for(const channel of ['notes-get','notes-record-save','favorites-list','desktop-settings-set','floating-quick-action'])assert.throws(()=>h.rawHandlers.get(channel)(popupEvent),/不受信任/);
  const preview=h.rawHandlers.get('floating-capture-preview')(popupEvent,{text:file,tags:['合約']});assert.equal(h.handlers.get('favorites-list')().items.length,0);h.rawHandlers.get('floating-capture-commit')(popupEvent,preview.token);assert.equal(h.handlers.get('favorites-list')().items.length,1);assert.equal(main.visible,false);assert.equal(mini.visible,true);h.rawHandlers.get('floating-capture-close')(popupEvent);assert.equal(popup.destroyed,true);
- h.handlers.get('desktop-settings-set')(null,{floatingQuickMode:'main'});h.rawHandlers.get('floating-quick-action')(event,action.id);assert.equal(main.visible,true);assert.equal(mini.visible,true);assert.equal(h.handlers.get('favorites-list')().importRequest.text,file);
+ h.handlers.get('desktop-settings-set')(null,{floatingQuickMode:'main'});await h.rawHandlers.get('floating-quick-action')(event,action.id);assert.equal(main.visible,true);assert.equal(mini.visible,true);assert.equal(h.handlers.get('favorites-list')().importRequest.text,file);
 });
 test('configured file drops route to record previews or an outside native choice menu without opening main',t=>{
  const h=harness(t),state=h.handlers.get('notes-template')(),sheet=state.document.sheets[0],file=path.join(h.dir,'item.txt');fs.writeFileSync(file,'unchanged');const action={id:require('node:crypto').randomUUID(),type:'new-record',label:'建立檔案紀錄',sheetId:sheet.id,enabled:true};h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action],floatingDropMode:'records',floatingDropActionId:action.id});h.handlers.get('floating-show')();const main=h.windows[0],mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};main.hide();assert.equal(h.rawHandlers.get('floating-drop')(event,[file],null).popup,true);let popup=h.windows[2],pe={sender:popup.webContents,senderFrame:popup.webContents.mainFrame};const data=h.rawHandlers.get('floating-capture-get')(pe);assert.equal(data.kind,'drop-records');const p=h.rawHandlers.get('floating-capture-preview')(pe,{title:'',notes:'',tags:[],values:{}});assert.equal(h.handlers.get('notes-get')().document.records.length,0);h.rawHandlers.get('floating-capture-commit')(pe,p.token);assert.equal(h.handlers.get('notes-get')().document.records.length,1);assert.equal(main.visible,false);h.rawHandlers.get('floating-capture-close')(pe);

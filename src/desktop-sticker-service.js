@@ -441,7 +441,13 @@ function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSet
    };
    actions.unshift(
     {label:'放大預覽',action:'enlarge',task:()=>{check();return openLink(entry,index,version,'enlarge',location);}},
-    {label:'複製圖片',action:'copy-image',task:async()=>clipboard.writeImage(await image())},
+    {label:'複製圖片',action:'copy-image',task:async()=>{
+     const bytes=(await image()).toPNG();
+     check();
+     const {ClipboardItem}=require('electron');
+     const png=new Blob([bytes],{type:'image/png'});
+     await clipboard.write([new ClipboardItem({'image/png':png})]);
+    }},
     {label:'另存圖片為 PNG…',action:'save-image',task:async()=>{
      check();
      const choice=await dialog.showSaveDialog(entry.window,{title:'另存圖片',defaultPath:'便條圖片.png',filters:[{name:'PNG',extensions:['png']}]});

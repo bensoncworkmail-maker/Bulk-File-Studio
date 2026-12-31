@@ -125,10 +125,11 @@ function register({handle,ipcMain,pickSnippet,BrowserWindow,screen,secureWindow,
   'reload-rules':(owner,ids)=>rulesFor(owner,ids).map(readRule),
   data:()=>({...dataStore().get(),theme:settings().theme,toolDesign:settings().toolDesign}),
   update:(_,command)=>dataStore().apply(command),
-  copy:(_,text)=>{checkText(text);clipboard.writeText(text);},
-  'read-clipboard':owner=>{
+  copy:(_,text)=>{checkText(text);return clipboard.writeText(text);},
+  'read-clipboard':async owner=>{
    if(!owner.isFocused())throw Error('請先選取提示詞產生器視窗');
-   const text=clipboard.readText();
+   const text=await clipboard.readText();
+   if(owner.isDestroyed()||!owner.isFocused())throw Error('請先選取提示詞產生器視窗');
    if(text.length>fields.req)throw Error('剪貼簿文字超過需求欄位上限');
    return text;
   },

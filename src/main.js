@@ -933,13 +933,20 @@ app.whenReady().then(() => {
     }
     if(action.type==='share-check')return notesShare.check();
     if(action.type==='share-publish'){const profileId=notesShare.selected,channel=notesShare.channel(profileId),generation=channel.generation;return dialog.showMessageBox(floating||win,{type:'question',buttons:['取消','發佈'],defaultId:0,cancelId:0,message:'發佈「'+(notesShare.status().profiles.find(profile=>profile.id===profileId)?.name||'目前共享設定')+'」資料包？',detail:'資料夾：'+(channel.config.folder||'未設定')+'\n會包含紀錄、筆記與位置；不包含原始檔案。'}).then(result=>{if(result.response!==1)return {canceled:true};if(configuredQuick(id).type!=='share-publish'||notesShare.channel(profileId)!==channel||channel.generation!==generation)throw new Error('共享設定已變更，請重新確認發布來源與資料夾');return notesShare.publish(profileId);});}
-    if(desktop.settings.floatingQuickMode==='popup'&&action.type!=='open-sheet'){
-      const text=action.type==='import-paths'&&action.useClipboard?clipboard.readText():'';if(Buffer.byteLength(text,'utf8')>2*1024*1024)throw new Error('剪貼簿文字超過 2 MB，請改用手動貼上');return captureController().open({resolve:()=>configuredQuick(id),text});
-    }
     if(action.type==='import-paths'){
-      if(pendingImportRequest)throw new Error('上一個匯入要求仍待開啟，請先回主視窗完成');
-      const text=action.useClipboard?clipboard.readText():'';if(Buffer.byteLength(text,'utf8')>2*1024*1024)throw new Error('剪貼簿文字超過 2 MB，請改用手動貼上');
-      pendingImportRequest={tags:action.tags,text};favoriteActivation=true;focusMain();keepFloatingAfterQuick();notifyFavorites({activate:true});return {opened:true};
+      const mode=desktop.settings.floatingQuickMode,prior=JSON.stringify(action);
+      const openImport=text=>{
+        if(mode!==desktop.settings.floatingQuickMode||JSON.stringify(configuredQuick(id))!==prior)throw Error('快捷動作已變更，請重新選擇');
+        if(Buffer.byteLength(text,'utf8')>2*1024*1024)throw new Error('剪貼簿文字超過 2 MB，請改用手動貼上');
+        if(mode==='popup')return captureController().open({resolve:()=>configuredQuick(id),text});
+        if(pendingImportRequest)throw new Error('上一個匯入要求仍待開啟，請先回主視窗完成');
+        pendingImportRequest={tags:action.tags,text};favoriteActivation=true;focusMain();keepFloatingAfterQuick();notifyFavorites({activate:true});return {opened:true};
+      };
+      if(mode!=='popup'&&pendingImportRequest)throw new Error('上一個匯入要求仍待開啟，請先回主視窗完成');
+      return action.useClipboard?Promise.resolve(clipboard.readText()).then(openImport):openImport('');
+    }
+    if(desktop.settings.floatingQuickMode==='popup'&&action.type!=='open-sheet'){
+      return captureController().open({resolve:()=>configuredQuick(id),text:''});
     }
     if(pendingNotesNavigation)throw new Error('上一個工作區要求仍待開啟，請先儲存或取消主視窗的編輯');
     const M=require('./notes-model'),doc=notesStore().get().document,sheet=doc.sheets.find(sheet=>sheet.id===action.sheetId&&!sheet.deletedAt);if(!sheet)throw new Error('快捷動作的表格已移除，請在設定更改');

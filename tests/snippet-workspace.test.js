@@ -27,12 +27,12 @@ test('SN rejects unsupported definitions and oversized tags',()=>{
  }
  assert.throws(()=>model.entry('snippets',{...item,tags:'x'.repeat(2001)}));
 });
-test('SN picker and expansion share repeated parameters without persisting the input',()=>{
+test('SN picker and expansion share repeated parameters without persisting the input',async()=>{
  const service=Object.create(WorkflowService.prototype);
  service.productivity={store:{get:()=>({snippets:[full]})}};
  service.notes=()=>({get:()=>({document:{}})});
  assert.deepEqual(service.snippetFields(id).fields,[{key:'env',label:'環境',def:full.defs.env}]);
- assert.equal(service.snippet(id,{env:'DEV'}).text,'  DEV / DEV\n');
+ assert.equal((await service.snippet(id,{env:'DEV'})).text,'  DEV / DEV\n');
  assert.equal(full.defs.env.value,'UAT');
 });
 
