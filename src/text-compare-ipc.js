@@ -226,7 +226,7 @@ function register({handle,dialog,clipboard,parent,root,fileOperation=task=>task(
   if(Buffer.byteLength(text,'utf8')>maxBytes)throw Error('每側貼上的文字最多 '+maxMiB+' MiB（UTF-8）。');
   return text;
  }
- handle('text-compare-read-clipboard',()=>checkedText(clipboard.readText()));
+ handle('text-compare-read-clipboard',async()=>checkedText(await clipboard.readText()));
  let pending=null;
  handle('text-compare-cancel',event=>{
   if(!pending||pending.sender!==event?.sender)return false;

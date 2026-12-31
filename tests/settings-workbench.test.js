@@ -264,3 +264,152 @@ test('filtered history can collapse on first click and oldest-first labels the r
   assert.match(h.$('info-history').querySelector('summary').textContent, /較新的 2/);
   assert.match(h.$('info-history').children[0].textContent, /v1\.0\.0/);
 });
+
+test('all direct controls persist through the actual change handlers and the two normalizers',async()=>{
+  const h=setup();
+  await flush();
+  const all={...Catalog.controls,...Catalog.nativeControls};
+  const shortcuts=h.window.globalShortcutModel.KEYS;
+  const chosen={};
+  for(const [key,id] of Object.entries(all)){
+    const el=h.$(id);
+    const before=(Catalog.controls[key]?Settings:Desktop).DEFAULTS[key];
+    let value;
+    if(shortcuts.includes(key)){
+      value='F'+(shortcuts.indexOf(key)+1);
+      await el.dispatch('keydown',{key:value,code:value});
+    }else{
+      if(el.type==='checkbox')el.checked=value=!before;
+      else{
+        if(key==='everythingStartQuery')value='eb23fea5-329f-4ee6-96d0-65a8a74ce112';
+        else if(key==='floatingDropTag')value='qa-tag';
+        else if(el.tagName==='SELECT')value=el.querySelectorAll('option').find(o=>o.value!==String(before))?.value;
+        else value=el.getAttribute('max')===String(before)?el.getAttribute('min'):el.getAttribute('max');
+        assert.notEqual(value,undefined,key);
+        el.value=value;
+        if(Catalog.numericKeys.includes(key))value=Number(value);
+      }
+      await el.dispatch('change');
+    }
+    assert.notEqual(value,before,key);
+    assert.equal((Catalog.controls[key]?h.ui.get():h.values())[key],value,key);
+    chosen[key]=value;
+  }
+  await flush();
+  const loaded=Settings.load({getItem:key=>h.saved[key]});
+  const native=Desktop.normalize(plain(h.values()));
+  for(const [key,value] of Object.entries(chosen)){
+    assert.equal((Catalog.controls[key]?loaded:native)[key],value,key);
+    if(Catalog.sharedNativeKeys.includes(key))assert.equal(native[key],value,key);
+  }
+  assert.deepEqual(h.errors,[]);
+});
+
+test('empty and invalid numbers cannot disable draft protection or replace the saved card layout',async()=>{
+  const h=setup({notesCardHeight:200,notesDetailPreviewLines:8},{draftBodyLimit:450,draftWindowHeight:800});
+  await flush();
+  const writes=h.patches.length;
+  for(const [id,before,bad] of [
+    ['settings-draftBodyLimit',450,['','-1','500000000','8.5']],
+    ['settings-notes-card-height',200,['','100','601','140.1']],
+    [Catalog.controls.notesDetailPreviewLines,8,['','-1','21']],
+    [Catalog.nativeControls.draftWindowHeight,800,['','459','3001']],
+  ]){
+    const field=h.$(id);
+    for(const value of bad){
+      field.value=value;
+      await field.dispatch('change');
+      assert.equal(field.value,String(before),id);
+    }
+  }
+  assert.equal(h.patches.length,writes);
+  assert.equal(h.ui.get().notesCardHeight,200);
+  for(const key of ['draftBodyLimit','notesCardHeight']){
+    const field=h.$(Catalog.controls[key]||Catalog.nativeControls[key]);
+    field.value='0';
+    await field.dispatch('change');
+  }
+  assert.equal(h.values().draftBodyLimit,0);
+  assert.equal(h.ui.get().notesCardHeight,0);
+});
+
+test('comparison is scoped, masks dynamic values and routes to the original setting without writing',async()=>{
+  const h=setup({settingsTab:'draft',theme:'light'},{draftBodyLimit:450,floatingDropTag:'private-name'});
+  await flush();
+  const filter=h.$('settings-differences'), results=h.$('settings-query-results'), scope=h.$('settings-query-scope');
+  const mark=h.patches.length;
+  await filter.dispatch('click');
+  assert.match(results.textContent,/目前 450.*預設 100000/);
+  assert.doesNotMatch(results.textContent,/private-name/);
+  assert.equal(h.$('settings-differences-count').textContent,'3');
+  scope.value='current';
+  await scope.dispatch('change');
+  assert.equal(h.$('settings-differences-count').textContent,'1');
+  await results.querySelector('button').dispatch('click');
+  assert.equal(h.document.activeElement.id,'settings-draftBodyLimit');
+  assert.equal(h.values().draftBodyLimit,450);
+  assert.equal(h.patches.length,mark);
+  assert.equal(filter.getAttribute('aria-pressed'),'false');
+  scope.value='all';
+  const q=h.$('settings-query');
+  for(const [term,id] of [['收藏　側欄 順序','favorite-panels-manage'],['draftBodyLimit','settings-draftBodyLimit'],
+    ['保持置頂','settings-floating-top'],['檔案與比較 解壓縮','settings-zip-start-mode']]){
+    q.value=term;
+    await q.dispatch('input');
+    assert.equal(results.querySelector('button')?.getAttribute('aria-controls'),id,term);
+  }
+});
+
+test('category and full resets preserve reusable profiles and schedules unless individually opted in',async()=>{
+  const action={id:'f73b9664-c8bc-408b-a6fd-a6e588627427',type:'open-tag-menu',label:'Tags',tagKeys:['beta','alpha'],shortcut:'CommandOrControl+Alt+Shift+W'};
+  const profile={mode:'folder',name:'Sync',exclude:'',paths:['C:\\a','C:\\b']};
+  const h=setup({settingsTab:'floating',compareWorkspace:{width:42,profiles:[profile]}},{
+    toolDesign:'legacy',floatingQuickActions:[action],backupIntervalHours:12,
+    floatingSearchDatePresets:[{...Desktop.DEFAULTS.floatingSearchDatePresets[0],label:'custom'}],
+    floatingSearchTablePresets:[],
+  });
+  await flush();
+  const before=plain(h.values());
+  assert.equal(before.floatingQuickActions[0].label,'Tags');
+  for(const group of ['floating','search','workspace','data','all']){
+    if(group!=='all')h.ui.openCategory(group);
+    await h.$(group==='all'?'btn-settings-reset':'settings-reset-category').dispatch('click');
+    const list=h.$('settings-reset-options').querySelectorAll('input');
+    assert.ok(list.length>0 && list.every(x=>!x.checked));
+    await h.$('btn-settings-reset-confirm').dispatch('click');
+    for(const k of ['floatingQuickActions','backupIntervalHours','floatingSearchDatePresets','floatingSearchTablePresets']){
+      assert.deepEqual(h.values()[k],before[k],k);
+    }
+    assert.equal(h.ui.get().compareWorkspace.profiles[0].name,'Sync');
+    if(group==='floating')assert.equal(h.values().toolDesign,'legacy');
+  }
+  assert.equal(h.ui.get().compareWorkspace.width,34);
+  await h.$('btn-settings-reset').dispatch('click');
+  h.$('settings-reset-options').querySelectorAll('input').find(x=>x.value==='floatingQuickActions').checked=true;
+  await h.$('btn-settings-reset-cancel').dispatch('click');
+  await h.$('btn-settings-reset').dispatch('click');
+  const list=h.$('settings-reset-options').querySelectorAll('input');
+  assert.ok(list.every(x=>!x.checked));
+  for(const opt of list)opt.checked=['compareWorkspace','backupIntervalHours'].includes(opt.value);
+  await h.$('btn-settings-reset-confirm').dispatch('click');
+  assert.deepEqual(h.values().floatingQuickActions,before.floatingQuickActions);
+  assert.equal(h.values().backupIntervalHours,0);
+  assert.deepEqual(h.ui.get().compareWorkspace.profiles,[]);
+  assert.deepEqual(h.errors,[]);
+});
+
+test('setting owners, input choices, mirrored defaults and generated inventory agree',()=>{
+  const {audit,destination}=require('../build/settings-audit');
+  const {text}=audit();
+  assert.ok(fs.readFileSync(destination,'utf8').replaceAll('\r\n','\n')===text,'run node build/settings-audit.js --write');
+  for(const [module,store] of [[Desktop,'native'],[Settings,'renderer']]){
+    for(const group of Catalog.groups){
+      const {native,renderer}=Catalog.resetPlan(group.id,Settings.DEFAULTS,Desktop.DEFAULTS,Settings.DEFAULTS);
+      const patch=store==='native'?native:renderer;
+      for(const k of Object.keys(patch)){
+        assert.ok(Object.hasOwn(module.DEFAULTS,k),k);
+        assert.equal(Catalog.groupsByKey[k],group.id,k);
+      }
+    }
+  }
+});

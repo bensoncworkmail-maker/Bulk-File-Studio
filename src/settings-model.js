@@ -150,6 +150,20 @@
     for(const key of ['notesMasterView','notesDetailView'])if(!Object.hasOwn(input,key))out[key]=out.notesView;
     return out;
   }
+  // Tool-local layouts are separate from the settings export. A valid JSON value
+  // can still have the wrong shape. Keep other preferences and never write on read.
+  function layoutObject(value, lists = [], records = []) {
+    const record = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+    if (!record(value)) return {};
+    const out = {...value};
+    for (const key of lists) if (Object.hasOwn(out,key) && !Array.isArray(out[key])) delete out[key];
+    for (const key of records) if (Object.hasOwn(out,key) && !record(out[key])) delete out[key];
+    return out;
+  }
+  function readLayout(key, lists, records) {
+    try { return layoutObject(JSON.parse(localStorage.getItem(key)),lists,records); }
+    catch { return {}; }
+  }
   function load(storage) {
     try {
       const text=storage.getItem(KEY);
@@ -179,7 +193,7 @@
     if(profiles.length>50)throw Error('合併後超過 50 個範本，請先整理快照');
     return normalize({compareWorkspace:{...(scope==='profiles'?current:incoming),profiles}}).compareWorkspace;
   }
-  const exports={comparisonPatch,HOME_WIDGETS,HOME_QUICK,KEY,DEFAULTS,normalize,load,applyRoot};
+  const exports={layoutObject,readLayout,comparisonPatch,HOME_WIDGETS,HOME_QUICK,KEY,DEFAULTS,normalize,load,applyRoot};
   if(typeof module!=='undefined'&&module.exports)module.exports=exports;
   else globalThis.studioSettingsModel=Object.freeze(exports);
 })();

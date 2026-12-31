@@ -2,7 +2,7 @@
 // Native adapter. The scenario gallery swaps out the entire state and never calls the write queue.
 const api=window.draftAPI,versions=new Map(),pendingSelection=[],pendingStickers=new Set();
 const emptyPicture='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 32"><path fill="#e6e7ef" d="M0 0H48V32H0Z"/><path fill="#a5aec6" d="m7 26 10-13 8 10 6-8 9 11Z"/></svg>');
-const localKeys=['remember45','canvas45','navVersion45','all45','hideQuick45','pinTags44','nav44','guide44','tagL44','tagR44','hideTL44','tagSort44','new43','bar43','image43','quick43','fmt43','pin43',...Object.keys(pref42),'splitOCR','theme','density','font','rw','left','right','manual','inline','sort','wrap','mono','thumb','md'];
+const localKeys=['spacing43','blank43','margin43','remember45','canvas45','navVersion45','all45','hideQuick45','pinTags44','nav44','guide44','tagL44','tagR44','hideTL44','tagSort44','new43','bar43','image43','quick43','fmt43','pin43',...Object.keys(pref42),'splitOCR','theme','density','font','rw','left','right','manual','inline','sort','wrap','mono','thumb','md'];
 const prefKeys={lw:'draftListWidth',height:'draftBodyHeight',im:'draftImageHeight',limit:'draftBodyLimit',shortcuts:'draftLocalShortcuts',rem:'draftReminders',remember:'draftRememberWindow',ww:'draftWindowWidth',wh:'draftWindowHeight',after:'draftAfterTransfer',drop:'draftDropMode',preview:'draftPreviewMode',hot:'draftShortcut'};
 let pins=[],nativeBusy=false,closing=false,writeQueue=Promise.resolve(),lastPrefs={},initializing=true,externalSettings=null;
 const safeMessage=e=>String(e?.message||e).replace(/^Error invoking remote method .*?: Error: /,'');
@@ -40,7 +40,8 @@ function panelPrefs(settings,initial=false){
    Object.assign(out,studioPages.config(studioPages.pins(pref,settings.notesWorkspace)));
    out.hideQuick45=typeof pref.hideQuick45==='boolean'?pref.hideQuick45:!!settings.notesWorkspace?.hideQuick;
    out.canvas45=out.remember45&&pref.canvas45&&typeof pref.canvas45==='object'?normal45(pref.canvas45):copy(opt45);
-   const choices={tagSort44:['use','name','scope','time'],new43:Object.keys(modes43),bar43:Object.keys(bars43),fmt43:Object.keys(fmt43),image43:['open','select'],face:Object.keys(fontList),weight:[400,500,600,700],alignText:['left','right','center'],
+   if(!Object.hasOwn(pref,'spacing43')&&(out.para!==pref42.para||out.heightText!==pref42.heightText))out.spacing43='custom';
+   const choices={spacing43:Object.keys(textSpacing43),tagSort44:['use','name','scope','time'],new43:Object.keys(modes43),bar43:Object.keys(bars43),fmt43:Object.keys(fmt43),image43:['open','select'],face:Object.keys(fontList),weight:[400,500,600,700],alignText:['left','right','center'],
     codeFace:['Consolas','Cascadia Code','Courier New','monospace'],tabSize:[2,4,8],thumbCols:['auto','1','2','3'],fitThumb:['cover','contain'],contentW:[0,760,920,1080,1320]};
    for(const [k,options] of Object.entries(choices))if(!options.includes(out[k]))out[k]=defaults[k];
    for(const [k,min,max] of [['quick43',1,10080],['size',12,32],['heightText',1.2,2.4],['spaceText',0,3],['para',4,32],['codeSize',11,28],['splitOCR',35,65]])out[k]=clamp(out[k],min,max);

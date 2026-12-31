@@ -245,8 +245,32 @@
       if(result.filterTag){window.favoriteLayout?.reset(false);window.workspaceFavoritesUI?.showFiles();activeTag=result.filterTag.tag;$('favorite-search').value='';$('favorite-type').value='all';$('favorite-status').value='all';pageIndex=0;}
       for(const id of result.promptIds||[])pendingPromptIds.add(id);queuePrompt();
       selected=new Set([...selected].filter(id=>items.some(item=>item.id===id)));render();
+      if(result.filterTag?.target)revealPanelFavorite(result.filterTag.target);
       if(result.notice){callbacks.showToast(result.notice.message);if(result.notice.issues.length)callbacks.showFailure('部分右鍵收藏未完成',result.notice.issues.join('\n'));}
     } catch(e) {if(request===revision){loaded=false;render();callbacks.showFailure('無法讀取收藏',e);}}
+  }
+  function revealPanelFavorite(target){
+    if(!target||!active||busy||document.querySelector('dialog[open]'))return;
+    const list=visibleItems(),index=list.findIndex(r=>r.id===target.id&&r.path===target.path);
+    if(index<0){callbacks.showToast('此收藏已變更，請重新選擇。');return;}
+    window.favoriteLayout?.revealResult();
+    const ids=[target.id];
+    selected=new Set(ids);pageIndex=Math.floor(index/window.settingsUI.get().pageSize);render();
+    const row=[...$('favorite-list').children].find(r=>r.dataset.id===target.id);
+    row?.querySelector('input')?.focus({preventScroll:true});
+    // Wait for the responsive heading before positioning below the sticky column names.
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(!active||!selected.has(target.id))return;
+      const current=[...$('favorite-list').children].find(r=>r.dataset.id===target.id);
+      if(!current)return;
+      const scroll=$('favorite-table-scroll'),header=$('favorite-columns').offsetHeight;
+      const top=current.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
+      scroll.scrollTop+=top-header-Math.max(0,(scroll.clientHeight-header-current.offsetHeight)/2);
+    }));
+    if(target.op==='edit'||target.op==='relink'){
+      edit(ids);
+      $(target.op==='edit'?'favorite-edit-tags':'btn-fav-relink').focus();
+    }else if(target.op==='remove')requestRemove(ids);
   }
   function reportTrash(result){
     if(result.canceled)return;

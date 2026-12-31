@@ -159,10 +159,19 @@
   function init(options) {
     callbacks=options;navigationSettings=window.navigationSettings?.mount($('settings-navigation'),{get:()=>settings,update:patch=>update(patch)});window.studioLayoutEditor?.main();window.desktopAPI.onOpenPage?.(target=>{
       if(Array.isArray(target?.floatingDirectory))return showToolDirectory(target.floatingDirectory);
+      if(target?.settingsTab==='favorites'&&target.favoriteManager){
+        if(window.settingsUI.openCategory('favorites')!==false)requestAnimationFrame(()=>{
+          window.settingsCenter?.reveal($('favorite-panels-manage'));
+          if(target.favoriteAction)window.quickActionsSettingsUI.openFavorite(target.favoriteAction,target.favoriteTab);
+          else window.favoritePanelsManager.open();
+        });
+        return;
+      }
       if(target?.settingsTab==='floating'&&target.section){
         if(window.settingsUI.openCategory('floating')!==false)requestAnimationFrame(()=>{
           const field=$(target.section==='actions'?'settings-floating-quick-enabled':'settings-floating-collapsed-width');
           window.settingsCenter?.reveal(field);field?.focus();
+          if(target.favoriteAction)window.quickActionsSettingsUI?.openFavorite(target.favoriteAction);
         });
         return;
       }
@@ -194,7 +203,24 @@
       else if(tool)window.productivityUI.openSection(target.tool);
       else window.favoritesUI.show(target);
     });syncControls();$('settings-home-customize').addEventListener('click',()=>window.homeUI.openCustomize());$('settings-home-quick').addEventListener('click',()=>window.homeUI.openCustomize('quick'));$('settings-notes-card-config').addEventListener('click',()=>window.notesUI.openCardSettings());window.studioShortcuts.init();window.shortcutOverviewUI?.init();
-    let nativeValues={},availableTags=[],editingWidth=false;
+    let nativeValues={}, nativeDefaults, availableTags=[], editingWidth=false;
+    // An empty field must never silently become 0 (for example, unlimited draft length).
+    function validNumber(el,key,before,status) {
+      if (el.type !== 'number') return true;
+      const min = Number(el.getAttribute('min')), max = Number(el.getAttribute('max'));
+      const value = Number(el.value);
+      const card = key === 'notesCardHeight';
+      if (el.value.trim() && Number.isSafeInteger(value) && value >= min && value <= max &&
+          (!card || value === 0 || value >= 120)) return true;
+      const range = card ? '0 或 120–600' : min+'–'+max;
+      el.value = before;
+      const message = '請輸入 '+range+' 的整數，已保留原值 '+before+'。';
+      $(status).textContent = message;
+      el.setCustomValidity?.(message);
+      el.reportValidity?.();
+      el.setCustomValidity?.('');
+      return false;
+    }
     $('settings-floating-collapsed-width').addEventListener('input',()=>{editingWidth=true;});
     const saveNative=async patch=>{nativeValues={...nativeValues,...patch};try{const result=await window.desktopAPI.configure(patch);syncNative(result.settings);$('desktop-settings-status').textContent=result.warning||'設定已儲存';}catch(e){$('desktop-settings-status').textContent=String(e.message||e);window.desktopAPI.get().then(syncNative).catch(()=>{});}};
     for(const [id,patch] of [['layout-main-compact',{density:'compact',notesCompact:true,notesPanelWidth:190,notesDetailWidth:320,notesRowHeight:30,notesCardHeight:140,homeColumns:3}],['layout-main-standard',{density:'comfortable',notesCompact:false,notesPanelWidth:240,notesDetailWidth:400,notesRowHeight:38,notesCardHeight:0,homeColumns:2}],['layout-main-readable',{fontSize:'17',density:'comfortable',notesCompact:false,notesPanelWidth:280,notesDetailWidth:440,notesRowHeight:44,homeColumns:1}]])$(id).addEventListener('click',()=>update(patch));
@@ -227,23 +253,18 @@
       catch(e){applyToolDesign(nativeValues?.toolDesign);callbacks.showFailure('無法切換工具介面',e);}
       finally{input.disabled=false;}
     });
-    const syncNative=values=>{applyToolDesign(values.toolDesign);nativeValues=values;renderTags();$('settings-floating-opacity-value').textContent=values.floatingOpacity+'%';for(const [key,id] of Object.entries(nativeControls)){if(key==='floatingCollapsedWidth'&&editingWidth)continue;if(typeof values[key]==='boolean')$(id).checked=values[key];else $(id).value=window.globalShortcutModel.KEYS.includes(key)?window.globalShortcutModel.display(values[key]):values[key];}if(values.shortcutWarning){$('desktop-settings-status').textContent=values.shortcutWarning;$('desktop-shell-status').textContent=values.shortcutWarning;}};
+    const syncNative=values=>{applyToolDesign(values.toolDesign);nativeValues=values;renderTags();workbench?.syncValues();$('settings-floating-opacity-value').textContent=values.floatingOpacity+'%';for(const [key,id] of Object.entries(nativeControls)){if(key==='floatingCollapsedWidth'&&editingWidth)continue;if(typeof values[key]==='boolean')$(id).checked=values[key];else $(id).value=window.globalShortcutModel.KEYS.includes(key)?window.globalShortcutModel.display(values[key]):values[key];}if(values.shortcutWarning){$('desktop-settings-status').textContent=values.shortcutWarning;$('desktop-shell-status').textContent=values.shortcutWarning;}};
+    window.desktopAPI.defaults().then(defaults=>{
+      nativeDefaults=defaults;
+      workbench?.syncValues();
+    }).catch(()=>{$('desktop-settings-status').textContent='無法載入桌面預設值，目前僅比較主視窗設定。';});
     window.desktopAPI.get().then(syncNative).catch(e=>{$('desktop-settings-status').textContent=String(e.message||e);});
     const refreshTagOptions=()=>window.desktopAPI.floatingTagOptions().then(tags=>{availableTags=tags;renderTags();}).catch(e=>{$('desktop-settings-status').textContent=String(e.message||e);});refreshTagOptions();window.favoritesAPI.onChanged(refreshTagOptions);
     window.desktopAPI.onChanged(result=>{if(result.settings)syncNative(result.settings);$('desktop-settings-status').textContent=result.error||result.warning||'視窗與浮動工具設定已儲存';$('desktop-shell-status').textContent=result.error||result.warning||'設定已儲存';});
     window.desktopAPI.configure(Object.fromEntries(sharedNativeKeys.map(key=>[key,settings[key]]))).catch(e=>{$('desktop-settings-status').textContent=String(e.message||e);});
     for(const [key,id] of Object.entries(nativeControls).filter(([key])=>!window.globalShortcutModel.KEYS.includes(key)))$(id).addEventListener('change',async event=>{try{const el=event.target;
-      if(['promptBuilderWindowWidth','promptBuilderWindowHeight'].includes(key)&&!el.checkValidity()){
-        syncNative(nativeValues);
-        throw Error('請輸入 '+el.min+'–'+el.max+' px 的整數尺寸');
-      }
-      if(key==='floatingCollapsedWidth'){
-        editingWidth=false;
-        if(!el.value||!el.checkValidity()){
-          syncNative(nativeValues);
-          throw new Error('請輸入 80–800 px 的整數寬度');
-        }
-      }
+      if(key==='floatingCollapsedWidth')editingWidth=false;
+      if(!validNumber(el,key,nativeValues[key],'desktop-settings-status'))return;
       const result=await window.desktopAPI.configure({[key]:el.type==='checkbox'?el.checked:numericKeys.includes(key)?Number(el.value):el.value});syncNative(result.settings);if(key.startsWith('promptBuilder'))$('settings-prompt-builder-size-status').textContent=result.warning||'設定已儲存';$('desktop-settings-status').textContent=result.warning||'設定已儲存';$('desktop-shell-status').textContent=result.warning||'設定已儲存';}catch(e){if(key.startsWith('promptBuilder'))$('settings-prompt-builder-size-status').textContent=String(e.message||e);$('desktop-settings-status').textContent=String(e.message||e);$('desktop-shell-status').textContent=String(e.message||e);window.desktopAPI.get().then(syncNative).catch(()=>{});}});
     for(const id of ['btn-floating','btn-settings-floating'])$(id).addEventListener('click',()=>window.desktopAPI.showFloating().catch(e=>callbacks.showFailure('無法開啟浮動工具',e)));
     for(const kind of ['main','floating','collapse','search','draft','promptBuilder','snippets','snippetNew','calendar','focus']){
@@ -286,7 +307,7 @@
       input.addEventListener('change',()=>update({textCompareView:{...settings.textCompareView,[key]:input.checked}}));
     }
     $('settings-open-text-compare').addEventListener('click',()=>window.textCompareUI?.open());
-    workbench=window.studioSettingsWorkbench.create({get:()=>settings,select:group=>update({settingsTab:group}),isBusy:()=>callbacks.isBusy()});
+    workbench=window.studioSettingsWorkbench.create({get:()=>settings,getNative:()=>({values:nativeValues,defaults:nativeDefaults}),select:group=>update({settingsTab:group}),isBusy:()=>callbacks.isBusy()});
     for(const [index,tab] of tabs.entries()){const button=$('settings-tab-'+tab);button.addEventListener('click',()=>{workbench.beforeTab();update({settingsTab:tab});});button.addEventListener('keydown',event=>{let next;if((event.key==='ArrowRight'||event.key==='ArrowDown'))next=(index+1)%tabs.length;else if((event.key==='ArrowLeft'||event.key==='ArrowUp'))next=(index+tabs.length-1)%tabs.length;else if(event.key==='Home')next=0;else if(event.key==='End')next=tabs.length-1;else return;event.preventDefault();workbench.beforeTab();update({settingsTab:tabs[next]});$('settings-tab-'+tabs[next]).focus();});}
     for(const id of ['notes-panel-width','notes-detail-width','notes-row-height'])$('settings-'+id).addEventListener('input',event=>{$('settings-'+id+'-value').textContent=event.target.value+' px';});
     $('settings-source-panel-width').addEventListener('input',event=>{$('settings-source-width-value').textContent=event.target.value+' px';});
@@ -304,9 +325,44 @@
       $('info-history-count').textContent='無法讀取更新紀錄。';
     });
     for(const [key,id] of Object.entries(controls))$(id).addEventListener('change',event=>{
-      const el=event.target;update({[key]:typeof DEFAULTS[key]==='boolean'?el.checked:numericKeys.includes(key)?Number(el.value):el.value});
+      const el=event.target;
+      if(!validNumber(el,key,settings[key],'settings-save-status'))return;
+      update({[key]:typeof DEFAULTS[key]==='boolean'?el.checked:numericKeys.includes(key)?Number(el.value):el.value});
     });
-    const requestReset=scope=>{if(callbacks.isBusy())return;resetScope=scope;const group=catalog.groups.find(item=>item.id===scope);$('settings-reset-title').textContent=group?'還原「'+group.label+'」偏好？':'還原全部偏好？';$('settings-reset-description').textContent=(group?'只還原此分類的介面與原生工具偏好。':'還原應用程式與浮動工具偏好。')+'保留收藏、資料工作區、範本、復原紀錄、視窗位置與 Windows 啟動／右鍵／Everything 整合；自訂收藏快捷鍵會保留，可在「收藏快捷鍵」獨立還原。'+(['all','workspace'].includes(scope)?'將重設檔案工具的預覽密度與面板固定狀態。':'')+(['all','appearance'].includes(scope)?'將重設設定中心側欄寬度、群組收合、已記住的分頁與摘要顯示。':'');$('settings-reset-dialog').showModal();};
+    const resetDialog = $('settings-reset-dialog');
+    const confirmReset = $('btn-settings-reset-confirm');
+    const cancelReset = $('btn-settings-reset-cancel');
+    const requestReset = scope => {
+      if (callbacks.isBusy() || confirmReset.disabled) return;
+      resetScope = scope;
+      const group = catalog.groups.find(item => item.id === scope);
+      const applies = id => scope === 'all' || scope === id;
+      $('settings-reset-title').textContent = group ? '還原「'+group.label+'」偏好？' : '還原全部偏好？';
+      const notes = [
+        group ? '只還原此分類的偏好，包含其所有分頁。' : '還原主視窗與桌面工具的偏好。',
+        '保留個人資料、收藏快捷鍵、備份、復原紀錄、視窗位置與 Windows 系統整合。',
+      ];
+      if (scope === 'workspace') notes.push('同時還原 ZIP、檔案比較版面、預覽密度與面板固定狀態。');
+      if (scope === 'appearance') notes.push('同時還原文字與浮動工具介面、設定中心側欄、群組收合、分頁與摘要。');
+      if (scope === 'all') notes.push('包含各工具版面、個別表格版面與全域快捷鍵。');
+      if (scope === 'shortcuts') notes.push('全域快捷鍵與專注模式會回到預設值。');
+      if (scope === 'notes') notes.push('個別表格的卡片與欄位版面也會還原。');
+      if (window.settingsCenter?.hasPending(scope)) notes.push('此範圍有待套用內容。若要保留，請先取消並處理待套用項目。');
+      $('settings-reset-description').textContent = notes.join('\n');
+      const options = $('settings-reset-options');
+      options.replaceChildren();
+      for (const {key,label} of catalog.protectedSettings) {
+        if (!applies(catalog.groupsByKey[key])) continue;
+        const row = document.createElement('label'), checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.value = key;
+        row.textContent = label;
+        row.prepend(checkbox);
+        options.append(row);
+      }
+      $('settings-reset-optional').hidden = !options.children.length;
+      resetDialog.showModal();
+    };
     $('btn-settings-reset').addEventListener('click',()=>requestReset('all'));
     $('settings-reset-category').addEventListener('click',()=>requestReset(settings.settingsTab));
     initInfo();
@@ -314,8 +370,33 @@
     $('info-back-to-settings').addEventListener('click',()=>{
       if(window.favoritesUI.show('settings'))$('settings-about').focus();
     });
-    $('btn-settings-reset-cancel').addEventListener('click',()=>$('settings-reset-dialog').close());
-    $('btn-settings-reset-confirm').addEventListener('click',async()=>{if(callbacks.isBusy())return;const button=$('btn-settings-reset-confirm');button.disabled=true;try{const defaults=await window.desktopAPI.defaults(),nativePatch=catalog.resetPatch('native',resetScope,defaults),rendererPatch=resetScope==='all'?{...DEFAULTS}:catalog.resetPatch('renderer',resetScope,DEFAULTS);delete nativePatch.favoriteShortcuts;if(Object.keys(nativePatch).length){const result=await window.desktopAPI.configure(nativePatch);syncNative(result.settings);$('desktop-settings-status').textContent=result.warning||'此分類原生偏好已還原';}update(rendererPatch,{skipNative:true});if(['all','workspace'].includes(resetScope))window.fileTools?.resetPreferences?.();window.settingsCenter?.resetLayout?.(resetScope);$('settings-reset-dialog').close();workbench.clear();}catch(error){callbacks.showFailure('無法還原偏好',error);}finally{button.disabled=false;}});
+    cancelReset.addEventListener('click',()=>resetDialog.close());
+    resetDialog.addEventListener('cancel',event=>{ if(confirmReset.disabled)event.preventDefault(); });
+    confirmReset.addEventListener('click',async()=>{
+      if (callbacks.isBusy() || confirmReset.disabled || !resetDialog.open) return;
+      const include = [...$('settings-reset-options').querySelectorAll('input')].filter(el=>el.checked).map(el=>el.value);
+      confirmReset.disabled = cancelReset.disabled = true;
+      $('settings-reset-optional').disabled = true;
+      try {
+        const defaults = await window.desktopAPI.defaults();
+        const plan = catalog.resetPlan(resetScope,DEFAULTS,defaults,settings,include);
+        if (Object.keys(plan.native).length) {
+          const result = await window.desktopAPI.configure(plan.native);
+          syncNative(result.settings);
+          $('desktop-settings-status').textContent = result.warning || '桌面偏好已還原';
+        }
+        update(plan.renderer,{skipNative:true});
+        if (['all','workspace'].includes(resetScope)) window.fileTools?.resetPreferences?.();
+        window.settingsCenter?.resetLayout?.(resetScope);
+        resetDialog.close();
+        workbench.clear();
+      } catch(error) {
+        callbacks.showFailure('無法還原偏好',error);
+      } finally {
+        confirmReset.disabled = cancelReset.disabled = false;
+        $('settings-reset-optional').disabled = false;
+      }
+    });
     $('btn-settings-export').addEventListener('click',async()=>{
       if(callbacks.isBusy())return;const button=$('btn-settings-export');button.disabled=true;
       try{const configuration=callbacks.getConfiguration();const result=await window.renameAPI.exportSettings({settings:{...settings},shortcuts:window.studioShortcuts.getBindings(),rules:configuration.rules,presets:configuration.presets});

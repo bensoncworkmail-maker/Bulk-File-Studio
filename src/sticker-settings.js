@@ -53,7 +53,10 @@
   surface.style.opacity=String(opacity/100);
   surface.style.borderRadius=field('radius').value+'px';
   head.style.order=field('position').value==='bottom'?'1':'0';
-  $('sticker-demo-status').textContent=(field('status-mode').value==='always'?'已自動儲存':'編輯時顯示')+(field('draft-count').checked?' · 9 字元':'');
+  const mode=field('status-mode').value,count=field('draft-count').checked;
+  $('sticker-demo-status').textContent=mode==='auto'&&design()==='improved'
+   ?(count?'接近上限時顯示剩餘字數':'需要處理時顯示')
+   :(mode==='always'?'已自動儲存':'編輯時顯示')+(count?' · 9 字元':'');
   for(const sample of $('sticker-settings-form').querySelectorAll('[data-corner]')){
    sample.style.borderRadius=sample.dataset.corner+'px';
    sample.setAttribute('aria-pressed',String(field('radius').value===sample.dataset.corner));
@@ -86,6 +89,7 @@
   $('sticker-settings-opacity').value=prefs.opacity;
   updateDesign();
   $('sticker-settings-position').value=prefs.headerPosition||'auto';
+  $('sticker-settings-link-gesture').value=prefs.linkGesture||'double';
   $('sticker-settings-status-mode').value=prefs.statusMode||'auto';
   $('sticker-settings-startup').value=prefs.startupVisibility;
   $('sticker-settings-image-open').value=prefs.imageOpen;
@@ -147,7 +151,7 @@
     const preferences={...draft,background:$('sticker-settings-color').value,
      headerBackground:$('sticker-settings-header-color').value,opacity:Number($('sticker-settings-opacity').value),
      ...(design()==='legacy'?{}:{[design()==='v2211'?'radius':'improvedRadius']:Number($('sticker-settings-radius').value)}),headerPosition:$('sticker-settings-position').value,
-     statusMode:$('sticker-settings-status-mode').value,startupVisibility:$('sticker-settings-startup').value,
+     linkGesture:$('sticker-settings-link-gesture').value,statusMode:$('sticker-settings-status-mode').value,startupVisibility:$('sticker-settings-startup').value,
      imageOpen:$('sticker-settings-image-open').value,
      openClick:$('sticker-settings-open-click').value,locationClick:$('sticker-settings-location-click').value,
      showStickerType:$('sticker-settings-show-type').value==='type-and-name',

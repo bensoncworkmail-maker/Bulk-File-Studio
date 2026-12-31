@@ -29,51 +29,105 @@ function bulk43(k,a){
  if(!selectMode)return
  if(['up','down','drop'].includes(k))pulse44(q('#body .sel43'))
 }
+// Classify the press once. Crossing a blank area later in a text drag must
+// never turn a text range into a component selection.
+function blankStart44(e,t,u,edge){
+ const area=$('body'),mode=pickMode43(p)
+ if(mode==='button'||!doc.body||e.altKey||e.shiftKey||isMDPreview||e.pointerType==='touch')return
+ if(edge)return 'edge'
+ if(mode!=='blank')return
+ const box=area.getBoundingClientRect()
+ if(e.clientY<box.top)return
+ if(!u){
+  if(t===area||t===$('tail'))return 'blank'
+  if(t===$('sheet')||t===$('paper'))return 'blank'
+  return
+ }
+ if(!doc.rich||!u.classList.contains('rtRow')||t.closest('.bullet43'))return
+ const z=parts43[+u.dataset.unit]
+ if(!available44(z))return 'empty'
+ if(e.ctrlKey||e.metaKey)return 'toggle'
+ const el=t.closest('.rt43')
+ if(!el||!z.s)return
+ const range=document.createRange()
+ range.selectNodeContents(el)
+ let end=-Infinity
+ for(const rect of range.getClientRects()){
+  if(rect.top<=e.clientY&&rect.bottom>=e.clientY)end=Math.max(end,rect.right)
+ }
+ if(Number.isFinite(end)&&e.clientX>end+3)return 'hold'
+}
 function pickDown44(e,t,u,edge){
- let mod=e.shiftKey||e.ctrlKey||e.metaKey
- if(!selectMode&&!edge)return
- if(t.closest('#mdTools,#menu,#dialog,#meta,#bar,#top,#status,#toast,#scenario,#left,#right,.line,button:not(#body button),input,select,textarea,#tasks'))return
- if(!t.closest('#paper'))return
- // A scrollbar drag is a viewport operation, never a blank click or a marquee.
+ if(!t.closest('#paper')||t.closest('#mdTools,#meta,.line,button,input,select,textarea,#tasks,#pictureSummary,.cm-editor'))return
+ if(!selectMode&&(t.closest('.grid43,figure,.rule43')||e.isPrimary===false))return
+ // A scrollbar and the manual height grip belong to the viewport.
  if(t===$('paper')||t===$('body')){
   const box=t.getBoundingClientRect()
-  if(e.clientX>=box.left+t.clientLeft+t.clientWidth||e.clientY>=box.top+t.clientTop+t.clientHeight)return
+  if(e.clientX>=box.left+t.clientLeft+t.clientWidth||e.clientY>=box.top+t.clientTop+t.clientHeight||
+   t.classList.contains('manual')&&e.clientX>box.right-18&&e.clientY>box.bottom-18)return
  }
+ const mode=selectMode?'active':blankStart44(e,t,u,edge)
+ if(!mode)return
+ if(mode!=='hold'&&mode!=='empty'){e.preventDefault();e.stopImmediatePropagation()}
+ const mod=e.shiftKey||e.ctrlKey||e.metaKey
  if(u&&!available44(parts43[+u.dataset.unit]))u=null
- e.preventDefault();e.stopImmediatePropagation()
  let before=mod?[...picks]:[],i=u?+u.dataset.unit:-1
  if(u&&picks.has(i)&&!mod){
- let valid=qa('#body>[data-unit]'),selected=valid.filter(el=>el.classList.contains('sel43'))
- return startDrag44(e,valid,i,()=>['已選 '+selected.length+' 項',parts43[i].kind==='img'?photoName(att(parts43[i].file)):parts43[i].s],(_,to)=>bulk43('drop',to),$('paper'),selected,()=>pickClick44(e,u))
+  let valid=qa('#body>[data-unit]'),selected=valid.filter(el=>el.classList.contains('sel43'))
+  return startDrag44(e,valid,i,()=>['已選 '+selected.length+' 項',parts43[i].kind==='img'?photoName(att(parts43[i].file)):parts43[i].s],(_,to)=>bulk43('drop',to),$('paper'),selected,()=>pickClick44(e,u))
  }
- pickRange44(e,u,before)
+ pickRange44(e,u,before,mode)
 }
 // Canvas selection uses drawBox. Document selection has a scrolling coordinate
 // space, which can itself be nested inside the paper when height is manual.
-function pickRange44(e,u,before){
+function pickRange44(e,u,before,mode='active'){
  cancelDrag44?.()
  const owner=doc, paper=$('paper'),original=new Set(picks),initialLead=lead,wasSelecting=selectMode
  const box=document.createElement('div'),listeners=new AbortController()
  box.className='marquee43'
  const pos=()=>{const node=$('body'),r=node.getBoundingClientRect();return {x:r.left-node.scrollLeft,y:r.top-node.scrollTop}}
  const origin=pos(),anchor={x:e.clientX-origin.x,y:e.clientY-origin.y}
- let last=e,frame=0,started=false,closed=false,body
+ // A vertical sweep entirely in a side margin still selects adjacent rows.
+ if(mode==='edge')anchor.x=clamp(anchor.x,1,$('body').clientWidth-1)
+ const source=$('body'),version=doc.rev,preview=doc.rich&&!wasSelecting
+ let last=e,frame=0,started=false,closed=false,body,marked=new Set(),units
+ let ready=mode!=='hold'
+ const hold=ready?null:setTimeout(()=>{
+  if(!valid())return finish()
+  ready=true;paper.classList.add('pickReady44')
+ },350)
+ function enter(ids){
+  const top=paper.scrollTop,inner=$('body').scrollTop
+  setSelect(true,ids)
+  paper.scrollTop=top;$('body').scrollTop=inner
+ }
+ function valid(){
+  const expectedMode=wasSelecting||(started&&!preview)
+  return doc===owner&&doc.rev===version&&$('veil').hidden&&surface==='draft'&&
+   (started?body:source)===$('body')&&selectMode===expectedMode
+ }
  function draw(){
   if(!started||closed)return
-  if(doc!==owner||body!==$('body')||!selectMode||!$('veil').hidden)return finish()
+  if(!valid())return finish()
   const p=pos(),a=paper.getBoundingClientRect(),b=body.getBoundingClientRect()
   const left=Math.min(p.x+anchor.x,last.clientX),right=Math.max(p.x+anchor.x,last.clientX)
   const top=Math.min(p.y+anchor.y,last.clientY),bottom=Math.max(p.y+anchor.y,last.clientY)
   const x=Math.max(a.left,left),y=Math.max(a.top,b.top,top)
   Object.assign(box.style,{left:x+'px',top:y+'px',width:Math.max(0,Math.min(right,a.right)-x)+'px',height:Math.max(0,Math.min(bottom,a.bottom,b.bottom)-y)+'px'})
   const next=new Set(before)
-  for(const node of qa('#body>[data-unit]')){
+  for(const node of units){
    const i=Number(node.dataset.unit)
    if(!available44(parts43[i]))continue
    const r=node.getBoundingClientRect()
    if(r.right>=left&&r.left<=right&&r.bottom>=top&&r.top<=bottom)next.add(i)
   }
-  if(next.size!==picks.size||[...next].some(i=>!picks.has(i))){picks=next;paintPicks()}
+  if(preview){
+   // Keep original glyph positions, blank lines, scroll offsets and toolbar
+   // height until release. Never mutate the rich document to preview a range.
+   for(const i of marked)if(!next.has(i))units[i]?.classList.remove('sel43')
+   for(const i of next)if(!marked.has(i))units[i]?.classList.add('sel43')
+   marked=next
+  }else if(next.size!==picks.size||[...next].some(i=>!picks.has(i))){picks=next;paintPicks()}
  }
  function schedule(){if(!frame&&started&&!closed)frame=requestAnimationFrame(tick)}
  function tick(){
@@ -93,14 +147,21 @@ function pickRange44(e,u,before){
   if(ev.pointerId!==e.pointerId||closed)return
   if(!started){
    if(Math.hypot(e.clientX-ev.clientX,e.clientY-ev.clientY)<5)return
-   if(!selectMode){
-    const top=paper.scrollTop,inner=$('body').scrollTop
-    setSelect();paper.scrollTop=top;$('body').scrollTop=inner
+   if(!ready||!valid()||mode==='toggle')return finish()
+   if(!selectMode&&!preview)enter([])
+   started=true;body=$('body')
+   units=qa('#body>[data-unit]')
+   if(preview){
+    floatM?.remove()
+    getSelection().removeAllRanges()
+    body.classList.add('picking44')
    }
-   started=true;body=$('body');document.body.append(box)
+   document.body.append(box)
    try{paper.setPointerCapture(e.pointerId)}catch{}
   }
-  last=ev;draw();schedule()
+  last=ev
+  if(!preview)draw()
+  schedule()
  }
  function finish(ev){
   if(closed||ev?.pointerId!=null&&ev.pointerId!==e.pointerId)return
@@ -108,12 +169,24 @@ function pickRange44(e,u,before){
    if(ev.key!=='Escape')return
    ev.preventDefault();ev.stopImmediatePropagation()
   }
+  // A very quick drag can be released before Chromium delivers a move.
+  if(ev?.type==='pointerup'&&!started){
+   move(ev)
+   if(closed)return
+  }
   if(ev?.type==='pointerup'&&started&&body===$('body')){last=ev;draw();if(closed)return}
-  closed=true;listeners.abort();cancelAnimationFrame(frame);box.remove();cancelDrag44=null
+  closed=true;listeners.abort();clearTimeout(hold);cancelAnimationFrame(frame);box.remove();cancelDrag44=null
+  paper.classList.remove('pickReady44')
+  if(preview&&started){
+   body.classList.remove('picking44')
+   for(const i of marked)units[i]?.classList.remove('sel43')
+  }
   if(paper.hasPointerCapture?.(e.pointerId))paper.releasePointerCapture(e.pointerId)
-  if(owner!==doc||started&&body!==$('body'))return
+  if(!valid())return
   if(started)suppressClick()
   if(ev?.type==='pointerup'){
+   if(!started&&mode==='toggle'){suppressClick();enter([+u.dataset.unit]);return}
+   if(started&&preview){if(marked.size)enter([...marked]);return}
    if(started)lead=[...picks].at(-1)??-1
    else if(selectMode)pickClick44(e,u)
   }else if(started&&selectMode){
@@ -125,6 +198,7 @@ function pickRange44(e,u,before){
  cancelDrag44=finish
  window.addEventListener('pointermove',move,opts)
  paper.addEventListener('scroll',draw,opts)
+ paper.addEventListener('selectstart',ev=>{if(started)ev.preventDefault()},opts)
  paper.addEventListener('lostpointercapture',finish,opts)
  for(const key of ['pointerup','pointercancel','keydown'])window.addEventListener(key,finish,opts)
  window.addEventListener('blur',finish,{signal:listeners.signal})

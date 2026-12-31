@@ -5,6 +5,20 @@ DG 1.0 · 2026-12-23 HKT · 方案 B · [PR #201](https://github.com/bensoncwork
 原始基準 · v1.207.5 · 2026-12-22 · bb5436645f
 
 [實作狀態](UI_IMPLEMENTATION_STATUS.md) · [UI 沿革](UI_CHANGELOG.md) · [設計規範](UI_DESIGN_SYSTEM.md) · [驗收矩陣](UI_ACCEPTANCE_CHECKLIST.md) · [元件目錄](UI_COMPONENT_CATALOG.html) · [歷史差距](UI_GAP_ANALYSIS.html) · [遷移計畫](UI_MIGRATION_PLAN.md)
+[v1.222.4 Stabilization](STABILIZATION_2224.md) · 核對右鍵、單張與整批取消、主視窗關閉及退出後的資料庫和釘選。另測跨段格式與字數邊界、框選提示、鍵盤焦點、24 張密集貼圖及第 25 張拒絕。
+
+[設定盤點與分類](SETTINGS_AUDIT.md) · 確認設定鍵、選項、範圍、差異比較、中文輸入與重設範圍。以隔離資料核對三種顯示介面、原有版面記憶、個人範本、動作和排程。
+
+[我的收藏獨立快速面板](FAVORITES_QUICK_PANEL.md) · 核對舊版選單、獨立快捷鍵、工具列入口、重複名稱、無效路徑、篩選及完整標籤。兩個面板交替重開，核對拖曳／右鍵／Alt 方向鍵調序、尺寸記憶、Click／Hover、鍵盤焦點與原生確認前後的資料一致性。確認取消移除會保留收藏與來源。
+
+[草稿空白處框選 v1.222.3](DRAFT_SELECTION_2223.md) · 核對連續選字、125% 縮放時靠近游標的正反向跨段拖曳、空白行輸入、行尾長按、元件框選、鍵盤操作、手動高度、捲動及設定回退。
+
+[桌面與草稿編輯 v1.222.2](EDITING_REFINEMENT_2222.md) · 核對 SQL 跨段選字、元件框選、拖曳不開啟、窄版選單、原生首幀及 24 張貼圖。
+
+[桌面便條介面微調 v1.222.1](STICKY_REFINEMENT_2221.md) · 核對原文換行、鍵盤、動態狀態、偏好、三種介面、24 張貼圖與原生首幀。
+
+[桌面便條圖文編輯 v1.222.0](STICKY_RICH_2220.md) · 核對游標貼圖、24 張貼圖、圖片縮放與拖曳、跨視窗衝突、逐幀量測及 Windows 原生視窗。
+
 [v1.221.5 穩定性與回退](STABILIZATION_2215.md) · SV01～SV180 依資料保護、互動、跨模組及實機分組。自動取樣及實機簽收分開登記。
 
 [桌面便條、浮動工具列與快捷操作 v1.221.4](TEXT_DESKTOP_2214.md) · UD01～UD180 核對釘選、24 張連貼、轉移、排序及視窗切換。Windows 原生裁切與首次呈現逐幀檢查分開記錄，保留手動複核。

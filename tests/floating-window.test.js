@@ -113,3 +113,38 @@ test('UD91–98 top snap clips hit region only when idle and restores it on hove
  assert.ok(!toolbar.edgeTimer);
  window.emit('closed');
 });
+
+test('RF97–RF108 intrinsic size never replaces the saved manual width',()=>{
+ const {toolbar,desktop,window}=createToolbar({floatingWidthMode:'auto',floatingCollapsedWidth:430});
+ assert.equal(toolbar.fitContent(197),true);
+ assert.equal(window.getContentBounds().width,197);
+ assert.equal(desktop.settings.floatingCollapsedWidth,430);
+ for(const width of [79,801,NaN,98.4,'175',null])assert.throws(()=>toolbar.fitContent(width),/無效/);
+ const {token}=toolbar.startDrag('resize-right');
+ assert.equal(toolbar.fitContent(260),false);
+ toolbar.moveDrag(token,40,0);
+ const manual=toolbar.endDrag(token).settings;
+ assert.equal(manual.floatingWidthMode,'fixed');
+ assert.equal(manual.floatingCollapsedWidth,237);
+ assert.equal(toolbar.fitContent(310),false);
+});
+test('RF133–RF144 preserve fixed profiles, keep both previous interfaces and validate display settings',()=>{
+ const fresh=normalize();
+ assert.deepEqual([fresh.floatingWidthMode,fresh.floatingMoreMode,fresh.floatingSpacing],['auto','smart','normal']);
+ assert.equal(normalize({floatingCollapsedWidth:205}).floatingWidthMode,'fixed');
+ for(const toolDesign of ['legacy','v2211']){
+  const {toolbar}=createToolbar({toolDesign,floatingWidthMode:'auto',floatingCollapsedWidth:205});
+  assert.equal(toolbar.fitContent(150),false);
+  assert.equal(toolbar.liveBounds().width,205);
+ }
+ const next=normalize({floatingWidthMode:'x',floatingMoreMode:'off',floatingSpacing:'narrow'});
+ assert.deepEqual([next.floatingWidthMode,next.floatingMoreMode,next.floatingSpacing],['auto','smart','normal']);
+ assert.equal(normalize({floatingMoreMode:'hidden',floatingSpacing:'compact'}).floatingMoreMode,'hidden');
+});
+test('RF49–RF60 link gesture is independent of file and location gestures',()=>{
+ const {settings}=require('../src/desktop-sticker-model');
+ assert.equal(settings({openClick:'single'}).linkGesture,'double');
+ const next=settings({locationClick:'double',linkGesture:'ctrl',openClick:'single'},true);
+ assert.deepEqual([next.linkGesture,next.openClick,next.locationClick],['ctrl','single','double']);
+ assert.throws(()=>settings({linkGesture:'single'},true),/無效/);
+});

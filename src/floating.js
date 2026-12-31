@@ -63,11 +63,43 @@
     nextStep.disabled = rail.scrollWidth - rail.scrollLeft - rail.clientWidth < 1;
   }
 
-  let overflowMode='fit', first=0;
+  let overflowMode='fit', first=0,more='always',automatic=false,lastRequest;
+  const improved=()=>document.documentElement.dataset.design==='improved';
+  function requestWidth(n){
+    const width=Math.max(80,Math.min(800,Math.ceil(n)));
+    if(!automatic||lastRequest===width)return;
+    lastRequest=width;
+    api.fitFloatingWidth(width).catch(e=>{lastRequest=undefined;report(e);});
+  }
   const shown = () => [...rail.querySelectorAll('button:not([hidden])')];
-  function measure() {
+  // Capture before render hides Focus or rebuilds the actions. Chromium can
+  // move focus to body synchronously when an element is hidden or removed.
+  let deferredFocus;
+  function rememberFocus(){
+    const target=document.activeElement;
+    const buttons=[focus,...actions.children,menu,previous,nextStep];
+    if(buttons.includes(target))return {target,id:target.dataset.actionId,index:buttons.indexOf(target)};
+    return deferredFocus;
+  }
+  function repairFocus(saved){
+    if(!saved)return;
+    const visible=shown();
+    const {target,id,index}=saved;
+    const same=id?visible.find(b=>b.dataset.actionId===id):target;
+    const keep=same&&!same.hidden&&!same.disabled;
+    const next=keep?same:target===menu?visible[0]:
+      [focus,...actions.children].slice(index).find(b=>visible.includes(b))||(!menu.hidden&&menu)||visible.at(-1);
+    deferredFocus=undefined;
+    if(!next||document.activeElement===next)return;
+    if(!document.hasFocus()){deferredFocus=saved;return;}
+    next.focus({preventScroll:true});
+  }
+  window.addEventListener('focus',()=>{
+    if(document.activeElement===document.body)repairFocus(deferredFocus);
+    deferredFocus=undefined;
+  });
+  function measure(saved=rememberFocus()) {
     const scroll=overflowMode==='scroll'&&header.clientWidth>=160;
-    const focused=document.activeElement;
     previous.hidden=nextStep.hidden=true;
     actions.hidden=!actions.children.length;
     const buttons=[focus,...actions.children].filter(b=>b.dataset.available!=='false');
@@ -76,9 +108,17 @@
       button.classList.remove('condensed');
     }
     header.dataset.overflow=scroll?'scroll':'fit';
+    // Measure the natural width with every action visible, before reserving
+    // overflow space. This decision never depends on hover or mouse position.
+    const gap=parseFloat(getComputedStyle(actions).columnGap)||0;
+    const full=buttons.reduce((n,b)=>n+b.getBoundingClientRect().width,0)+Math.max(0,buttons.length-1)*gap;
+    const permanent=more==='always'||!buttons.length;
+    menu.hidden=!permanent;
+    if(automatic)requestWidth(full+16+(permanent?32:0)+2);
+    if(!permanent&&more==='smart'&&!scroll&&full>rail.clientWidth)menu.hidden=false;
     if(scroll){
       previous.hidden=nextStep.hidden=rail.scrollWidth<=rail.clientWidth;
-      edges();
+      edges();repairFocus(saved);
       return;
     }
     rail.scrollLeft=0;
@@ -92,10 +132,11 @@
     for(const button of ordered){
       const width=button.getBoundingClientRect().width;
       button.hidden=width>room;
-      if(!button.hidden)room-=width+4;
+      if(!button.hidden)room-=width+gap;
     }
     actions.hidden=![...actions.children].some(b=>!b.hidden);
-    if(buttons.includes(focused)&&focused.hidden)menu.focus();
+    if(!shown().length)menu.hidden=false;
+    repairFocus(saved);
   }
   const observer = new ResizeObserver(()=>{first=0;measure();});
   observer.observe(header);
@@ -120,9 +161,9 @@
   }
   header.addEventListener('keydown', event => {
     if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.isComposing) return;
-    const buttons = [...shown(),menu];
+    const buttons = menu.hidden?shown():[...shown(),menu];
     const index = buttons.indexOf(event.target);
-    const target = { ArrowLeft: index-1, ArrowRight: index+1, Home: 0, End: Math.max(0,buttons.length-2) }[event.key];
+    const target = { ArrowLeft: index-1, ArrowRight: index+1, Home: 0, End: Math.max(0,shown().length-1) }[event.key];
     if (!buttons[target] || index < 0) return;
     event.preventDefault();
     buttons[target].focus();
@@ -133,12 +174,19 @@
   })));
 
   function render(next) {
+    const saved=rememberFocus();
     document.documentElement.dataset.theme = next.theme;
     document.documentElement.dataset.design = next.toolDesign || 'improved';
     opacity = (next.floatingOpacity ?? 100) / 100;
     opaqueOnFocus = next.floatingOpaqueOnFocus;
     renderOpacity();
     overflowMode=next.floatingToolbarOverflow;
+    more=improved()?next.floatingMoreMode||'smart':'always';
+    automatic=improved()&&next.floatingWidthMode==='auto';
+    if(!automatic)lastRequest=undefined;
+    header.dataset.spacing=improved()?next.floatingSpacing||'normal':'normal';
+    header.dataset.widthMode=automatic?'auto':'fixed';
+    header.title='拖曳上下空白處移動 · 右鍵或 Shift + F10 開啟選單';
     focus.hidden = next.floatingShowFocusButton === false;
     focus.dataset.available=String(!focus.hidden);
     focus.dataset.symbol='◎';
@@ -151,10 +199,9 @@
     actions.hidden = !itemsToRender.length;
     const active = item => item.type==='open-floating-tool' && next.floatingToolLayout?.[item.tool]?.visible===true;
     const signature = JSON.stringify([next.toolDesign,itemsToRender,itemsToRender.map(active)]);
-    if (signature === quickSignature) return measure();
+    if (signature === quickSignature) return measure(saved);
     first=0;
     quickSignature = signature;
-    const focusedId = document.activeElement?.dataset.actionId;
     clearDrag();
     const priorScroll = rail.scrollLeft;
     actions.replaceChildren();
@@ -193,16 +240,15 @@
       });
       actions.append(button);
     }
-    measure();
     rail.scrollLeft = priorScroll;
-    if (focusedId) {
-      const prior = Array.from(actions.children).find(b => b.dataset.actionId === focusedId);
-      (prior&&!prior.hidden?prior:menu).focus();
-    }
+    measure(saved);
   }
 
   focus.addEventListener('click', () => void run(() => api.toggleFocusMode()));
-  window.floatingHeader.init({ header, api, onError: report });
+  window.floatingHeader.init({ header, api, onError: report,contextAnchor:point=>improved()?{
+    ...(point||anchor(header)),context:true,visible:shown().map(b=>b===focus?'focus':b.dataset.actionId)
+  }:point });
+  document.fonts.ready.then(()=>measure());
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') void run(() => api.hideFloating());
   });

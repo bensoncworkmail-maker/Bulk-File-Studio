@@ -1,6 +1,6 @@
 'use strict';
 (() => {
- function init({header,api,onError}){
+ function init({header,api,onError,contextAnchor}){
   let active=null,finished=Promise.resolve();
   const control=event=>Boolean(event.target?.closest?.('button'));
   const queue=(session,task)=>{session.queue=session.queue.then(()=>session.failed?undefined:task()).catch(error=>{session.failed=true;onError(error);});};
@@ -49,7 +49,7 @@
   const menu=event=>{
    event.preventDefault();finish();
    const anchor=event.type==='contextmenu'&&event.button===2?{x:event.clientX,y:event.clientY}:undefined;
-   return finished.then(()=>api.openFloatingHeaderMenu(anchor)).catch(onError);
+   return finished.then(()=>api.openFloatingHeaderMenu(contextAnchor?contextAnchor(anchor):anchor)).catch(onError);
   };
   header.addEventListener('contextmenu',menu);
   header.addEventListener('keydown',event=>{if((event.shiftKey&&event.key==='F10')||event.key==='ContextMenu')return menu(event);});

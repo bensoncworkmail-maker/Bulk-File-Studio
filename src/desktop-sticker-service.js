@@ -4,31 +4,36 @@ const crypto=require('node:crypto');
 const M=require('./notes-model');
 const model=require('./desktop-sticker-model');
 const web=require('./web-link-model');
+const content=require('./sticker-content');
+const display=require('./sticker-link-display');
 const network=require('./intranet-path');
 const {inspectPath,sameIdentity}=require('./favorites-store');
 const {assertOpenableLocation,inspectLocation,openRecordLink}=require('./notes-location-links');
 const {workspaceBookmarks}=require('./workspace-bookmark-model');
 const {LogStickers}=require('./log-stickers');
+const {StickerCloseGuard}=require('./sticker-close-guard');
 const {FloatingMenu}=require('./floating-menu');
 const {readSelectedPreview,isPreviewImage}=require('./document-preview');
 
-function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,notes,tools,favorites,tracking,preferences,changed,visitRecord,visitTag,visitDraft,attachDraft,pasteDraft,onDraftCopy,onDraftBodySaved,visitFavorite,visitTracking,openFavorite,showImage,shell,clipboard,...windowOptions}){
+function register({handle,ipcMain,Menu,dialog,nativeImage,imageOcrItem,onMenuSettled,invokeOwned,notes,tools,favorites,tracking,preferences,changed,visitRecord,visitTag,visitDraft,attachDraft,pasteDraft,copyStickerContent,onDraftCopy,onDraftBodySaved,visitFavorite,visitTracking,openFavorite,showImage,shell,clipboard,...windowOptions}){
  const document=()=>notes().get().document;
  const config=()=>preferences().desktopStickers;
  const filePinByKey=(list,key)=>list.find(pin=>model.fileKey(pin.kind,pin.id)===key);
  const sourceEnabled=source=>{if(config().sources[source]!==true)throw Error('此來源的桌面便條已在設定停用');};
  const manager=new LogStickers({...windowOptions,linkRef,appearance:()=>{
-  const {radius,statusMode,headerPosition,showCount,background,headerBackground,opacity,showGrip,size,openClick,locationClick,showAttachmentHint,imageOpen,
+  const {radius,statusMode,headerPosition,showCount,background,headerBackground,opacity,showGrip,size,linkGesture,openClick,locationClick,showAttachmentHint,imageOpen,
    attachmentView,showAttachmentName,showAttachmentLocation,attachmentMenu}=config();
   const design=preferences().toolDesign||'improved';
   const corner=design==='legacy'?0:design==='v2211'?radius:config().improvedRadius??0;
   return {design,radius:corner,statusMode,headerPosition,showCount,background,foreground:model.colorText(background),headerBackground,headerForeground:model.colorText(headerBackground),
-   opacity,showGrip,size,openClick,locationClick,showAttachmentHint,imageOpen,attachmentView,showAttachmentName,showAttachmentLocation,
+   opacity,showGrip,size,linkGesture,openClick,locationClick,showAttachmentHint,imageOpen,attachmentView,showAttachmentName,showAttachmentLocation,
    attachmentMenuEnabled:Object.values(attachmentMenu).some(Boolean),imageOcrEnabled:Boolean(imageOcrItem&&process.platform==='win32')};
  },read,pinnedIds:()=>{
   const {logPins=[],fileStickerPins=[]}=tools().get();
   return new Set([...logPins,...fileStickerPins.filter(pin=>pin.kind!=='workset').map(pin=>model.fileKey(pin.kind,pin.id))]);
  }});
+
+ const closeGuard=new StickerCloseGuard(manager);
 
  function linkRef(link){
   if(!['file','url'].includes(link.kind))return crypto.createHash('sha256').update(JSON.stringify(link)).digest('hex');
@@ -104,7 +109,12 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
     if(!tagged.has(pin.scope))tagged.set(pin.scope,tagItems(pin.scope,catalog,doc,saved));
     result.set(key,tagPreview(pin,matchingTag(tagged.get(pin.scope),pin.tag),records,favoritesById,prefs));
    }else if(pin.kind==='draft'){
-    if(draftIds.has(pin.id))result.set(key,model.draftDetail(notes().draft(pin.id),preferences().draftBodyLimit??100000,prefs.showStickerType));
+    if(draftIds.has(pin.id)){
+     const draft=notes().draft(pin.id);
+     const detail=model.draftDetail(draft,preferences().draftBodyLimit??100000,prefs.showStickerType);
+     if(pin.display)detail.display=display.view(pin.display,draft.body);
+     result.set(key,detail);
+    }
    }else result.set(key,model.locationDetail(pin,pin.kind==='favorite'?favoritesById.get(pin.id):pin,prefs));
   }
   return result;
@@ -128,6 +138,12 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   changedPins();
  }
 
+ function pinFavorite(value){
+  sourceEnabled('favorites');
+  const id=M.id(value);
+  favorites.get(id);
+  return pinFile({kind:'favorite',id});
+ }
  function pinFile(pin){
   const valid=model.filePins([pin])[0];
   tools().setFileStickerPin(valid,true);
@@ -136,22 +152,26 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
  }
 
  function draftPins(){return (tools().get().fileStickerPins||[]).filter(pin=>pin.kind==='draft').map(pin=>pin.id);}
+ async function requestUnpin(key,version){
+  const entry=manager.windows.get(key);
+  if(entry?.detail.kind!=='draft')return remove(key);
+  if(closeGuard.pending||entry.window.isDestroyed())throw Error('便條尚未就緒，請稍後重試。');
+  if(!entry.editorReady)await closeGuard.waitForEditor(entry);
+  if(closeGuard.pending||manager.windows.get(key)!==entry||entry.window.isDestroyed()||entry.window.webContents.isLoadingMainFrame?.())
+   throw Error('便條狀態已變更，請重新確認。');
+  if(version!==undefined&&notes().draft(editableDraft(entry)).version!==version)
+   throw Error('草稿已變更，請重新開啟');
+  if(!entry.window.isVisible())manager.reveal(key);
+  entry.window.webContents.send('log-sticker-request-unpin');
+ }
  function changeDraft(id,version,pinned){
   if(typeof pinned!=='boolean')throw Error('釘選狀態無效');
   if(notes().draft(id).version!==version)throw Error('草稿已變更，請重新開啟');
-  if(!pinned){
-   const key=model.fileKey('draft',id),owner=manager.windows.get(key)?.window;
-   // The sticky editor may own an IME session or a conflicting unsaved revision.
-   // Let its existing close path finish saving before removing the pin.
-   if(owner&&!owner.isDestroyed()&&!owner.webContents.isLoadingMainFrame?.()){
-    if(!owner.isVisible())manager.reveal(key);
-    owner.webContents.send('log-sticker-request-unpin');
-    return;
-   }
-   return remove(key);
-  }
+  const key=model.fileKey('draft',id);
+  if(!pinned)return requestUnpin(key,version);
   sourceEnabled('draft');
-  return pinFile({kind:'draft',id});
+  closeGuard.cancelUnpin(manager.windows.get(key));
+  return pinFile(filePinByKey(tools().get().fileStickerPins||[],model.fileKey('draft',id))||{kind:'draft',id});
  }
  function draftChanged(id,deleted){
   const key=model.fileKey('draft',id);
@@ -166,7 +186,14 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   if(action==='show')manager.showAll();
   else if(action==='hide')manager.setHidden(true);
   else if(action==='expand'||action==='collapse'){manager.restore();manager.setAllCollapsed(action==='collapse');}
-  else if(action==='clear'){tools().clearStickerPins();manager.clear();}
+  else if(action==='clear'){
+   const pins=[...manager.pinnedIds()].sort();
+   return closeGuard.run(()=>invokeOwned('clear',()=>{
+    const live=[...manager.pinnedIds()].sort();
+    if(live.length!==pins.length||live.some((key,i)=>key!==pins[i]))throw Error('釘選清單已變更，請重新確認。');
+    tools().clearStickerPins();manager.clear();return changedPins();
+   }));
+  }
   else throw Error('便條操作無效');
   return changedPins();
  }
@@ -183,9 +210,47 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   return pin.id;
  }
  function readDraftBody(entry){
-  const {body,version}=notes().draft(editableDraft(entry));
+  const draft=notes().draft(editableDraft(entry)),{body,version}=draft;
   const limit=preferences().draftBodyLimit??100000;
-  return {body,version,maxLength:limit?Math.max(limit,body.length):null};
+  return {body,version,content:content.project(draft),maxLength:limit?Math.max(limit,body.length):null};
+ }
+ function displayTarget(entry,version,kind,index){
+  if(entry.collapsed||entry.appearance.design!=='improved'||!Number.isSafeInteger(version))
+   throw Error('便條狀態已變更');
+  const id=editableDraft(entry),source=notes().draft(id);
+  if(source.version!==version||entry.detail.draft?.version!==version)throw Error('草稿已變更，請重新選取連結');
+  const presentation=filePinByKey(tools().get().fileStickerPins||[],entry.id)?.display;
+  if(kind==='compact')return {id,source,presentation};
+  if(!Number.isSafeInteger(index)||index<0||index>=200)throw Error('草稿連結無效');
+  const target=kind==='url'?web.links(source.body)[index]:kind==='path'?content.paths(source.body)[index]:null;
+  if(!target)throw Error('草稿連結無效');
+  return {id,source,presentation,text:target.text};
+ }
+ function setDisplay(entry,version,kind,index,value){
+  const {id,source,presentation,text}=displayTarget(entry,version,kind,index);
+  if(kind==='compact'&&typeof value!=='boolean')throw Error('無效的連結顯示方式');
+  const next=kind==='compact'?{...presentation,compact:value}:
+   display.change(presentation,source.body,text,{label:value});
+  tools().setStickerDisplay(id,next);
+  manager.refresh([entry.id]);
+  return manager.payload(entry);
+ }
+ function styleMenu(entry,version,kind,index,text){
+  const plain=!!entry.detail.display?.styles.find(s=>s.text===text)?.plain;
+  const send=command=>()=>{
+   displayTarget(entry,version,kind,index);
+   entry.window.webContents.send('log-sticker-link-command',version,kind,index,command);
+  };
+  return [
+   {type:'separator'},
+   {label:'編輯連結原文',action:'edit-link',task:send('edit')},
+   {label:'設定精簡顯示名稱…',action:'label-link',task:send('label')},
+   {label:plain?'恢復連結格式':'移除連結格式',action:'style-link',task:()=>{
+    const {id,source,presentation}=displayTarget(entry,version,kind,index);
+    tools().setStickerDisplay(id,display.change(presentation,source.body,text,{plain:!plain}));
+    manager.refresh([entry.id]);
+   }}
+  ];
  }
  // Never accept a URL or clipboard value from the renderer. A menu command
  // can run after a sync, unpin, or collapse, so resolve it again at execution.
@@ -197,16 +262,92 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   const link=web.links(source.body)[index];
   if(!link)throw Error('草稿連結無效');
   if(action==='copy')return clipboard.writeText(link.text);
+  const snapshot=process.env.BFS_SNAPSHOT_ONLY==='1';
+  if(action==='open'&&snapshot)throw Error('隔離預覽已停用外部程式。');
   if(action==='open')return shell.openExternal(web.normalize(link.url));
   if(action!=='menu')throw Error('草稿連結操作無效');
-  showMenu(entry,point,[{label:'開啟網址',action:'open-link',task:()=>draftLink(entry,version,index,'open')},
-   {label:'複製完整網址',action:'copy-link',task:()=>draftLink(entry,version,index,'copy')}]);
+  showMenu(entry,point,[{label:'開啟網址',enabled:!snapshot,action:'open-link',task:()=>draftLink(entry,version,index,'open')},
+   {label:'複製完整網址',action:'copy-link',task:()=>draftLink(entry,version,index,'copy')},
+   ...styleMenu(entry,version,'url',index,link.text)]);
  }
- function saveDraftBody(entry,version,body){
+ function pathSource(entry,version,index){
+  if(entry.collapsed||entry.appearance.design!=='improved'||!Number.isSafeInteger(index)||index<0||index>=200)
+   throw Error('草稿位置無效');
+  const source=notes().draft(editableDraft(entry));
+  if(source.version!==version||entry.detail.draft?.version!==version)throw Error('草稿已變更，請重新選取位置');
+  const item=content.paths(source.body)[index];
+  if(!item)throw Error('草稿位置無效');
+  return item.text;
+ }
+ async function draftPath(entry,version,index,action,point){
+  const value=pathSource(entry,version,index);
+  const snapshot=process.env.BFS_SNAPSHOT_ONLY==='1';
+  if(action==='copy')return clipboard.writeText(value);
+  if(action==='menu'){
+   const actions=[['open','開啟位置'],['show','在檔案總管定位'],['copy','複製完整路徑']]
+    .map(([key,label])=>({label,enabled:!snapshot||key==='copy',action:'draft-path-'+key,task:()=>draftPath(entry,version,index,key)}));
+   return showMenu(entry,point,actions.concat(styleMenu(entry,version,'path',index,value)));
+  }
+  if(!['open','show'].includes(action))throw Error('草稿位置操作無效');
+  if(snapshot)throw Error('隔離預覽已停用存取外部位置。');
+  const {locationPath,safeLocationOpen,inspectIntranetLocation}=require('./notes-location-links');
+  const file=locationPath(value);
+  const result=await dialog.showMessageBox(entry.window,{type:'question',buttons:['取消',action==='open'?'開啟':'定位'],
+   defaultId:0,cancelId:0,noLink:true,message:'存取便條內的位置？',detail:file});
+  if(result.response!==1)return;
+  const check=()=>{
+   if(manager.windows.get(entry.id)!==entry||manager.hidden||entry.window.isDestroyed()||
+    pathSource(entry,version,index)!==value)throw Error('草稿已變更，請重新選取位置');
+  };
+  check();
+  if(action==='show'){
+   const item=await network.withIntranetPaths([file],()=>network.isUNC(file)?inspectIntranetLocation(file):inspectLocation(file));
+   check();return shell.showItemInFolder(item.path);
+  }
+  return network.withIntranetPaths([file],async()=>{
+   const target=await safeLocationOpen(file);
+   check();assertOpenableLocation(target);
+   const error=await shell.openPath(target);if(error)throw Error(error);
+  });
+ }
+ function saveDraftBody(entry,version,body,detail){
   const id=editableDraft(entry);
   if(!Number.isSafeInteger(version)||typeof body!=='string')throw Error('草稿正文無效');
-  const saved=notes().saveDraft(id,version,{body},preferences().draftBodyLimit??100000);
+  const patch={body};
+  if(detail!==undefined){
+   const draft=notes().draft(id);
+   if(draft.version!==version)throw Error('草稿已變更，請重新開啟');
+   if(!content.project(draft)||typeof detail?.rich!=='boolean'||!Array.isArray(detail.refs)||!Array.isArray(detail.marks))
+    throw Error('草稿圖文格式無效');
+   // Only these three fields belong to the sticky editor. Attachment paths,
+   // tags, canvases, backups and panel preferences always come from storage.
+   const {refs,marks,rich}=detail;
+   patch.layout=require('./draft-workspace').layout({...draft.layout,refs,marks,rich},body,draft.attachments);
+   content.unpack({body,...patch.layout});
+  }
+  const saved=notes().saveDraft(id,version,patch,preferences().draftBodyLimit??100000);
   return publishDraft(entry,version,saved);
+ }
+ // A conflict copy is a new draft. Resolve references by stable identity
+ // against the current source. Do not accept attachment paths from IPC.
+ function copyContent(source,body,detail){
+  const {rich,marks,refs,keys}=detail;
+  if(!Array.isArray(refs)||refs.length>4096||!Array.isArray(keys)||keys.length>48||
+     !Array.isArray(marks)||typeof rich!=='boolean')throw Error('草稿圖文格式無效');
+  const available=source.attachments.map(f=>crypto.createHash('sha256').update(f.path).digest('hex'));
+  const indices=[];
+  const remapped=refs.map(ref=>{
+   if(!Number.isSafeInteger(ref.index))throw Error('圖片引用位置無效');
+   const i=available.indexOf(keys[ref.index]);
+   if(i<0)throw Error('有圖片已從來源移除。已保留本機修改，請先複製正文。');
+   if(!indices.includes(i))indices.push(i);
+   return {...ref,index:indices.indexOf(i)};
+  });
+  const boards=(source.layout?.boards||[]).filter(b=>indices.includes(b.index)).map(b=>({...b,index:indices.indexOf(b.index)}));
+  const names=indices.map(i=>source.layout?.names?.[i]||'');
+  const layout=require('./draft-workspace').layout({rich,marks,refs:remapped,boards,names},body,indices.map(i=>source.attachments[i]));
+  content.unpack({body,...layout});
+  return copyStickerContent(source,{title:(source.title||'草稿').slice(0,190)+'（正文副本）',body,layout},indices);
  }
  function publishDraft(entry,version,saved,attachmentsChanged=false){
   if(saved.version!==version){
@@ -217,10 +358,14 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   }
   return manager.payload(entry);
  }
- async function addDraftAttachment(entry,version,input,add){
+ async function addDraftAttachment(entry,version,input,add,point){
   const id=editableDraft(entry);
   if(entry.collapsed)throw Error('請先展開草稿便條');
-  return publishDraft(entry,version,await add(id,version,input),true);
+  const place=point==null?undefined:(draft,indices)=>{
+   if(editableDraft(entry)!==id||entry.collapsed||entry.appearance.design!=='improved')throw Error('請重新選擇圖片位置');
+   return content.insert(draft,point,indices);
+  };
+  return publishDraft(entry,version,await add(id,version,input,place),true);
  }
  async function openTitle(entry){
   if(entry.detail.kind==='record'){recordFor(entry.id);return visitRecord(entry.id);}
@@ -248,6 +393,11 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   const collapsed=entry.collapsed;
   showMenu(entry,anchor,[
    {label:'在程式內開啟原項目',enabled:Boolean(entry.detail.visit),action:'visit',task:()=>openTitle(entry)},
+   ...(!collapsed&&entry.appearance.design==='improved'&&entry.detail.kind==='draft'&&
+      !entry.detail.draft.content?.refs.length&&
+      (entry.detail.display?.compact||web.links(entry.detail.draft.body).length||content.paths(entry.detail.draft.body).length)
+     ?[{label:entry.detail.display?.compact?'顯示完整原文（F2）':'精簡連結顯示（F2）',action:'link-display',
+        task:()=>window.webContents.send('log-sticker-link-command',entry.detail.draft.version,'compact',0,'toggle')}]:[]),
    ...(!collapsed&&entry.appearance.design==='improved'&&entry.detail.links?.length&&
       (entry.appearance.showAttachmentName!==false||entry.appearance.showAttachmentLocation!==false)
      ?[{label:'篩選附件（Ctrl+F）',action:'find',task:()=>window.webContents.send('log-sticker-find')}]:[]),
@@ -258,7 +408,7 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
    }},
    {label:'暫時隱藏這張便條',action:'hide',task:()=>window.close()},
    {type:'separator'},
-   {label:'取消釘選這張便條',action:'close',task:()=>remove(id)}
+   {label:'取消釘選這張便條',action:'close',task:()=>requestUnpin(id)}
   ]);
  }
  function showAttachmentMenu(entry,index,version,location,anchor){
@@ -282,6 +432,44 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
     return clipboard.writeText(value);
    }
   }));
+  if(type==='圖片'&&link.kind==='draft-file'&&entry.appearance.design==='improved'&&anchor?.inline===true){
+   const check=()=>{
+    if(entry.collapsed||manager.windows.get(entry.id)!==entry||entry.window.isDestroyed()||
+      JSON.stringify(attachmentAt(read([entry.id]).get(entry.id)))!==selection)throw Error('圖片已變更，請重新選取');
+   };
+   const image=async()=>{
+    check();
+    const src=await openLink(entry,index,version,'preview',location);
+    check();
+    const decoded=nativeImage.createFromDataURL(src);
+    if(decoded.isEmpty())throw Error('無法讀取圖片');
+    return decoded;
+   };
+   actions.unshift(
+    {label:'放大預覽',action:'enlarge',task:()=>{check();return openLink(entry,index,version,'enlarge',location);}},
+    {label:'複製圖片',action:'copy-image',task:async()=>{
+     const bytes=(await image()).toPNG();
+     check();
+     const {ClipboardItem}=require('electron');
+     const png=new Blob([bytes],{type:'image/png'});
+     await clipboard.write([new ClipboardItem({'image/png':png})]);
+    }},
+    {label:'另存圖片為 PNG…',action:'save-image',task:async()=>{
+     check();
+     const choice=await dialog.showSaveDialog(entry.window,{title:'另存圖片',defaultPath:'便條圖片.png',filters:[{name:'PNG',extensions:['png']}]});
+     if(choice.canceled)return;
+     const file=require('./offline-policy').assertLocalPath(require('./notes-location-links').locationPath(choice.filePath));
+     if(!/\.png$/i.test(file))throw Error('請使用 .png 副檔名');
+     const bytes=(await image()).toPNG();
+     check();
+     try{require('node:fs').writeFileSync(require('./offline-policy').assertLocalPath(file),bytes,{flag:'wx',mode:0o600});}
+     catch(e){if(e.code==='EEXIST')throw Error('檔案已存在，請另選名稱。');throw e;}
+    }},
+    ...[['size','大小與對齊'],['remove','從正文移除（保留附件）']].map(([key,label])=>({label,action:'picture-'+key,task:()=>{
+     check();entry.window.webContents.send('log-sticker-image-command',index,version,key);
+    }}))
+   );
+  }
   if(type==='圖片'&&imageOcrItem&&process.platform==='win32'){
    const ocr=imageOcrItem(entry.window,async()=>{
     if(entry.collapsed||JSON.stringify(attachmentAt(read([entry.id]).get(entry.id)))!==selection)throw Error('附件清單已更新，請重新選取');
@@ -403,11 +591,7 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
    changeRecord(document(),id,true);
    return counts();
   }
-  if(source==='favorites'){
-   const id=M.id(input?.id);
-   favorites.get(id);
-   return pinFile({kind:'favorite',id});
-  }
+  if(source==='favorites')return pinFavorite(input?.id);
   const service=tracking(),{id,token,index}=input||{},indices=[index];
   const selection=service.entries(id,token,indices);
   return network.withIntranetPaths(selection.paths,()=>{
@@ -424,19 +608,26 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   ['attachment-menu',showAttachmentMenu],
   ['draft-read',readDraftBody],
   ['draft-link',draftLink],
+  ['draft-display',setDisplay],
+  ['draft-path',draftPath],
+  ['ready',entry=>{manager.contentReady(entry);closeGuard.editorReady(entry);}],
   ['draft-save',saveDraftBody],
-  ['draft-copy',(entry,version,body)=>{
+  ['draft-copy',(entry,version,body,detail)=>{
    const store=notes(),source=store.draft(editableDraft(entry));
    if(!Number.isSafeInteger(version)||version>=source.version||typeof body!=='string')throw Error('草稿版本無效，請重新檢查');
-   const saved=store.copyDraftText(source.title,body,preferences().draftBodyLimit??100000);
+   const saved=detail?copyContent(source,body,detail):store.copyDraftText(source.title,body,preferences().draftBodyLimit??100000);
    onDraftCopy?.(saved.id);
    return readDraftBody(entry);
   }],
-  ['draft-attach',(entry,version,paths)=>addDraftAttachment(entry,version,paths,attachDraft)],
-  ['draft-paste',(entry,version,bytes)=>addDraftAttachment(entry,version,bytes,pasteDraft)],
+  ['draft-attach',(entry,version,paths,point)=>addDraftAttachment(entry,version,paths,attachDraft,point)],
+  ['draft-paste',(entry,version,bytes,point)=>addDraftAttachment(entry,version,bytes,pasteDraft,point)],
   ['toggle',(entry,point)=>manager.toggle(entry,point)],
   ['drag',(entry,...args)=>manager.drag(entry,...args)],
-  ['close',entry=>remove(entry.id)],
+  ['close-ready',(entry,token,ready)=>closeGuard.reply(entry,token,ready)],
+  ['close',entry=>{
+   if(closeGuard.pending)throw Error('正在確認便條儲存狀態，請稍候。');
+   return remove(entry.id);
+  }],
   ['visit',openTitle],
   ['open-item',entry=>openLocation(entry)],
   ['locate',entry=>openLocation(entry,'show')],
@@ -447,7 +638,7 @@ function register({handle,ipcMain,Menu,imageOcrItem,onMenuSettled,invokeOwned,no
   return task(entry,...args);
  }));
 
- return {manager,changeRecord,changeDraft,draftPins,draftChanged,trackingRefreshed,control,counts,pinTag};
+ return {manager,closeGuard,changeRecord,changeDraft,draftPins,draftChanged,trackingRefreshed,control,counts,pinTag,pinFavorite};
 }
 
 module.exports={register};

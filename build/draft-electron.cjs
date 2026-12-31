@@ -64,6 +64,8 @@ async function run(win){
  test((await js("typeof require==='undefined' && !!window.draftAPI")),'sandboxed draft window');
  test(await js("prior43.size===230&&prior44.size===330&&originalIDs.size===130&&originalIDs.has('UI16')&&prior45.size===450&&guides.length===550&&new Set(guides.map(x=>x.id)).size===550"),'550 unique scenarios');
  test(await js("q('#top .version').textContent")==='v'+app.getVersion(),'UC125 runtime draft version');
+ await require('./draft-text-electron.cjs')({panel,js,test,delay,capture});
+ await require('./draft-marquee-electron.cjs')({panel,js,test,delay,capture});
  const first=await js('doc.id');
  test(await js("doc.rich&&p.new43==='rich'&&!q('#top .guide43')"),"V10/V09 standalone controls and rich default");
  await js("p.new43='plain';doc.rich=false;render(true)");
@@ -359,7 +361,9 @@ async function run(win){
  await read("act('full');act('ocr:'+currentPic.id)");
  await wait(()=>read("!!$('ocrText')&&!ocrSession.busy"));
  test(await read("!q('[data-a=ocrInsert]')&&$('ocrText').value.includes('08:40')"),'WV09 read-only local OCR, no draft insertion');
- await read("closeDialog(true);act('close')");
+ // Return from the renderer before its dismiss IPC disposes the gallery.
+ // The destruction and underlying draft checks below remain authoritative.
+ await read("requestAnimationFrame(()=>{closeDialog(true);act('close')})");
  await wait(()=>gallery.isDestroyed());
  test(await js('doc.id')===richId,'WV07 underlying draft remains available');
 

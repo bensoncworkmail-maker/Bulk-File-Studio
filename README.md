@@ -10,6 +10,8 @@ Bulk File Studio 是繁體中文 Windows 桌面工具，將檔案收藏、標籤
 
 ## 近期更新
 
+- **設定中心**支援依工作分類、比較預設值與搜尋設定鍵。還原前可分別保留收藏面板、搜尋快捷、檔案比較範本和定時備份。詳見[操作與重設範圍](docs/ui/SETTINGS_AUDIT.md)及[逐項設定值](docs/ui/SETTINGS_VALUES.md)。
+
 - **檔案工具與比較設定（v1.196.0）**：共用勾選來源、比較分類還原及更多選單篩選，見[使用方式與 Windows 驗收](docs/file-tools-acceptance.md)。
 - **檔案比較（v1.195.0）**：新增唯讀 ZIP ↔ ZIP、ZIP ↔ 資料夾、根目錄映射與備份檢查，詳見[操作及限制](docs/compare-workspace.md)。
 - **檔案比較（v1.194.0）**：可預覽並匯出差異 ZIP、變更與人工核對清單，詳見[交付及驗收說明](docs/compare-delivery.md)。以單一入口進入資料夾／一般檔案內容比較、文字差異及 ZIP 更新模式。可逐項保留、暫存文字合併、預覽指定輸出並安全更新及還原，不自動刪除額外檔案。[操作及安全界線](docs/file-compare-p0-zh-Hant.md)。
@@ -150,7 +152,7 @@ npm test
 npm start
 ```
 
-在 Windows 執行 `Build-Windows-EXE.cmd` 或 `npm run dist:win`，在 `dist/` 產生 Setup 與 Portable EXE。只建置其中一種可用 `npm run dist:setup` 或 `npm run dist:portable`。建置只輸出本機檔案。
+在 Windows 執行 `Build-Windows-EXE.cmd` 或 `npm run dist:win`，在 `dist/` 產生 Setup 與 Portable EXE。只建置可攜版可雙擊 `Build-Windows-Portable.cmd` 或執行 `npm run dist:portable`，只建置安裝版可用 `npm run dist:setup`。建置只輸出本機檔案。
 
 發行前在未安裝 Node.js 的離線 Windows 環境測試兩種 EXE，並核對首次啟動、收藏、改名／搬移、復原及安裝版右鍵登記。涉及網路磁碟、原生選單或多螢幕的改動，應以 Windows 實機檢查。
 

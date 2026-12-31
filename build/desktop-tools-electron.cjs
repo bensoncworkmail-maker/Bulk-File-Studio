@@ -71,6 +71,7 @@ const actions = ['匯入收藏', '檔案收藏', '剪貼簿', '草稿筆記', '�
     : { type: 'import-paths', useClipboard: false, tags: ['測試'] }),
 }));
 const errors = [];
+let opening;
 
 dialog.showMessageBox = async (...args) => {
   const options = args.at(-1);
@@ -79,6 +80,10 @@ dialog.showMessageBox = async (...args) => {
 dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] });
 dialog.showSaveDialog = async () => ({ canceled: true });
 app.on('web-contents-created', (_, c) => {
+  c.once('dom-ready',()=>{
+    if(!opening&&c.getURL().endsWith('/log-sticker.html'))
+      opening=require('./sticker-first-frames.cjs')(c,BrowserWindow.fromWebContents(c),dest);
+  });
   c.on('console-message', (e) => {
     if (
       e.level === 'error' &&
@@ -171,7 +176,7 @@ app.on('web-contents-created', (_, c) => {
       if (headless) await resize(bar, 230, 40);
       await wait('innerWidth>=229 && innerWidth<=232', bar);
       await wait("document.querySelectorAll('[data-action-id]').length===5", bar);
-      test(await js("getComputedStyle(document.querySelector('.mini-drag-space')).backgroundImage==='none' && document.querySelector('.mini-drag-space').offsetWidth>=9",bar),'SV118 toolbar keeps a clear drag area');
+      test(await js("document.querySelector('.mini-drag-space').offsetWidth===0&&document.elementFromPoint(22,3).id==='mini-header'&&document.elementFromPoint(3,20).dataset.resize==='left'",bar),'RF73–84 toolbar reclaims spacer and retains drag and resize targets');
       const firstId="document.querySelector('[data-action-id]').dataset.actionId";
       const priorActionId=await js(firstId,bar);
       const moveFirst=()=>js("document.querySelector('[data-action-id]').dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,key:'ArrowRight',altKey:true}))",bar);
@@ -198,6 +203,8 @@ app.on('web-contents-created', (_, c) => {
         for(let i=0;i<20&&!rows;i++)await delay(70);
         test(rows?.some(r=>r.label==='全部工具…'&&r.icon&&!r.icon.isEmpty()),'native menu with local icon');
         test(rows.filter(r=>r.type==='separator').length>=3,'menu separates related actions');
+        await require('./toolbar-refinement-electron.cjs')({js,test,bar,wait,resize,delay,snap,headless,actions,
+          clearMenu:()=>{rows=null;},menu:()=>rows});
       } finally {Menu.buildFromTemplate=build;}
       test(await js("!document.querySelector('#mini-menu').hidden&&document.querySelector('#mini-next').hidden&&document.querySelector('#mini-rail').scrollWidth<=document.querySelector('#mini-rail').clientWidth+1",bar),'fit keeps more and avoids clipping');
       await js("window.desktopAPI.configure({floatingToolbarOverflow:'scroll'})");
@@ -359,9 +366,17 @@ app.on('web-contents-created', (_, c) => {
       test(!drafts.isDestroyed(), 'independent calendar and drafts');
       await snap('planning', calendar);
       const sticker = await panel('log-sticker');
+      test(await opening,'first native sticky note shows stable content in each sampled frame');
+      const editNote=value=>js(`(()=>{
+        const editor=document.getElementById('draft-rich');
+        if(editor.hidden)throw Error('No editable content');
+        editor.focus();const range=document.createRange();range.selectNodeContents(editor);
+        getSelection().removeAllRanges();getSelection().addRange(range);
+        editor.dispatchEvent(new InputEvent('beforeinput',{inputType:${value?'"insertText"':'"deleteContentBackward"'},data:${JSON.stringify(value)},cancelable:true,bubbles:true}));
+      })()`,sticker);
       await resize(sticker, 292, 250);
       await wait("!!document.querySelector('#draft-body').value", sticker);
-      await input('#draft-body', '核對附件與文件內容', sticker);
+      await editNote('核對附件與文件內容');
       await delay(600);
       test(await js("!document.querySelector('#copy-draft').getClientRects().length&&!!document.querySelector('.window-size-grip').getClientRects().length",sticker),'sticker grip and initial safety');
       await snap('sticker', sticker);
@@ -397,27 +412,20 @@ app.on('web-contents-created', (_, c) => {
       await key('#heading', 'Enter', sticker);
       await wait('!' + $('#record') + '.hidden', sticker);
       test(await js($('#draft-body') + '.value==="核對附件與文件內容"', sticker), 'sticker draft survives collapse');
-      const links='https://example.org/projects/7aa7d4e9-b593-4b91-82bf-76aa80e24e45\nhttps://example.org/view?q=test&n=2';
-      await input('#draft-body',links,sticker);
-      await wait("!document.getElementById('draft-mode').hidden && document.getElementById('draft-status').textContent==='已自動儲存'",sticker);
-      await click('#draft-mode',sticker);
-      test(await js("document.querySelectorAll('.draft-url').length===2 && document.getElementById('draft-body').hidden",sticker),'URL list without changing stored text');
-      const revision=await js("window.logSticker.readDraft().then(d=>d.version)",sticker);
-      await click('.draft-url .sticker-link:last-child',sticker);
-      test(scratchClip===links.split('\n')[0],'copy complete checked URL');
-      await resize(sticker,165,180);
-      test(await fits('#record',sticker),'narrow URL reader');
-      await snap('links',sticker);
-      await click('#draft-mode',sticker);
-      test(await js("document.activeElement===document.querySelector('#draft-body')&&document.activeElement.value==="+JSON.stringify(links),sticker),'edit unmodified original');
-      await input('#draft-body','',sticker);
-      await wait("window.logSticker.readDraft().then(d=>d.body==='')",sticker);
-      test(await js(`window.logSticker.draftLink(${revision},0,'copy').then(()=>false,()=>true)`,sticker),'stale link rejected');
+      await require('./sticker-links-electron.cjs')({sticker,js,wait,test,snap,resize,delay,editNote,fits,clip:()=>scratchClip,dest});
       await resize(sticker,390,280);
+      await editNote('Testing');
+      await js(`(()=>{
+       const node=document.querySelector('#draft-rich [data-line]').firstChild;
+       getSelection().setBaseAndExtent(node,0,node,7);
+       document.querySelector('#draft-rich').dispatchEvent(new KeyboardEvent('keydown',{key:'b',ctrlKey:true,bubbles:true,cancelable:true}));
+       const text=document.querySelector('#draft-rich span').firstChild;
+       getSelection().collapse(text,1);
+      })()`,sticker);
       // Use the DOM paste listener and real IPC. Keep the OS clipboard untouched.
       const pasteImage=async n=>js(`(async n=>{
         const canvas=document.createElement('canvas');
-        canvas.width=n<=3?160:640;canvas.height=n<=3?96:360;
+        canvas.width=n<=3?160:640;canvas.height=n===1?82:n<=3?96:360;
         const g=canvas.getContext('2d');
         g.fillStyle=['#5265B9','#278172','#8458AC'][n-1]||'hsl('+n*13+' 50% 50%)';
         g.fillRect(0,0,canvas.width,canvas.height);
@@ -426,25 +434,33 @@ app.on('web-contents-created', (_, c) => {
         const png=await new Promise(r=>canvas.toBlob(r,'image/png'));
         const data=new DataTransfer();
         data.items.add(new File([png],'image.png',{type:'image/png'}));
-        const editor=document.querySelector('#draft-body');
+        const editor=document.querySelector('#draft-rich');
         const accepted=!editor.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
-        for(let j=0;j<300&&editor.readOnly;j++)await new Promise(resolve=>setTimeout(resolve,30));
+        for(let j=0;j<300&&!editor.isContentEditable;j++)await new Promise(resolve=>setTimeout(resolve,30));
         const status=document.querySelector('#draft-status').textContent;
-        const count=document.querySelectorAll('#image-previews figure').length;
-        if(!accepted||editor.readOnly||count!==Math.min(n,24))throw Error('Paste '+n+' / '+count+' '+status);
+        const count=document.querySelectorAll('#draft-rich figure').length;
+        if(!accepted||!editor.isContentEditable||count!==Math.min(n,24))throw Error('Paste '+n+' / '+count+' '+status);
         return status;
       })(${n})`,sticker);
       const startedPaste=Date.now();
-      for(let i=1;i<=3;i++)await pasteImage(i);
-      await wait("document.querySelectorAll('#image-previews figure').length===3",sticker);
-      await wait("[...document.querySelectorAll('#image-previews img')].every(img=>img.naturalWidth)",sticker);
-      test(await js("document.querySelectorAll('#attachment-icons button,#attachment-rows tr').length===0 && document.querySelector('#image-previews .sticker-caption').textContent==='貼上的圖片 1.png'",sticker),'one representation per image');
+      await resize(sticker,382,324);
+      await pasteImage(1);
+      await wait("document.querySelector('#draft-rich img')?.naturalWidth>0",sticker);
+      test(await js("(()=>{const p=document.getElementById('record');return p.scrollHeight<=p.clientHeight+1&&getComputedStyle(document.querySelector('#draft-rich figure')).outlineStyle==='none'&&!document.getElementById('draft-bar').offsetHeight})()",sticker),'single screenshot fits between text without a redundant scrollbar');
+      await snap('inline-picture',sticker);
+      await resize(sticker,390,280);
+      for(let i=2;i<=3;i++)await pasteImage(i);
+      await wait("document.querySelectorAll('#draft-rich figure').length===3",sticker);
+      await wait("[...document.querySelectorAll('#draft-rich img')].every(img=>img.naturalWidth)",sticker);
+      test(await js("document.querySelectorAll('#attachment-icons button,#attachment-rows tr').length===0 && !document.querySelector('#image-previews figure')&&document.querySelector('#draft-rich figure').getAttribute('aria-label')==='貼上的圖片 1.png'",sticker),'one representation per image');
+      test(await js("window.logSticker.readDraft().then(d=>d.body==='Testing'&&d.content.refs.every(r=>r.offset===1)&&d.content.marks.at(-1).s==='esting'&&d.content.marks.at(-1).from===121)",sticker),'styled text split at caret without changing plain text');
+      test(await js("getComputedStyle(document.querySelector('#draft-rich figure')).outlineStyle==='none'&&document.querySelector('#draft-bar').offsetHeight===0",sticker),'unselected picture has no frame or success row');
       await snap('images',sticker);
       test(await js("document.getElementById('attachment-tools').hidden",sticker),'UD41 search is opt-in');
       test(await js("!document.getElementById('find-files')&&!document.getElementById('content-source')",sticker),'SV111 sticker content has no redundant source or filter buttons');
       await js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true,cancelable:true}))",sticker);
       await input('#attachment-search','圖片 2',sticker);
-      test(await js("document.querySelectorAll('#image-previews figure:not([hidden])').length===1 && document.querySelector('#attachment-matches').textContent==='1 / 3'",sticker),'friendly name filter with original indices');
+      test(await js("document.querySelectorAll('#draft-rich figure:not([hidden])').length===1 && document.querySelector('#attachment-matches').textContent==='1 / 3'",sticker),'friendly name filter with original indices');
       await key('#attachment-search','Escape',sticker);
       test(await js("document.getElementById('attachment-tools').hidden&&document.getElementById('attachment-search').value===''",sticker),'UD53 Esc clears and collapses');
       for(let i=4;i<=24;i++){
@@ -457,19 +473,22 @@ app.on('web-contents-created', (_, c) => {
       Object.assign(batch,{blocked,method:'ClipboardEvent',elapsedMs:Date.now()-startedPaste});
       fs.writeFileSync(dest+'-paste24.json',JSON.stringify({scale,...batch}));
       test(batch.blocked&&batch.unchanged&&batch.count===24,'UD59 24 PNGs, rejected 25th leaves version intact');
-      await wait("document.querySelectorAll('#image-previews figure').length===24",sticker);
+      await wait("document.querySelectorAll('#draft-rich figure').length===24",sticker);
       test(await js("document.getElementById('attachment-tools').hidden",sticker),'UD43 search on demand with 24 images');
-      await js("document.querySelector('#image-previews figure:last-child').scrollIntoView()",sticker);
-      await wait("document.querySelector('#image-previews figure:last-child img')?.naturalWidth>0",sticker);
+      await js("document.querySelector('#draft-rich figure:last-of-type').scrollIntoView()",sticker);
+      await wait("document.querySelector('#draft-rich figure:last-of-type img')?.naturalWidth>0",sticker);
       await snap('images24',sticker);
       await key('#heading','f',sticker,true);
       await input('#attachment-search','圖片 24',sticker);
-      test(await js("document.querySelector('#attachment-matches').textContent==='1 / 24'&&document.querySelector('#image-previews figure:not([hidden])').dataset.linkIndex==='23'",sticker),'UD55 filter preserves original index 23');
+      test(await js("document.querySelector('#attachment-matches').textContent==='1 / 24'&&document.querySelector('#draft-rich figure:not([hidden])').dataset.linkIndex==='23'",sticker),'UD55 filter preserves original index 23');
       await key('#attachment-search','Escape',sticker);
       await resize(sticker,155,160);
       test(await fits('#record',sticker),'native narrow image layout');
       if(process.platform==='win32')await require('./sticker-native.cjs')(note,dest+'-images24','improved',scale);
+      await js("document.querySelector('#draft-rich figure:last-of-type').scrollIntoView({block:'center'})",sticker);
+      await delay(150);
       await snap('images24-narrow',sticker);
+      await require('./sticker-rich-electron.cjs')({sticker,js,wait,test,snap,resize});
       await resize(sticker,original.width,original.height);
       await js("window.settingsUI.openCategory('floating')");
       await wait("!!document.querySelector('#sc-tab-floating-2')");

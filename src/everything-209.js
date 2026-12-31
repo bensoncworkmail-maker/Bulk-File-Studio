@@ -12,7 +12,7 @@
  const label=(title,run,cls='flat',k)=>btn(title,k,run,cls,title);
  const key='bfs.tracking.layout.209';
  let prefs={};
- try{const value=JSON.parse(localStorage.getItem(key));if(value&&typeof value==='object')prefs=value;}catch{}
+ try{const value=JSON.parse(localStorage.getItem(key));if(value&&typeof value==='object'&&!Array.isArray(value))prefs=value;}catch{}
  const save=()=>{try{localStorage.setItem(key,JSON.stringify(prefs));}catch{}};
  const ext=f=>f.type==='folder'?'資料夾':f.name.match(/\.[^.]+$/)?.[0].toLowerCase()||'無副檔名';
  const groups=['全部追蹤','追蹤中','已暫停','需要處理','未加標籤'];

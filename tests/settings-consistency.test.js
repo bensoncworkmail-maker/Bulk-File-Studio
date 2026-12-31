@@ -52,3 +52,23 @@ test('SC the default menu uses a single tools entry and keeps the direct pin reg
   assert.equal(studio.preferredTool({ getItem: () => '{"lastTab":"repair"}' }), 'tools');
   assert.equal(studio.preferredTool({ getItem: () => '{"lastTab":"rules"}' }), 'rules');
 });
+
+test('splitting a previously collapsed group respects the existing layout, then lets both groups move independently',()=>{
+  const {sections}=require('../src/settings-catalog');
+  const previous={folded:['notes'],width:287,positions:{favorites:3,workspace:2}};
+  const layout=(data)=>read({getItem:()=>JSON.stringify(data)},sections);
+  assert.deepEqual(layout(previous),{...previous,folded:['notes','workspace'],hideRail:false});
+  assert.deepEqual(layout({...previous,grouping:2}).folded,['notes']);
+  assert.deepEqual(layout({...previous,grouping:2,folded:['workspace']}).folded,['workspace']);
+});
+
+test('a malformed layout cannot replace sibling preferences or write back on read',()=>{
+  const {layoutObject,readLayout}=require('../src/settings-model');
+  for(const bad of [null,42,[],true,'text'])assert.deepEqual(layoutObject(bad),{});
+  const input={jobs:'bad',recent:['a'],drafts:[],filters:{one:true},density:2,unknown:1};
+  const snapshot=JSON.stringify(input);
+  const clean=layoutObject(input,['jobs','recent'],['drafts','filters']);
+  assert.deepEqual(clean,{recent:['a'],filters:{one:true},density:2,unknown:1});
+  assert.equal(JSON.stringify(input),snapshot);
+  assert.deepEqual(readLayout('unavailable'),{});
+});

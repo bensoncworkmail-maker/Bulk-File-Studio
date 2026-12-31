@@ -3,8 +3,7 @@
 (() => {
  const $=id=>document.getElementById(id), root=$('favorites-page'), paths={"logo": "M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5", "menu": "M3 5h18M3 12h18M3 19h18", "stack": "M3 3h18v18H3zM9 3v18M3 8h18", "folder": "M2 6a2 2 0 012-2h5l3 3h8a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2z", "star": "M12 2l3.1 6.4 7 .9-5.1 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5.1-5 7-.9z", "sun": "M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4L19 5M17 12a5 5 0 11-10 0 5 5 0 1110 0", "moon": "M20 15A9 9 0 019 3a9 9 0 1011 12z", "plus": "M5 12h14M12 5v14", "x": "M6 6l12 12M18 6L6 18", "down": "M6 9l6 6 6-6", "up": "M6 15l6-6 6 6", "next": "M9 6l6 6-6 6", "back": "M15 6l-6 6 6 6", "search": "M17 10a7 7 0 11-14 0 7 7 0 1114 0M15 15l6 6", "filter": "M3 5h18M6 12h12M10 19h4", "sort": "M4 6h11M4 12h8M4 18h5M18 5v15l-3-3m3 3 3-3", "card": "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", "list": "M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5", "grid": "M3 3h18v18H3zM3 9h18M3 15h18M10 3v18M16 3v18", "edit": "M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4", "tag": "M3 3h9l10 10-9 9L3 12zM7 7h1", "cal": "M3 5h18v16H3zM3 10h18M7 3v4m10-4v4", "branch": "M5 3v14q0 2 2 2h12M5 7h14m-3-3 3 3-3 3m0 6 3 3-3 3", "save": "M4 3h13l4 4v14H3V3zM8 3v6h8V3M7 21v-7h10v7", "view": "M2 12q10-15 20 0-10 15-20 0zM15 12a3 3 0 11-6 0 3 3 0 116 0", "settings": "M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 11-4 0 2 2 0 114 0M17 17a2 2 0 11-4 0 2 2 0 114 0", "copy": "M9 9h12v12H9zM5 15H3V3h12v2", "check": "M4 12l5 5L20 5", "more": "M4 12h1m6 0h1m6 0h1", "reset": "M4 10a8 8 0 118 10M4 4v6h6", "help": "M22 12a10 10 0 11-20 0 10 10 0 1120 0M9 9a3 3 0 116 0c0 2-3 2-3 5m0 3h.1", "play": "M6 4l13 8-13 8z", "file": "M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6", "sync": "M20 8a9 9 0 0 0-15-2L3 9m0-6v6h6M4 16a9 9 0 0 0 15 2l2-3m0 6v-6h-6", "download": "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5", "clip": "M21 11 12 20a6 6 0 0 1-9-8L13 2a4 4 0 0 1 6 6L9 18a2 2 0 0 1-3-3l9-9", "people": "M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M9 11a4 4 0 1 0 0-8 4 4 0 1 0 0 8M17 4a4 4 0 0 1 0 7m1 4q4 1 4 6", "box": "M3 7h18v14H3zM8 7V3h8v4M3 12h18m-10 0v2h2v-2", "pin": "M15 3l6 6-4 1-4 5-1 5-8-8 5-1 5-4zM8 16l-5 5", "trash": "M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7", "clock": "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0", "collapse": "M3 4h18v16H3zM9 4v16M17 9l-3 3 3 3", "expand": "M3 4h18v16H3zM9 4v16M14 9l3 3-3 3", "gear": "M9 3h6l.5 2.5 2 1.2 2.4-.8 2.1 4-2 1.6v2l2 1.6-2.1 4-2.4-.8-2 1.2L15 22H9l-.5-2.5-2-1.2-2.4.8-2.1-4 2-1.6v-2L2 9.9l2.1-4 2.4.8 2-1.2ZM15.5 12.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0", "maxAD": "M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6"};
  const prefsKey='bfs.favorites.layout.208';
- let prefs={};
- try{prefs=JSON.parse(localStorage.getItem(prefsKey))||{};}catch{}
+ const prefs=window.studioSettingsModel.readLayout(prefsKey);
  const save=()=>{try{localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{}};
  const node=(tag,cls='',text='')=>{const v=document.createElement(tag);v.className=cls;v.textContent=text;return v;};
  function calendarDate(value){
@@ -86,12 +85,22 @@
   const host=$(w?'workspace-favorites-panel':'favorite-files-layout'),body=host.querySelector('.favorites-content');
   const list=get('list'),side=get('tags-panel'),tags=get(w?'tag-list':'tags'),bar=host.querySelector('.favorites-filters');
   const bulk=host.querySelector(w?'.workspace-favorite-bulk':'.favorite-selection-actions');
-  const key=w?'workspace':'files',cfg=prefs[key]??={};
-  cfg.pins??=[];cfg.used??=[];cfg.extra??=[];cfg.density??=1;cfg.hide??=[];
+  const key=w?'workspace':'files';
+  const cfg=window.studioSettingsModel.layoutObject(prefs[key],['pins','used','extra','hide'],['columns']);
+  for(const option of ['pins','used','extra'])cfg[option]=(cfg[option]||[]).filter(value=>typeof value==='string');
+  cfg.hide=(cfg.hide||[]).filter(Number.isSafeInteger);
+  if(![0,1,2].includes(cfg.density))cfg.density=1;
+  if(!Number.isFinite(cfg.width))delete cfg.width;
+  prefs[key]=cfg;
   const s={get,host,body,side,tags,list,bar,bulk,cfg,w,quick:0,items:[],results:[]};
   states.push(s);
-  function fold(active){cfg.fold=active;host.classList.toggle('f-fold',active);foldButton.replaceChildren(icon(active?'down':'up'));save();}
-  const foldButton=btn('收合或展開搜尋列','up',()=>{fold(!cfg.fold);redraw();},true);
+  function paintFold(active){
+   host.classList.toggle('f-fold',active);
+   foldButton.replaceChildren(icon(active?'down':'up'));
+  }
+  function fold(active){cfg.fold=active;paintFold(active);save();}
+  const foldButton=btn('收合或展開搜尋列','up',()=>{fold(!host.classList.contains('f-fold'));redraw();},true);
+  s.paintFold=paintFold;
   const refresh=w?()=>window.workspaceFavoritesUI.showWorkspace():fire('btn-fav-refresh');
   const primary=btn('新增收藏','plus',w?()=>picker('record'):fire('btn-fav-add-files'));
   const add=btn('其他新增方式','down',e=>{
@@ -186,7 +195,34 @@
   resize(s);
  }
  function change(input,value){input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));}
- function toggleSide(){prefs.mini=!prefs.mini;root.classList.toggle('f-mini',prefs.mini);save();}
+ // At narrow widths the tag sidebar is an overlay. A handoff should expose the selected row
+ // without replacing the user's saved sidebar preference on the main Favorites page.
+ const overlay=window.matchMedia?.('(max-width:800px)');
+ let temporaryCollapse=false;
+ function restoreSide(){
+  if(!temporaryCollapse)return;
+  temporaryCollapse=false;
+  root.classList.toggle('f-mini',!!prefs.mini);
+ }
+ const shortWindow=window.matchMedia?.('(max-height:550px)');
+ function restoreSearch(){
+  const files=states[0];
+  if(files.host.classList.contains('f-fold')&&!files.cfg.fold)files.paintFold(false);
+ }
+ function revealResult(){
+  if(overlay?.matches&&!prefs.mini){
+   temporaryCollapse=true;
+   root.classList.add('f-mini');
+  }
+  // Leave room below the sticky column header. Expanding the search row remains available.
+  if(shortWindow?.matches&&!states[0].cfg.fold)states[0].paintFold(true);
+ }
+ overlay?.addEventListener('change',restoreSide);
+ shortWindow?.addEventListener('change',restoreSearch);
+ function toggleSide(){
+  if(temporaryCollapse)return restoreSide();
+  prefs.mini=!prefs.mini;root.classList.toggle('f-mini',prefs.mini);save();
+ }
  function tab(w){
   selectedView=w;const head=states[+w].header;
   head.firstChild.after(title,tabs);
@@ -677,6 +713,7 @@
   });
  }
  function activate(){
+  restoreSide();restoreSearch();
   if(!selectedView)window.workspaceAPI.bookmarks({inheritTags:window.settingsUI.get().favoriteTableInheritTags}).then(items=>{
    if(!selectedView){
     const cfg=window.settingsUI.get();
@@ -706,7 +743,13 @@
  },true);
 
  // Measure intrinsic controls, even when refresh is tucked into More or tabs span a row.
+ // Wrapping changes the height of observed panels. Queue one pass outside the observer's delivery cycle.
+ let headingFrame=0;
  const layout=new ResizeObserver(()=>{
+  if(!headingFrame)headingFrame=requestAnimationFrame(fitHeading);
+ });
+ function fitHeading(){
+  headingFrame=0;
   const head=tabs.parentElement;
   if(!head.offsetWidth)return;
   const style=getComputedStyle(head),gap=parseFloat(style.columnGap);
@@ -718,7 +761,7 @@
   const mode=window.favoritesModel.headingMode(available,needed,width(head.querySelector('.f-refresh'))+gap);
   head.classList.toggle('f-condensed',mode!=='full');
   head.classList.toggle('f-wrap',mode==='wrap');
- });
+ }
  for(const s of states){
   layout.observe(s.header.parentElement);
   for(const child of s.header.children)if(child!==tabs)layout.observe(child);
@@ -726,7 +769,7 @@
  for(const child of tabs.children)layout.observe(child);
  const obs=new ResizeObserver(()=>{clearTimeout(obs.delay);obs.delay=setTimeout(shorten,100);});
  obs.observe($('favorite-table-scroll'));obs.observe(states[1].list);
- window.favoriteLayout=Object.freeze({icon,timestamp,panelState,tab,activate,filter,sync,row,rows,selection,workspace,workspaceDetails,confirmRemoval,used,customTag:()=>states[0].custom,
+ window.favoriteLayout=Object.freeze({icon,timestamp,panelState,tab,activate,revealResult,filter,sync,row,rows,selection,workspace,workspaceDetails,confirmRemoval,used,customTag:()=>states[0].custom,
   follow:id=>{if(focusId&&!locked)focusId=id;},
   reset:w=>{const s=states[+w];s.quick=0;s.custom=null;},
   expand:w=>states[+w].fold(false)

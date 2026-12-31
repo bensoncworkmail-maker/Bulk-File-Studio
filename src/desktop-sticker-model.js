@@ -11,7 +11,7 @@ const TAG_SCOPES=['favorites','workspace','tracking'];
 const DIMENSIONS={width:[120,1200,280],height:[100,1000,245],collapsedWidth:[120,1200,280],collapsedHeight:[24,96,36]};
 const FILE_HEADERS={favorite:{prefix:['none','folder','tag'],title:['label','name','path']},tracking:{prefix:['none','folder','query'],title:['name','path']}};
 const ATTACHMENT_MENU=['open','show','copy-name','copy-path','copy-location'];
-const DEFAULTS={radius:8,improvedRadius:0,statusMode:'auto',showCount:true,headerPosition:'auto',background:'#ffffff',headerBackground:'#d5eaf8',opacity:100,openClick:'single',locationClick:'single',showGrip:false,showAttachmentHint:false,size:Object.fromEntries(Object.entries(DIMENSIONS).map(([key,[,,fallback]])=>[key,fallback])),sources:Object.fromEntries(SOURCES.map(key=>[key,true])),headers:{},
+const DEFAULTS={radius:8,improvedRadius:0,statusMode:'auto',linkGesture:'double',showCount:true,headerPosition:'auto',background:'#ffffff',headerBackground:'#d5eaf8',opacity:100,openClick:'single',locationClick:'single',showGrip:false,showAttachmentHint:false,size:Object.fromEntries(Object.entries(DIMENSIONS).map(([key,[,,fallback]])=>[key,fallback])),sources:Object.fromEntries(SOURCES.map(key=>[key,true])),headers:{},
  favorite:{prefix:'none',title:'label'},tracking:{prefix:'none',title:'name'},startupVisibility:'visible',imageOpen:'external',
  showStickerType:true,favoriteAttachmentLabel:true,showAttachmentName:true,showAttachmentLocation:true,attachmentView:'table',
  attachmentMenu:Object.fromEntries(ATTACHMENT_MENU.map(action=>[action,true]))};
@@ -22,7 +22,7 @@ function settings(input,strict=false){
  const value=object(input)?input:{},result={...structuredClone(DEFAULTS)};
  const requireValid=(valid)=>{if(!valid&&strict)throw Error('桌面便條設定無效');return valid;};
  requireValid(value===input);
- for(const [key,allowed] of Object.entries({radius:[0,4,6,8],improvedRadius:[0,4,6,8],statusMode:['auto','always'],headerPosition:['auto','top','bottom']})){
+ for(const [key,allowed] of Object.entries({radius:[0,4,6,8],improvedRadius:[0,4,6,8],statusMode:['auto','editing','always'],linkGesture:['double','ctrl'],headerPosition:['auto','top','bottom']})){
   if(Object.hasOwn(value,key)&&requireValid(allowed.includes(value[key])))result[key]=value[key];
  }
  if(!Object.hasOwn(value,'improvedRadius')&&[0,4,6].includes(value.radius))result.improvedRadius=value.radius;
@@ -89,7 +89,11 @@ function filePins(input){
   const id=M.id(pin.id),key=fileKey(pin.kind,id);
   if(keys.has(key))throw Error('檔案便條釘選重複');
   keys.add(key);
-  if(['favorite','draft','workset'].includes(pin.kind))return {kind:pin.kind,id};
+  if(pin.kind==='draft'){
+   const display=require('./sticker-link-display').normalize(pin.display);
+   return display?{kind:'draft',id,display}:{kind:'draft',id};
+  }
+  if(['favorite','workset'].includes(pin.kind))return {kind:pin.kind,id};
   if(pin.kind==='tag'){
    if(!TAG_SCOPES.includes(pin.scope))throw Error('便條標籤來源無效');
    return {kind:'tag',id,scope:pin.scope,tag:tagName(pin.tag)};
@@ -194,7 +198,7 @@ function draftDetail(draft,limit,showStickerType=true){
  const items=M.structured.isType(draft.type)?M.structured.format(draft.type,draft.items):'';
  const links=draft.attachments.map((item,index)=>({...attachmentRow('draft-file',item.path),type:item.type,index,version:draft.version}));
  return {kind:'draft',title,heading:headline(showStickerType?'草稿筆記':'',title),fields:[],notes:items.slice(0,12000),links,visit:'在草稿筆記開啟',
-  draft:{body:draft.body,version:draft.version,maxLength:limit?Math.max(limit,draft.body.length):null}};
+  draft:{body:draft.body,version:draft.version,content:require('./sticker-content').project(draft),maxLength:limit?Math.max(limit,draft.body.length):null}};
 }
 
 module.exports={desktopLayout,attachmentLabel,attachmentRow,draftDetail,LIMIT,SOURCES,TAG_SCOPES,tagName,tagDetail,DEFAULTS,DIMENSIONS,FILE_HEADERS,settings,filePins,fileKey,tableOptions,recordDetail,locationDetail,colorText,pathName};

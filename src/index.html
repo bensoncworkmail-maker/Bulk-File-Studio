@@ -7,6 +7,7 @@
     <script src="diagnostics-runtime.js"></script><title>Bulk File Studio</title>
     <script src="shortcut-inventory-model.js"></script><script src="global-shortcuts.js"></script><script src="shortcut-controls.js"></script><script src="resizable-split.js"></script>
     <script src="favorites-model.js"></script>
+    <link rel="stylesheet" href="favorites-quick-dialog.css">
     <script src="search-criteria.js"></script><script src="search-date-presets.js"></script><script src="floating-search-state.js"></script><script src="settings-catalog.js"></script>
     <script src="notes-table-state.js"></script><script src="table-selection.js"></script>
     <script src="everything-result-columns.js"></script><script src="everything-view-settings.js"></script><script src="zip-update-view.js"></script><script src="text-compare-view.js"></script><script src="text-compare-merge.js"></script>
@@ -1259,6 +1260,9 @@
         </div>
         <div class="settings-layout">
           <aside class="settings-categories">
+            <button type="button" id="settings-differences" class="sc-plain" aria-controls="settings-query-results" aria-pressed="false" title="比較可直接調整的欄位與出廠預設值，不含專用表單、工具內的偏好及視窗記憶" hidden>
+              與預設值不同 <span id="settings-differences-count"></span>
+            </button>
             <nav class="settings-tabs" role="tablist" aria-label="設定分類" aria-orientation="vertical">
               <button id="settings-tab-home" class="btn btn-ghost" role="tab" aria-controls="settings-panel-home" aria-selected="false" tabindex="-1">
                 <span class="settings-category-icon" aria-hidden="true">⌂</span>
@@ -1448,6 +1452,8 @@
                       <option value="dark">☾ 深色</option><option value="graphite">石墨交易風格</option>
                     </select>
                   </label>
+                  <label class="field"><span>文字與浮動工具介面</span><select id="settings-tool-design"><option value="legacy">舊版</option><option value="v2211">v1.221.1</option><option value="improved" selected>改善版</option></select></label>
+                  <p class="rule-hint">同步切換桌面便條、提示詞、文字片段及浮動工具列的外觀。內容與快捷鍵不變。</p>
                   <label class="field">
                     <span>字體大小</span>
                     <select id="font-size-select">
@@ -1638,6 +1644,12 @@
                   <button id="btn-settings-columns" class="btn btn-secondary">管理顯示欄位及順序</button>
                   <p>欄位設定與標籤排序會保留。資料夾大小顯示 —，不會掃描整個資料夾。</p>
                 </section>
+                <section class="settings-card" id="favorite-panels-card">
+                  <h2>快速面板</h2>
+                  <p class="rule-hint">設定「我的收藏」的獨立快速面板、原生選單、標籤順序及全域快捷鍵。工具列隱藏時仍可使用快捷鍵。</p>
+                  <div class="notes-tools"><button type="button" id="favorite-panels-manage" class="btn btn-secondary">管理快速面板</button><button type="button" id="favorite-panels-add" class="btn btn-ghost">＋ 新增快速面板</button></div>
+                  <small id="favorite-panels-summary"></small>
+                </section>
 
               </div>
               <div id="settings-panel-notes" class="settings-grid settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-notes" hidden><section class="settings-card"><h2>文件預覽</h2><label class="field"><span>工作區文件開啟方式</span><select id="settings-workspacePreviewMode"><option value="inline">視窗內預覽（PDF 另開視窗）</option><option value="window">獨立預覽視窗</option><option value="system">使用系統預設程式開啟</option></select></label>
@@ -1679,14 +1691,6 @@
                     <span>精簡工作區（摘要、目前紀錄與工具列）</span>
                   </label>
                   <label class="field">
-                    <span>卡片大小</span>
-                    <select id="settings-notes-card-size">
-                      <option value="small">小</option>
-                      <option value="medium">中</option>
-                      <option value="large">大</option>
-                    </select>
-                  </label>
-                  <label class="field">
                     <span>主表側欄寬度 <output id="settings-notes-panel-width-value">220 px</output></span>
                     <input id="settings-notes-panel-width" type="range" min="160" max="480" value="220">
                   </label>
@@ -1695,11 +1699,6 @@
                     <span>紀錄總覽寬度（也可拖曳總覽左緣） <output id="settings-notes-detail-width-value">400 px</output></span>
                     <input id="settings-notes-detail-width" type="range" min="280" max="680" value="400">
                   </label>
-                  <label class="check-row"><input id="settings-notes-favorite-tag-links" type="checkbox"><span>顯示工作區的收藏標籤連結</span></label>
-                  <label class="check-row"><input id="settings-notes-file-link-buttons" type="checkbox"><span>在紀錄總覽顯示檔案「開啟」與「定位」按鈕</span></label>
-                  <label class="check-row"><input id="settings-notes-detail-copy" type="checkbox"><span>顯示紀錄總覽的剪貼簿操作（欄位、筆記、總覽、CSV、網址與路徑）</span></label>
-                  <label class="check-row"><input id="settings-notes-title-copy" type="checkbox"><span>另外顯示標題旁的複製圖示</span></label>
-                  <label class="field"><span>紀錄總覽筆記預覽行數（0 為完整顯示）</span><input id="settings-notes-preview-lines" type="number" min="0" max="20" step="1"></label>
                   <label class="field">
                     <span>最小列高 <output id="settings-notes-row-height-value">36 px</output></span>
                     <input id="settings-notes-row-height" type="range" min="28" max="64" value="36">
@@ -1720,6 +1719,14 @@
                 </section>
                 <section class="settings-card">
                   <h2>卡片顯示內容</h2><p class="rule-hint">這裡設定全域預設值。個別表格指定的排列與寬度優先，可在該表格的卡片設定改回全域預設。</p><label class="field"><span>主表與明細卡片寬度</span><select id="settings-notes-card-width-mode"><option value="auto">自動排列（依筆數與可用寬度）</option><option value="fixed">固定寬度</option><option value="title">隨標題調整（有上限）</option><option value="uniform">整齊等寬</option></select></label><label class="field"><span>主表與明細卡片寬度（自動排列不套用，240–720 px）</span><input id="settings-notes-card-max-width" type="number" min="240" max="720" value="420"></label>
+                  <label class="field">
+                    <span>卡片大小</span>
+                    <select id="settings-notes-card-size">
+                      <option value="small">小</option>
+                      <option value="medium">中</option>
+                      <option value="large">大</option>
+                    </select>
+                  </label>
                   <label class="field">
                     <span>卡片高度（px；0 為自動）</span>
                     <input id="settings-notes-card-height" type="number" min="0" max="600" step="1" value="0">
@@ -1839,6 +1846,11 @@
                 </section>
                 <section class="settings-card">
                   <h2>顯示項目</h2>
+                  <label class="check-row"><input id="settings-notes-favorite-tag-links" type="checkbox"><span>顯示工作區的收藏標籤連結</span></label>
+                  <label class="check-row"><input id="settings-notes-file-link-buttons" type="checkbox"><span>在紀錄總覽顯示檔案「開啟」與「定位」按鈕</span></label>
+                  <label class="check-row"><input id="settings-notes-detail-copy" type="checkbox"><span>顯示紀錄總覽的剪貼簿操作（欄位、筆記、總覽、CSV、網址與路徑）</span></label>
+                  <label class="check-row"><input id="settings-notes-title-copy" type="checkbox"><span>另外顯示標題旁的複製圖示</span></label>
+                  <label class="field"><span>紀錄總覽筆記預覽行數（0 為完整顯示）</span><input id="settings-notes-preview-lines" type="number" min="0" max="20" step="1"></label>
                   <label class="check-row">
                     <input id="settings-notes-quick" type="checkbox" checked>
                     <span>顯示「複製與匯出」選單</span>
@@ -1998,7 +2010,14 @@
                     <button id="btn-settings-floating" type="button" class="btn btn-primary">顯示浮動工具</button>
                     <button type="button" class="btn btn-ghost" data-open-shortcuts>設定快捷鍵</button>
                   </div>
+                  <label class="field"><span>文字與浮動工具介面</span><select id="floating-design" data-design-select><option value="legacy">舊版</option><option value="v2211">v1.221.1</option><option value="improved" selected>改善版</option></select></label>
+                  <p class="rule-hint">與「外觀與版面」共用，三種介面可隨時切換。</p>
+                  <label class="field"><span>工具列寬度模式（改善版）</span><select id="settings-floating-width-mode"><option value="auto">自動適應內容</option><option value="fixed">固定寬度</option></select></label>
                   <label class="field"><span>工具列寬度（80–800 px）</span><input id="settings-floating-collapsed-width" type="number" min="80" max="800" step="1"></label>
+                  <label class="field"><span>更多按鈕（改善版）</span><select id="settings-floating-more-mode"><option value="smart">智能顯示</option><option value="always">永遠顯示</option><option value="hidden">隱藏（右鍵開啟選單）</option></select></label>
+                  <label class="field"><span>按鈕間距（改善版）</span><select id="settings-floating-spacing"><option value="normal">標準</option><option value="compact">精簡</option></select></label>
+                  <p class="rule-hint">右鍵或 Shift + F10 可開啟完整選單。拖曳上、下空白處移動工具列，拖曳左右邊緣會改用固定寬度。</p>
+                  <label class="field"><span>工具列寬度不足時</span><select id="settings-floating-overflow"><option value="fit">收進更多工具</option><option value="scroll">水平捲動（極窄時收進更多）</option></select></label>
                   <label class="check-row"><input id="settings-floating-top-auto-hide" type="checkbox">拖到螢幕頂端後自動收合，移入頂端可展開</label>
                   <label class="check-row"><input id="settings-floating-show-focus-button" type="checkbox" checked>顯示專注模式按鈕</label>
                   <p class="rule-hint">拖曳空白處移動，拖曳左右邊緣調整寬度。可用滑鼠滾輪瀏覽快捷按鈕，或用右鍵選單調整浮動工具，按 Esc 隱藏。</p>
@@ -2013,9 +2032,6 @@
                 </section>
                 <section class="settings-card"><h2>浮動快捷動作</h2><label class="check-row"><input id="settings-floating-quick-enabled" type="checkbox"><span>顯示自訂快捷按鈕</span></label>
                   <p class="rule-hint">在下方新增要顯示的快捷按鈕，例如全域搜尋、草稿筆記、桌面便條或新增主檔。每列的勾選只控制按鈕顯示，已設定的全域快捷鍵仍可使用。最多可設定 12 項。</p>
-                  <label class="field"><span>文字與浮動工具介面</span><select id="settings-tool-design"><option value="legacy">舊版</option><option value="v2211">v1.221.1</option><option value="improved" selected>改善版</option></select></label>
-                  <p class="rule-hint">同步切換桌面便條、提示詞、文字片段及浮動工具列的外觀。內容與快捷鍵不變。</p>
-                  <label class="field"><span>工具列寬度不足時</span><select id="settings-floating-overflow"><option value="fit">收進更多工具</option><option value="scroll">水平捲動（極窄時收進更多）</option></select></label>
                   <label class="field"><span>新增與匯入快捷動作的開啟位置</span><select id="settings-floating-quick-mode"><option value="popup">浮動工具旁的獨立彈出表單</option><option value="main">主視窗</option></select></label><label class="check-row"><input id="settings-capture-keep-values" type="checkbox"><span>快捷表單連續新增時，預設保留欄位與標籤（名稱與筆記清空）</span></label>
                   <label class="check-row"><input id="settings-floating-keep-quick" type="checkbox"><span>快捷動作轉到主視窗後，保留浮動工具（已置頂時一律保留）</span></label>
                   <p class="rule-hint">「開啟指定表格」仍使用主視窗；獨立表單不會叫出主視窗，離開焦點也保留未完成輸入。</p>
@@ -2025,7 +2041,7 @@
                     <span id="desktop-action-count" role="status"></span>
                   </div>
                   <div id="quick-action-list"></div>
-                  <div class="notes-tools"><button id="quick-action-add" type="button" class="btn btn-secondary">＋ 新增快捷動作</button><button id="quick-action-refresh" type="button" class="btn btn-ghost">重新讀取表格</button></div>
+                  <div class="notes-tools"><button id="quick-action-add" type="button" class="btn btn-secondary">＋ 新增快捷動作</button><button id="floating-panels-manage" type="button" class="btn btn-ghost">管理收藏面板</button><button id="quick-favorites-add" type="button" class="btn btn-secondary">＋ 收藏快速面板</button><button id="quick-action-refresh" type="button" class="btn btn-ghost">重新讀取表格</button></div>
                   <details id="quick-action-editor"><summary>編輯快捷動作</summary>
                     <label class="field"><span>按鈕名稱</span><input id="quick-action-label" type="text" maxlength="30" placeholder="例如：新增聯絡人、匯入合約位置"></label><label class="field"><span>全域快捷鍵（預設未設定；Backspace 清除）</span><input id="quick-action-shortcut" type="text" readonly></label><label class="field"><span>按鈕顯示</span><select id="quick-action-button-display"><option value="both">圖示與文字</option><option value="text">文字</option><option value="icon">僅圖示</option></select></label><label class="field"><span>圖示</span><select id="quick-action-icon"></select></label>
                     <label class="field"><span>操作類型</span><select id="quick-action-type"></select></label><label id="quick-action-display-field" class="field" hidden><span>開啟方式</span><select id="quick-action-display"></select></label><label id="quick-action-scope-field" class="field" hidden><span>紀錄範圍</span><select id="quick-action-scope"><option value="all">選定表格的全部紀錄</option><option value="master">先選主紀錄，再顯示其明細</option></select></label><label id="quick-action-tag-field" class="field" hidden><span>收藏標籤</span><select id="quick-action-tag"></select></label><fieldset id="quick-action-tag-choices" class="notes-scope-choices" hidden><legend>勾選要顯示的標籤</legend><div id="quick-action-tag-checks"></div><p class="rule-hint">可選多個標籤；開啟時按標籤分組。複製路徑會自動去除重複項目。</p></fieldset><label id="quick-action-snippet-action-field" class="field" hidden><span>選取片段後的動作</span><select id="quick-action-snippet-action"><option value="copy">複製</option><option value="paste">立即貼上</option></select><small>立即貼上快捷鍵會開啟保留目標焦點的分類選擇窗。請在目標文字欄位按全域快捷鍵，60 秒內用方向鍵及 Enter 或滑鼠選取片段；Esc 或關閉可取消。直接點浮動按鈕時僅複製，請手動 Ctrl+V。</small></label><label id="quick-action-snippet-field" class="field" hidden><span>要立即貼上的片段</span><select id="quick-action-snippet"></select><small>請在其他程式的文字欄位使用此按鈕的全域快捷鍵。會取代剪貼簿文字；不會自動按 Enter。目標切換或仍按住修飾鍵時取消。</small></label><fieldset id="quick-action-tracking-fields" hidden><legend>Everything 追蹤</legend><label class="field"><span>追蹤搜尋</span><select id="quick-action-tracking"></select></label><label class="field"><span>按鈕動作</span><select id="quick-action-tracking-action"><option value="open">開啟追蹤結果</option><option value="copy">複製完整搜尋式（包含類型）</option><option value="refresh">立即更新指定搜尋</option><option value="menu">開啟追蹤選單</option></select></label><p class="rule-hint">可為此按鈕設定全域快捷鍵。複製／更新須指定搜尋；追蹤選單可開啟、複製或更新。更新使用設定中的本機 Everything。</p></fieldset><label id="quick-action-query-field" class="field" hidden><span>預填搜尋文字（選填）</span><input id="quick-action-query" maxlength="256" placeholder="留空顯示完整清單／空白搜尋"></label><label id="quick-action-page-field" class="field" hidden><span>目標頁面</span><select id="quick-action-page"></select></label><label id="quick-action-tool-field" class="field" hidden><span>目標工具</span><select id="quick-action-tool"></select></label>
@@ -2088,7 +2104,8 @@
                     <button class="btn" type="button" data-corner="6">6 px</button><button class="btn" type="button" data-corner="8">8 px</button>
                   </div>
                   <label class="field"><span>標題列位置</span><select id="sticker-settings-position"><option value="auto">自動（依螢幕空間）</option><option value="top">上方</option><option value="bottom">下方</option></select></label>
-                  <label class="field"><span>草稿底部資訊</span><select id="sticker-settings-status-mode"><option value="auto">動態（編輯及儲存時顯示）</option><option value="always">常駐</option></select></label>
+                  <label class="field"><span>正文連結開啟方式（改善版）</span><select id="sticker-settings-link-gesture"><option value="double">雙擊或 Ctrl + 點擊</option><option value="ctrl">Ctrl + 點擊</option></select></label>
+                  <label class="field"><span>草稿底部資訊</span><select id="sticker-settings-status-mode"><option value="auto">動態（改善版接近上限才顯示字數）</option><option value="editing">編輯時顯示字數</option><option value="always">常駐</option></select></label>
                   <label class="check-row"><input id="sticker-settings-draft-count" type="checkbox">顯示草稿字數</label>
                   <label class="check-row"><input id="sticker-settings-grip" type="checkbox">顯示標題列左側握把</label>
                   <div class="settings-actions">
@@ -3212,9 +3229,13 @@
           <button id="home-custom-save" class="btn btn-primary" data-hm-icon="check">套用</button></footer>
       </div>
     </dialog>
-    <dialog id="settings-reset-dialog" class="modal" aria-labelledby="settings-reset-title">
+    <dialog id="settings-reset-dialog" class="modal" aria-labelledby="settings-reset-title" aria-describedby="settings-reset-description">
       <h2 id="settings-reset-title">還原偏好設定？</h2>
       <p id="settings-reset-description">還原應用程式與浮動工具偏好；保留收藏、工作區資料、範本、視窗位置及系統整合。收藏快捷鍵使用獨立的還原按鈕。</p>
+      <fieldset id="settings-reset-optional" hidden>
+        <legend>預設保留，勾選才會還原</legend>
+        <div id="settings-reset-options"></div>
+      </fieldset>
       <div class="modal-buttons">
         <button id="btn-settings-reset-cancel" class="btn btn-secondary" autofocus>取消</button>
         <button id="btn-settings-reset-confirm" class="btn btn-primary">還原設定</button>
@@ -3925,6 +3946,12 @@
     <script src="settings-backups.js" defer></script>
     <script src="settings-workbench.js" defer></script>
     <script src="floating-tool-layout.js" defer></script><script src="quick-actions-model.js" defer></script>
+    <script src="favorites-panel-preferences.js" defer></script>
+    <script src="favorites-quick-model.js" defer></script>
+    <script src="favorites-quick-controls.js" defer></script>
+    <script src="favorites-quick-view.js" defer></script>
+    <script src="favorites-quick-settings.js" defer></script>
+    <script src="favorites-quick-manager.js" defer></script>
     <script src="quick-actions-settings.js" defer></script>
     <script src="diagnostics-settings.js" defer></script>
     <script src="shortcut-overview.js" defer></script><script src="navigation-settings.js" defer></script><script src="settings.js" defer></script>
@@ -4009,5 +4036,134 @@
     <script src="layout-editor.js" defer></script><script src="function-directory.js" defer></script><script src="home.js" defer></script><script src="user-guide-model.js" defer></script><script src="user-guide-ui.js" defer></script><script src="app-help.js" defer></script>
     <script src="search-table-presets-settings.js" defer></script><script src="floating-date-settings.js" defer></script><script src="search-criteria-settings.js" defer></script><script src="sticker-settings.js" defer></script><script src="file-tools.js" defer></script><script src="renderer.js" defer></script>
   <dialog id="operation-dialog" class="operation-dialog" aria-labelledby="operation-title" aria-describedby="operation-detail"><span class="operation-spinner" aria-hidden="true"></span><h2 id="operation-title">正在處理…</h2><p id="operation-detail" role="status" aria-live="polite"></p><ul id="operation-list" hidden></ul><button id="operation-cancel-move" hidden type="button" class="btn btn-ghost">取消尚未套用的搬移</button><small>開始套用路徑後會完成整批；取消會在安全檢查點生效。</small></dialog>
-<script src="workflow-guide-model.js" defer></script><script src="workflow-hub.js" defer></script><script src="everything-result-columns.js" defer></script><script src="floating-tools-settings.js" defer></script><script src="floating-clipboard-ui.js" defer></script><script src="floating-tool-views.js" defer></script><script src="floating-main-tool.js" defer></script><dialog id="floating-main-tool-dialog" class="modal" aria-labelledby="floating-main-tool-title"><header><h2 id="floating-main-tool-title"></h2><button id="floating-main-tool-close" class="btn btn-ghost">關閉</button></header><section id="floating-main-tool-content"></section></dialog></body>
+<script src="workflow-guide-model.js" defer></script><script src="workflow-hub.js" defer></script><script src="everything-result-columns.js" defer></script><script src="floating-tools-settings.js" defer></script><script src="floating-clipboard-ui.js" defer></script><script src="floating-tool-views.js" defer></script><script src="floating-main-tool.js" defer></script><dialog id="floating-main-tool-dialog" class="modal" aria-labelledby="floating-main-tool-title"><header><h2 id="floating-main-tool-title"></h2><button id="floating-main-tool-close" class="btn btn-ghost">關閉</button></header><section id="floating-main-tool-content"></section></dialog>
+<template id="favorites-manager-template">
+<main data-ref="manage">
+ <div class="manager-top">
+  <div><p class="sub bread">設定中心 <span data-ico="next"></span> 收藏與標籤</p>
+   <h1>快速面板</h1></div>
+  <div class="flex"><button class="btn primary" data-ref="create"><span data-ico="plus"></span>新增快速面板</button><button type="button" class="icon" data-ref="closeManager" title="關閉" aria-label="關閉"><span data-ico="x"></span></button></div>
+ </div>
+ <section class="panel-table" aria-label="快速面板管理">
+  <div class="manage-tools">
+   <label class="searchbox"><span data-ico="search"></span><input type="search" data-ref="manageSearch" placeholder="搜尋面板、標籤或快捷鍵" aria-label="搜尋面板、標籤或快捷鍵" autocomplete="off"></label>
+   <select data-ref="manageFilter" aria-label="篩選開啟方式" class="input"><option value="">全部開啟方式</option><option value="panel">獨立快速面板</option><option value="native">原生選單</option></select>
+   <small data-ref="managerSummary" aria-live="polite"></small>
+  </div>
+  <div class="profile-grid headings" aria-hidden="true"><span>面板名稱與收藏範圍</span><span>開啟方式</span><span>全域快捷鍵</span><span>工具列顯示</span><span>操作</span></div>
+  <div data-ref="profileRows"></div>
+  <div class="tableFoot"><span data-ico="info"></span><span>關閉工具列按鈕仍可使用快捷鍵，面板與收藏都會保留。</span></div>
+ </section>
+ <div class="prefrow">
+  <section class="quick-pref"><span class="preficon" data-ico="panes"></span><div class="grow"><h2>浮動工具列</h2><small>使用現有的浮動工具介面偏好。</small></div>
+   <select data-ref="barStyle" class="input" aria-label="浮動工具列介面"><option value="improved">改善版</option><option value="v2211">v1.221.1</option><option value="legacy">舊版</option></select>
+  </section>
+  <section class="quick-pref"><span class="preficon" data-ico="pin"></span><div class="grow"><h2>允許從收藏釘選桌面便條</h2><small>關閉後，所有面板暫時隱藏釘選操作。</small></div><button class="ss" role="switch" data-ref="pinSource" aria-label="允許從收藏釘選桌面便條"><span class="switch"></span></button></section>
+ </div>
+ <div class="manage-foot"><small role="status" data-ref="localStatus"></small><button class="link" data-ref="managerDone">完成</button></div>
+</main>
+</template>
+<template id="favorites-quick-template">
+<main data-ref="settings">
+ <div class="between settop">
+  <div><p class="sub"><button class="crumb" data-ref="backManager"><span data-ico="back"></span>快速面板管理</button><button class="preview-jump link" data-ref="jump">查看即時預覽</button></p><h1 data-ref="edTitle">編輯快速面板</h1></div>
+  <div class="setbtns">
+   <span data-ref="dirty" role="status" hidden>尚未儲存</span>
+   <button class="btn" data-ref="cancel">取消</button><button class="btn" data-ref="saveOnly">儲存</button><button class="btn primary" data-ref="save"><span data-ico="check"></span>儲存並試用</button>
+  </div>
+ </div>
+ <div data-ref="invalid" role="alert" hidden></div>
+ <div class="setgrid">
+  <div class="settingscard">
+   <div class="stabs" aria-label="設定分類">
+    <button data-page="basic" class="on" aria-pressed="true"><span data-ico="tune"></span>基本設定</button>
+    <button data-page="scope" aria-pressed="false"><span data-ico="tag"></span>收藏範圍 <span class="digit" data-ref="nScope">0</span></button>
+    <button data-page="actions" aria-pressed="false"><span data-ico="bolt"></span>附加操作 <span class="digit" data-ref="nActions">0</span></button>
+    <button data-page="layout" aria-pressed="false"><span data-ico="sliders"></span>外觀操作</button>
+   </div>
+   <section data-ref="basic" class="fpage">
+    <div class="field"><label for="actName" class="txt">面板名稱</label><input class="input" data-ref="actName" maxlength="30" autocomplete="off" placeholder="輸入面板名稱"></div>
+    <div class="field">
+     <span class="txt">開啟方式</span>
+     <div class="paircols" role="group" aria-label="開啟方式">
+      <button class="mode selected" data-mode="panel" aria-pressed="true"><span data-ico="panes"></span><span><b>獨立快速面板</b><small>雙欄瀏覽、即時搜尋</small></span><i class="radio"></i></button>
+      <button class="mode" data-mode="native" aria-pressed="false"><span data-ico="menu"></span><span><b>原生選單</b><small>保留階層式選單</small></span><i class="radio"></i></button>
+     </div>
+    </div>
+    <div class="field">
+     <label for="record" class="txt">全域快捷鍵</label>
+     <div class="recorder"><input class="input" data-ref="record" aria-label="錄製快捷鍵" aria-describedby="keyHelp" readonly><button data-ref="keyDefault" class="link">清除</button></div>
+     <small data-ref="keyHelp" role="status">點擊後按下新組合鍵，Backspace 清除，Esc 取消。</small>
+    </div>
+    <div class="break"></div>
+    <div class="field">
+     <div class="between"><b>在浮動工具列顯示按鈕</b><button data-ref="buttonSwitch" class="ss" role="switch" aria-checked="true" aria-label="在浮動工具列顯示按鈕"><span class="switch"></span></button></div>
+     <small>隱藏按鈕後，仍可透過已設定的快捷鍵開啟收藏。</small>
+    </div>
+    <div class="paircols">
+     <div class="field"><label for="look" class="txt">按鈕顯示</label><select data-ref="look" class="input"><option value="icon">僅圖示</option><option value="both">圖示與文字</option><option value="text">僅文字</option></select></div>
+     <div class="field"><label for="btnIcon" class="txt">按鈕圖示</label><select data-ref="btnIcon" class="input"></select></div>
+    </div>
+   </section>
+   <section data-ref="scope" class="fpage" hidden>
+    <div class="field">
+     <div class="between"><h2>已選標籤 <span data-ref="chosenCount"></span></h2><button class="link" data-ref="clearTags">全部清除</button></div>
+     <label class="checkline"><input type="checkbox" data-ref="allFiles">全部收藏（包含未分類及日後新增的項目）</label>
+     <small data-ref="orderInfo">拖曳標籤或使用 ↑ ↓ 按鈕調整左欄順序，也可按 Alt + ↑ ↓。</small>
+    <div data-ref="chipBox" class="chips" aria-label="標籤顯示順序"></div>
+    </div>
+    <div class="field">
+     <div class="tagbar">
+      <label class="searchbox"><span data-ico="search"></span><input type="search" data-ref="findTag" placeholder="搜尋標籤" aria-label="搜尋標籤"></label>
+      <label class="checkline"><input type="checkbox" data-ref="chosenOnly">只看已選</label><button class="link" data-ref="selectVisible">全選結果</button>
+     </div>
+     <div class="tag-options" data-ref="tagOptions"></div>
+    </div>
+    <div class="break"></div>
+    <div class="field"><label for="prefill" class="txt">預填搜尋文字 <small>（選填）</small></label><input class="input" data-ref="prefill" placeholder="名稱、路徑或標籤" maxlength="256" autocomplete="off"><small>每次開啟時套用。只選一個標籤時會自動收起左欄。</small></div>
+   </section>
+   <section data-ref="actions" class="fpage" hidden>
+    <div class="field"><div class="between"><h2>面板顯示的操作</h2><button class="link" data-ref="noActions">全部取消</button></div>
+    <small>只影響此面板的底列、右鍵選單和對應快捷鍵。全部取消可隱藏底列。</small></div>
+    <div data-ref="actionList"></div>
+    <div class="ui-note"><span data-ico="info"></span><span>批次開啟前會顯示確認清單，每次最多 20 個目標。釘選和主視窗使用完整標籤，不受搜尋文字限制。</span></div>
+   </section>
+
+<section class="fpage" data-ref="layout" hidden>
+ <div data-ref="nativeInfo" class="ui-note" hidden><span data-ico="info"></span>此處偏好會保留至下次使用獨立快速面板。原生選單仍採用階層式操作。</div>
+ <div class="field">
+ <b class="txt">標籤切換方式</b>
+ <div class="paircols"><button class="mode" data-select="click"><span data-ico="click"></span><span><b>單擊選取</b><small>Click</small></span><i class="radio"></i></button>
+ <button class="mode" data-select="hover"><span data-ico="hover"></span><span><b>停留預覽</b><small>Hover</small></span><i class="radio"></i></button></div>
+ <small data-ref="selectInfo"></small>
+ </div>
+ <div class="paircols">
+ <label class="field"><span class="txt">清單密度</span><select class="input" data-ref="density"><option value="relaxed">舒適</option><option value="normal">標準</option><option value="dense">精簡</option></select></label>
+ <label class="field"><span class="txt">名稱排序</span><select class="input" data-ref="order"><option value="asc">由 A 到 Z</option><option value="desc">由 Z 到 A</option></select></label>
+ </div>
+ <label class="checkline"><input type="checkbox" data-ref="pathsOn">顯示所在位置（同名時一律顯示）</label>
+ <div class="break"></div>
+ <div class="field">
+ <div class="between"><label class="txt" for="sideWidth">左側標籤欄寬度</label><output data-ref="sizeLabel" for="sideWidth"></output></div>
+ <input type="range" data-ref="sideWidth" min="140" max="360" step="1">
+ <small>拖曳分隔線或使用左右鍵。窄視窗會自動收合，展開後恢復原寬。</small>
+ </div>
+ <div class="field"><div class="between"><label class="checkline"><input type="checkbox" data-ref="keepSize">記住面板與側欄尺寸</label><button class="link" data-ref="resetSize">還原尺寸</button></div><small data-ref="memoryHelp"></small></div>
+ <div class="between"><span>面板置頂 <small></small></span><button class="ss" data-ref="onTop" role="switch" aria-label="面板置頂"><span class="switch"></span></button></div>
+</section>
+
+   <div class="between resetline"><button data-ref="reset"><span data-ico="reset"></span>還原變更</button><button data-ref="otherType">更換操作類型</button></div>
+  </div>
+  <section class="reviewcard" aria-label="即時預覽">
+   <div class="between reviewtop"><div class="flex"><span data-ico="eye"></span><h2>即時預覽</h2></div><span class="live">同步顯示</span></div>
+   <div class="demo">
+
+    <div data-ref="sample" class="host"></div>
+   </div>
+   <p class="simulation" data-ref="sampleResult" role="status"></p>
+   <div data-ref="previewMeta" class="previewmeta"></div><div class="preview-jump" ><button class="link" data-ref="jumpBack">回到設定</button></div>
+  </section>
+</main>
+</template>
+</body>
 </html>

@@ -18,7 +18,7 @@ function registerWorkflow(options){
   ensure();
   const original=token===undefined?null:service.take(token,'snippet-target');
   if(original&&original.id!==id)throw Error('貼上目標與片段不符，請重新開啟外部選單');
-  service.snippet(id,values,recordId,true);
+  await service.snippet(id,values,recordId,true);
   if(process.platform!=='win32')throw Error('文字已複製；立即貼上需要 Windows');
   const paste=require('./snippet-paste'),window=parent();
   if(original){
@@ -37,7 +37,7 @@ function registerWorkflow(options){
  handle('workflow-snippet-result',async(_,text)=>{
   ensure();
   if(typeof text!=='string'||!text||text.length>100000||text.includes('\0'))throw Error('代入內容無效');
-  clipboard.writeText(text);
+  await clipboard.writeText(text);
   if(process.platform!=='win32')throw Error('已複製文字，立即貼上需要 Windows');
   const paste=require('./snippet-paste'),window=parent();
   await paste.warm();window.hide();await new Promise(resolve=>setTimeout(resolve,250));
@@ -46,16 +46,16 @@ function registerWorkflow(options){
   try{return await paste.paste({target:{...target,noActivate:true}});}
   catch(error){window.show();throw error;}
  });
- handle('workflow-clipboard',(_,complete)=>{
-  const text=clipboard.readText();
+ handle('workflow-clipboard',async(_,complete)=>{
+  const text=await clipboard.readText();
   // Quick capture must never offer a truncated snippet for saving.
   if(complete===true&&text.length>100000)return null;
   return text.slice(0,100000);
  });
- handle('workflow-ocr-copy',(_,text)=>{
+ handle('workflow-ocr-copy',async(_,text)=>{
   const value=require('./workflow-model').text(text,100000);
   if(!value.trim())throw Error('沒有辨識文字可複製');
-  clipboard.writeText(value);return {notice:'已複製辨識文字。'};
+  await clipboard.writeText(value);return {notice:'已複製辨識文字。'};
  });
  handle('workflow-ocr',async(_,token,language)=>{ensure();const paths=service.selection(token);if(paths.length!==1)throw Error('OCR 請只選取一張圖片');return require('./windows-ocr').recognize(paths[0],{language});});
  handle('workflow-preview-file',(_,token,index)=>{const paths=service.selection(token);if(!Number.isSafeInteger(index)||!paths[index])throw Error('請選取一個來源');return productivity.previewFile(paths[index],'window');});

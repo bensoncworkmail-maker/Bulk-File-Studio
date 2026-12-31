@@ -502,20 +502,46 @@ test('floating quick capture validates stored targets, queues forms without savi
  assert.throws(()=>h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{...action,type:'command'}]}),/無效/);
  h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{...action,sheetId:require('node:crypto').randomUUID(),masterId:undefined}]});assert.throws(()=>h.rawHandlers.get('floating-quick-action')(event,action.id),/表格已移除/);
 });
-test('tagged clipboard shortcut queues a review without importing files and respects clipboard opt-in and size bounds',t=>{
- const h=harness(t);h.handlers.get('desktop-settings-set')(null,{floatingQuickMode:'main'});const file=path.join(h.dir,'original.txt');fs.writeFileSync(file,'original');let reads=0;h.clipboard.readText=()=>{reads++;return file;};
- const action={id:require('node:crypto').randomUUID(),type:'import-paths',label:'匯入合約',enabled:true,tags:['合約'],useClipboard:true};h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});h.handlers.get('floating-quick-action')(null,action.id);assert.throws(()=>h.handlers.get('floating-quick-action')(null,action.id),/仍待開啟/);
+test('tagged clipboard shortcut queues a review without importing files and respects clipboard opt-in and size bounds',async t=>{
+ const h=harness(t);h.handlers.get('desktop-settings-set')(null,{floatingQuickMode:'main'});const file=path.join(h.dir,'original.txt');fs.writeFileSync(file,'original');let reads=0;h.clipboard.readText=async()=>{reads++;return file;};
+ const action={id:require('node:crypto').randomUUID(),type:'import-paths',label:'匯入合約',enabled:true,tags:['合約'],useClipboard:true};h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});await h.handlers.get('floating-quick-action')(null,action.id);assert.throws(()=>h.handlers.get('floating-quick-action')(null,action.id),/仍待開啟/);
  const result=h.handlers.get('favorites-list')();assert.equal(result.items.length,0);assert.deepEqual(Array.from(result.importRequest.tags),['合約']);assert.equal(result.importRequest.text,file);assert.equal(fs.readFileSync(file,'utf8'),'original');assert.equal(reads,1);assert.equal(h.handlers.get('favorites-list')().importRequest,null);
  h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[{...action,useClipboard:false}]});h.handlers.get('floating-quick-action')(null,action.id);assert.equal(h.handlers.get('favorites-list')().importRequest.text,'');assert.equal(reads,1);
- h.clipboard.readText=()=> 'x'.repeat(2*1024*1024+1);h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});assert.throws(()=>h.handlers.get('floating-quick-action')(null,action.id),/2 MB/);assert.equal(h.handlers.get('favorites-list')().items.length,0);
+ h.clipboard.readText=async()=> 'x'.repeat(2*1024*1024+1);h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});await assert.rejects(h.handlers.get('floating-quick-action')(null,action.id),/2 MB/);assert.equal(h.handlers.get('favorites-list')().items.length,0);
 });
 
-test('quick popup imports remain beside pinned floating tools, keep main hidden and allow only their own IPC',t=>{
- const h=harness(t),file=path.join(h.dir,'contract.txt');fs.writeFileSync(file,'content');const action={id:require('node:crypto').randomUUID(),type:'import-paths',label:'合約',tags:['合約'],useClipboard:true,enabled:true};h.clipboard.readText=()=>file;h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});h.handlers.get('floating-show')();const main=h.windows[0],mini=h.windows[1];main.hide();const event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};assert.equal(h.rawHandlers.get('floating-quick-action')(event,action.id).popup,true);const popup=h.windows[2],popupEvent={sender:popup.webContents,senderFrame:popup.webContents.mainFrame};assert.equal(main.visible,false);assert.equal(mini.visible,true);assert.equal(popup.options.parent,mini);assert.equal(popup.options.alwaysOnTop,true);assert.equal(h.rawHandlers.get('floating-capture-get')(popupEvent).text,file);
+test('a delayed clipboard read cannot redirect paths after a shortcut or its destination changes',async t=>{
+ const h=harness(t),update=h.handlers.get('desktop-settings-set');
+ const action={id:require('node:crypto').randomUUID(),type:'import-paths',label:'匯入',enabled:true,tags:['原始'],useClipboard:true};
+ for(const next of [{...action,tags:['已調整']},{...action,useClipboard:false},null]){
+  update(null,{floatingQuickMode:'main',floatingQuickActions:[action]});
+  let resolve;
+  h.clipboard.readText=()=>new Promise(done=>{resolve=done;});
+  const request=h.handlers.get('floating-quick-action')(null,action.id);
+  update(null,next?{floatingQuickActions:[next]}:{floatingQuickMode:'popup'});
+  resolve('private path');
+  await assert.rejects(request,/快捷動作已變更/);
+  assert.ok(!h.handlers.get('favorites-list')().importRequest);
+ }
+});
+
+test('async quick capture preserves the snippet limit and reports clipboard failures',async t=>{
+ const h=harness(t),read=h.handlers.get('workflow-clipboard');
+ h.clipboard.readText=async()=> '字'.repeat(100001);
+ assert.equal(await read(null,true),null);
+ assert.equal((await read(null,false)).length,100000);
+ h.clipboard.readText=async()=>{throw Error('clipboard busy');};
+ await assert.rejects(read(null,true),/clipboard busy/);
+ h.clipboard.writeText=async()=>{throw Error('clipboard locked');};
+ await assert.rejects(h.handlers.get('workflow-ocr-copy')(null,'copy me'),/clipboard locked/);
+});
+
+test('quick popup imports remain beside pinned floating tools, keep main hidden and allow only their own IPC',async t=>{
+ const h=harness(t),file=path.join(h.dir,'contract.txt');fs.writeFileSync(file,'content');const action={id:require('node:crypto').randomUUID(),type:'import-paths',label:'合約',tags:['合約'],useClipboard:true,enabled:true};h.clipboard.readText=async()=>file;h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action]});h.handlers.get('floating-show')();const main=h.windows[0],mini=h.windows[1];main.hide();const event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};assert.equal((await h.rawHandlers.get('floating-quick-action')(event,action.id)).popup,true);const popup=h.windows[2],popupEvent={sender:popup.webContents,senderFrame:popup.webContents.mainFrame};assert.equal(main.visible,false);assert.equal(mini.visible,true);assert.equal(popup.options.parent,mini);assert.equal(popup.options.alwaysOnTop,true);assert.equal(h.rawHandlers.get('floating-capture-get')(popupEvent).text,file);
  for(const source of [event,{sender:mini.webContents,senderFrame:popup.webContents.mainFrame},{sender:{},senderFrame:popup.webContents.mainFrame}])assert.throws(()=>h.rawHandlers.get('floating-capture-get')(source),/不受信任/);
  for(const channel of ['notes-get','notes-record-save','favorites-list','desktop-settings-set','floating-quick-action'])assert.throws(()=>h.rawHandlers.get(channel)(popupEvent),/不受信任/);
  const preview=h.rawHandlers.get('floating-capture-preview')(popupEvent,{text:file,tags:['合約']});assert.equal(h.handlers.get('favorites-list')().items.length,0);h.rawHandlers.get('floating-capture-commit')(popupEvent,preview.token);assert.equal(h.handlers.get('favorites-list')().items.length,1);assert.equal(main.visible,false);assert.equal(mini.visible,true);h.rawHandlers.get('floating-capture-close')(popupEvent);assert.equal(popup.destroyed,true);
- h.handlers.get('desktop-settings-set')(null,{floatingQuickMode:'main'});h.rawHandlers.get('floating-quick-action')(event,action.id);assert.equal(main.visible,true);assert.equal(mini.visible,true);assert.equal(h.handlers.get('favorites-list')().importRequest.text,file);
+ h.handlers.get('desktop-settings-set')(null,{floatingQuickMode:'main'});await h.rawHandlers.get('floating-quick-action')(event,action.id);assert.equal(main.visible,true);assert.equal(mini.visible,true);assert.equal(h.handlers.get('favorites-list')().importRequest.text,file);
 });
 test('configured file drops route to record previews or an outside native choice menu without opening main',t=>{
  const h=harness(t),state=h.handlers.get('notes-template')(),sheet=state.document.sheets[0],file=path.join(h.dir,'item.txt');fs.writeFileSync(file,'unchanged');const action={id:require('node:crypto').randomUUID(),type:'new-record',label:'建立檔案紀錄',sheetId:sheet.id,enabled:true};h.handlers.get('desktop-settings-set')(null,{floatingQuickActions:[action],floatingDropMode:'records',floatingDropActionId:action.id});h.handlers.get('floating-show')();const main=h.windows[0],mini=h.windows[1],event={sender:mini.webContents,senderFrame:mini.webContents.mainFrame};main.hide();assert.equal(h.rawHandlers.get('floating-drop')(event,[file],null).popup,true);let popup=h.windows[2],pe={sender:popup.webContents,senderFrame:popup.webContents.mainFrame};const data=h.rawHandlers.get('floating-capture-get')(pe);assert.equal(data.kind,'drop-records');const p=h.rawHandlers.get('floating-capture-preview')(pe,{title:'',notes:'',tags:[],values:{}});assert.equal(h.handlers.get('notes-get')().document.records.length,0);h.rawHandlers.get('floating-capture-commit')(pe,p.token);assert.equal(h.handlers.get('notes-get')().document.records.length,1);assert.equal(main.visible,false);h.rawHandlers.get('floating-capture-close')(pe);
@@ -2017,10 +2043,10 @@ test('draft stickers follow edits, reopen the editor, verify attachments and unp
  const draft=(action,...args)=>raw.get('draft-'+action)(eventFor(owner),...args);
  const created=draft('new'),saved=draft('save',created.id,created.version,{title:'我的草稿',body:'內容'});
  assert.throws(()=>handlers.get('draft-sticker-pin')(null,saved.id,saved.version,true),/不受信任/);
- assert.throws(()=>draft('sticker-pin',saved.id,created.version,true),/草稿已變更/);
+ await assert.rejects(draft('sticker-pin',saved.id,created.version,true),/草稿已變更/);
  const file=path.join(h.dir,'draft-image.png'),image=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR9sAAAAASUVORK5CYII=','base64');fs.writeFileSync(file,image);
  const linked=await draft('attach',saved.id,saved.version,[file]);
- assert.deepEqual(draft('sticker-pin',linked.id,linked.version,true),[linked.id]);
+ assert.deepEqual(await draft('sticker-pin',linked.id,linked.version,true),[linked.id]);
  const window=h.windows.at(-1),event=eventFor(window),get=()=>raw.get('log-sticker-get')(event);
  assert.equal(get().title,'我的草稿');
  const [link]=get().links;
@@ -2281,6 +2307,27 @@ test('only the current draft sticker can edit its source body and stale versions
  const favoriteEvent=eventFor(h.windows.at(-1));
  assert.throws(()=>read(favoriteEvent),/只有草稿/);
  assert.throws(()=>save(favoriteEvent,result.version,'禁止編輯'),/只有草稿/);
+});
+
+test('an immediate draft unpin waits for its own renderer and rejects repins or newer saved versions',async t=>{
+ const h=harness(t),raw=h.rawHandlers;
+ const eventFor=w=>({sender:w.webContents,senderFrame:w.webContents.mainFrame});
+ h.handlers.get('draft-open')();
+ const owner=eventFor(h.windows.at(-1)),draft=raw.get('draft-new')(owner);
+ const pin=on=>raw.get('draft-sticker-pin')(owner,draft.id,draft.version,on);
+ await pin(true);
+ const sticker=eventFor(h.windows.at(-1));
+ const queued=pin(false);
+ assert.throws(()=>raw.get('log-sticker-ready')(owner),/不受信任/);
+ await pin(true);
+ await assert.rejects(queued,/狀態已變更/);
+ const stale=pin(false);
+ raw.get('draft-save')(owner,draft.id,draft.version,{title:'newer',body:'keep'});
+ raw.get('log-sticker-ready')(sticker);
+ await assert.rejects(stale,/草稿已變更/);
+ assert.ok(!h.messages.some(([channel])=>channel==='log-sticker-request-unpin'));
+ assert.equal(raw.get('draft-read')(owner,draft.id).body,'keep');
+ assert.ok(h.handlers.get('floating-tool-data')(null,'drafts').rows.find(d=>d.id===draft.id).sticker);
 });
 
 test('compact draft stickers link files and folders and paste PNG into the original draft',async t=>{
@@ -2761,7 +2808,10 @@ test('UX47–UX53, UX87–UX90 draft version, conflict copy, pin ownership and s
  const saved=list().find(row=>row.id!==original.id);
  assert.equal(saved.summary,'保留修改');
  assert.equal(saved.sticker,false);
- await pin(next.version,false);
+ const unpin=pin(next.version,false);
+ assert.ok(!h.messages.some(([channel])=>channel==='log-sticker-request-unpin'));
+ raw.get('log-sticker-ready')(sticker);
+ await unpin;
  assert.ok(h.messages.some(([channel])=>channel==='log-sticker-request-unpin'));
  assert.equal(list().find(row=>row.id===original.id).sticker,true);
  raw.get('log-sticker-close')(sticker);
@@ -2779,4 +2829,111 @@ test('UX55–UX61 a clipboard item must still exist before an editable snippet i
  assert.equal(h.handlers.get('productivity-get')().data.snippets.length,0);
  await act('clear');
  await assert.rejects(act('snippet',item.id),/已移除/);
+});
+
+test('rich sticky IPC saves approved fields, rejects foreign images and copies conflicting edits with independent PNGs',async t=>{
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aSOkAAAAASUVORK5CYII=','base64');
+ const h=harness(t,{nativeImage:{createFromBuffer:()=>({isEmpty:()=>false,toPNG:()=>png})}}),raw=h.rawHandlers;
+ const eventFor=w=>({sender:w.webContents,senderFrame:w.webContents.mainFrame});
+ h.handlers.get('draft-open')();
+ const editor=eventFor(h.windows.at(-1)),draft=(cmd,...args)=>raw.get('draft-'+cmd)(editor,...args);
+ const d=draft('new'),original=draft('save',d.id,d.version,{title:'Test',body:'Testing'});
+ draft('sticker-pin',d.id,original.version,true);
+ const window=h.windows.at(-1),event=eventFor(window);
+ const note=(cmd,...args)=>raw.get('log-sticker-'+cmd)(event,...args);
+ window.emit('ready-to-show');
+ assert.equal(window.options.show,false);assert.ok(!window.inactiveShown);
+ note('ready');assert.equal(window.inactiveShown,true);
+ const a=await note('draft-paste',original.version,png,{row:0,at:1});
+ assert.deepEqual(a.draft.content.refs,[{offset:1,index:0}]);
+ const detail={rich:true,marks:[{s:'esting',from:41,block:'task',done:true}],refs:[{offset:1,index:0,width:50}],
+  attachments:[],tags:['untrusted'],title:'bad',boards:[{}]};
+ assert.throws(()=>note('draft-save',a.draft.version,'Testing',{...detail,refs:[{index:5,offset:1}]}),/引用/);
+ assert.throws(()=>note('draft-save',a.draft.version,'Testing',{...detail,marks:[{s:'T',from:0,spans:[{tag:'img',children:[],style:{}}]}]}),/格式|圖層/);
+ const b=note('draft-save',a.draft.version,'Testing',detail);
+ const stored=draft('read',d.id);
+ assert.deepEqual(stored.layout.tags,[]);assert.equal(stored.title,'Test');
+ assert.equal(stored.attachments.length,1);assert.equal(stored.layout.refs[0].width,50);
+ assert.equal(stored.layout.marks[0].done,true);
+ assert.throws(()=>note('draft-save',a.draft.version,'Testing',detail),/草稿已變更/);
+ assert.throws(()=>note('draft-copy',a.draft.version,'Testing',{...detail,keys:['replaced']}),/移除/);
+ note('draft-copy',a.draft.version,'Testing',{...detail,keys:[b.links[0].imageKey]});
+ const second=h.handlers.get('floating-tool-data')(null,'drafts').rows.find(x=>x.id!==d.id);
+ const copy=draft('read',second.id);
+ assert.notEqual(copy.attachments[0].path,stored.attachments[0].path);
+ assert.deepEqual(copy.layout.refs,stored.layout.refs);assert.deepEqual(copy.layout.marks,stored.layout.marks);
+ assert.equal(draft('read',d.id).version,stored.version);
+});
+
+test('sticker paths are resolved from stored text, cancelled before file access and refused after a revision or unpin',async t=>{
+ const h=harness(t),raw=h.rawHandlers,eventFor=w=>({sender:w.webContents,senderFrame:w.webContents.mainFrame});
+ h.handlers.get('draft-open')();
+ const editor=eventFor(h.windows.at(-1)),draft=(op,...args)=>raw.get('draft-'+op)(editor,...args);
+ const first=draft('new'),body='C:\\My Files\\sample.txt',d=draft('save',first.id,first.version,{title:'Links',body});
+ draft('sticker-pin',d.id,d.version,true);
+ const sticker=eventFor(h.windows.at(-1)),action=raw.get('log-sticker-draft-path');
+ let count=0;
+ h.dialog.showMessageBox=async(_,options)=>{count++;assert.equal(options.cancelId,0);assert.equal(options.defaultId,0);assert.equal(options.detail,body);return {response:0};};
+ assert.throws(()=>action(editor,d.version,0,'copy'),/不受信任/);
+ await assert.rejects(action(sticker,d.version,'0','open'),/無效/);
+ await assert.rejects(action(sticker,d.version,0,'run'),/無效/);
+ await action(sticker,d.version,0,'open');
+ assert.equal(count,1);
+ await action(sticker,d.version,0,'copy');
+ assert.equal(h.getCopied(),body);
+ const next=draft('save',d.id,d.version,{title:'Links',body:body+'2'});
+ await assert.rejects(action(sticker,d.version,0,'open'),/草稿已變更/);
+ raw.get('log-sticker-close')(sticker);
+ assert.throws(()=>action(sticker,next.version,0,'copy'),/不受信任|取消釘選/);
+ assert.equal(count,1);
+});
+
+test('sticker display commands revalidate the owner and stored revision without modifying draft text',async t=>{
+ const h=harness(t),raw=h.rawHandlers,eventFor=w=>({sender:w.webContents,senderFrame:w.webContents.mainFrame});
+ h.handlers.get('draft-open')();
+ const owner=eventFor(h.windows.at(-1)),draft=(op,...args)=>raw.get('draft-'+op)(owner,...args);
+ const url='https://example.org/project/123?q=one&b=two';
+ const a=draft('new'),d=draft('save',a.id,a.version,{title:'Test',body:url});
+ draft('sticker-pin',d.id,d.version,true);
+ const event=eventFor(h.windows.at(-1)),set=raw.get('log-sticker-draft-display'),get=()=>raw.get('log-sticker-get')(event);
+ assert.throws(()=>set(owner,d.version,'url',0,'x'),/不受信任/);
+ assert.throws(()=>set(event,d.version,'url',1,'x'),/無效/);
+ assert.throws(()=>set(event,d.version,'compact',0,'true'),/無效/);
+ assert.throws(()=>set(event,d.version,'bogus',0,'x'),/無效/);
+ assert.throws(()=>set(event,d.version,'url',0,'a\nb'),/顯示名稱/);
+ assert.equal(set(event,d.version,'compact',0,true).display.compact,true);
+ assert.equal(set(event,d.version,'url',0,'待辦').display.styles[0].label,'待辦');
+ assert.equal(get().draft.body,url);
+ assert.equal(draft('read',a.id).version,d.version);
+ raw.get('log-sticker-draft-link')(event,d.version,0,'copy');
+ assert.equal(h.getCopied(),url);
+ const next=await draft('save',a.id,d.version,{body:url+'2',title:'Test'});
+ assert.throws(()=>set(event,d.version,'url',0,'wrong row'),/草稿已變更/);
+ assert.deepEqual(get().display.styles,[]);
+ raw.get('log-sticker-close')(event);
+ assert.throws(()=>set(event,next.version,'compact',0,false),/不受信任|取消釘選/);
+});
+
+test('sticker snapshot mode still permits full link copy but blocks all launches before location checks',async t=>{
+ const h=harness(t),raw=h.rawHandlers,owner=w=>({sender:w.webContents,senderFrame:w.webContents.mainFrame});
+ h.handlers.get('draft-open')();
+ const editor=owner(h.windows.at(-1)),draft=(kind,...args)=>raw.get('draft-'+kind)(editor,...args);
+ const a=draft('new'),url='https://example.org/?test=1',location='\\\\test-host\\shared docs\\one.txt';
+ const d=draft('save',a.id,a.version,{title:'Links',body:url+'\n'+location});
+ draft('sticker-pin',d.id,d.version,true);
+ const event=owner(h.windows.at(-1)),invoke=(kind,action)=>raw.get('log-sticker-draft-'+kind)(event,d.version,0,action);
+ const old=process.env.BFS_SNAPSHOT_ONLY;
+ try{
+  process.env.BFS_SNAPSHOT_ONLY='1';
+  let confirmations=0;
+  h.dialog.showMessageBox=async()=>{confirmations++;return {response:0};};
+  assert.throws(()=>invoke('link','open'),/隔離預覽/);
+  await assert.rejects(invoke('path','open'),/隔離預覽/);
+  await assert.rejects(invoke('path','show'),/隔離預覽/);
+  assert.equal(confirmations,0);
+  invoke('link','copy');assert.equal(h.getCopied(),url);
+  await invoke('path','copy');assert.equal(h.getCopied(),location);
+ }finally{
+  if(old===undefined)delete process.env.BFS_SNAPSHOT_ONLY;else process.env.BFS_SNAPSHOT_ONLY=old;
+ }
 });

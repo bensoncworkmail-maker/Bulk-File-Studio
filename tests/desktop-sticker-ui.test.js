@@ -424,17 +424,23 @@ test('UC41–50 URL reader uses validated offsets, never sends arbitrary text an
  const body='https://example.com/a?x=2&b=3\nhttps://example.org/b';
  const data={design:'improved',heading:'網址',title:'網址',draft:{version:5,body},notes:'',fields:[],links:[]};
  const calls=[];let render;
- const window={webLinkModel:require('../src/web-link-model'),logSticker:{get:async()=>data,onChanged:f=>render=f,onError(){},
+ const window={webLinkModel:require('../src/web-link-model'),stickerContent:require('../src/sticker-content'),
+  logSticker:{get:async()=>data,onChanged:f=>render=f,onError(){},
   draftLink:async(...args)=>calls.push(args)}};
  vm.runInNewContext(fs.readFileSync(require.resolve('../src/log-sticker-ui'),'utf8'),{window,document,setTimeout,clearTimeout,URL});
  await new Promise(resolve=>setImmediate(resolve));
+ assert.equal($('draft-reader').hidden,true);
+ assert.equal($('draft-mode').hidden,true);
+ assert.equal($('draft-body').value,body);
+ assert.equal($('draft-body').hidden,false);
+ render({...data,display:{compact:true,styles:[]}});
  assert.equal($('draft-reader').hidden,false);
  const buttons=$('draft-reader').querySelectorAll('button');
- assert.equal(buttons.length,4);
+ assert.equal(buttons.length,2);
  assert.equal(buttons[0].title,'https://example.com/a?x=2&b=3');
- await buttons[2].dispatch('click');
+ await buttons[1].dispatch('click');
  assert.deepEqual(calls,[[5,1,'open',undefined]]);
- await $('draft-mode').dispatch('click');
+ render(data);
  assert.equal($('draft-body').value,body);
  assert.equal($('draft-reader').hidden,true);
  render({...data,draft:{version:6,body:'javascript:fake\nhttps://user:pass@example.org'}});

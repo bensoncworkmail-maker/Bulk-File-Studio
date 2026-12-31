@@ -74,6 +74,7 @@ function blockHTML(z,i,num){
  return '<div class="rtRow '+shape+'"'+attrs+'>'+(prefix?'<span class="bullet43">'+prefix+'</span>':'')+'<div class="rt43" role="textbox" aria-label="正文段落 '+(i+1)+'" data-ph="'+(!selectMode&&!doc.body&&i===0?'輸入筆記，或直接貼上圖片…':'')+'" contenteditable="'+!selectMode+'" spellcheck="'+!!p.spell+'">'+E(z.s)+'</div></div>'
 }
 function bodyView(){
+ draftText.detach()
  editRange=null;inlineTarget=null;gridCell=null;parts43=[]
  if(!$('body')||!doc)return
  if(!selectMode&&!doc.rich&&!visualGrid()){
@@ -86,13 +87,17 @@ function bodyView(){
  a.className='visual43'+(selectMode?' selecting':'')+(p.manual?' manual':'');a.style.height=p.manual?p.height+'px':''
  a.innerHTML=parts43.map((z,i)=>blockHTML(z,i,z.mark?.block==='num'?++num:(num=0))).join('')
  applyVisualStyles(a,parts43)
- if(selectMode)paintPicks()
+ if(selectMode){
+  if(doc.rich)a.dataset.textSpacing=p.spacing43||'normal'
+  paintPicks()
+ }
  else{
  bindPhotos();bindTables()
+ if(doc.rich)draftText.attach(a)
  for(let el of qa('.rt43,textarea.text',a)){
  let row=el.closest('[data-unit]'),z=parts43[+row.dataset.unit],rt=el.classList.contains('rt43')
  el.oninput=()=>{
- z.s=rt?el.innerText.replace(/\n$/,''):el.value
+ z.s=rt?el.textContent:el.value
  if(rt)z.mark.html=cleanRT(el)
  if(!applyParts(parts43,false,styleChange43?'':'type'+row.dataset.unit))return
  qa('#body>[data-unit]').forEach(b=>b.dataset.off=parts43[+b.dataset.unit].from)
@@ -119,7 +124,7 @@ function getOff(el){
 }
 function richSelect(el,start,end){
  if(!el)return
- el.focus({preventScroll:true});let w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),r=document.createRange(),node=w.nextNode(),last=0,got=false
+ draftText.focus(el);let w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),r=document.createRange(),node=w.nextNode(),last=0,got=false
  r.selectNodeContents(el);r.collapse(false)
  while(node){let n=last+node.length;if(!got&&start<=n){r.setStart(node,Math.max(0,start-last));got=true}if(end<=n){r.setEnd(node,Math.max(0,end-last));break}last=n;node=w.nextNode()}
  let s=getSelection();s.removeAllRanges();s.addRange(r);editRange=r.cloneRange();inlineTarget=el
@@ -156,14 +161,21 @@ function syncControls(z){
 function rememberRange(float=false){
  const sel=getSelection();if(!sel.rangeCount)return
  const r=sel.getRangeAt(0),node=r.startContainer,el=(node.nodeType===1?node:node.parentElement)?.closest('.rt43')
- if(!el||!el.contains(r.endContainer))return
+ if(!el)return
+ if(!el.contains(r.endContainer)){
+  const start=draftText.describe(r)?.start
+  if(!start)return
+  cursor=parts43[start.i].from+start.n
+ }
  inlineTarget=el;editRange=r.cloneRange()
  if(!float)return
  floatM?.remove()
  if(r.collapsed||!p.selectionBar&&p.bar43!=='float'||p.bar43==='off'||p.bar43==='pin')return
  let box=r.getBoundingClientRect()
  floatM=document.createElement('div');floatM.id='selTools';floatM.innerHTML=rtButtons(['bold','italic','underline','mark','fore','link','removeFormat'])
- document.body.append(floatM);floatM.style.left=clamp(box.left,6,innerWidth-floatM.offsetWidth-6)+'px';floatM.style.top=Math.max(8,box.top-44)+'px'
+ document.body.append(floatM);floatM.style.left=clamp(box.left,6,innerWidth-floatM.offsetWidth-6)+'px';const y=box.top-floatM.offsetHeight-5,edge=$('mdTools')?.getBoundingClientRect().bottom||0
+ const below=box.bottom+5
+ floatM.style.top=Math.max(8,y<edge&&below+floatM.offsetHeight<innerHeight-8?below:y)+'px'
 }
 function rtButtons(keys){
  return keys.map(k=>{
@@ -174,7 +186,14 @@ function rtButtons(keys){
 function mdTools(){
  let m=$('mdTools');if(!m)return
  prev_mdTools();m.classList.remove('rtTools','plainBar','isPinned')
- let vt=q('#meta .vtools');if(vt&&!q('[data-a="multi43"]',vt))vt.insertAdjacentHTML('afterbegin',B('multi43','SelectBox','<span class="showLarge">'+(selectMode?'結束':'多選')+'</span>','sm '+(selectMode?'on':''),'框選正文元件'))
+ const hint='元件多選 · '+({
+  blank:'從空白處拖曳框選，行尾留白長按約 0.35 秒再拖曳',
+  edges:'從正文左右兩側拖曳框選',
+  button:'先按此按鈕，再拖曳框選'
+ })[pickMode43(p)]+'。從文字起拖可選字，Esc 取消框選。'
+ const vt=q('#meta .vtools'),multi=vt&&q('[data-a="multi43"]',vt)
+ if(multi){multi.title=hint;multi.setAttribute('aria-label',hint)}
+ else if(vt)vt.insertAdjacentHTML('afterbegin',B('multi43','SelectBox','','sm',hint))
  if(!q('[data-a="tool43"]',$('meta')))$('meta').insertAdjacentHTML('beforeend',B('tool43','SlidersHorizontal','','tiny muted','編輯工具列與新草稿'))
  if(selectMode){q('[data-a=multi43]',vt)?.remove();m.hidden=false;m.className='selectionBar';paintPicks();return}
  if(doc.code){
@@ -206,6 +225,7 @@ function richCommand(k,v,a){
  if(k==='image')return act('addFile')
  if(k==='more')return menu(a,'插入與格式',[['insertGrid43','Table2','插入表格'],['addFile','ImagePlus','加入圖片'],['rt43:link','Link','連結'],['rule43','Minus','分隔線'],['rt43:pre','Braces','程式碼區塊'],['rt43:quote','TextQuote','引用'],['rt43:li','List','項目清單'],['rt43:num','ListOrdered','編號清單'],['rt43:task','ListChecks','核取方塊'],['rt43:strikeThrough','Strikethrough','刪除線'],['rt43:align','AlignLeft','對齊、行距與縮排'],['rt43:fore','Type','文字顏色'],['rt43:mark','Marker','螢光標記'],['rt43:removeFormat','RemoveFormatting','清除格式'],'-',['typePop43','CaseSensitive','字型、字級與字重'],['tool43','SlidersHorizontal','工具列設定']])
  if(!el)return toast('請先選取一段文字。','Info')
+ if(draftText.format(k,v,editRange))return
  let z=parts43[+el.parentElement.dataset.unit],start=z.from
  if(k==='align')return menu(a,'段落版面',[['pa43:left','AlignLeft','靠左'],['pa43:center','AlignCenter','置中'],['pa43:right','AlignRight','靠右'],'-',['pa43:in','IndentIncrease','增加縮排'],['pa43:out','Reply','減少縮排'],...['1.3','1.5','1.75','2'].map(x=>['pa43:'+x,'Rows3','行距 '+x])])
  if(k==='pa'||k==='block43'||['quote','task','num','li','pre'].includes(k)){
@@ -219,7 +239,7 @@ function richCommand(k,v,a){
  return menu(a,k==='fore'?'文字顏色':'螢光標記',colors.map((c,j)=>['shade43:'+k+':'+c,'Circle',['日光','紫藤','海藍','松綠','珊瑚','琥珀',k==='fore'?'岩灰':'無底色'][j]])),qa('#menu svg').forEach((x,j)=>{x.style.fill=colors[j];x.style.color=colors[j]})
  }
  if(k==='link'&&!v){dialog('插入連結','<div class="stack">'+F('顯示文字',T('linkText43',editRange?.toString()||'相關資料'))+F('網址',T('linkUrl43','','https://'),'離線預覽只顯示連結資訊。')+'</div>',cancel()+primary('link43','加入連結','Link'),440,'Link');return}
- let range=editRange?.cloneRange();el.focus({preventScroll:true})
+ let range=editRange?.cloneRange();draftText.focus(el)
  if(!range||!range.startContainer.isConnected||!el.contains(range.startContainer)){range=document.createRange();range.selectNodeContents(el)}
  let sel=getSelection();sel.removeAllRanges();sel.addRange(range)
  if(['bold','italic','underline','strikeThrough','removeFormat'].includes(k)){
@@ -262,4 +282,4 @@ function editorAction(k,v,a,f){
 document.addEventListener('pointerdown',e=>{
  if(e.target.closest('#mdTools,#selTools')){rememberRange();if(e.target.closest('button'))e.preventDefault()}
 },true)
-document.addEventListener('selectionchange',()=>{if(document.activeElement?.matches('.rt43'))rememberRange()})
+document.addEventListener('selectionchange',()=>{if(document.activeElement?.matches('.rt43,#body[contenteditable=true]'))rememberRange()})

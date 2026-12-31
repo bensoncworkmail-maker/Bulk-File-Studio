@@ -128,10 +128,14 @@ button[aria-busy="true"] { cursor: progress; background: var(--button) !importan
 :root[data-design=improved] #mini-focus[aria-pressed=false]:hover{color:var(--accent)}
 @media(forced-colors:active){#mini-quick-actions button[data-open=true]{text-decoration:underline}}
 
-@media(min-width:160px){
- :root[data-design=improved] #mini-header .mini-drag-space{width:13px;height:24px}
-}
-:root[data-design=improved] #mini-header .mini-drag-space{background:none;cursor:inherit}
+:root[data-design=improved] #mini-header .mini-drag-space{display:none}
+#mini-header[data-spacing=compact] :is(#mini-rail,#mini-quick-actions){gap:2px}
+#mini-header[data-spacing=compact] #mini-rail button{padding-inline:4px}
+#mini-header[data-width-mode=auto] #mini-rail button:not(.condensed){padding-inline:7px}
+#mini-header[data-width-mode=auto][data-spacing=compact] #mini-rail button:not(.condensed){padding-inline:4px}
+#mini-header[data-width-mode=auto] #mini-focus:not(.condensed){font-size:12px;min-width:52px}
+#mini-header[data-width-mode=auto] #mini-focus:not(.condensed)::before{content:none}
+#mini-header[data-width-mode=auto] #mini-menu{width:30px}
 :root[data-design=improved] #mini-header:active{cursor:grabbing}
 :root[data-design=improved] #mini-quick-actions button.move-target{outline:2px dashed var(--accent);outline-offset:-2px}
 :root[data-design=improved] #mini-quick-actions button[data-open=true]{box-shadow:inset 0 -2px var(--accent)}

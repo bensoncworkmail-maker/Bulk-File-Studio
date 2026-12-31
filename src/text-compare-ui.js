@@ -1405,8 +1405,7 @@
   body.append(root.querySelector('.text-compare-heading'),root.querySelector('.text-compare-scroll'));
   const heading=body.firstElementChild,actions=heading.querySelector('.tc-actions');
   const storeKey='bfs-text-workspace-212';
-  let saved={};
-  try{saved=JSON.parse(localStorage.getItem(storeKey))||{};}catch{}
+  const saved=window.studioSettingsModel?.readLayout?.(storeKey,['jobs'],['rules']) || {};
   let jobs=Array.isArray(saved.jobs)?saved.jobs:[],category=0,selected=null;
   function persist(){
    try{localStorage.setItem(storeKey,JSON.stringify({...saved,jobs:jobs.filter(j=>!j.session)}));}
@@ -1944,7 +1943,7 @@
     saved.rules={align:similar.checked,unit:precision.value,values:Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,read(k)])),exclude:exclude.value,context:count.value};persist();err.textContent='已儲存至本機';
    });
    const loadRule=button(content,'載入常用條件',()=>{
-    if(!saved.rules)return;
+    if(!saved.rules?.values)return;
     for(const [k,v] of Object.entries(inputs))v.checked=positive(k)?!saved.rules.values[k]:!!saved.rules.values[k];
     similar.checked=saved.rules.align!==false;precision.value=saved.rules.unit||'word';
     exclude.value=saved.rules.exclude;count.value=saved.rules.context;validate();

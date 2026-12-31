@@ -7,6 +7,9 @@
  <title>桌面便條</title>
  <link rel="stylesheet" href="log-sticker.css">
  <script src="web-link-model.js" defer></script>
+ <link rel="stylesheet" href="sticker-editor.css">
+ <script src="sticker-content.js" defer></script>
+ <script src="sticker-editor.js" defer></script>
  <script src="log-sticker-ui.js" defer></script>
 <link rel="stylesheet" href="size-grip.css"><script src="size-grip.js" defer></script></head>
 <body>
@@ -23,6 +26,7 @@
   <h1 id="title"></h1>
   <section id="draft-editor" aria-label="草稿正文" hidden>
    <div id="draft-reader" aria-label="草稿閱讀模式" hidden></div>
+   <div id="draft-rich" role="textbox" aria-multiline="true" aria-label="草稿圖文正文" aria-description="選取文字以設定格式。Alt + F10 開啟工具列。Ctrl + 點擊開啟連結。" contenteditable="true" spellcheck="false" hidden></div>
    <textarea id="draft-body" rows="1" spellcheck="false" aria-label="草稿正文" placeholder="輸入草稿正文" title="可貼上 PNG 圖片或拖入檔案／資料夾"></textarea>
    <div class="draft-status-row" id="draft-bar">
     <span id="draft-status" role="status"></span>
@@ -51,9 +55,20 @@
   </section>
   <div id="links" aria-label="相關網址" hidden></div>
   <div id="content-actions" hidden>
-   <button type="button" id="draft-mode" aria-controls="draft-reader draft-body" hidden></button>
+   <button type="button" id="draft-mode" aria-controls="draft-reader draft-body draft-rich" hidden></button>
   </div>
  </main>
+ <dialog id="link-name" aria-labelledby="link-name-title">
+  <form id="link-name-form">
+   <label id="link-name-title" for="link-label">精簡顯示名稱</label>
+   <input id="link-label" type="text" maxlength="80" placeholder="留空可恢復預設" autocomplete="off">
+   <small>僅用於這張便條的同一連結，不更改原文。</small>
+   <span id="link-name-error" role="alert" hidden></span>
+   <div><button id="link-cancel" type="button">取消</button><button type="submit">套用</button></div>
+  </form>
+ </dialog>
+ <div id="note-format" role="toolbar" aria-label="便條格式" hidden></div>
+ <div id="note-caret" aria-hidden="true" hidden></div>
  <p id="status" role="status" hidden></p>
 </body>
 </html>

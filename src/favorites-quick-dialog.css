@@ -1,0 +1,17 @@
+/* Only the host is in the main document. The form and its preview are isolated. */
+dialog:is(#favorites-quick-editor,#favorites-quick-manager) {
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 0;
+  margin: auto;
+  width: min(1360px, calc(100vw - 30px));
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 22px 74px #0a16394d;
+}
+dialog:is(#favorites-quick-editor,#favorites-quick-manager)[open] { display: block; }
+dialog:is(#favorites-quick-editor,#favorites-quick-manager)::backdrop { background: #0a17375c; }
